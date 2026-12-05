@@ -517,6 +517,19 @@ def guess_currency(domain):
     return "EUR"
 
 
+def fix_currency(shop, cfg):
+    """Waluta sklepu: domena .pl i wpisy z config.json mają pierwszeństwo przed tym, co zgłosił sklep."""
+    d = shop["domain"].lower().removeprefix("www.")
+    forced = cfg.get("currency_overrides", {}).get(d) or cfg.get("currency_overrides", {}).get("www." + d)
+    if forced:
+        shop["currency"] = forced
+    elif d.endswith(".pl"):
+        shop["currency"] = "PLN"
+    elif d in UK_COM_SHOPS:
+        shop["currency"] = "GBP"
+    return shop
+
+
 def discover_shops(cfg, state):
     path = ROOT / "candidates.txt"
     if not path.exists():
@@ -554,7 +567,7 @@ def discover_shops(cfg, state):
 def run(args):
     cfg = load_json(ROOT / "config.json", {})
     state = load_state(args.state)
-    shops = load_json(ROOT / "shops.json", []) + state["extra_shops"]
+    shops = []
     bre = brand_pattern(cfg["brands"])
     rates = get_rates(cfg)
     vinted = Vinted(cfg, state)
@@ -562,7 +575,9 @@ def run(args):
     today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
 
     discovered = discover_shops(cfg, state)
-    shops = load_json(ROOT / "shops.json", []) + state["extra_shops"]
+    shops = [fix_currency(dict(x), cfg) for x in load_json(ROOT / "shops.json", []) + state["extra_shops"]]
+    for x in state["extra_shops"]:
+        fix_currency(x, cfg)
 
     # które sklepy skanować (zepsute sprawdzamy rzadziej)
     active = []
@@ -640,6 +655,14 @@ def run(args):
     # zapamiętaj ceny produktów markowych (do wykrywania spadków)
     for o in offers:
         state["prices"][o["key"]] = round(o["price"], 2)
+
+    vs = vinted.stats
+    print(f"Vinted API: ok={vs['ok']} błędy={vs['err']} ostatni_kod={vs['last']}")
+    if vs["err"] > 0 and vs["ok"] == 0 and state.get("vinted_warn") != today and not args.no_summary:
+        state["vinted_warn"] = today
+        notify(f"⚠️ <b>Vinted odrzuca zapytania</b> (kod: {vs['last']}). Wyceny z Vinted są niedostępne, "
+               f"więc alerty pokazują tylko orientacyjny szacunek z ceny katalogowej – traktuj go ostrożnie.",
+               dry=args.dry_run, silent=True)
 
     rss_sent, feeds_ok, feeds_fail = scan_feeds(cfg, state, bre, args.dry_run) if not args.no_rss else (0, 0, [])
 

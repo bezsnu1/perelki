@@ -329,3 +329,12 @@ class LoopTest(unittest.TestCase):
              mock.patch.object(scanner, "git_out", lambda *a: "abc123" if a[0] == "rev-parse" else "def456\trefs/heads/main"):
             n = scanner.loop(self.args(max_minutes=600))
         self.assertEqual(n, 1)
+
+
+class FixCurrencyTest(unittest.TestCase):
+    def test_pl_domain_forced_to_pln(self):
+        cfg = {"currency_overrides": {"skstore.eu": "PLN"}}
+        self.assertEqual(scanner.fix_currency({"domain": "www.peeker.pl", "currency": "EUR"}, cfg)["currency"], "PLN")
+        self.assertEqual(scanner.fix_currency({"domain": "skstore.eu", "currency": "EUR"}, cfg)["currency"], "PLN")
+        self.assertEqual(scanner.fix_currency({"domain": "www.bstn.com", "currency": "EUR"}, cfg)["currency"], "EUR")
+        self.assertEqual(scanner.fix_currency({"domain": "sportsdirect.com", "currency": "EUR"}, cfg)["currency"], "GBP")
