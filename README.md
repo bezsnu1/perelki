@@ -38,3 +38,15 @@ Skaner szacuje koszt „landed" wg waluty sklepu (to tylko szacunek, ostateczny 
 - **GBP/USD/CHF/NOK…** – spoza UE: cena ×1,23 (VAT importowy) + ~70 zł wysyłki, możliwe cło. `non_eu_*`
 Dla konkretnego sklepu można podać własną wysyłkę w `shops.json`: `{"domain": "...", "currency": "EUR", "ship_pln": 0}`.
 Skaner nie wie, czy sklep dowozi do Polski – to trzeba sprawdzić w koszyku.
+
+## Weryfikacja ceny katalogowej
+Skaner szuka tego samego modelu w innych sklepach (po kodzie producenta ze SKU/tytułu, np. `1326799-390`, `DD1391-100`, `IG1234`):
+- ✅ **potwierdzona** – inne sklepy mają podobną cenę regularną → rabat jest prawdziwy; wystarczy rabat ≥60%,
+- ❌ **zawyżona** – „było" jest >1,4× wyższe niż cena regularna gdzie indziej → oferta odrzucona,
+- ℹ️ **niepotwierdzona** – modelu nie ma w innych sklepach (albo nie ma kodu) → potrzebny rabat ≥70% (`no_vinted_min_discount`).
+Sklepy spoza UE nie są brane jako punkt odniesienia.
+
+## Ubrania dziecięce
+Produkty dziecięce są rozpoznawane po tytule/typie/tagach (kids, junior, boys, girls, dziecięce, GS/PS/TD…) i dla nich
+filtr rozmiarów jest wyłączony (92, 128, „6-7 lat", 30 EU…). Alert ma ikonę 👶. Wyłączenie: `config.json → kids.enabled=false`.
+Marki: wszystkie z listy `brands` (m.in. Nike, Adidas, Puma, Reima).

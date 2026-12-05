@@ -138,9 +138,9 @@ class Tests(unittest.TestCase):
             out = scanner.run(self.args)
         texts = " ".join(self.sent)
         self.assertIn("Stone Island Hoodie", texts)                # 95% off -> bez wyceny
-        self.assertIn("Brak danych z Vinted", texts)
-        self.assertIn("Orientacyjna wartość", texts)
-        self.assertNotIn("Levi's 501", texts)
+        self.assertIn("Brak wyceny z Vinted", texts)
+        self.assertNotIn("Orientacyjna wartość", texts)
+        self.assertIn("Levi&#x27;s 501", texts)                    # 70% rabatu przechodzi próg bez wyceny (0.70)
 
     def test_build_query(self):
         q = scanner.Vinted.build_query({"title": "Carhartt WIP Men's Detroit Jacket SS24 (Black)", "brand": "Carhartt"})
@@ -338,3 +338,72 @@ class FixCurrencyTest(unittest.TestCase):
         self.assertEqual(scanner.fix_currency({"domain": "skstore.eu", "currency": "EUR"}, cfg)["currency"], "PLN")
         self.assertEqual(scanner.fix_currency({"domain": "www.bstn.com", "currency": "EUR"}, cfg)["currency"], "EUR")
         self.assertEqual(scanner.fix_currency({"domain": "sportsdirect.com", "currency": "EUR"}, cfg)["currency"], "GBP")
+
+
+def sku_prod(i, title, vendor, price, cmp_, sku, size="M", tags=None, ptype="Shirts"):
+    p = prod(i, title, vendor, price, cmp_, size=size)
+    p["variants"][0]["sku"] = sku
+    p["product_type"] = ptype
+    if tags is not None:
+        p["tags"] = tags
+    return p
+
+
+class VerifyAndKidsTest(unittest.TestCase):
+    def setUp(self):
+        self.cfg = json.loads((Path(__file__).resolve().parent.parent / "config.json").read_text())
+        self.bre = scanner.brand_pattern(self.cfg["brands"])
+        self.rates = {"PLN": 1, "EUR": 4.25}
+
+    def offer(self, p, domain="a.pl", cur="PLN"):
+        return scanner.parse_offer(p, {"domain": domain, "currency": cur}, self.cfg, self.rates, self.bre)
+
+    def index_for(self, entries):
+        idx = {}
+        for dom, cur, p in entries:
+            ref = scanner.build_ref(p, {"domain": dom, "currency": cur}, self.cfg, self.rates, self.bre)
+            for k in ref[0]:
+                idx.setdefault(k, []).append((dom, ref[1], ref[2], ref[3]))
+        return idx
+
+    def test_style_keys(self):
+        p = sku_prod(1, "Under Armour Left Chest Lockup", "Under Armour", 45, 249, "1326799-390-SM")
+        self.assertIn("under armour|1326799390", scanner.style_keys(p, "Under Armour"))
+        p2 = sku_prod(2, "Nike Dunk Low", "Nike", 45, 249, "DD1391-100-42")
+        self.assertIn("nike|DD1391100", scanner.style_keys(p2, "Nike"))
+        p3 = sku_prod(3, "Adidas Tee SS2024", "Adidas", 45, 249, "SS2024")           # kod sezonu to nie model
+        self.assertEqual(scanner.style_keys(p3, "Adidas"), set())
+
+    def test_confirmed_inflated_none(self):
+        mine = sku_prod(1, "Under Armour Tee", "Under Armour", 45, 249, "1326799-390")
+        o = self.offer(mine)
+        same_rrp = sku_prod(2, "UA Tee", "Under Armour", 249, 249, "1326799-390")        # inny sklep: normalna cena 249
+        idx = self.index_for([("b.pl", "PLN", same_rrp)])
+        v = scanner.verify_price(o, idx, self.cfg)
+        self.assertEqual(v["status"], "confirmed")
+        self.assertGreater(v["discount_eff"], 0.8)
+        low_rrp = sku_prod(3, "UA Tee", "Under Armour", 90, 100, "1326799-390")          # inny sklep: katalogowa 100 -> „było 249" zawyżone
+        v = scanner.verify_price(o, self.index_for([("c.pl", "PLN", low_rrp)]), self.cfg)
+        self.assertEqual(v["status"], "inflated")
+        self.assertEqual(scanner.verify_price(o, {}, self.cfg)["status"], "none")
+        non_eu = self.index_for([("d.co.uk", "GBP", same_rrp)])                          # sklepy spoza UE pomijam
+        self.cfg["non_eu_currencies"] = ["GBP"]
+        non_eu = self.index_for([("d.co.uk", "GBP", same_rrp)])
+        self.assertEqual(scanner.verify_price(o, non_eu, self.cfg)["status"], "none")
+
+    def test_kids_sizes_pass_but_adult_128_does_not(self):
+        kid = sku_prod(1, "Nike Kids Tracksuit Set", "Nike", 60, 250, "X1", size="128")
+        adult = sku_prod(2, "Nike Hoodie", "Nike", 60, 250, "X2", size="128")
+        self.assertIsNotNone(self.offer(kid))
+        self.assertTrue(self.offer(kid)["kids"])
+        self.assertIsNone(self.offer(adult))
+        tagged = sku_prod(3, "Reima Winter Jacket", "Reima", 60, 250, "X3", size="6-7 years", tags=["Girls", "Outerwear"])
+        self.assertIsNotNone(self.offer(tagged))
+        self.cfg["kids"] = {"enabled": False}
+        self.assertIsNone(self.offer(kid))
+
+    def test_exclude_keywords_use_word_start(self):
+        palace = sku_prod(1, "Palace Tri-Ferg Hoodie", "Nike", 60, 250, "X9")            # „lace" w środku słowa nie wyklucza
+        self.assertIsNotNone(self.offer(palace))
+        socks = sku_prod(2, "Nike Socks 3 pack", "Nike", 10, 40, "X8")
+        self.assertIsNone(self.offer(socks))

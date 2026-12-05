@@ -152,12 +152,30 @@ def size_ok(size, cfg):
     return True
 
 
+KIDS_RE = re.compile(r"(?<![a-z])(kids?|junior|jr|youth|kinder|toddler|infant|baby|boys?|girls?|gs|ps|td|"
+                     r"dzieci\w*|dziec\w*|ch[łl]opi\w*|dziewcz\w*|maluch\w*|niemowl\w*)(?![a-z])")
+
+
+def is_kids(product):
+    tags = product.get("tags") or []
+    if isinstance(tags, str):
+        tags = tags.split(",")
+    blob = " ".join([str(product.get("title", "")), str(product.get("product_type", "")), " ".join(map(str, tags))]).lower()
+    return bool(KIDS_RE.search(blob))
+
+
 def parse_offer(product, shop, cfg, rates, bre):
     hay = f"{product.get('vendor', '')} {product.get('title', '')}".lower()
     m = bre.search(hay)
     if not m:
         return None
-    if any(k in hay or k in (product.get("product_type") or "").lower() for k in cfg["exclude_keywords"]):
+    ptype = (product.get("product_type") or "").lower()
+    if any(re.search(r"(?<![a-z])" + re.escape(k), hay) or re.search(r"(?<![a-z])" + re.escape(k), ptype)
+           for k in cfg["exclude_keywords"]):
+        return None
+    kids = is_kids(product)
+    kcfg = cfg.get("kids", {})
+    if kids and not kcfg.get("enabled", True):
         return None
     best = None
     sizes = []
@@ -166,7 +184,7 @@ def parse_offer(product, shop, cfg, rates, bre):
         if not v.get("available"):
             continue
         size_raw = v.get(f"option{sidx}") or v.get("title")
-        if not size_ok(size_raw, cfg):
+        if not kids and not size_ok(size_raw, cfg):       # dzieci: wszystkie rozmiary (92, 128, 6-7 lat, 30 EU…)
             continue
         try:
             price = float(v["price"])
@@ -206,7 +224,100 @@ def parse_offer(product, shop, cfg, rates, bre):
         "discount": (1 - price / cmp_) if cmp_ > price else 0.0,
         "sizes": sorted(set(sizes))[:10], "type": product.get("product_type", ""),
         "ship_pln": ship,
+        "keys": style_keys(product, CANON.get(m.group(1), m.group(1))),
+        "kids": kids,
     }
+
+
+# ----------------------------------------------------------------------------- weryfikacja ceny w innych sklepach
+_NB = r"(?<![A-Z0-9])"
+_NA = r"(?![A-Z0-9])"
+STYLE_RES = [re.compile(_NB + p + _NA) for p in (
+    r"[A-Z]{2}\d{4}-\d{3}",      # Nike: DD1391-100
+    r"\d{6,7}-\d{3}",            # Under Armour / starsze Nike: 1326799-390, 315122-111
+    r"\d{6}[-_]\d{2}",           # Puma: 384857-01
+    r"[A-Z]{2}\d{4}",             # Adidas: IG1234
+    r"[A-Z]\d{5}",                # Adidas starsze: B75806
+)]
+BAD_CODE = re.compile(r"^(SS|AW|FW|HW|CW|SP|FA)\d{4}$")
+
+
+def style_keys(product, brand):
+    """Kody modelu (z SKU/tytułu/linku), po których można znaleźć ten sam produkt w innych sklepach."""
+    texts = [product.get("title", ""), product.get("handle", "")]
+    texts += [v.get("sku") or "" for v in product.get("variants", [])]
+    keys = set()
+    for t in texts:
+        up = str(t).upper()
+        for rx in STYLE_RES:
+            for m in rx.findall(up):
+                if BAD_CODE.match(m):
+                    continue
+                code = re.sub(r"[^A-Z0-9]", "", m)
+                if len(code) >= 6 and any(c.isdigit() for c in code):
+                    keys.add(f"{brand.lower()}|{code}")
+    return keys
+
+
+def region_of(cur, cfg):
+    if cur == "PLN":
+        return "PL"
+    return "NON_EU" if cur in cfg["non_eu_currencies"] else "EU"
+
+
+def build_ref(product, shop, cfg, rates, bre):
+    """(keys, cena_pln, cena_regularna_pln, region) – najtańszy dostępny wariant, dowolny rozmiar."""
+    hay = f"{product.get('vendor', '')} {product.get('title', '')}".lower()
+    m = bre.search(hay)
+    if not m:
+        return None
+    keys = style_keys(product, CANON.get(m.group(1), m.group(1)))
+    if not keys:
+        return None
+    best = None
+    for v in product.get("variants", []):
+        if not v.get("available"):
+            continue
+        try:
+            price = float(v["price"])
+            cmp_ = float(v["compare_at_price"]) if v.get("compare_at_price") else 0.0
+        except (TypeError, ValueError, KeyError):
+            continue
+        if price > 0 and (best is None or price < best[0]):
+            best = (price, cmp_)
+    if best is None:
+        return None
+    cur = shop.get("currency", "EUR")
+    rate = rates.get(cur, 1.0)
+    price, cmp_ = best
+    regular = cmp_ if cmp_ > price else price
+    return keys, price * rate, regular * rate, region_of(cur, cfg)
+
+
+def verify_price(offer, index, cfg):
+    """Porównanie z tym samym modelem w innych sklepach (UE/PL; sklepy spoza UE pomijam).
+
+    status: none (brak modelu gdzie indziej) | confirmed (cena katalogowa się zgadza) | inflated (zawyżona).
+    """
+    others = {}
+    for k in offer.get("keys", ()):
+        for shop, price, regular, region in index.get(k, ()):
+            if shop == offer["shop"] or region == "NON_EU":
+                continue
+            cur = others.get(shop)
+            others[shop] = (min(price, cur[0]), max(regular, cur[1])) if cur else (price, regular)
+    if not others:
+        return {"status": "none", "discount_eff": offer["discount"]}
+    regs = sorted(v[1] for v in others.values())
+    prices = sorted(v[0] for v in others.values())
+    med_reg = statistics.median(regs)
+    market_disc = max(0.0, 1 - offer["price_pln"] / med_reg) if med_reg else 0.0
+    res = {"n": len(others), "median_regular": med_reg, "best_other": prices[0], "market_discount": market_disc}
+    if offer["compare_pln"] > 0 and offer["compare_pln"] > cfg["inflated_ratio"] * med_reg:
+        res.update(status="inflated", discount_eff=market_disc)         # „było" zawyżone względem rynku
+    else:
+        res.update(status="confirmed", discount_eff=max(offer["discount"], market_disc))
+    return res
 
 
 # ----------------------------------------------------------------------------- Vinted
@@ -341,13 +452,20 @@ def evaluate(offer, vinted, cfg, state, funnel=None):
     price_drop = bool(prev and offer["price"] <= prev * (1 - cfg["price_drop_alert"]))
     f = funnel if funnel is not None else {}
     bump = lambda k: f.__setitem__(k, f.get(k, 0) + 1)
+    ver = offer.get("verify") or {"status": "none"}
+    deff = offer.get("discount_eff", offer["discount"])
     if offer["price_pln"] < cfg["min_price_pln"]:
         bump("za_tanie")
         return None
-    if not (offer["discount"] >= cfg["min_discount"] or price_drop):
+    if ver["status"] == "inflated":
+        bump("cena_katalogowa_zawyzona")
+        if not price_drop:
+            return None
+    if not (deff >= cfg["min_discount"] or price_drop):
         bump("maly_rabat")
         return None
     bump("rabat_ok")
+    bump("potwierdzone" if ver["status"] == "confirmed" else "niepotwierdzone")
     est = vinted.comps(offer) if vinted else None
     offer = dict(offer, price_drop=price_drop, prev_price=prev, vinted_query=Vinted.build_query(offer))
     if est:
@@ -365,11 +483,12 @@ def evaluate(offer, vinted, cfg, state, funnel=None):
                                 or offer["discount"] >= cfg["error_discount"] or price_drop))
     else:
         bump("bez_wyceny")
-        if offer["discount"] < cfg["no_vinted_min_discount"] and not price_drop:
+        need = cfg["min_discount"] if ver["status"] == "confirmed" else cfg["no_vinted_min_discount"]
+        if deff < need and not price_drop:
             bump("bez_wyceny_odrzucone")
             return None
         offer.update(sale=None, comps=0, median=None, profit=None, roi=None, level=None, used_query=None,
-                     error=bool(offer["discount"] >= cfg["error_discount"] or price_drop))
+                     error=bool(deff >= cfg["error_discount"] or price_drop))
     return offer
 
 
@@ -409,8 +528,9 @@ def notify(text, photo=None, buttons=None, dry=False, silent=False):
 
 def is_loud(o, cfg):
     """Głośny alert: możliwy błąd cenowy albo wysoki zysk potwierdzony dokładnymi danymi z Vinted."""
-    return bool(o["error"] or (o["profit"] is not None and o.get("level") == 0
-                               and o["profit"] >= cfg.get("loud_profit_pln", 100)))
+    confirmed = (o.get("verify") or {}).get("status") == "confirmed" and o.get("discount_eff", 0) >= 0.75
+    return bool(o["error"] or confirmed or (o["profit"] is not None and o.get("level") == 0
+                                            and o["profit"] >= cfg.get("loud_profit_pln", 100)))
 
 
 def format_offer(o, vinted, cfg=None):
@@ -421,6 +541,8 @@ def format_offer(o, vinted, cfg=None):
         head = "🔥 <b>Mocna perełka</b>"
     else:
         head = "💎 <b>Perełka</b>"
+    if o.get("kids"):
+        head = "👶 " + head
     lines = [f"{head} · {e(o['brand'])}", f"<b>{e(o['title'][:90])}</b>", f"🏪 {e(o['shop'])}"]
     price = f"{o['price']:.2f} {o['currency']} (~{o['price_pln']:.0f} zł)"
     if o["compare_at"] > o["price"]:
@@ -429,6 +551,12 @@ def format_offer(o, vinted, cfg=None):
     region = {"PL": "sklep w Polsce", "EU": "UE, kurier/punkt odbioru",
               "NON_EU": "spoza UE: doliczam VAT 23%, możliwe też cło"}[o["region"]]
     lines.append(f"🚚 Do PL: ok. {o['ship_pln']:.0f} zł ({region}) – sprawdź w koszyku, czy sklep dowozi do Polski")
+    ver = o.get("verify") or {}
+    if ver.get("status") == "confirmed":
+        lines.append(f"✅ Cena katalogowa potwierdzona: w {ver['n']} innych sklepach zwykle ok. {ver['median_regular']:.0f} zł "
+                     f"(teraz najtaniej {ver['best_other']:.0f} zł)")
+    elif ver.get("status") == "none":
+        lines.append("ℹ️ Nie znalazłem tego modelu w innych sklepach – cena katalogowa niepotwierdzona")
     if o.get("price_drop") and o.get("prev_price"):
         lines.append(f"📉 Spadek z {o['prev_price']:.2f} {o['currency']} od ostatniego skanu")
     if o["sizes"]:
@@ -439,11 +567,7 @@ def format_offer(o, vinted, cfg=None):
         lines.append(f"   {o['comps']} ofert, mediana {o['median']:.0f} zł")
         lines.append(f"✅ Szac. zysk: <b>{o['profit']:.0f} zł</b> (ROI {o['roi'] * 100:.0f}%, w tym wysyłka ~{o['ship_pln']:.0f} zł)")
     else:
-        factor = (cfg or {}).get("resale_rrp_factor", 0.4)
-        if o["compare_pln"] > 0:
-            lines.append(f"💡 Orientacyjna wartość używanej: ok. {o['compare_pln'] * factor:.0f} zł "
-                         f"(~{factor * 100:.0f}% ceny katalogowej)")
-        lines.append("⚠️ Brak danych z Vinted – to tylko szacunek, sprawdź ręcznie")
+        lines.append("⚠️ Brak wyceny z Vinted – sprawdź ręcznie, po ile chodzą używane")
     return "\n".join(lines)
 
 
@@ -594,6 +718,7 @@ def run(args):
         results = list(ex.map(work, active))
 
     offers, scanned, failed = [], 0, []
+    index = {}
     for shop, products in results:
         info = state["shops"].setdefault(shop["domain"], {"fails": 0, "last_try": 0})
         info["last_try"] = ts
@@ -605,9 +730,16 @@ def run(args):
         info["count"] = len(products)
         scanned += len(products)
         for p in products:
+            ref = build_ref(p, shop, cfg, rates, bre)
+            if ref:
+                for k in ref[0]:
+                    index.setdefault(k, []).append((shop["domain"], ref[1], ref[2], ref[3]))
             o = parse_offer(p, shop, cfg, rates, bre)
             if o:
                 offers.append(o)
+    for o in offers:
+        o["verify"] = verify_price(o, index, cfg)
+        o["discount_eff"] = o["verify"]["discount_eff"]
 
     # wycena i alerty
     alerts = []
@@ -685,6 +817,8 @@ def run(args):
                 f"Ostatni skan – produktów: {state['last_funnel'].get('produktow')}, markowych dostępnych: {state['last_funnel'].get('markowe_dostepne')}\n"
                 f"Z rabatem ≥30%: {state['last_funnel'].get('rabat>=30%')}, ≥50%: {state['last_funnel'].get('rabat>=50%')}, "
                 f"≥60%: {state['last_funnel'].get('rabat>=60%')}\n"
+                f"Cena katalogowa: potwierdzona {state['last_funnel'].get('potwierdzone', 0)}, zawyżona (odrzucone) "
+                f"{state['last_funnel'].get('cena_katalogowa_zawyzona', 0)}, niepotwierdzona {state['last_funnel'].get('niepotwierdzone', 0)}\n"
                 f"Odpadło: już wysłane {state['last_funnel'].get('juz_wyslane', 0)}, zysk za mały {state['last_funnel'].get('zysk_za_maly', 0)}, "
                 f"bez wyceny {state['last_funnel'].get('bez_wyceny', 0)}\n"
                 + ("🔎 Prawie: " + "; ".join(f"{n[1]} ({n[2]}, -{n[3]}%, zysk {n[0]} zł)" for n in state["near"][:3]) + "\n" if state.get("near") else "") +
