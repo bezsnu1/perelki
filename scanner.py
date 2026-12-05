@@ -64,7 +64,7 @@ def load_json(path, default):
 def load_state(path):
     st = load_json(path, {})
     for k, v in (("prices", {}), ("alerts", {}), ("shops", {}), ("extra_shops", []), ("tested", []),
-                 ("vinted", {}), ("vstats", {"ok": 0, "err": 0, "last": None}), ("seen_links", {}), ("daily", {}), ("last_summary", "")):
+                 ("vinted", {}), ("vstats", {"ok": 0, "err": 0, "last": None}), ("last_funnel", {}), ("near", []), ("seen_links", {}), ("daily", {}), ("last_summary", "")):
         st.setdefault(k, v)
     return st
 
@@ -335,14 +335,19 @@ class Vinted:
 
 
 # ----------------------------------------------------------------------------- ocena
-def evaluate(offer, vinted, cfg, state):
+def evaluate(offer, vinted, cfg, state, funnel=None):
     """Zwraca dict z alertem albo None."""
     prev = state["prices"].get(offer["key"])
     price_drop = bool(prev and offer["price"] <= prev * (1 - cfg["price_drop_alert"]))
+    f = funnel if funnel is not None else {}
+    bump = lambda k: f.__setitem__(k, f.get(k, 0) + 1)
     if offer["price_pln"] < cfg["min_price_pln"]:
+        bump("za_tanie")
         return None
     if not (offer["discount"] >= cfg["min_discount"] or price_drop):
+        bump("maly_rabat")
         return None
+    bump("rabat_ok")
     est = vinted.comps(offer) if vinted else None
     offer = dict(offer, price_drop=price_drop, prev_price=prev, vinted_query=Vinted.build_query(offer))
     if est:
@@ -350,13 +355,18 @@ def evaluate(offer, vinted, cfg, state):
         cost = offer["landed_pln"] + offer["ship_pln"]
         profit = sale - cost
         roi = profit / cost if cost else 0
+        bump("wycena_ok")
         if profit < cfg["min_profit_pln"] or roi < cfg["min_roi"]:
+            bump("zysk_za_maly")
+            f.setdefault("_near", []).append((round(profit), offer["title"][:50], offer["shop"], round(offer["discount"] * 100)))
             return None
         offer.update(sale=sale, comps=n, median=median, profit=profit, roi=roi, level=level, used_query=used_q,
                      error=bool(offer["landed_pln"] <= cfg["error_price_ratio"] * median
                                 or offer["discount"] >= cfg["error_discount"] or price_drop))
     else:
+        bump("bez_wyceny")
         if offer["discount"] < cfg["no_vinted_min_discount"] and not price_drop:
+            bump("bez_wyceny_odrzucone")
             return None
         offer.update(sale=None, comps=0, median=None, profit=None, roi=None, level=None, used_query=None,
                      error=bool(offer["discount"] >= cfg["error_discount"] or price_drop))
@@ -586,13 +596,35 @@ def run(args):
 
     # wycena i alerty
     alerts = []
+    funnel = {"sklepow_ok": len(active) - len(failed), "produktow": scanned, "markowe_dostepne": len(offers),
+              "rabat>=30%": sum(1 for o in offers if o["discount"] >= 0.30),
+              "rabat>=50%": sum(1 for o in offers if o["discount"] >= 0.50),
+              "rabat>=60%": sum(1 for o in offers if o["discount"] >= 0.60)}
     cand = sorted(offers, key=lambda o: -o["discount"])
     for o in cand:
         if not dedupe(o, state):
+            funnel["juz_wyslane"] = funnel.get("juz_wyslane", 0) + 1
             continue
-        res = evaluate(o, vinted, cfg, state)
+        res = evaluate(o, vinted, cfg, state, funnel)
         if res:
             alerts.append(res)
+    near = sorted(funnel.pop("_near", []), reverse=True)[:5]
+    state["last_funnel"] = funnel
+    state["near"] = near
+    print("Lejek:", ", ".join(f"{k}={v}" for k, v in funnel.items()))
+    if not state.get("funnel_intro"):                 # jednorazowa diagnostyka po wdrożeniu lejka
+        state["funnel_intro"] = True
+        lines = ["🔬 <b>Diagnostyka skanu</b>",
+                 f"Sklepów: {funnel['sklepow_ok']}, produktów: {funnel['produktow']}, markowych dostępnych: {funnel['markowe_dostepne']}",
+                 f"Z rabatem ≥30%: {funnel['rabat>=30%']}, ≥50%: {funnel['rabat>=50%']}, ≥60%: {funnel['rabat>=60%']}",
+                 f"Odpadło: już wysłane {funnel.get('juz_wyslane', 0)}, za mały rabat {funnel.get('maly_rabat', 0)}, "
+                 f"zysk za mały {funnel.get('zysk_za_maly', 0)}, bez wyceny {funnel.get('bez_wyceny', 0)} "
+                 f"(w tym odrzucone {funnel.get('bez_wyceny_odrzucone', 0)})"]
+        for n in near[:5]:
+            lines.append(f"🔎 {html.escape(n[1])} ({n[2]}, -{n[3]}%, szac. zysk {n[0]} zł)")
+        notify("\n".join(lines), dry=args.dry_run, silent=True)
+    if near:
+        print("Prawie (zysk, produkt, sklep, rabat%):", near)
     alerts.sort(key=lambda a: (not a["error"], -(a["profit"] if a["profit"] is not None else -1)))
 
     sent = 0
@@ -627,7 +659,12 @@ def run(args):
                 f"Sklepów aktywnych: {len(shops) - len(broken)}/{len(shops)}\n"
                 f"Kandydaci sprawdzeni: {len(state['tested'])}, z czego działa: {len(state['extra_shops'])}\n"
                 + (f"➕ Nowe sklepy: {', '.join(state.get('new_today', [])[:15])}\n" if state.get("new_today") else "") +
-                f"Produktów markowych w obserwacji: {len(state['prices'])}\n"
+                f"Ostatni skan – produktów: {state['last_funnel'].get('produktow')}, markowych dostępnych: {state['last_funnel'].get('markowe_dostepne')}\n"
+                f"Z rabatem ≥30%: {state['last_funnel'].get('rabat>=30%')}, ≥50%: {state['last_funnel'].get('rabat>=50%')}, "
+                f"≥60%: {state['last_funnel'].get('rabat>=60%')}\n"
+                f"Odpadło: już wysłane {state['last_funnel'].get('juz_wyslane', 0)}, zysk za mały {state['last_funnel'].get('zysk_za_maly', 0)}, "
+                f"bez wyceny {state['last_funnel'].get('bez_wyceny', 0)}\n"
+                + ("🔎 Prawie: " + "; ".join(f"{n[1]} ({n[2]}, -{n[3]}%, zysk {n[0]} zł)" for n in state["near"][:3]) + "\n" if state.get("near") else "") +
                 f"Vinted API: ok {vinted.stats['ok']}, błędy {vinted.stats['err']}"
                 f" (ostatni kod: {vinted.stats['last']})\n"
                 f"Źródła RSS ok: {feeds_ok}/{len(cfg['feeds'])}" +
