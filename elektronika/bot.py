@@ -128,7 +128,7 @@ def source_lines(state, ecfg):
         s = state["sources"].get(name, {})
         label = al.SOURCE_NAMES.get(name, name)
         if s.get("blocked_runs"):
-            out.append(f"⚠️ {label}: BLOKADA ({html.escape(str(s.get('last')))}), przebiegów z rzędu: {s['blocked_runs']} – pomijam, ponawiam z opóźnieniem")
+            out.append(f"⚠️ {label}: BLOKADA/niedostępne ({html.escape(str(s.get('last')))}), przebiegów z rzędu: {s['blocked_runs']} – pomijam, ponawiam z opóźnieniem")
         elif s.get("ok", 0) or s.get("err", 0):
             out.append(f"✅ {label}: działa (zapytań ok {s.get('ok', 0)}, błędów {s.get('err', 0)}, ofert {s.get('offers', 0)})")
         else:
@@ -152,10 +152,9 @@ def daily_report(state, ecfg):
                          f"({t['roi'] * 100:.0f}%) <a href=\"{html.escape(t['url'])}\">link</a>")
     else:
         lines.append("Top 5: brak okazji dziś.")
-    warn = [x for x in source_lines(state, ecfg) if x.startswith("⚠️")]
-    if warn:
-        lines.append("<b>Ostrzeżenia o blokadach</b>:")
-        lines += ["  " + x for x in warn]
+    bad = [al.SOURCE_NAMES.get(n, n) for n, c in ecfg["sources"].items() if c["enabled"] and state["sources"].get(n, {}).get("blocked_runs")]
+    if bad:
+        lines.append("⚠️ <b>Ostrzeżenie o blokadach</b>: " + ", ".join(bad) + " – oferty z tych źródeł nie są skanowane; sprawdź, czy źródło nie zmieniło API/regulaminu.")
     return "\n".join(lines)
 
 
@@ -217,8 +216,12 @@ def run(args):
                     blocked = True
                     break
                 continue
-            except SourceError as exc:
+            except SourceError as exc:                  # timeout, 5xx, zły format – też liczymy do przerwania źródła
+                streak += 1
                 update_source(state, name, "err", str(exc))
+                if streak >= ecfg["http"]["block_after"]:
+                    blocked = True
+                    break
                 continue
             streak = 0
             update_source(state, name, "ok")
@@ -235,7 +238,7 @@ def run(args):
             sst["blocked_runs"] = sst.get("blocked_runs", 0) + 1
             cool = min(ecfg["http"]["source_cooldown_min"] * sst["blocked_runs"], ecfg["http"]["source_cooldown_max_min"])
             sst["skip_until"] = ts + cool * 60
-            print(f"[{name}] BLOKADA ({sst['last']}) – pomijam źródło na {cool} min.")
+            print(f"[{name}] niedostępne/blokada ({sst['last']}) – pomijam źródło na {cool} min.")
         elif streak == 0:
             sst["blocked_runs"] = 0
 

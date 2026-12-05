@@ -449,6 +449,20 @@ class EndToEnd(unittest.TestCase):
         self.assertEqual(out2["sent"], 0)
         self.assertEqual(out2["state"]["last_funnel"].get("juz_wyslane"), 1)
 
+    def test_technical_errors_stop_source_and_cooldown(self):
+        class Dead(FakeSource):
+            calls = 0
+            def fetch(self, model):
+                Dead.calls += 1
+                raise SourceError("połączenie: Timeout")
+        with mock.patch.object(bot, "REGISTRY", {"vinted": Dead, "olx": FakeSource, "allegro_lokalnie": FakeSource}):
+            FakeSource.blocked = set()
+            out = bot.run(self.args)
+        self.assertEqual(Dead.calls, self.e["http"]["block_after"])            # nie męczymy martwego źródła
+        self.assertGreater(out["state"]["sources"]["vinted"]["skip_until"], 0)
+        self.assertEqual(out["state"]["sources"]["vinted"]["blocked_runs"], 1)
+        self.assertIn("olx", out["state"]["comps"]["sony-wh-1000xm4"])          # reszta źródeł działa dalej
+
     def test_pause_and_commands(self):
         st = bot.load_estate(self.args.state)
         st["paused"] = True
