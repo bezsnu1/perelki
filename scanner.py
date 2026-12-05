@@ -648,6 +648,61 @@ def run(args):
     return {"alerts": alerts, "sent": sent, "state": state}
 
 
+def git_out(*cmd):
+    import subprocess
+    try:
+        return subprocess.run(["git", *cmd], cwd=ROOT, capture_output=True, text=True, timeout=60).stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        return ""
+
+
+def push_state(path):
+    """Zapisz state.json na gałęzi `state` jednym commitem (bez zmiany katalogu roboczego)."""
+    import subprocess
+    env = dict(os.environ, GIT_AUTHOR_NAME="perelki-bot", GIT_AUTHOR_EMAIL="perelki-bot@users.noreply.github.com",
+               GIT_COMMITTER_NAME="perelki-bot", GIT_COMMITTER_EMAIL="perelki-bot@users.noreply.github.com")
+    try:
+        blob = subprocess.run(["git", "hash-object", "-w", path], cwd=ROOT, capture_output=True, text=True, env=env).stdout.strip()
+        tree = subprocess.run(["git", "mktree"], cwd=ROOT, input=f"100644 blob {blob}\tstate.json\n",
+                              capture_output=True, text=True, env=env).stdout.strip()
+        commit = subprocess.run(["git", "commit-tree", tree, "-m", f"stan {datetime.now(timezone.utc):%FT%TZ}"],
+                                cwd=ROOT, capture_output=True, text=True, env=env).stdout.strip()
+        r = subprocess.run(["git", "push", "-q", "-f", "origin", f"{commit}:refs/heads/state"], cwd=ROOT,
+                           capture_output=True, text=True, env=env, timeout=120)
+        return r.returncode == 0
+    except (OSError, subprocess.SubprocessError):
+        return False
+
+
+def code_changed(head):
+    """Czy na main pojawił się nowy commit (wtedy kończymy pętlę, żeby wystartował z nowym kodem)."""
+    remote = git_out("ls-remote", "origin", "refs/heads/main").split()
+    return bool(head and remote and remote[0] != head)
+
+
+def loop(args):
+    start = time.time()
+    max_s, interval = args.max_minutes * 60, args.interval * 60
+    head = git_out("rev-parse", "HEAD")
+    n = 0
+    while True:
+        t0 = time.time()
+        n += 1
+        try:
+            run(args)
+        except Exception as exc:                       # jeden zły skan nie zatrzymuje pętli
+            print("Błąd skanu:", repr(exc))
+        if os.environ.get("GITHUB_ACTIONS") and not args.no_save:
+            print("stan zapisany" if push_state(args.state) else "UWAGA: nie udało się zapisać stanu")
+        if time.time() - start + interval + 180 > max_s:
+            print(f"Koniec pętli po {n} skanach (limit czasu).")
+            return n
+        if code_changed(head):
+            print(f"Nowy kod na main – kończę pętlę po {n} skanach.")
+            return n
+        time.sleep(max(60, interval - (time.time() - t0)))
+
+
 def get_chat_id():
     r = tg_call("getUpdates", {})
     if r is None or r.status_code != 200:
@@ -666,6 +721,9 @@ def main():
     ap.add_argument("--no-rss", action="store_true")
     ap.add_argument("--no-save", action="store_true")
     ap.add_argument("--no-summary", action="store_true")
+    ap.add_argument("--loop", action="store_true", help="skanuj w pętli (GitHub Actions)")
+    ap.add_argument("--interval", type=float, default=15, help="minuty między skanami w pętli")
+    ap.add_argument("--max-minutes", type=float, default=335, help="maks. czas pętli w minutach")
     ap.add_argument("--get-chat-id", action="store_true", help="wypisz chat_id po napisaniu do bota")
     ap.add_argument("--test-telegram", action="store_true")
     args = ap.parse_args()
@@ -674,7 +732,10 @@ def main():
     if args.test_telegram:
         ok = notify("✅ Perełki: połączenie z Telegramem działa.")
         sys.exit(0 if ok else 1)
-    run(args)
+    if args.loop:
+        loop(args)
+    else:
+        run(args)
 
 
 if __name__ == "__main__":

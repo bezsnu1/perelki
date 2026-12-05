@@ -298,3 +298,34 @@ class CurrencyGuessTest(unittest.TestCase):
         g = scanner.guess_currency
         self.assertEqual((g("www.sklep.pl"), g("shop.co.uk"), g("shop.de"), g("x.cz")), ("PLN", "GBP", "EUR", "CZK"))
         self.assertEqual((g("www.sportsdirect.com"), g("flannels.com"), g("www.boozt.com")), ("GBP", "GBP", "EUR"))
+
+
+class LoopTest(unittest.TestCase):
+    def args(self, **kw):
+        base = dict(state="x", dry_run=True, no_rss=False, no_save=True, no_summary=True, interval=15, max_minutes=60)
+        base.update(kw)
+        return types.SimpleNamespace(**base)
+
+    def test_loop_stops_on_time_limit_and_survives_errors(self):
+        calls = []
+        clock = {"t": 0.0}
+        def fake_run(a):
+            calls.append(1)
+            clock["t"] += 100
+            if len(calls) == 2:
+                raise RuntimeError("boom")
+        def fake_sleep(s): clock["t"] += s
+        with mock.patch.object(scanner, "run", fake_run), mock.patch.object(scanner.time, "sleep", fake_sleep), \
+             mock.patch.object(scanner.time, "time", lambda: clock["t"]), \
+             mock.patch.object(scanner, "git_out", lambda *a: ""):
+            n = scanner.loop(self.args())
+        self.assertGreaterEqual(n, 3)                      # błąd w 2. skanie nie przerwał pętli
+        self.assertLessEqual(clock["t"], 60 * 60)          # nie przekracza limitu
+
+    def test_loop_stops_when_new_code_is_pushed(self):
+        calls = []
+        with mock.patch.object(scanner, "run", lambda a: calls.append(1)), \
+             mock.patch.object(scanner.time, "sleep", lambda s: None), \
+             mock.patch.object(scanner, "git_out", lambda *a: "abc123" if a[0] == "rev-parse" else "def456\trefs/heads/main"):
+            n = scanner.loop(self.args(max_minutes=600))
+        self.assertEqual(n, 1)

@@ -1,6 +1,6 @@
 # Perełki – skaner okazji pod resell na Vinted
 
-Działa w całości za darmo w GitHub Actions (co ~15 min), alerty trafiają na Telegram.
+Działa w całości za darmo w GitHub Actions. Jedno uruchomienie trwa ~5,5 h i skanuje co 15 min, na końcu samo startuje następne (zapas: harmonogram co 2 h). Alerty trafiają na Telegram.
 
 ## Jednorazowa konfiguracja (ok. 5 min)
 1. **Bot Telegram:** w Telegramie napisz do `@BotFather` → `/newbot` → skopiuj token.
