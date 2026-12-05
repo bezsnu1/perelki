@@ -529,6 +529,7 @@ def discover_shops(cfg, state):
         except ValueError:
             pass
         state["extra_shops"].append({"domain": d, "currency": cur})
+        state.setdefault("new_today", []).append(f"{d} ({cur})")
         added += 1
     return added
 
@@ -617,7 +618,9 @@ def run(args):
         broken = [dom for dom, i in state["shops"].items() if i.get("fails", 0) >= 3]
         text = (f"📊 <b>Perełki – raport dzienny</b>\n"
                 f"Skanów: {d['scans']}, alertów: {d['alerts']}\n"
-                f"Sklepów aktywnych: {len(shops) - len(broken)}/{len(shops)} (nowo odkryte dziś: {discovered})\n"
+                f"Sklepów aktywnych: {len(shops) - len(broken)}/{len(shops)}\n"
+                f"Kandydaci sprawdzeni: {len(state['tested'])}, z czego działa: {len(state['extra_shops'])}\n"
+                + (f"➕ Nowe sklepy: {', '.join(state.get('new_today', [])[:15])}\n" if state.get("new_today") else "") +
                 f"Produktów markowych w obserwacji: {len(state['prices'])}\n"
                 f"Vinted API: ok {vinted.stats['ok']}, błędy {vinted.stats['err']}"
                 f" (ostatni kod: {vinted.stats['last']})\n"
@@ -628,6 +631,7 @@ def run(args):
         state["last_summary"] = today
         state["daily"] = {}
         state["vstats"] = {"ok": 0, "err": 0, "last": None}
+        state["new_today"] = []
 
     print(f"Sklepów: {len(active)} (błędy: {len(failed)}), produktów: {scanned}, markowych: {len(offers)}, "
           f"alertów: {sent}+{rss_sent} RSS, odkryto: {discovered}")
