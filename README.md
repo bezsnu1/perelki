@@ -43,7 +43,7 @@ Skaner nie wie, czy sklep dowozi do Polski – to trzeba sprawdzić w koszyku.
 Skaner szuka tego samego modelu w innych sklepach (po kodzie producenta ze SKU/tytułu, np. `1326799-390`, `DD1391-100`, `IG1234`):
 - ✅ **potwierdzona** – inne sklepy mają podobną cenę regularną → rabat jest prawdziwy; wystarczy rabat ≥60%,
 - ❌ **zawyżona** – „było" jest >1,4× wyższe niż cena regularna gdzie indziej → oferta odrzucona,
-- ℹ️ **niepotwierdzona** – modelu nie ma w innych sklepach (albo nie ma kodu) → potrzebny rabat ≥70% (`no_vinted_min_discount`).
+- ℹ️ **niepotwierdzona** – modelu nie ma w innych sklepach → cena „było" ze sklepu NIE jest brana na wiarę: potrzebny rabat ≥85% (`unverified_min_discount`), albo realny spadek ceny widziany przez skaner (≥50% względem najwyższej ceny z ostatnich 45 dni), albo wycena z Vinted potwierdzająca zysk.
 Sklepy spoza UE nie są brane jako punkt odniesienia.
 
 ## Ubrania dziecięce

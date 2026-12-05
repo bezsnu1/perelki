@@ -63,7 +63,11 @@ def load_json(path, default):
 
 def load_state(path):
     st = load_json(path, {})
-    for k, v in (("prices", {}), ("alerts", {}), ("shops", {}), ("extra_shops", []), ("tested", []),
+    old_prices = st.pop("prices", None)                      # migracja: dotychczasowe ostatnie ceny = start historii
+    if old_prices and "maxp" not in st:
+        t0 = now_ts()
+        st["maxp"] = {k: [v, t0] for k, v in old_prices.items()}
+    for k, v in (("maxp", {}), ("alerts", {}), ("shops", {}), ("extra_shops", []), ("tested", []),
                  ("vinted", {}), ("vstats", {"ok": 0, "err": 0, "last": None}), ("last_funnel", {}), ("near", []), ("seen_links", {}), ("daily", {}), ("last_summary", "")):
         st.setdefault(k, v)
     return st
@@ -476,7 +480,7 @@ class Vinted:
 # ----------------------------------------------------------------------------- ocena
 def evaluate(offer, vinted, cfg, state, funnel=None):
     """Zwraca dict z alertem albo None."""
-    prev = state["prices"].get(offer["key"])
+    prev = offer.get("hist_max")                              # najwyższa cena, jaką skaner sam widział w ostatnich 45 dniach
     price_drop = bool(prev and offer["price"] <= prev * (1 - cfg["price_drop_alert"]))
     f = funnel if funnel is not None else {}
     bump = lambda k: f.__setitem__(k, f.get(k, 0) + 1)
@@ -521,7 +525,7 @@ def evaluate(offer, vinted, cfg, state, funnel=None):
                                 or offer["discount"] >= cfg["error_discount"] or price_drop))
     else:
         bump("bez_wyceny")
-        need = cfg["min_discount"] if ver["status"] == "confirmed" else cfg["no_vinted_min_discount"]
+        need = cfg["min_discount"] if ver["status"] == "confirmed" else cfg["unverified_min_discount"]
         if deff < need and not price_drop:
             bump("bez_wyceny_odrzucone")
             return None
@@ -584,7 +588,8 @@ def format_offer(o, vinted, cfg=None):
     lines = [f"{head} · {e(o['brand'])}", f"<b>{e(o['title'][:90])}</b>", f"🏪 {e(o['shop'])}"]
     price = f"{o['price']:.2f} {o['currency']} (~{o['price_pln']:.0f} zł)"
     if o["compare_at"] > o["price"]:
-        price += f" ← było {o['compare_at']:.0f} {o['currency']} (−{o['discount'] * 100:.0f}%)"
+        tag = "potwierdzone" if (o.get("verify") or {}).get("status") == "confirmed" else "wg sklepu – NIEPOTWIERDZONE"
+        price += f" ← sklep podaje {o['compare_at']:.0f} {o['currency']} (−{o['discount'] * 100:.0f}%, {tag})"
     lines.append("💰 " + price)
     region = {"PL": "sklep w Polsce", "EU": "UE, kurier/punkt odbioru",
               "NON_EU": "spoza UE: doliczam VAT 23%, możliwe też cło"}[o["region"]]
@@ -598,7 +603,7 @@ def format_offer(o, vinted, cfg=None):
     elif ver.get("status") == "none":
         lines.append("ℹ️ Nie znalazłem tego modelu w innych sklepach – cena katalogowa niepotwierdzona")
     if o.get("price_drop") and o.get("prev_price"):
-        lines.append(f"📉 Spadek z {o['prev_price']:.2f} {o['currency']} od ostatniego skanu")
+        lines.append(f"📉 Widziałem ją wcześniej za {o['prev_price']:.2f} {o['currency']} (−{(1 - o['price'] / o['prev_price']) * 100:.0f}%)")
     if o["sizes"]:
         lines.append("📏 Rozmiary: " + e(", ".join(o["sizes"])))
     if o["profit"] is not None:
@@ -780,6 +785,8 @@ def run(args):
     for o in offers:
         o["verify"] = verify_price(o, index, cfg)
         o["discount_eff"] = o["verify"]["discount_eff"]
+        h = state["maxp"].get(o["key"])
+        o["hist_max"] = h[0] if h else None
 
     # wycena i alerty
     alerts = []
@@ -826,7 +833,9 @@ def run(args):
 
     # zapamiętaj ceny produktów markowych (do wykrywania spadków)
     for o in offers:
-        state["prices"][o["key"]] = round(o["price"], 2)
+        h = state["maxp"].get(o["key"])
+        if h is None or o["price"] >= h[0] or ts - h[1] > 45 * 86400:
+            state["maxp"][o["key"]] = [round(o["price"], 2), ts]
 
     vs = vinted.stats
     print(f"Vinted API: ok={vs['ok']} błędy={vs['err']} ostatni_kod={vs['last']}")
@@ -840,6 +849,7 @@ def run(args):
 
     # sprzątanie
     state["alerts"] = {k: v for k, v in state["alerts"].items() if ts - v["ts"] < 14 * 86400}
+    state["maxp"] = {k: v for k, v in state["maxp"].items() if ts - v[1] < 90 * 86400}
     state["seen_links"] = {k: v for k, v in state["seen_links"].items() if ts - v < 14 * 86400}
     state["vinted"] = {k: v for k, v in state["vinted"].items() if ts - v["ts"] < 14 * 86400}
     d = state["daily"]

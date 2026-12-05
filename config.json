@@ -1,6 +1,5 @@
 {
   "min_discount": 0.6,
-  "no_vinted_min_discount": 0.7,
   "price_drop_alert": 0.5,
   "error_price_ratio": 0.3,
   "error_discount": 0.85,
@@ -193,7 +192,7 @@
     "AUD"
   ],
   "currency_overrides": {},
-  "inflated_ratio": 1.4,
+  "inflated_ratio": 1.25,
   "kids": {
     "enabled": true
   },
@@ -374,5 +373,6 @@
       ]
     }
   },
-  "shoes_max_price_pln": 400
+  "shoes_max_price_pln": 400,
+  "unverified_min_discount": 0.85
 }

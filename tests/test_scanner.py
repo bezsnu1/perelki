@@ -130,7 +130,7 @@ class Tests(unittest.TestCase):
         SHOP[-1] = prod(8, "Ralph Lauren Cashmere Sweater", "Ralph Lauren", 30, None)
         m = len(self.sent)
         scanner.run(self.args)
-        self.assertTrue(any("Ralph Lauren Cashmere" in t and "Spadek" in t for t in self.sent[m:]))
+        self.assertTrue(any("Ralph Lauren Cashmere" in t and "Widziałem ją wcześniej" in t for t in self.sent[m:]))
         SHOP.pop(); VINTED_ITEMS.pop("ralph")
 
     def test_vinted_down_fallback(self):
@@ -140,7 +140,7 @@ class Tests(unittest.TestCase):
         self.assertIn("Stone Island Hoodie", texts)                # 95% off -> bez wyceny
         self.assertIn("Brak wyceny z Vinted", texts)
         self.assertNotIn("Orientacyjna wartość", texts)
-        self.assertIn("Levi&#x27;s 501", texts)                    # 70% rabatu przechodzi próg bez wyceny (0.70)
+        self.assertNotIn("Levi&#x27;s 501", texts)                 # 70% wg sklepu, niepotwierdzone, bez wyceny -> odrzucone (próg 85%)
 
     def test_build_query(self):
         q = scanner.Vinted.build_query({"title": "Carhartt WIP Men's Detroit Jacket SS24 (Black)", "brand": "Carhartt"})
@@ -420,7 +420,7 @@ class ShoesAndClothesTest(unittest.TestCase):
         return scanner.parse_offer(p, {"domain": "a.de", "currency": "EUR"}, self.cfg, {"EUR": 4.0}, self.bre)
 
     def ev(self, o, **kw):
-        o = dict(o, verify={"status": "none"}, discount_eff=o["discount"])
+        o = dict(o, verify={"status": "confirmed"}, discount_eff=o["discount"])   # izolujemy reguły cen i butów
         vinted = None
         funnel = {}
         res = scanner.evaluate(o, vinted, self.cfg, {"prices": {}}, funnel)
@@ -464,3 +464,32 @@ class ShoePriceCapTest(ShoesAndClothesTest):
         res, f = self.ev(pricey)
         self.assertIsNone(res)
         self.assertEqual(f.get("buty_za_drogie"), 1)
+
+
+class HistoryTest(Tests):
+    def test_unverified_claim_needs_85_without_vinted_but_history_drop_counts(self):
+        with mock.patch.object(scanner.Vinted, "_init", lambda s: False):
+            scanner.run(self.args)
+            texts = " ".join(self.sent)
+            self.assertNotIn("Levi&#x27;s 501", texts)
+            self.assertIn("NIEPOTWIERDZONE", texts)                    # Stone Island/Carhartt (95%/88% wg sklepu)
+            st = json.loads(Path(self.args.state).read_text())
+            self.assertIn("maxp", st)
+            self.assertNotIn("prices", st)
+            # cena realnie spada (historia) -> alert nawet bez potwierdzenia „było"
+            SHOP.append(prod(20, "Lacoste Zip Hoodie", "Lacoste", 100, None))
+            try:
+                scanner.run(self.args)                                 # zapamiętuje 100 EUR
+                SHOP[-1] = prod(20, "Lacoste Zip Hoodie", "Lacoste", 40, None)
+                n = len(self.sent)
+                scanner.run(self.args)
+                self.assertTrue(any("Lacoste Zip Hoodie" in x and "Widziałem ją wcześniej" in x for x in self.sent[n:]))
+            finally:
+                SHOP.pop()
+
+    def test_migration_from_old_prices(self):
+        p = Path(self.args.state)
+        p.write_text(json.dumps({"prices": {"shop.test:1": 99.0}}))
+        st = scanner.load_state(str(p))
+        self.assertEqual(st["maxp"]["shop.test:1"][0], 99.0)
+        self.assertNotIn("prices", st)
