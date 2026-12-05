@@ -1,0 +1,62 @@
+name: Skan elektroniki
+
+# Jak „Skan okazji”: jedno uruchomienie ~5,5 h, skan co 15 min, na końcu samo startuje następne.
+# Harmonogram co 2 h to zapas na wypadek urwania łańcucha. Stan na osobnej gałęzi `state-elektronika`.
+# Alerty idą na OSOBNY czat (sekret ELEKTRONIKA_TELEGRAM_CHAT_ID), żeby nie mieszać ich z ubraniami.
+on:
+  schedule:
+    - cron: "43 */2 * * *"
+  workflow_dispatch:
+    inputs:
+      test_telegram:
+        description: "Wyślij tylko wiadomość testową na czat elektroniki"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: ${{ inputs.test_telegram && 'elektronika-test' || 'elektronika' }}
+  cancel-in-progress: false
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - run: pip install -r requirements.txt
+
+      - name: Przywróć stan z gałęzi "state-elektronika"
+        run: |
+          git fetch origin state-elektronika:state-elektronika 2>/dev/null && git show state-elektronika:state.json > state-elektronika.json || echo '{}' > state-elektronika.json
+
+      - name: Test Telegrama
+        if: ${{ inputs.test_telegram }}
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          ELEKTRONIKA_TELEGRAM_BOT_TOKEN: ${{ secrets.ELEKTRONIKA_TELEGRAM_BOT_TOKEN }}
+          ELEKTRONIKA_TELEGRAM_CHAT_ID: ${{ secrets.ELEKTRONIKA_TELEGRAM_CHAT_ID }}
+        run: python -m elektronika --test-telegram
+
+      - name: Skan w pętli (co 15 min, do ~5,5 h)
+        if: ${{ !inputs.test_telegram }}
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          ELEKTRONIKA_TELEGRAM_BOT_TOKEN: ${{ secrets.ELEKTRONIKA_TELEGRAM_BOT_TOKEN }}
+          ELEKTRONIKA_TELEGRAM_CHAT_ID: ${{ secrets.ELEKTRONIKA_TELEGRAM_CHAT_ID }}
+        run: python -u -m elektronika --loop --interval 15 --max-minutes 335
+
+      - name: Uruchom następną pętlę
+        if: ${{ !cancelled() && !inputs.test_telegram }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run elektronika.yml --ref main
