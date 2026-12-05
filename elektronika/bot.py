@@ -13,10 +13,11 @@ from . import pipeline
 from .http import Blocked, Polite, SourceError
 from .models import Catalog
 from .sources import REGISTRY
+from .sources.sklepy import ShopScanner
 
 ROOT = Path(__file__).resolve().parent.parent
 BRANCH = "state-elektronika"
-FUNNEL_ORDER = ["ofert", "bez_modelu", "wykluczone_podrobki_blokady", "wykluczone_akcesoria", "dopasowane_do_modelu",
+FUNNEL_ORDER = ["sklepy_produktow", "ofert", "bez_modelu", "wykluczone_podrobki_blokady", "wykluczone_akcesoria", "dopasowane_do_modelu",
                 "wykluczone_uszkodzone", "uszkodzone_nienaprawialne", "kandydaci_do_naprawy", "stan_nie_nowy", "stan_nieznany",
                 "stan_ok", "cena_za_niska", "cena_ponad_max", "cena_ok", "ocena_sprzedawcy_niska", "juz_wyslane",
                 "brak_probki_5_ofert", "wycena_ok", "naprawa_za_droga", "zysk_za_maly", "roi_za_maly",
@@ -26,7 +27,7 @@ FUNNEL_ORDER = ["ofert", "bez_modelu", "wykluczone_podrobki_blokady", "wykluczon
 # ----------------------------------------------------------------------------- stan
 def load_estate(path):
     st = scanner.load_json(path, {})
-    for k, v in (("alerts", {}), ("comps", {}), ("rot", {}), ("sources", {}), ("daily", {}), ("last_funnel", {}),
+    for k, v in (("alerts", {}), ("comps", {}), ("shopinfo", {}), ("shopstat", {}), ("shops_last", 0), ("rot", {}), ("sources", {}), ("daily", {}), ("last_funnel", {}),
                  ("paused", False), ("tg_offset", 0), ("last_scan", 0), ("last_summary", "")):
         st.setdefault(k, v)
     return st
@@ -133,6 +134,15 @@ def source_lines(state, ecfg):
             out.append(f"✅ {label}: działa (zapytań ok {s.get('ok', 0)}, błędów {s.get('err', 0)}, ofert {s.get('offers', 0)})")
         else:
             out.append(f"❔ {label}: jeszcze nie sprawdzone")
+    st = state.get("shopstat") or {}
+    if ecfg["shops"]["enabled"] and st:
+        line = (f"🏬 Sklepy: działa {st['scanned']}/{st['working']} wykrytych (z {st['total']} sprawdzonych domen), "
+                f"produktów w ostatnim skanie: {st['products']}")
+        if st["failed"]:
+            line += f"\n⚠️ Sklepy z błędem/blokadą: {', '.join(st['failed'][:8])}"
+        if state["daily"].get("new_shops"):
+            line += f"\n➕ Nowe sklepy: {', '.join(state['daily']['new_shops'][:15])}"
+        out.append(line)
     return out
 
 
@@ -241,6 +251,21 @@ def run(args):
             print(f"[{name}] niedostępne/blokada ({sst['last']}) – pomijam źródło na {cool} min.")
         elif streak == 0:
             sst["blocked_runs"] = 0
+
+    shops = ecfg["shops"]
+    if shops["enabled"] and ts - state["shops_last"] >= shops["interval_min"] * 60 - 120:      # sklepy: raz na godzinę
+        sc = ShopScanner(shops, ecfg["http"], cfg, ROOT)
+        new = sc.discover(state, ts)
+        if new:
+            state["daily"].setdefault("new_shops", []).extend(new)
+        offers = sc.scan(state, ts, scanner.get_rates(cfg))
+        state["shops_last"] = ts
+        funnel["sklepy_produktow"] = state["shopstat"]["products"]
+        print(f"Sklepy: {state['shopstat']['scanned']}/{state['shopstat']['working']} działa, ofert do oceny: {len(offers)}, nowe: {len(new)}")
+        for o in offers:                                # oferty sklepowe: tylko kandydaci (nie wchodzą do próbki wyceny)
+            p = pipeline.prepare(o, cat, funnel)
+            if p:
+                prepared.append(p)
 
     found = []
     for p in prepared:

@@ -1,7 +1,8 @@
 """Poziom i treść alertu Telegram (HTML)."""
 import html
 
-SOURCE_NAMES = {"vinted": "Vinted", "olx": "OLX", "allegro_lokalnie": "Allegro Lokalnie"}
+SOURCE_NAMES = {"vinted": "Vinted", "olx": "OLX", "allegro_lokalnie": "Allegro Lokalnie",
+                "sklep_pl": "sklep (PL)", "sklep_eu": "sklep (UE)"}
 LOUD, QUIET = "🔴", "🔕"
 
 

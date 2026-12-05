@@ -418,6 +418,16 @@
         "ship_pln": 14,
         "buyer_fee_pct": 0.0,
         "buyer_fee_fixed_pln": 0.0
+      },
+      "sklep_pl": {
+        "ship_pln": 15,
+        "buyer_fee_pct": 0.0,
+        "buyer_fee_fixed_pln": 0.0
+      },
+      "sklep_eu": {
+        "ship_pln": 45,
+        "buyer_fee_pct": 0.0,
+        "buyer_fee_fixed_pln": 0.0
       }
     },
     "condition": {
@@ -1786,6 +1796,24 @@
           ]
         ]
       }
-    ]
+    ],
+    "shops": {
+      "enabled": true,
+      "interval_min": 60,
+      "candidates_files": {
+        "pl": "candidates_elektronika_pl.txt",
+        "eu": "candidates_elektronika_eu.txt"
+      },
+      "discover_per_run": 60,
+      "retest_days": 14,
+      "workers": 8,
+      "max_pages": 8,
+      "max_price_pln": 400,
+      "delay_min_s": 0.4,
+      "delay_max_s": 1.2,
+      "fails_before_cooldown": 6,
+      "fail_cooldown_h": 24,
+      "respect_robots": true
+    }
   }
 }

@@ -15,6 +15,7 @@ from elektronika.models import Catalog
 from elektronika.sources.allegro_lokalnie import AllegroLokalnie
 from elektronika.sources.base import make_offer
 from elektronika.sources.olx import Olx
+from elektronika.sources.sklepy import ShopScanner
 from elektronika.sources.vinted_src import VintedSource
 
 CFG = json.loads((scanner.ROOT / "config.json").read_text(encoding="utf-8"))["electronics"]
@@ -385,6 +386,106 @@ class Parsers(unittest.TestCase):
         self.assertEqual(s.parse_html("<html>captcha</html>"), [])
 
 
+class FakeShopHttp:
+    """Udaje sklepy: domena → lista produktów Shopify; inne domeny nie mają /products.json."""
+    shops, calls = {}, []
+
+    def get(self, url, params=None, headers=None, session=None, robots=None):
+        dom = url.split("/")[2]
+        FakeShopHttp.calls.append((dom, (params or {}).get("page")))
+        if dom == "blocked.pl":
+            raise Blocked("HTTP 403")
+        if dom not in FakeShopHttp.shops:
+            raise SourceError("HTTP 404")
+        items = FakeShopHttp.shops[dom]
+        page = (params or {}).get("page", 1)
+        return types.SimpleNamespace(status_code=200, json=lambda: {"products": items if page == 1 else []})
+
+
+def shop_product(i, title, vendor, price, avail=True):
+    return {"id": i, "title": title, "vendor": vendor, "handle": f"p{i}", "product_type": "Headphones", "tags": "audio, sony",
+            "images": [{"src": f"https://img/{i}.jpg"}], "variants": [{"price": str(price), "available": avail}]}
+
+
+class Shops(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        (self.tmp / "pl.txt").write_text("# komentarz\nsklep.pl\nblocked.pl\nnieshopify.pl\n", encoding="utf-8")
+        (self.tmp / "eu.txt").write_text("shop.de\nbrit.co.uk\nsklep.pl\n", encoding="utf-8")
+        self.e = cfg()
+        self.s = self.e["shops"]
+        self.s["candidates_files"] = {"pl": "pl.txt", "eu": "eu.txt"}
+        self.maincfg = json.loads((scanner.ROOT / "config.json").read_text(encoding="utf-8"))
+        FakeShopHttp.calls = []
+        FakeShopHttp.shops = {"sklep.pl": [shop_product(1, "Sony WH-1000XM4 czarne", "Sony", 299),
+                                           shop_product(2, "Nauszniki do Sony WH-1000XM4", "Sony", 49),
+                                           shop_product(3, "Sony WH-1000XM4 srebrne", "Sony", 299, avail=False),
+                                           shop_product(4, "Dron DJI Mini", "DJI", 2999)],
+                              "shop.de": [shop_product(5, "Sony WH-1000XM4", "Sony", 60)],      # EUR
+                              "brit.co.uk": [shop_product(6, "Sony WH-1000XM4", "Sony", 60)]}   # GBP → pomijany
+        self.sc = ShopScanner(self.s, self.e["http"], self.maincfg, self.tmp, polite_factory=FakeShopHttp)
+        self.state = {"shopinfo": {}}
+
+    def test_candidates_and_regions(self):
+        c = self.sc.candidates()
+        self.assertEqual(c["sklep.pl"], "pl")
+        self.assertEqual(c["shop.de"], "eu")
+        self.assertEqual(c["brit.co.uk"], "eu")
+        self.assertNotIn("# komentarz", c)
+
+    def test_discover_once_and_flags_blocked(self):
+        found = self.sc.discover(self.state, 1000)
+        self.assertEqual(sorted(found), ["brit.co.uk", "shop.de", "sklep.pl"])
+        info = self.state["shopinfo"]
+        self.assertFalse(info["nieshopify.pl"]["ok"])
+        self.assertIn("blokada", info["blocked.pl"]["why"])
+        n = len(FakeShopHttp.calls)
+        self.assertEqual(self.sc.discover(self.state, 2000), [])                  # nic nowego → zero zapytań
+        self.assertEqual(len(FakeShopHttp.calls), n)
+        self.sc.discover(self.state, 1000 + self.s["retest_days"] * 86400 + 1)    # po retest_days ponowny test niedziałających
+        self.assertGreater(len(FakeShopHttp.calls), n)
+
+    def test_scan_offers(self):
+        self.sc.discover(self.state, 1000)
+        offers = self.sc.scan(self.state, 1000, {"PLN": 1.0, "EUR": 4.25, "GBP": 5.0})
+        by = {o["id"]: o for o in offers}
+        self.assertEqual(set(by), {"sklep.pl:1", "sklep.pl:2", "shop.de:5"})      # niedostępne, drogi dron i GBP odpadają
+        self.assertEqual(by["sklep.pl:1"]["source"], "sklep_pl")
+        self.assertEqual(by["shop.de:5"]["source"], "sklep_eu")
+        self.assertAlmostEqual(by["shop.de:5"]["price"], 255.0)                   # 60 EUR × 4,25
+        self.assertEqual(by["sklep.pl:1"]["url"], "https://sklep.pl/products/p1")
+        self.assertEqual(by["sklep.pl:1"]["condition_raw"], "nowy")
+        st = self.state["shopstat"]
+        self.assertEqual((st["working"], st["scanned"]), (3, 3))
+
+    def test_failing_shop_goes_to_cooldown(self):
+        self.sc.discover(self.state, 1000)
+        FakeShopHttp.shops.pop("shop.de")
+        for k in range(self.s["fails_before_cooldown"]):
+            self.sc.scan(self.state, 1000 + k, {"PLN": 1.0, "EUR": 4.25})
+        self.assertIn("shop.de", self.state["shopstat"]["failed"])
+        n = len(FakeShopHttp.calls)
+        self.sc.scan(self.state, 2000, {"PLN": 1.0, "EUR": 4.25})
+        self.assertNotIn("shop.de", [d for d, _ in FakeShopHttp.calls[n:]])         # w okresie ochłodzenia pomijany
+
+    def test_shop_offer_through_pipeline(self):
+        self.sc.discover(self.state, 1000)
+        offers = self.sc.scan(self.state, 1000, {"PLN": 1.0, "EUR": 4.25})
+        cat, f, st = Catalog(self.e), {}, {"alerts": {}}
+        res = {}
+        for o in offers:
+            p = pipeline.prepare(o, cat, f)
+            if p:
+                res[o["id"]] = pipeline.evaluate(p, sample((560, 580, 600, 620, 640, 660)), cat, self.e, st, f)
+        self.assertIsNone(res.get("sklep.pl:2"))                                    # akcesorium odpada w prepare
+        self.assertEqual(f["wykluczone_akcesoria"], 1)
+        a = res["sklep.pl:1"]                                                      # 299 zł → wycena ~558 zł
+        self.assertIsNotNone(a)
+        self.assertEqual(a["source"], "sklep_pl")
+        self.assertIn("sklep (PL)", alerts.format_alert(a, self.e))
+        self.assertIsNotNone(res["shop.de:5"])                                       # EU: 255 zł + wysyłka 45 zł
+
+
 class FakeSource:
     """Źródło z gotową listą ofert na model (id modelu → oferty) albo blokadą."""
     data, blocked = {}, set()
@@ -404,6 +505,7 @@ class EndToEnd(unittest.TestCase):
         self.tmp = Path(tempfile.mkdtemp())
         self.e = cfg()
         self.e["http"]["block_after"] = 2
+        self.e["shops"]["enabled"] = False
         self.e["sources"] = {"vinted": {"enabled": True, "name": "vinted", "queries_per_run": 99},
                              "olx": {"enabled": True, "name": "olx", "queries_per_run": 99},
                              "allegro_lokalnie": {"enabled": True, "name": "allegro_lokalnie", "queries_per_run": 99}}
@@ -462,6 +564,28 @@ class EndToEnd(unittest.TestCase):
         self.assertGreater(out["state"]["sources"]["vinted"]["skip_until"], 0)
         self.assertEqual(out["state"]["sources"]["vinted"]["blocked_runs"], 1)
         self.assertIn("olx", out["state"]["comps"]["sony-wh-1000xm4"])          # reszta źródeł działa dalej
+
+    def test_shops_hourly_interval(self):
+        self.e["shops"]["enabled"] = True
+        calls = []
+        class FakeScanner:
+            def __init__(s, *a, **k): pass
+            def discover(s, state, ts): return ["x.pl"]
+            def scan(s, state, ts, rates):
+                calls.append(ts)
+                state["shopstat"] = {"total": 1, "working": 1, "scanned": 1, "failed": [], "products": 5, "ts": ts}
+                return [offer("Sony WH-1000XM4 sklep", 250, source="sklep_pl", oid="x.pl:1", cond="nowy")]
+        with mock.patch.object(bot, "ShopScanner", FakeScanner), mock.patch.object(bot.scanner, "get_rates", lambda c: {"PLN": 1.0}), \
+                mock.patch.object(bot.time, "time", lambda: 10_000_000):
+            out = bot.run(self.args)
+            self.assertEqual(len(calls), 1)
+            self.assertEqual(out["state"]["shops_last"], 10_000_000)
+            bot.run(self.args)                                                        # to samo „teraz” → za wcześnie
+            self.assertEqual(len(calls), 1)
+        with mock.patch.object(bot, "ShopScanner", FakeScanner), mock.patch.object(bot.scanner, "get_rates", lambda c: {"PLN": 1.0}), \
+                mock.patch.object(bot.time, "time", lambda: 10_000_000 + 3600):
+            bot.run(self.args)
+        self.assertEqual(len(calls), 2)                                               # po godzinie znowu
 
     def test_pause_and_commands(self):
         st = bot.load_estate(self.args.state)

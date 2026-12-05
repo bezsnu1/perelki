@@ -106,6 +106,17 @@ Lokalnie: `python -m elektronika --dry-run --no-save` (wypisuje alerty zamiast w
 9. **Raport dzienny** (po 6:00 UTC): liczba przeskanowanych ofert, lejek (ile przeszło każdy filtr), status źródeł, top 5 okazji dnia,
    ostrzeżenia o blokadach. Zablokowane źródło jest pomijane z rosnącym opóźnieniem (30 min × liczba blokad, maks. 6 h), skan się nie wywraca.
 
+## Sklepy internetowe (skan co godzinę)
+Obok giełd (co 15 min) skaner co `shops.interval_min` (60) minut przegląda **dużą liczbę sklepów** z `candidates_elektronika_pl.txt` i
+`candidates_elektronika_eu.txt` (dopisuj domeny dowolnie; `.pl` z listy UE liczy się jako polski). Każda domena jest testowana **raz**
+(czy ma `/products.json` – format Shopify); niedziałające i blokujące są pomijane i sprawdzane ponownie dopiero po `shops.retest_days`
+(14 dni), więc długa lista nie spowalnia skanu. Działające sklepy skanuje równolegle `shops.workers` wątków, z opóźnieniami i `robots.txt`.
+Produkt ze sklepu = nowy towar po cenie katalogowej; jest dopasowywany do whitelisty i wyceniany **medianą z giełd** (sam nie wchodzi
+do próbki), więc alert pojawia się przy promocji/błędzie cenowym. Koszt wysyłki: `costs.sklep_pl` (15 zł) i `costs.sklep_eu` (45 zł);
+sklepy spoza UE (GBP, CHF…) są pomijane. Raport dzienny pokazuje, ile sklepów działa, które zawodzą i jakie nowe wykryto.
+**Uwaga:** większość dużych sklepów (x-kom, morele, mediaexpert, mediamarkt…) nie jest na Shopify – takie domeny odpadną przy teście
+i do ich obsługi potrzebny byłby osobny parser; drony, foto, hi-fi czy B2B z listy nie przejdą filtra ceny/whitelisty, ale nic nie kosztują.
+
 ## Komendy Telegrama (na czacie elektroniki)
 `/status` – stan i źródła · `/pauza` – wstrzymaj skanowanie · `/start` – wznów · `/modele` – lista modeli z limitem ceny.
 Komendy są sprawdzane co `telegram.command_poll_seconds` (60 s) także między skanami; reagują tylko na wiadomości z czatu elektroniki.
