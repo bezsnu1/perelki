@@ -340,11 +340,13 @@ def scan_feeds(cfg, state, bre, dry):
     sent, ok, fail = 0, 0, []
     kw = [k.lower() for k in cfg["error_keywords"]]
     for feed in cfg["feeds"]:
-        r = http_get(feed["url"], headers={"Accept": "application/rss+xml,application/xml,text/xml"}, retries=1)
-        if r is None or r.status_code != 200:
-            fail.append(feed["name"])
-            continue
-        items = parse_rss(r.text)
+        items = []
+        for url in feed.get("urls") or [feed["url"]]:
+            r = http_get(url, headers={"Accept": "application/rss+xml,application/xml,text/xml"}, retries=1)
+            if r is not None and r.status_code == 200:
+                items = parse_rss(r.text)
+                if items:
+                    break
         if not items:
             fail.append(feed["name"])
             continue
