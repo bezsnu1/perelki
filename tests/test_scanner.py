@@ -137,7 +137,8 @@ class Tests(unittest.TestCase):
             out = scanner.run(self.args)
         texts = " ".join(self.sent)
         self.assertIn("Stone Island Hoodie", texts)                # 95% off -> bez wyceny
-        self.assertIn("Brak wyceny", texts)
+        self.assertIn("Brak danych z Vinted", texts)
+        self.assertIn("Orientacyjna wartość", texts)
         self.assertNotIn("Levi's 501", texts)
 
     def test_build_query(self):
@@ -169,3 +170,55 @@ class DiscoveryTest(unittest.TestCase):
         self.assertEqual(n, 1)
         self.assertEqual(st["extra_shops"], [{"domain": "ok.test", "currency": "GBP"}])
         self.assertEqual(sorted(st["tested"]), ["bad.test", "ok.test"])
+
+
+class VintedFallbackTest(unittest.TestCase):
+    def setUp(self):
+        self.cfg = json.loads((Path(__file__).resolve().parent.parent / "config.json").read_text())
+        self.state = scanner.load_state(str(Path(tempfile.mkdtemp()) / "s.json"))
+        self.offer = {"title": "Adidas Bike Short Tight Black XS", "brand": "Adidas", "type": "Shorts"}
+
+    def make(self, handler):
+        v = scanner.Vinted(self.cfg, self.state)
+        sess = types.SimpleNamespace(headers={}, get=handler)
+        v.s = sess
+        return v
+
+    def test_broader_query_is_used_when_exact_has_no_results(self):
+        seen = []
+        def handler(url, params=None, **kw):
+            if "api/v2" not in url:
+                return Resp(None, text="ok")
+            seen.append(params["search_text"])
+            if len(params["search_text"].split()) > 3:
+                return Resp({"items": []})
+            return Resp({"items": [{"title": "Adidas shorts", "brand_title": "Adidas", "price": {"amount": str(p)}}
+                                   for p in (40, 45, 50, 55, 60, 65)]})
+        v = self.make(handler)
+        with mock.patch.object(scanner.time, "sleep", lambda s: None):
+            est = v.comps(self.offer)
+        self.assertIsNotNone(est)
+        self.assertEqual(est[3], 1)                       # poziom „przybliżone"
+        self.assertGreater(len(seen), 1)
+        self.assertEqual(v.stats["ok"], len(seen))
+
+    def test_retries_after_401_and_counts_errors(self):
+        calls = {"n": 0}
+        def handler(url, params=None, **kw):
+            if "api/v2" not in url:
+                return Resp(None, text="ok")
+            calls["n"] += 1
+            if calls["n"] == 1:
+                return Resp(None, status=401)
+            return Resp({"items": [{"title": "Adidas", "brand_title": "Adidas", "price": str(p)} for p in range(40, 100, 10)]})
+        v = self.make(handler)
+        with mock.patch.object(scanner.time, "sleep", lambda s: None):
+            self.assertIsNotNone(v.comps(self.offer))
+        self.assertEqual(calls["n"], 2)
+        # trwały błąd 403 -> None i licznik błędów
+        v2 = self.make(lambda url, params=None, **kw: Resp(None, status=403) if "api/v2" in url else Resp(None, text="ok"))
+        self.state["vinted"].clear()
+        with mock.patch.object(scanner.time, "sleep", lambda s: None):
+            self.assertIsNone(v2.comps(self.offer))
+        self.assertGreaterEqual(v2.stats["err"], 1)
+        self.assertEqual(v2.stats["last"], 403)

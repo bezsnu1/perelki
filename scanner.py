@@ -64,7 +64,7 @@ def load_json(path, default):
 def load_state(path):
     st = load_json(path, {})
     for k, v in (("prices", {}), ("alerts", {}), ("shops", {}), ("extra_shops", []), ("tested", []),
-                 ("vinted", {}), ("seen_links", {}), ("daily", {}), ("last_summary", "")):
+                 ("vinted", {}), ("vstats", {"ok": 0, "err": 0, "last": None}), ("seen_links", {}), ("daily", {}), ("last_summary", "")):
         st.setdefault(k, v)
     return st
 
@@ -175,15 +175,19 @@ class Vinted:
         self.s = requests.Session()
         self.s.headers.update({"User-Agent": UA, "Accept-Language": "pl-PL,pl;q=0.9,en;q=0.8"})
         self.ready = None
-        self.lookups = 0
+        self.calls = 0
+        self.stats = state.setdefault("vstats", {"ok": 0, "err": 0, "last": None})
 
-    def _init(self):
-        if self.ready is None:
+    def _init(self, force=False):
+        if self.ready is None or force:
             try:
                 r = self.s.get(f"https://{self.domain}/", timeout=20)
                 self.ready = r.status_code == 200
+                if not self.ready:
+                    self.stats["last"] = r.status_code
             except requests.RequestException:
                 self.ready = False
+                self.stats["last"] = "conn"
         return self.ready
 
     @staticmethod
@@ -193,34 +197,71 @@ class Vinted:
         words = [w for w in words if w not in NOISE and w not in brand_words and not re.fullmatch(r"\d{2,}", w)]
         return " ".join([offer["brand"]] + words[:4])
 
+    def queries(self, offer):
+        """Od najdokładniejszego do najszerszego zapytania."""
+        full = self.build_query(offer).split()
+        brand_n = len(offer["brand"].split())
+        out = [" ".join(full)]
+        if len(full) > brand_n + 2:
+            out.append(" ".join(full[:brand_n + 2]))
+        if len(full) > brand_n + 1:
+            out.append(" ".join(full[:brand_n + 1]))
+        ptype = re.sub(r"[^\w\s]", " ", (offer.get("type") or "").lower()).strip()
+        if ptype and ptype.split()[0] not in " ".join(out).lower():
+            out.append(f"{offer['brand']} {ptype.split()[0]}")
+        seen, uniq = set(), []
+        for q in out:
+            if q.lower() not in seen:
+                seen.add(q.lower())
+                uniq.append(q)
+        return uniq[:4]
+
     def search_url(self, query):
         return f"https://{self.domain}/catalog?search_text={requests.utils.quote(query)}"
 
-    def comps(self, offer):
-        """Zwraca (est_sale_pln, n_comps, median) albo None."""
-        query = self.build_query(offer)
-        cache = self.state["vinted"].get(query)
-        ttl = self.cfg["vinted_cache_days"] * 86400
-        if cache and now_ts() - cache["ts"] < ttl:
-            return self._estimate(cache["prices"])
-        if self.lookups >= self.cfg["vinted_max_lookups_per_run"] or not self._init():
+    def _fetch(self, query, brand):
+        """Lista cen z Vinted dla zapytania (z cache) albo None przy błędzie."""
+        cache = self.state["vinted"].get(query.lower())
+        if cache and now_ts() - cache["ts"] < self.cfg["vinted_cache_days"] * 86400:
+            return cache["prices"]
+        if self.calls >= self.cfg["vinted_max_lookups_per_run"] or not self._init():
             return None
-        self.lookups += 1
-        time.sleep(random.uniform(1.0, 2.0))
-        try:
-            r = self.s.get(f"https://{self.domain}/api/v2/catalog/items",
-                           params={"search_text": query, "order": "relevance", "per_page": 40},
-                           headers={"Accept": "application/json"}, timeout=20)
-            if r.status_code != 200:
+        self.calls += 1
+        time.sleep(random.uniform(0.8, 1.6))
+        items = None
+        for attempt in range(2):
+            try:
+                r = self.s.get(f"https://{self.domain}/api/v2/catalog/items",
+                               params={"search_text": query, "order": "relevance", "per_page": 40},
+                               headers={"Accept": "application/json"}, timeout=20)
+            except requests.RequestException:
+                self.stats["err"] += 1
+                self.stats["last"] = "conn"
                 return None
-            items = r.json().get("items", [])
-        except (requests.RequestException, ValueError):
+            if r.status_code in (401, 403) and attempt == 0:
+                self.stats["last"] = r.status_code
+                self._init(force=True)          # odśwież ciasteczka sesji i spróbuj raz jeszcze
+                continue
+            if r.status_code != 200:
+                self.stats["err"] += 1
+                self.stats["last"] = r.status_code
+                return None
+            try:
+                items = r.json().get("items", [])
+            except ValueError:
+                self.stats["err"] += 1
+                self.stats["last"] = "json"
+                return None
+            break
+        if items is None:
+            self.stats["err"] += 1
             return None
+        self.stats["ok"] += 1
         prices = []
-        brand_l = offer["brand"].lower()
+        key = brand.lower().split()[0]
         for it in items:
             blob = f"{it.get('brand_title', '')} {it.get('title', '')}".lower()
-            if brand_l.split()[0] not in blob:
+            if key not in blob:
                 continue
             p = it.get("price")
             try:
@@ -229,8 +270,19 @@ class Vinted:
                 continue
             if p > 0:
                 prices.append(p)
-        self.state["vinted"][query] = {"ts": now_ts(), "prices": prices}
-        return self._estimate(prices)
+        self.state["vinted"][query.lower()] = {"ts": now_ts(), "prices": prices}
+        return prices
+
+    def comps(self, offer):
+        """(est_sale_pln, n_comps, median, poziom) albo None. poziom 0 = dokładne, 1 = przybliżone."""
+        for level, q in enumerate(self.queries(offer)):
+            prices = self._fetch(q, offer["brand"])
+            if prices is None:
+                return None
+            est = self._estimate(prices)
+            if est:
+                return est + (0 if level == 0 else 1, q)
+        return None
 
     def _estimate(self, prices):
         if len(prices) < self.cfg["vinted_min_comps"]:
@@ -252,19 +304,19 @@ def evaluate(offer, vinted, cfg, state):
     est = vinted.comps(offer) if vinted else None
     offer = dict(offer, price_drop=price_drop, prev_price=prev, vinted_query=Vinted.build_query(offer))
     if est:
-        sale, n, median = est
+        sale, n, median, level, used_q = est
         cost = offer["price_pln"] + offer["ship_pln"]
         profit = sale - cost
         roi = profit / cost if cost else 0
         if profit < cfg["min_profit_pln"] or roi < cfg["min_roi"]:
             return None
-        offer.update(sale=sale, comps=n, median=median, profit=profit, roi=roi,
+        offer.update(sale=sale, comps=n, median=median, profit=profit, roi=roi, level=level, used_query=used_q,
                      error=bool(offer["price_pln"] <= cfg["error_price_ratio"] * median
                                 or offer["discount"] >= cfg["error_discount"] or price_drop))
     else:
         if offer["discount"] < cfg["no_vinted_min_discount"] and not price_drop:
             return None
-        offer.update(sale=None, comps=0, median=None, profit=None, roi=None,
+        offer.update(sale=None, comps=0, median=None, profit=None, roi=None, level=None, used_query=None,
                      error=bool(offer["discount"] >= cfg["error_discount"] or price_drop))
     return offer
 
@@ -303,7 +355,7 @@ def notify(text, photo=None, buttons=None, dry=False):
     return bool(r is not None and r.status_code == 200)
 
 
-def format_offer(o, vinted):
+def format_offer(o, vinted, cfg=None):
     e = html.escape
     head = "🚨 <b>BŁĄD CENOWY?</b>" if o["error"] else "💎 <b>Perełka</b>"
     lines = [f"{head} · {e(o['brand'])}", f"<b>{e(o['title'][:90])}</b>", f"🏪 {e(o['shop'])}"]
@@ -316,10 +368,16 @@ def format_offer(o, vinted):
     if o["sizes"]:
         lines.append("📏 Rozmiary: " + e(", ".join(o["sizes"])))
     if o["profit"] is not None:
-        lines.append(f"📈 Vinted: ok. {o['sale']:.0f} zł ({o['comps']} ofert, mediana {o['median']:.0f} zł)")
+        approx = " (przybliżone – podobne produkty)" if o.get("level") else ""
+        lines.append(f"📈 Realna wartość na Vinted: ok. <b>{o['sale']:.0f} zł</b>{approx}")
+        lines.append(f"   {o['comps']} ofert, mediana {o['median']:.0f} zł")
         lines.append(f"✅ Szac. zysk: <b>{o['profit']:.0f} zł</b> (ROI {o['roi'] * 100:.0f}%, w tym wysyłka ~{o['ship_pln']:.0f} zł)")
     else:
-        lines.append("⚠️ Brak wyceny z Vinted – sprawdź ręcznie")
+        factor = (cfg or {}).get("resale_rrp_factor", 0.4)
+        if o["compare_pln"] > 0:
+            lines.append(f"💡 Orientacyjna wartość używanej: ok. {o['compare_pln'] * factor:.0f} zł "
+                         f"(~{factor * 100:.0f}% ceny katalogowej)")
+        lines.append("⚠️ Brak danych z Vinted – to tylko szacunek, sprawdź ręcznie")
     return "\n".join(lines)
 
 
@@ -458,8 +516,8 @@ def run(args):
 
     sent = 0
     for a in alerts[:cfg["max_alerts_per_run"]]:
-        buttons = [[("🛒 Kup", a["url"])], [("🔎 Vinted", vinted.search_url(a["vinted_query"]))]]
-        if notify(format_offer(a, vinted), photo=a["image"], buttons=buttons, dry=args.dry_run):
+        buttons = [[("🛒 Kup", a["url"])], [("🔎 Vinted", vinted.search_url(a.get("used_query") or a["vinted_query"]))]]
+        if notify(format_offer(a, vinted, cfg), photo=a["image"], buttons=buttons, dry=args.dry_run):
             state["alerts"][a["key"]] = {"price": a["price"], "ts": ts}
             sent += 1
     if len(alerts) > cfg["max_alerts_per_run"]:
@@ -486,13 +544,15 @@ def run(args):
                 f"Skanów: {d['scans']}, alertów: {d['alerts']}\n"
                 f"Sklepów aktywnych: {len(shops) - len(broken)}/{len(shops)} (nowo odkryte dziś: {discovered})\n"
                 f"Produktów markowych w obserwacji: {len(state['prices'])}\n"
-                f"Vinted: {'działa' if vinted.ready else 'niedostępny/zablokowany' if vinted.ready is False else 'nie użyty'}\n"
+                f"Vinted API: ok {vinted.stats['ok']}, błędy {vinted.stats['err']}"
+                f" (ostatni kod: {vinted.stats['last']})\n"
                 f"Źródła RSS ok: {feeds_ok}/{len(cfg['feeds'])}" +
                 (f"\n⚠️ Nie działają: {', '.join(broken[:8])}" if broken else "") +
                 (f"\n⚠️ RSS: {', '.join(feeds_fail)}" if feeds_fail else ""))
         notify(text, dry=args.dry_run)
         state["last_summary"] = today
         state["daily"] = {}
+        state["vstats"] = {"ok": 0, "err": 0, "last": None}
 
     print(f"Sklepów: {len(active)} (błędy: {len(failed)}), produktów: {scanned}, markowych: {len(offers)}, "
           f"alertów: {sent}+{rss_sent} RSS, odkryto: {discovered}")

@@ -11,7 +11,7 @@
   "vinted_haircut": 0.9,
   "vinted_min_comps": 5,
   "vinted_cache_days": 3,
-  "vinted_max_lookups_per_run": 25,
+  "vinted_max_lookups_per_run": 40,
   "default_ship_pln": 30,
   "max_pages": 20,
   "max_alerts_per_run": 15,
@@ -156,5 +156,6 @@
       "name": "HotUKDeals",
       "url": "https://www.hotukdeals.com/rss/new"
     }
-  ]
+  ],
+  "resale_rrp_factor": 0.4
 }
