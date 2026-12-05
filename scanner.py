@@ -486,6 +486,9 @@ def evaluate(offer, vinted, cfg, state, funnel=None):
         bump("za_tanie")
         return None
     if offer.get("category") == "shoes":
+        if offer["price_pln"] > cfg["shoes_max_price_pln"]:
+            bump("buty_za_drogie")
+            return None
         if not offer.get("popular") and not (deff >= cfg["shoes"]["other_min_discount"] or price_drop):
             bump("buty_niszowe_bez_ogromnej_zniżki")          # nie-popularny model: tylko błędy cenowe / ogromne zniżki
             return None
@@ -857,6 +860,7 @@ def run(args):
                 f"Cena katalogowa: potwierdzona {state['last_funnel'].get('potwierdzone', 0)}, zawyżona (odrzucone) "
                 f"{state['last_funnel'].get('cena_katalogowa_zawyzona', 0)}, niepotwierdzona {state['last_funnel'].get('niepotwierdzone', 0)}\n"
                 f"Odfiltrowane: ubrania >{cfg['clothes_max_price_pln']} zł {state['last_funnel'].get('ubranie_za_drogie', 0)}, "
+                f"buty >{cfg['shoes_max_price_pln']} zł {state['last_funnel'].get('buty_za_drogie', 0)}, "
                 f"buty niszowe bez ogromnej zniżki {state['last_funnel'].get('buty_niszowe_bez_ogromnej_zniżki', 0)}\n"
                 f"Odpadło: już wysłane {state['last_funnel'].get('juz_wyslane', 0)}, zysk za mały {state['last_funnel'].get('zysk_za_maly', 0)}, "
                 f"bez wyceny {state['last_funnel'].get('bez_wyceny', 0)}\n"

@@ -454,3 +454,13 @@ class ShoesAndClothesTest(unittest.TestCase):
         res, f = self.ev(pricey)
         self.assertIsNone(res)
         self.assertEqual(f.get("ubranie_za_drogie"), 1)
+
+
+class ShoePriceCapTest(ShoesAndClothesTest):
+    def test_shoe_price_cap(self):
+        cheap = self.offer("Adidas Samba OG", "Adidas", 80, 400)                       # 320 zł
+        self.assertIsNotNone(self.ev(cheap)[0])
+        pricey = self.offer("Adidas Samba OG", "Adidas", 130, 650)                     # 520 zł
+        res, f = self.ev(pricey)
+        self.assertIsNone(res)
+        self.assertEqual(f.get("buty_za_drogie"), 1)
