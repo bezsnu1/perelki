@@ -483,6 +483,24 @@ def scan_feeds(cfg, state, bre, dry):
 
 
 # ----------------------------------------------------------------------------- odkrywanie sklepów
+def guess_currency(domain):
+    """Waluta wg domeny, gdy sklep nie poda jej sam."""
+    d = domain.lower()
+    if d.endswith(".pl"):
+        return "PLN"
+    if d.endswith((".co.uk", ".uk")):
+        return "GBP"
+    if d.endswith(".cz"):
+        return "CZK"
+    if d.endswith(".se"):
+        return "SEK"
+    if d.endswith(".dk"):
+        return "DKK"
+    if d.endswith(".ch"):
+        return "CHF"
+    return "EUR"
+
+
 def discover_shops(cfg, state):
     path = ROOT / "candidates.txt"
     if not path.exists():
@@ -503,11 +521,11 @@ def discover_shops(cfg, state):
             ok = False
         if not ok:
             continue
-        cur = "EUR"
+        cur = guess_currency(d)
         m = http_get(f"https://{d}/meta.json", retries=0, timeout=15)
         try:
             if m is not None and m.status_code == 200:
-                cur = m.json().get("currency") or "EUR"
+                cur = m.json().get("currency") or cur
         except ValueError:
             pass
         state["extra_shops"].append({"domain": d, "currency": cur})

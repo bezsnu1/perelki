@@ -291,3 +291,9 @@ class ShippingTest(unittest.TestCase):
         self.assertEqual(uk["ship_pln"], 70)
         own = scanner.parse_offer(p, {"domain": "a.de", "currency": "EUR", "ship_pln": 0}, cfg, rates, bre)
         self.assertEqual(own["ship_pln"], 0)               # nadpisanie per sklep (np. darmowa dostawa)
+
+
+class CurrencyGuessTest(unittest.TestCase):
+    def test_guess(self):
+        g = scanner.guess_currency
+        self.assertEqual((g("www.sklep.pl"), g("shop.co.uk"), g("shop.de"), g("x.cz")), ("PLN", "GBP", "EUR", "CZK"))
