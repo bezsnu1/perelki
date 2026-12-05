@@ -483,9 +483,15 @@ def scan_feeds(cfg, state, bre, dry):
 
 
 # ----------------------------------------------------------------------------- odkrywanie sklepów
+UK_COM_SHOPS = ("sportsdirect.com", "mandmdirect.com", "sportpursuit.com", "flannels.com", "coggles.com",
+                "endclothing.com", "theoutnet.com")
+
+
 def guess_currency(domain):
     """Waluta wg domeny, gdy sklep nie poda jej sam."""
     d = domain.lower()
+    if d.removeprefix("www.") in UK_COM_SHOPS:
+        return "GBP"
     if d.endswith(".pl"):
         return "PLN"
     if d.endswith((".co.uk", ".uk")):

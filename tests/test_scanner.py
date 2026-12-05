@@ -297,3 +297,4 @@ class CurrencyGuessTest(unittest.TestCase):
     def test_guess(self):
         g = scanner.guess_currency
         self.assertEqual((g("www.sklep.pl"), g("shop.co.uk"), g("shop.de"), g("x.cz")), ("PLN", "GBP", "EUR", "CZK"))
+        self.assertEqual((g("www.sportsdirect.com"), g("flannels.com"), g("www.boozt.com")), ("GBP", "GBP", "EUR"))
