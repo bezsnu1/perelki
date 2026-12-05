@@ -121,6 +121,37 @@ def brand_pattern(brands):
     return re.compile(r"(?<![a-z0-9])(" + "|".join(parts) + r")(?![a-z0-9])")
 
 
+SIZE_OPTION_NAMES = ("size", "rozmiar", "größe", "grosse", "taille", "talla", "taglia", "maat")
+LETTER_SIZES = {"xxs", "xs", "s", "m", "l", "xl", "xxl", "xxxl", "2xl", "3xl"}
+
+
+def size_index(product):
+    """Który z option1/2/3 to rozmiar (a nie kolor)."""
+    for opt in product.get("options", []) or []:
+        if any(n in str(opt.get("name", "")).lower() for n in SIZE_OPTION_NAMES):
+            return int(opt.get("position", 1))
+    return 1
+
+
+def size_ok(size, cfg):
+    """True, jeśli rozmiar pasuje do filtra (albo filtr wyłączony / rozmiar nieznany)."""
+    sz = cfg.get("sizes") or {}
+    if not sz.get("enabled") or not size:
+        return True
+    low = str(size).lower().strip()
+    if low in ("one size", "os", "onesize", "one-size", "uni", "default title"):
+        return bool(sz.get("allow_one_size", True))
+    letters = {x.lower() for x in sz.get("letters", [])}
+    for tok in re.findall(r"[a-z0-9]+", low):
+        if tok in LETTER_SIZES:
+            return tok in letters
+    m = re.search(r"\d+(?:[.,]\d+)?", low)
+    if m:
+        n = float(m.group(0).replace(",", "."))
+        return any(lo <= n <= hi for lo, hi in sz.get("ranges", []))
+    return True
+
+
 def parse_offer(product, shop, cfg, rates, bre):
     hay = f"{product.get('vendor', '')} {product.get('title', '')}".lower()
     m = bre.search(hay)
@@ -130,8 +161,12 @@ def parse_offer(product, shop, cfg, rates, bre):
         return None
     best = None
     sizes = []
+    sidx = size_index(product)
     for v in product.get("variants", []):
         if not v.get("available"):
+            continue
+        size_raw = v.get(f"option{sidx}") or v.get("title")
+        if not size_ok(size_raw, cfg):
             continue
         try:
             price = float(v["price"])
@@ -140,9 +175,8 @@ def parse_offer(product, shop, cfg, rates, bre):
             continue
         if price <= 0:
             continue
-        size = v.get("option1") or v.get("title")
-        if size and size != "Default Title":
-            sizes.append(str(size))
+        if size_raw and size_raw != "Default Title":
+            sizes.append(str(size_raw))
         if best is None or price < best[0]:
             best = (price, cmp_)
     if best is None:
@@ -339,25 +373,36 @@ def tg_call(method, payload):
         return None
 
 
-def notify(text, photo=None, buttons=None, dry=False):
+def notify(text, photo=None, buttons=None, dry=False, silent=False):
     chat = os.environ.get("TELEGRAM_CHAT_ID")
     if dry or not os.environ.get("TELEGRAM_BOT_TOKEN") or not chat:
-        print("\n[ALERT]" + ("[foto " + photo + "]" if photo else ""), re.sub(r"<[^>]+>", "", text), buttons or "")
+        print("\n[ALERT" + ("-CICHY" if silent else "-GŁOŚNY") + "]" + ("[foto " + photo + "]" if photo else ""), re.sub(r"<[^>]+>", "", text), buttons or "")
         return True
     markup = {"inline_keyboard": [[{"text": t, "url": u} for t, u in row] for row in buttons]} if buttons else None
     if photo:
         r = tg_call("sendPhoto", {"chat_id": chat, "photo": photo, "caption": text[:1000],
-                                  "parse_mode": "HTML", **({"reply_markup": markup} if markup else {})})
+                                  "parse_mode": "HTML", "disable_notification": silent, **({"reply_markup": markup} if markup else {})})
         if r is not None and r.status_code == 200:
             return True
     r = tg_call("sendMessage", {"chat_id": chat, "text": text[:4000], "parse_mode": "HTML",
-                                "disable_web_page_preview": False, **({"reply_markup": markup} if markup else {})})
+                                "disable_web_page_preview": False, "disable_notification": silent, **({"reply_markup": markup} if markup else {})})
     return bool(r is not None and r.status_code == 200)
+
+
+def is_loud(o, cfg):
+    """Głośny alert: możliwy błąd cenowy albo wysoki zysk potwierdzony dokładnymi danymi z Vinted."""
+    return bool(o["error"] or (o["profit"] is not None and o.get("level") == 0
+                               and o["profit"] >= cfg.get("loud_profit_pln", 100)))
 
 
 def format_offer(o, vinted, cfg=None):
     e = html.escape
-    head = "🚨 <b>BŁĄD CENOWY?</b>" if o["error"] else "💎 <b>Perełka</b>"
+    if o["error"]:
+        head = "🚨 <b>BŁĄD CENOWY?</b>"
+    elif cfg and is_loud(o, cfg):
+        head = "🔥 <b>Mocna perełka</b>"
+    else:
+        head = "💎 <b>Perełka</b>"
     lines = [f"{head} · {e(o['brand'])}", f"<b>{e(o['title'][:90])}</b>", f"🏪 {e(o['shop'])}"]
     price = f"{o['price']:.2f} {o['currency']} (~{o['price_pln']:.0f} zł)"
     if o["compare_at"] > o["price"]:
@@ -421,7 +466,7 @@ def scan_feeds(cfg, state, bre, dry):
                 state["seen_links"][it["link"]] = now_ts()
                 tag = "🚨 <b>Możliwy błąd cenowy</b>" if is_err else "🔥 <b>Duża przecena</b>"
                 notify(f"{tag} · {html.escape(feed['name'])}\n<b>{html.escape(it['title'][:140])}</b>",
-                       buttons=[[("🔗 Otwórz", it["link"])]], dry=dry)
+                       buttons=[[("🔗 Otwórz", it["link"])]], dry=dry, silent=not is_err)
                 sent += 1
     return sent, ok, fail
 
@@ -517,11 +562,12 @@ def run(args):
     sent = 0
     for a in alerts[:cfg["max_alerts_per_run"]]:
         buttons = [[("🛒 Kup", a["url"])], [("🔎 Vinted", vinted.search_url(a.get("used_query") or a["vinted_query"]))]]
-        if notify(format_offer(a, vinted, cfg), photo=a["image"], buttons=buttons, dry=args.dry_run):
+        if notify(format_offer(a, vinted, cfg), photo=a["image"], buttons=buttons, dry=args.dry_run,
+                  silent=not is_loud(a, cfg)):
             state["alerts"][a["key"]] = {"price": a["price"], "ts": ts}
             sent += 1
     if len(alerts) > cfg["max_alerts_per_run"]:
-        notify(f"ℹ️ Jeszcze {len(alerts) - cfg['max_alerts_per_run']} okazji czeka – pokażę w kolejnym skanie.", dry=args.dry_run)
+        notify(f"ℹ️ Jeszcze {len(alerts) - cfg['max_alerts_per_run']} okazji czeka – pokażę w kolejnym skanie.", dry=args.dry_run, silent=True)
 
     # zapamiętaj ceny produktów markowych (do wykrywania spadków)
     for o in offers:
@@ -549,7 +595,7 @@ def run(args):
                 f"Źródła RSS ok: {feeds_ok}/{len(cfg['feeds'])}" +
                 (f"\n⚠️ Nie działają: {', '.join(broken[:8])}" if broken else "") +
                 (f"\n⚠️ RSS: {', '.join(feeds_fail)}" if feeds_fail else ""))
-        notify(text, dry=args.dry_run)
+        notify(text, dry=args.dry_run, silent=True)
         state["last_summary"] = today
         state["daily"] = {}
         state["vstats"] = {"ok": 0, "err": 0, "last": None}

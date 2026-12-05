@@ -92,7 +92,8 @@ class Tests(unittest.TestCase):
                         mock.patch.object(scanner, "ROOT", Path(self.tmp))]
         for p in self.patches: p.start()
         self.sent = []
-        self.patches.append(mock.patch.object(scanner, "notify", lambda text, photo=None, buttons=None, dry=False: self.sent.append(text) or True))
+        self.silent = []
+        self.patches.append(mock.patch.object(scanner, "notify", lambda text, photo=None, buttons=None, dry=False, silent=False: (self.sent.append(text), self.silent.append(silent)) and True))
         self.patches[-1].start()
         self.args = types.SimpleNamespace(state=str(Path(self.tmp) / "state.json"), dry_run=True, no_rss=False,
                                           no_save=False, no_summary=True)
@@ -222,3 +223,53 @@ class VintedFallbackTest(unittest.TestCase):
             self.assertIsNone(v2.comps(self.offer))
         self.assertGreaterEqual(v2.stats["err"], 1)
         self.assertEqual(v2.stats["last"], 403)
+
+
+class SizeFilterTest(unittest.TestCase):
+    def setUp(self):
+        self.cfg = json.loads((Path(__file__).resolve().parent.parent / "config.json").read_text())
+        self.bre = scanner.brand_pattern(self.cfg["brands"])
+        self.shop = {"domain": "shop.test", "currency": "EUR"}
+
+    def test_size_ok(self):
+        ok = lambda x: scanner.size_ok(x, self.cfg)
+        for good in ("M", "L", "XL", "s", "EU 42", "42 2/3", "W32 L32", "32/32", "US 10.5", "One Size", "M / Regular"):
+            self.assertTrue(ok(good), good)
+        for bad in ("XS", "XXL", "2XL", "EU 50", "52", "US 15", "3XL"):
+            self.assertFalse(ok(bad), bad)
+
+    def test_cheapest_allowed_variant_is_used(self):
+        p = {"id": 1, "title": "Carhartt WIP Jacket", "vendor": "Carhartt", "handle": "j", "options": [
+                {"name": "Color", "position": 1}, {"name": "Size", "position": 2}],
+             "variants": [
+                {"price": "10", "compare_at_price": "100", "available": True, "option1": "Black", "option2": "XS"},
+                {"price": "20", "compare_at_price": "100", "available": True, "option1": "Black", "option2": "M"},
+                {"price": "15", "compare_at_price": "100", "available": False, "option1": "Black", "option2": "L"}]}
+        o = scanner.parse_offer(p, self.shop, self.cfg, {"EUR": 4.25}, self.bre)
+        self.assertEqual(o["price"], 20.0)           # XS (10) odrzucone, L niedostępne
+        self.assertEqual(o["sizes"], ["M"])
+        p["variants"] = [p["variants"][0]]           # tylko XS -> brak oferty
+        self.assertIsNone(scanner.parse_offer(p, self.shop, self.cfg, {"EUR": 4.25}, self.bre))
+        self.cfg["sizes"]["enabled"] = False         # filtr wyłączony -> XS wraca
+        self.assertIsNotNone(scanner.parse_offer(p, self.shop, self.cfg, {"EUR": 4.25}, self.bre))
+
+
+class LoudQuietTest(Tests):
+    def test_levels(self):
+        SHOP.append(prod(9, "Gant Rugger Sweater", "Gant", 20, 100))
+        VINTED_ITEMS["gant"] = [{"title": "Gant sweater", "brand_title": "Gant", "price": str(p)}
+                                for p in (200, 205, 210, 215, 220, 230)]
+        try:
+            scanner.run(self.args)
+        finally:
+            SHOP.pop(); VINTED_ITEMS.pop("gant")
+        by_text = dict(zip(self.sent, self.silent))
+        gant = [t for t in by_text if "Gant Rugger" in t][0]
+        stone = [t for t in by_text if "Stone Island" in t][0]
+        self.assertTrue(by_text[gant])                 # zysk ~70 zł, bez błędu -> cichy
+        self.assertIn("Perełka", gant)
+        self.assertFalse(by_text[stone])               # błąd cenowy -> głośny
+        rss_err = [t for t in by_text if "Nike Air Force" in t][0]
+        rss_big = [t for t in by_text if "Adidas Samba" in t][0]
+        self.assertFalse(by_text[rss_err])             # RSS błąd cenowy -> głośny
+        self.assertTrue(by_text[rss_big])              # RSS duża przecena -> cichy

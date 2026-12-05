@@ -24,3 +24,9 @@ Działa w całości za darmo w GitHub Actions (co ~15 min), alerty trafiają na 
 
 ## Testy
 `python -I -m unittest discover -s tests`
+
+## Rozmiary i poziomy alertów
+- `config.json → sizes`: `letters` (rozmiary literowe), `ranges` (numery: spodnie/buty EU 28–46, buty US 7–13), `enabled`.
+  Cena i rozmiary w alercie dotyczą tylko rozmiarów, które przechodzą filtr.
+- 🔴 **Głośny alert** (z dźwiękiem): możliwy błąd cenowy albo zysk ≥ `loud_profit_pln` (domyślnie 100 zł) potwierdzony dokładnymi danymi z Vinted.
+- 🔕 **Cichy alert** (bez dźwięku): pozostałe okazje oraz raport dzienny.
