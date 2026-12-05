@@ -12,7 +12,7 @@
   "vinted_min_comps": 5,
   "vinted_cache_days": 3,
   "vinted_max_lookups_per_run": 40,
-  "default_ship_pln": 30,
+  "default_ship_pln": 45,
   "max_pages": 20,
   "max_alerts_per_run": 15,
   "discover_per_run": 25,
@@ -178,5 +178,16 @@
       ]
     ],
     "allow_one_size": true
-  }
+  },
+  "pl_ship_pln": 15,
+  "non_eu_ship_pln": 70,
+  "non_eu_import_factor": 1.23,
+  "non_eu_currencies": [
+    "GBP",
+    "USD",
+    "CHF",
+    "NOK",
+    "CAD",
+    "AUD"
+  ]
 }

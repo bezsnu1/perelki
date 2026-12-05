@@ -258,7 +258,7 @@ class LoudQuietTest(Tests):
     def test_levels(self):
         SHOP.append(prod(9, "Gant Rugger Sweater", "Gant", 20, 100))
         VINTED_ITEMS["gant"] = [{"title": "Gant sweater", "brand_title": "Gant", "price": str(p)}
-                                for p in (200, 205, 210, 215, 220, 230)]
+                                for p in (225, 230, 235, 240, 245, 250)]
         try:
             scanner.run(self.args)
         finally:
@@ -273,3 +273,21 @@ class LoudQuietTest(Tests):
         rss_big = [t for t in by_text if "Adidas Samba" in t][0]
         self.assertFalse(by_text[rss_err])             # RSS błąd cenowy -> głośny
         self.assertTrue(by_text[rss_big])              # RSS duża przecena -> cichy
+
+
+class ShippingTest(unittest.TestCase):
+    def test_regions(self):
+        cfg = json.loads((Path(__file__).resolve().parent.parent / "config.json").read_text())
+        bre = scanner.brand_pattern(cfg["brands"])
+        p = prod(1, "Nike Hoodie", "Nike", 100, 300)
+        rates = {"PLN": 1, "EUR": 4.0, "GBP": 5.0}
+        pl = scanner.parse_offer(p, {"domain": "a.pl", "currency": "PLN"}, cfg, rates, bre)
+        eu = scanner.parse_offer(p, {"domain": "a.de", "currency": "EUR"}, cfg, rates, bre)
+        uk = scanner.parse_offer(p, {"domain": "a.uk", "currency": "GBP"}, cfg, rates, bre)
+        self.assertEqual((pl["region"], pl["ship_pln"], pl["landed_pln"]), ("PL", 15, 100))
+        self.assertEqual((eu["region"], eu["ship_pln"], eu["landed_pln"]), ("EU", 45, 400))
+        self.assertEqual(uk["region"], "NON_EU")
+        self.assertAlmostEqual(uk["landed_pln"], 100 * 5 * 1.23)
+        self.assertEqual(uk["ship_pln"], 70)
+        own = scanner.parse_offer(p, {"domain": "a.de", "currency": "EUR", "ship_pln": 0}, cfg, rates, bre)
+        self.assertEqual(own["ship_pln"], 0)               # nadpisanie per sklep (np. darmowa dostawa)

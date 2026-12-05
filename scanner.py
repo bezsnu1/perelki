@@ -184,6 +184,13 @@ def parse_offer(product, shop, cfg, rates, bre):
     price, cmp_ = best
     cur = shop.get("currency", "EUR")
     rate = rates.get(cur, 1.0)
+    if cur == "PLN":                                   # sklep polski: paczkomat/kurier krajowy
+        region, ship, factor = "PL", cfg["pl_ship_pln"], 1.0
+    elif cur in cfg["non_eu_currencies"]:              # spoza UE: VAT importowy (+ ewentualne cło)
+        region, ship, factor = "NON_EU", cfg["non_eu_ship_pln"], cfg["non_eu_import_factor"]
+    else:                                              # UE: kurier do domu / punkt odbioru
+        region, ship, factor = "EU", cfg["default_ship_pln"], 1.0
+    ship = shop.get("ship_pln", ship)
     img = None
     if product.get("images"):
         img = product["images"][0].get("src")
@@ -195,9 +202,10 @@ def parse_offer(product, shop, cfg, rates, bre):
         "brand": CANON.get(m.group(1), m.group(1)), "url": f"https://{shop['domain']}/products/{product.get('handle')}",
         "image": img, "price": price, "compare_at": cmp_, "currency": cur,
         "price_pln": price * rate, "compare_pln": cmp_ * rate,
+        "landed_pln": price * rate * factor, "region": region,
         "discount": (1 - price / cmp_) if cmp_ > price else 0.0,
         "sizes": sorted(set(sizes))[:10], "type": product.get("product_type", ""),
-        "ship_pln": shop.get("ship_pln", cfg["default_ship_pln"]),
+        "ship_pln": ship,
     }
 
 
@@ -339,13 +347,13 @@ def evaluate(offer, vinted, cfg, state):
     offer = dict(offer, price_drop=price_drop, prev_price=prev, vinted_query=Vinted.build_query(offer))
     if est:
         sale, n, median, level, used_q = est
-        cost = offer["price_pln"] + offer["ship_pln"]
+        cost = offer["landed_pln"] + offer["ship_pln"]
         profit = sale - cost
         roi = profit / cost if cost else 0
         if profit < cfg["min_profit_pln"] or roi < cfg["min_roi"]:
             return None
         offer.update(sale=sale, comps=n, median=median, profit=profit, roi=roi, level=level, used_query=used_q,
-                     error=bool(offer["price_pln"] <= cfg["error_price_ratio"] * median
+                     error=bool(offer["landed_pln"] <= cfg["error_price_ratio"] * median
                                 or offer["discount"] >= cfg["error_discount"] or price_drop))
     else:
         if offer["discount"] < cfg["no_vinted_min_discount"] and not price_drop:
@@ -408,6 +416,9 @@ def format_offer(o, vinted, cfg=None):
     if o["compare_at"] > o["price"]:
         price += f" ← było {o['compare_at']:.0f} {o['currency']} (−{o['discount'] * 100:.0f}%)"
     lines.append("💰 " + price)
+    region = {"PL": "sklep w Polsce", "EU": "UE, kurier/punkt odbioru",
+              "NON_EU": "spoza UE: doliczam VAT 23%, możliwe też cło"}[o["region"]]
+    lines.append(f"🚚 Do PL: ok. {o['ship_pln']:.0f} zł ({region}) – sprawdź w koszyku, czy sklep dowozi do Polski")
     if o.get("price_drop") and o.get("prev_price"):
         lines.append(f"📉 Spadek z {o['prev_price']:.2f} {o['currency']} od ostatniego skanu")
     if o["sizes"]:
