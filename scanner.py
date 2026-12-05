@@ -535,8 +535,8 @@ def dedupe(offer, state):
 
 
 # ----------------------------------------------------------------------------- Telegram
-def tg_call(method, payload):
-    token = os.environ.get("TELEGRAM_BOT_TOKEN")
+def tg_call(method, payload, token=None):
+    token = token or os.environ.get("TELEGRAM_BOT_TOKEN")
     if not token:
         return None
     try:
@@ -545,19 +545,21 @@ def tg_call(method, payload):
         return None
 
 
-def notify(text, photo=None, buttons=None, dry=False, silent=False):
-    chat = os.environ.get("TELEGRAM_CHAT_ID")
-    if dry or not os.environ.get("TELEGRAM_BOT_TOKEN") or not chat:
+def notify(text, photo=None, buttons=None, dry=False, silent=False, token=None, chat=None):
+    """Wysyłka na Telegram. Domyślnie TELEGRAM_BOT_TOKEN/TELEGRAM_CHAT_ID; token/chat nadpisują (osobny czat)."""
+    chat = chat or os.environ.get("TELEGRAM_CHAT_ID")
+    token = token or os.environ.get("TELEGRAM_BOT_TOKEN")
+    if dry or not token or not chat:
         print("\n[ALERT" + ("-CICHY" if silent else "-GŁOŚNY") + "]" + ("[foto " + photo + "]" if photo else ""), re.sub(r"<[^>]+>", "", text), buttons or "")
         return True
     markup = {"inline_keyboard": [[{"text": t, "url": u} for t, u in row] for row in buttons]} if buttons else None
     if photo:
         r = tg_call("sendPhoto", {"chat_id": chat, "photo": photo, "caption": text[:1000],
-                                  "parse_mode": "HTML", "disable_notification": silent, **({"reply_markup": markup} if markup else {})})
+                                  "parse_mode": "HTML", "disable_notification": silent, **({"reply_markup": markup} if markup else {})}, token)
         if r is not None and r.status_code == 200:
             return True
     r = tg_call("sendMessage", {"chat_id": chat, "text": text[:4000], "parse_mode": "HTML",
-                                "disable_web_page_preview": False, "disable_notification": silent, **({"reply_markup": markup} if markup else {})})
+                                "disable_web_page_preview": False, "disable_notification": silent, **({"reply_markup": markup} if markup else {})}, token)
     return bool(r is not None and r.status_code == 200)
 
 
@@ -889,18 +891,18 @@ def git_out(*cmd):
         return ""
 
 
-def push_state(path):
-    """Zapisz state.json na gałęzi `state` jednym commitem (bez zmiany katalogu roboczego)."""
+def push_state(path, branch="state", fname="state.json"):
+    """Zapisz plik stanu na gałęzi `branch` jednym commitem (bez zmiany katalogu roboczego)."""
     import subprocess
     env = dict(os.environ, GIT_AUTHOR_NAME="perelki-bot", GIT_AUTHOR_EMAIL="perelki-bot@users.noreply.github.com",
                GIT_COMMITTER_NAME="perelki-bot", GIT_COMMITTER_EMAIL="perelki-bot@users.noreply.github.com")
     try:
         blob = subprocess.run(["git", "hash-object", "-w", path], cwd=ROOT, capture_output=True, text=True, env=env).stdout.strip()
-        tree = subprocess.run(["git", "mktree"], cwd=ROOT, input=f"100644 blob {blob}\tstate.json\n",
+        tree = subprocess.run(["git", "mktree"], cwd=ROOT, input=f"100644 blob {blob}\t{fname}\n",
                               capture_output=True, text=True, env=env).stdout.strip()
         commit = subprocess.run(["git", "commit-tree", tree, "-m", f"stan {datetime.now(timezone.utc):%FT%TZ}"],
                                 cwd=ROOT, capture_output=True, text=True, env=env).stdout.strip()
-        r = subprocess.run(["git", "push", "-q", "-f", "origin", f"{commit}:refs/heads/state"], cwd=ROOT,
+        r = subprocess.run(["git", "push", "-q", "-f", "origin", f"{commit}:refs/heads/{branch}"], cwd=ROOT,
                            capture_output=True, text=True, env=env, timeout=120)
         return r.returncode == 0
     except (OSError, subprocess.SubprocessError):
@@ -913,7 +915,8 @@ def code_changed(head):
     return bool(head and remote and remote[0] != head)
 
 
-def loop(args):
+def loop(args, runner=None, branch="state", fname="state.json", between=None):
+    runner = runner or run
     start = time.time()
     max_s, interval = args.max_minutes * 60, args.interval * 60
     head = git_out("rev-parse", "HEAD")
@@ -922,18 +925,22 @@ def loop(args):
         t0 = time.time()
         n += 1
         try:
-            run(args)
+            runner(args)
         except Exception as exc:                       # jeden zły skan nie zatrzymuje pętli
             print("Błąd skanu:", repr(exc))
         if os.environ.get("GITHUB_ACTIONS") and not args.no_save:
-            print("stan zapisany" if push_state(args.state) else "UWAGA: nie udało się zapisać stanu")
+            print("stan zapisany" if push_state(args.state, branch, fname) else "UWAGA: nie udało się zapisać stanu")
         if time.time() - start + interval + 180 > max_s:
             print(f"Koniec pętli po {n} skanach (limit czasu).")
             return n
         if code_changed(head):
             print(f"Nowy kod na main – kończę pętlę po {n} skanach.")
             return n
-        time.sleep(max(60, interval - (time.time() - t0)))
+        wait = max(60, interval - (time.time() - t0))
+        if between:                                    # np. obsługa komend Telegrama w czasie oczekiwania
+            between(args, wait)
+        else:
+            time.sleep(wait)
 
 
 def get_chat_id():
