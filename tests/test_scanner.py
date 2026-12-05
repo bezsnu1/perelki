@@ -407,3 +407,50 @@ class VerifyAndKidsTest(unittest.TestCase):
         self.assertIsNotNone(self.offer(palace))
         socks = sku_prod(2, "Nike Socks 3 pack", "Nike", 10, 40, "X8")
         self.assertIsNone(self.offer(socks))
+
+
+class ShoesAndClothesTest(unittest.TestCase):
+    def setUp(self):
+        self.cfg = json.loads((Path(__file__).resolve().parent.parent / "config.json").read_text())
+        self.bre = scanner.brand_pattern(self.cfg["brands"])
+
+    def offer(self, title, vendor, price_eur, cmp_eur, ptype="Shoes", size="42"):
+        p = prod(1, title, vendor, price_eur, cmp_eur, size=size)
+        p["product_type"] = ptype
+        return scanner.parse_offer(p, {"domain": "a.de", "currency": "EUR"}, self.cfg, {"EUR": 4.0}, self.bre)
+
+    def ev(self, o, **kw):
+        o = dict(o, verify={"status": "none"}, discount_eff=o["discount"])
+        vinted = None
+        funnel = {}
+        res = scanner.evaluate(o, vinted, self.cfg, {"prices": {}}, funnel)
+        return res, funnel
+
+    def test_classification(self):
+        self.assertEqual(self.offer("Nike Air Force 1 07", "Nike", 40, 120)["category"], "shoes")
+        self.assertTrue(self.offer("Nike Air Force 1 07", "Nike", 40, 120)["popular"])
+        self.assertTrue(self.offer("Nike Zoom Vomero Roam Wild", "Nike", 40, 120)["popular"])
+        self.assertEqual(self.offer("Levi's Bootcut Jeans", "Levi's", 30, 100, ptype="Jeans", size="M")["category"], "clothes")
+        self.assertTrue(self.offer("New Balance 550 White", "New Balance", 40, 120)["popular"])
+        self.assertFalse(self.offer("New Balance 9999 Runner Shoes", "New Balance", 40, 120)["popular"])
+
+    def test_popular_vs_niche_shoes(self):
+        pop = self.offer("Adidas Samba OG", "Adidas", 30, 100)                         # 70% off, popularny
+        res, _ = self.ev(pop)
+        self.assertIsNotNone(res)
+        niche = self.offer("Adidas Obscure Runner Shoes", "Adidas", 30, 100)           # 70% off, niszowy -> odrzucony
+        res, f = self.ev(niche)
+        self.assertIsNone(res)
+        self.assertEqual(f.get("buty_niszowe_bez_ogromnej_zniżki"), 1)
+        huge = self.offer("Adidas Obscure Runner Shoes", "Adidas", 10, 100)            # 90% off -> błąd cenowy, przechodzi
+        res, _ = self.ev(huge)
+        self.assertIsNotNone(res)
+        self.assertTrue(res["error"])
+
+    def test_clothes_price_cap(self):
+        cheap = self.offer("Ralph Lauren Polo Shirt", "Ralph Lauren", 60, 300, ptype="Polos", size="M")     # 240 zł
+        self.assertIsNotNone(self.ev(cheap)[0])
+        pricey = self.offer("Ralph Lauren Wool Coat", "Ralph Lauren", 100, 500, ptype="Coats", size="M")    # 400 zł
+        res, f = self.ev(pricey)
+        self.assertIsNone(res)
+        self.assertEqual(f.get("ubranie_za_drogie"), 1)

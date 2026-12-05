@@ -164,6 +164,29 @@ def is_kids(product):
     return bool(KIDS_RE.search(blob))
 
 
+SHOE_RE = re.compile(r"(?<![a-z])(sneakers?|shoes?|trainers?|boots?(?!\s*cut)|buty|obuwie|trampki|klapki|sanda\w*|slides?|"
+                     r"clogs?|loafers?|cleats?|kicks|footwear)(?![a-z])")
+
+
+def is_shoe(product):
+    tags = product.get("tags") or []
+    if isinstance(tags, str):
+        tags = tags.split(",")
+    blob = " ".join([str(product.get("title", "")), str(product.get("product_type", "")), " ".join(map(str, tags))]).lower()
+    return bool(SHOE_RE.search(blob))
+
+
+def is_popular_shoe(title, brand, cfg):
+    """Czy tytuł zawiera popularny model buta tej marki (lista w config.json → shoes.popular_models)."""
+    models = cfg.get("shoes", {}).get("popular_models", {}).get(brand.lower(), [])
+    t = re.sub(r"[\u2019']", "", str(title).lower())
+    for m in models:
+        pat = r"(?<![a-z0-9])" + r"[\s-]*".join(re.escape(w) for w in m.lower().split()) + r"(?![a-z0-9])"
+        if re.search(pat, t):
+            return True
+    return False
+
+
 def parse_offer(product, shop, cfg, rates, bre):
     hay = f"{product.get('vendor', '')} {product.get('title', '')}".lower()
     m = bre.search(hay)
@@ -174,6 +197,9 @@ def parse_offer(product, shop, cfg, rates, bre):
            for k in cfg["exclude_keywords"]):
         return None
     kids = is_kids(product)
+    shoe = is_shoe(product)
+    brand_name = CANON.get(m.group(1), m.group(1))
+    popular = shoe and is_popular_shoe(product.get("title", ""), brand_name, cfg)
     kcfg = cfg.get("kids", {})
     if kids and not kcfg.get("enabled", True):
         return None
@@ -226,6 +252,8 @@ def parse_offer(product, shop, cfg, rates, bre):
         "ship_pln": ship,
         "keys": style_keys(product, CANON.get(m.group(1), m.group(1))),
         "kids": kids,
+        "category": "shoes" if shoe else "clothes",
+        "popular": popular,
     }
 
 
@@ -457,6 +485,13 @@ def evaluate(offer, vinted, cfg, state, funnel=None):
     if offer["price_pln"] < cfg["min_price_pln"]:
         bump("za_tanie")
         return None
+    if offer.get("category") == "shoes":
+        if not offer.get("popular") and not (deff >= cfg["shoes"]["other_min_discount"] or price_drop):
+            bump("buty_niszowe_bez_ogromnej_zniżki")          # nie-popularny model: tylko błędy cenowe / ogromne zniżki
+            return None
+    elif offer["price_pln"] > cfg["clothes_max_price_pln"]:
+        bump("ubranie_za_drogie")                              # lepiej schodzą tanie, oryginalne ciuchy
+        return None
     if ver["status"] == "inflated":
         bump("cena_katalogowa_zawyzona")
         if not price_drop:
@@ -551,6 +586,8 @@ def format_offer(o, vinted, cfg=None):
     region = {"PL": "sklep w Polsce", "EU": "UE, kurier/punkt odbioru",
               "NON_EU": "spoza UE: doliczam VAT 23%, możliwe też cło"}[o["region"]]
     lines.append(f"🚚 Do PL: ok. {o['ship_pln']:.0f} zł ({region}) – sprawdź w koszyku, czy sklep dowozi do Polski")
+    if o.get("category") == "shoes":
+        lines.append("👟 Popularny model" if o.get("popular") else "👟 Model niszowy – ale ogromna zniżka")
     ver = o.get("verify") or {}
     if ver.get("status") == "confirmed":
         lines.append(f"✅ Cena katalogowa potwierdzona: w {ver['n']} innych sklepach zwykle ok. {ver['median_regular']:.0f} zł "
@@ -819,6 +856,8 @@ def run(args):
                 f"≥60%: {state['last_funnel'].get('rabat>=60%')}\n"
                 f"Cena katalogowa: potwierdzona {state['last_funnel'].get('potwierdzone', 0)}, zawyżona (odrzucone) "
                 f"{state['last_funnel'].get('cena_katalogowa_zawyzona', 0)}, niepotwierdzona {state['last_funnel'].get('niepotwierdzone', 0)}\n"
+                f"Odfiltrowane: ubrania >{cfg['clothes_max_price_pln']} zł {state['last_funnel'].get('ubranie_za_drogie', 0)}, "
+                f"buty niszowe bez ogromnej zniżki {state['last_funnel'].get('buty_niszowe_bez_ogromnej_zniżki', 0)}\n"
                 f"Odpadło: już wysłane {state['last_funnel'].get('juz_wyslane', 0)}, zysk za mały {state['last_funnel'].get('zysk_za_maly', 0)}, "
                 f"bez wyceny {state['last_funnel'].get('bez_wyceny', 0)}\n"
                 + ("🔎 Prawie: " + "; ".join(f"{n[1]} ({n[2]}, -{n[3]}%, zysk {n[0]} zł)" for n in state["near"][:3]) + "\n" if state.get("near") else "") +
