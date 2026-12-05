@@ -1,0 +1,171 @@
+import json, sys, tempfile, unittest, types
+from pathlib import Path
+from unittest import mock
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+import scanner
+
+
+class Resp:
+    def __init__(self, data, status=200, text=None):
+        self._d, self.status_code = data, status
+        self.text = text if text is not None else json.dumps(data)
+    def json(self):
+        if self._d is None:
+            raise ValueError
+        return self._d
+
+
+def prod(i, title, vendor, price, cmp_, avail=True, size="M"):
+    return {"id": i, "title": title, "vendor": vendor, "handle": f"p{i}", "product_type": "Jackets",
+            "images": [{"src": f"https://img/{i}.jpg"}],
+            "variants": [{"price": str(price), "compare_at_price": str(cmp_) if cmp_ else None,
+                          "available": avail, "option1": size, "title": size}]}
+
+
+SHOP = [
+    prod(1, "Carhartt WIP Detroit Jacket", "Carhartt WIP", 25, 200),        # 80% off, dobra perełka
+    prod(2, "Nike Air Max 90", "Nike", 90, 100),                              # 10% off -> nie
+    prod(3, "Unknown Brand Coat", "NoName", 10, 100),                         # brak marki -> nie
+    prod(4, "Carhartt WIP Socks 2pack", "Carhartt WIP", 5, 30),               # wykluczone
+    prod(5, "Stone Island Hoodie", "Stone Island", 20, 400),                  # 95% off, błąd cenowy
+    prod(6, "Lacoste Polo", "Lacoste", 20, 100, avail=False),                 # brak na stanie
+    prod(7, "Levi's 501 Jeans", "Levi's", 30, 100),                           # 70% off ale Vinted tanie
+]
+
+VINTED_ITEMS = {
+    "carhartt": [{"title": "Carhartt WIP Detroit jacket", "brand_title": "Carhartt", "price": {"amount": str(p)}}
+                 for p in (300, 320, 350, 280, 400, 310)],
+    "stone": [{"title": "Stone Island hoodie", "brand_title": "Stone Island", "price": str(p)}
+              for p in (500, 600, 550, 700, 650)],
+    "levi": [{"title": "Levi's 501", "brand_title": "Levi's", "price": str(p)} for p in (50, 60, 55, 45, 52)],
+}
+
+
+class FakeSession:
+    headers = {}
+    def __init__(self): self.headers = {}
+    def get(self, url, params=None, **kw):
+        if "api/v2/catalog" in url:
+            q = params["search_text"].lower()
+            for k, v in VINTED_ITEMS.items():
+                if k in q:
+                    return Resp({"items": v})
+            return Resp({"items": []})
+        return Resp(None, text="<html></html>")
+
+
+def fake_http_get(url, params=None, **kw):
+    if url.endswith("/products.json") and "shop.test" in url:
+        page = (params or {}).get("page", 1)
+        return Resp({"products": SHOP if page == 1 else []})
+    if "broken.test" in url:
+        return Resp(None, status=403)
+    if "frankfurter" in url:
+        return Resp({"rates": {"EUR": 0.235}})
+    if "feed.test" in url:
+        return Resp(None, text="""<rss><channel>
+          <item><title>BŁĄD CENOWY Nike Air Force 1 za 49 zł</title><link>https://x/1</link><description>super</description></item>
+          <item><title>Zegarek Casio</title><link>https://x/2</link><description>błąd cenowy</description></item>
+          <item><title>Adidas Samba -75% w outlecie</title><link>https://x/3</link><description></description></item>
+          </channel></rss>""")
+    return Resp(None, status=404)
+
+
+class Tests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.cfg_orig = scanner.load_json
+        cfg = json.loads((scanner.ROOT / "config.json").read_text())
+        cfg["feeds"] = [{"name": "Test", "url": "https://feed.test/rss"}]
+        self.cfg = cfg
+        shops = [{"domain": "shop.test", "currency": "EUR"}, {"domain": "broken.test", "currency": "EUR"}]
+        def loader(path, default):
+            p = Path(path)
+            if p.name == "config.json": return cfg
+            if p.name == "shops.json": return shops
+            return self.cfg_orig(path, default)
+        self.patches = [mock.patch.object(scanner, "load_json", loader),
+                        mock.patch.object(scanner, "http_get", fake_http_get),
+                        mock.patch.object(scanner.requests, "Session", FakeSession),
+                        mock.patch.object(scanner.time, "sleep", lambda s: None),
+                        mock.patch.object(scanner, "ROOT", Path(self.tmp))]
+        for p in self.patches: p.start()
+        self.sent = []
+        self.patches.append(mock.patch.object(scanner, "notify", lambda text, photo=None, buttons=None, dry=False: self.sent.append(text) or True))
+        self.patches[-1].start()
+        self.args = types.SimpleNamespace(state=str(Path(self.tmp) / "state.json"), dry_run=True, no_rss=False,
+                                          no_save=False, no_summary=True)
+
+    def tearDown(self):
+        for p in self.patches: p.stop()
+
+    def test_end_to_end(self):
+        out = scanner.run(self.args)
+        titles = " ".join(self.sent)
+        self.assertIn("Carhartt WIP Detroit Jacket", titles)       # perełka
+        self.assertIn("Stone Island Hoodie", titles)               # błąd cenowy
+        self.assertIn("BŁĄD CENOWY?", titles)
+        self.assertNotIn("Levi's 501", titles)                     # za mały zysk
+        self.assertNotIn("Socks", titles)
+        self.assertNotIn("Lacoste", titles)                        # niedostępne
+        self.assertNotIn("Unknown Brand", titles)
+        self.assertNotIn("Nike Air Max", titles)                   # mały rabat
+        self.assertIn("Nike Air Force 1", titles)                  # RSS błąd cenowy
+        self.assertIn("Adidas Samba", titles)                      # RSS duża przecena
+        self.assertNotIn("Casio", titles)                          # RSS bez marki
+        self.assertEqual(len(out["alerts"]), 2)
+
+    def test_dedupe_and_price_drop(self):
+        scanner.run(self.args)
+        n = len(self.sent)
+        scanner.run(self.args)                                       # drugi skan: bez duplikatów produktów
+        shop_alerts_second = [t for t in self.sent[n:] if "Perełka" in t or "BŁĄD CENOWY?" in t]
+        self.assertEqual(shop_alerts_second, [])
+        # spadek ceny o >50% na produkcie bez rabatu compare_at
+        SHOP.append(prod(8, "Ralph Lauren Cashmere Sweater", "Ralph Lauren", 200, None))
+        VINTED_ITEMS["ralph"] = [{"title": "Ralph Lauren sweater", "brand_title": "Ralph Lauren", "price": str(p)} for p in (400, 420, 380, 450, 390)]
+        scanner.run(self.args)                                       # zapisuje cenę 200
+        SHOP[-1] = prod(8, "Ralph Lauren Cashmere Sweater", "Ralph Lauren", 30, None)
+        m = len(self.sent)
+        scanner.run(self.args)
+        self.assertTrue(any("Ralph Lauren Cashmere" in t and "Spadek" in t for t in self.sent[m:]))
+        SHOP.pop(); VINTED_ITEMS.pop("ralph")
+
+    def test_vinted_down_fallback(self):
+        with mock.patch.object(scanner.Vinted, "_init", lambda s: False):
+            out = scanner.run(self.args)
+        texts = " ".join(self.sent)
+        self.assertIn("Stone Island Hoodie", texts)                # 95% off -> bez wyceny
+        self.assertIn("Brak wyceny", texts)
+        self.assertNotIn("Levi's 501", texts)
+
+    def test_build_query(self):
+        q = scanner.Vinted.build_query({"title": "Carhartt WIP Men's Detroit Jacket SS24 (Black)", "brand": "Carhartt"})
+        self.assertEqual(q, "Carhartt wip detroit jacket black")
+
+    def test_failed_shop_is_tracked(self):
+        out = scanner.run(self.args)
+        self.assertEqual(out["state"]["shops"]["broken.test"]["fails"], 1)
+        self.assertEqual(out["state"]["shops"]["shop.test"]["fails"], 0)
+
+
+if __name__ == "__main__":
+    unittest.main()
+
+
+class DiscoveryTest(unittest.TestCase):
+    def test_discovery_adds_working_shops(self):
+        tmp = Path(tempfile.mkdtemp())
+        (tmp / "candidates.txt").write_text("# komentarz\nok.test\nbad.test\n")
+        def http(url, params=None, **kw):
+            if "ok.test/products.json" in url: return Resp({"products": [{"id": 1}]})
+            if "ok.test/meta.json" in url: return Resp({"currency": "GBP"})
+            return Resp(None, status=404)
+        st = scanner.load_state(str(tmp / "s.json"))
+        with mock.patch.object(scanner, "ROOT", tmp), mock.patch.object(scanner, "http_get", http), \
+             mock.patch.object(scanner, "load_json", lambda p, d: [] if "shops" in str(p) else d):
+            n = scanner.discover_shops({"discover_per_run": 10}, st)
+        self.assertEqual(n, 1)
+        self.assertEqual(st["extra_shops"], [{"domain": "ok.test", "currency": "GBP"}])
+        self.assertEqual(sorted(st["tested"]), ["bad.test", "ok.test"])

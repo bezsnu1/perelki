@@ -1,0 +1,61 @@
+name: Skan okazji
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+    inputs:
+      test_telegram:
+        description: "Wyślij tylko wiadomość testową na Telegram"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: skan
+  cancel-in-progress: false
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 9
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - run: pip install -r requirements.txt
+
+      - name: Przywróć stan z gałęzi "state"
+        run: |
+          git fetch origin state:state 2>/dev/null && git show state:state.json > state.json || echo '{}' > state.json
+
+      - name: Test Telegrama
+        if: ${{ inputs.test_telegram }}
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: python scanner.py --test-telegram
+
+      - name: Skan
+        if: ${{ !inputs.test_telegram }}
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: python scanner.py
+
+      - name: Zapisz stan (jeden commit, bez rosnącej historii)
+        if: ${{ !inputs.test_telegram }}
+        run: |
+          git config user.name "perelki-bot"
+          git config user.email "perelki-bot@users.noreply.github.com"
+          git checkout --orphan state-new
+          git rm -rf --cached . > /dev/null 2>&1 || true
+          git add -f state.json
+          git commit -q -m "stan $(date -u +%FT%TZ)"
+          git push -q -f origin state-new:state

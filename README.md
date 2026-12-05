@@ -1,0 +1,26 @@
+# Perełki – skaner okazji pod resell na Vinted
+
+Działa w całości za darmo w GitHub Actions (co ~10 min), alerty trafiają na Telegram.
+
+## Jednorazowa konfiguracja (ok. 5 min)
+1. **Bot Telegram:** w Telegramie napisz do `@BotFather` → `/newbot` → skopiuj token.
+2. Napisz cokolwiek do swojego nowego bota (np. „hej"), żeby mógł do Ciebie pisać.
+3. **Chat ID:** uruchom workflow lokalnie `TELEGRAM_BOT_TOKEN=... python scanner.py --get-chat-id`
+   albo otwórz w przeglądarce `https://api.telegram.org/bot<TOKEN>/getUpdates` i znajdź `"chat":{"id":123456789`.
+4. W repo: **Settings → Secrets and variables → Actions → New repository secret**:
+   `TELEGRAM_BOT_TOKEN` i `TELEGRAM_CHAT_ID`.
+5. **Actions → Skan okazji → Run workflow**, zaznacz „test_telegram" – powinna przyjść wiadomość testowa.
+6. Gotowe. Od teraz skan działa sam.
+
+## Jak to działa
+- `shops.json` + automatycznie odkrywane sklepy z `candidates.txt` (dopisz domeny w dowolnym momencie).
+- Marki z `config.json` → filtr rabatu ≥60%, albo nagły spadek ceny ≥50% względem poprzedniego skanu (błąd cenowy).
+- Wycena na Vinted (ceny podobnych ofert × 0,9), zysk po wysyłce, próg `min_profit_pln` i `min_roi`.
+- RSS portali z okazjami (błędy cenowe) – `feeds` w `config.json`.
+- Raz dziennie raport: ile sklepów działa, czy Vinted nas nie blokuje.
+
+## Dostrajanie (`config.json`)
+`min_discount`, `min_profit_pln`, `min_roi`, lista `brands`, `exclude_keywords`, `feeds`.
+
+## Testy
+`python -I -m unittest discover -s tests`

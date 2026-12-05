@@ -1,0 +1,38 @@
+{
+  "min_discount": 0.60,
+  "no_vinted_min_discount": 0.75,
+  "price_drop_alert": 0.50,
+  "error_price_ratio": 0.30,
+  "error_discount": 0.85,
+  "min_price_pln": 30,
+  "min_profit_pln": 40,
+  "min_roi": 0.5,
+  "vinted_domain": "www.vinted.pl",
+  "vinted_haircut": 0.90,
+  "vinted_min_comps": 5,
+  "vinted_cache_days": 3,
+  "vinted_max_lookups_per_run": 25,
+  "default_ship_pln": 30,
+  "max_pages": 20,
+  "max_alerts_per_run": 15,
+  "discover_per_run": 25,
+  "rates_to_pln": {"PLN": 1, "EUR": 4.25, "GBP": 5.0, "USD": 4.0, "SEK": 0.38, "DKK": 0.57, "CZK": 0.17, "NOK": 0.37, "CHF": 4.5},
+  "brands": [
+    "Carhartt", "Nike", "Adidas", "Jordan", "New Balance", "Puma", "Asics", "Reebok", "Converse", "Vans",
+    "Ralph Lauren", "Polo Ralph Lauren", "Tommy Hilfiger", "Calvin Klein", "Lacoste", "Levi's", "Levis", "Lee", "Wrangler",
+    "The North Face", "Patagonia", "Arc'teryx", "Columbia", "Salomon", "Helly Hansen", "Fjallraven", "Napapijri", "Barbour",
+    "Stone Island", "C.P. Company", "CP Company", "Stussy", "Supreme", "Kappa", "Fila", "Champion", "Diesel", "Guess",
+    "Hugo Boss", "Boss", "Armani", "Emporio Armani", "A.P.C.", "Acne Studios", "Maison Kitsune", "Fred Perry", "Dickies",
+    "Dr. Martens", "Timberland", "UGG", "Birkenstock", "Moncler", "Canada Goose", "Aime Leon Dore", "Ami Paris", "Represent",
+    "Gant", "Superdry", "Hollister", "Abercrombie", "Under Armour", "Umbro", "Ellesse", "Sergio Tacchini", "Original Penguin"
+  ],
+  "exclude_keywords": ["sock", "skarpet", "underwear", "boxer", "bokser", "gift", "voucher", "karta podarunkowa", "sticker", "poster", "keyring", "lace", "insole", "cleaner", "mask", "sample"],
+  "error_keywords": ["błąd cenowy", "blad cenowy", "błąd w cenie", "preisfehler", "pricing error", "price error", "price mistake", "pricemistake", "pricing mistake"],
+  "rss_min_percent": 70,
+  "feeds": [
+    {"name": "Pepper PL", "url": "https://www.pepper.pl/rss/nowe"},
+    {"name": "Pepper PL błąd cenowy", "url": "https://www.pepper.pl/rss/search?q=b%C5%82%C4%85d+cenowy"},
+    {"name": "mydealz", "url": "https://www.mydealz.de/rss/neu"},
+    {"name": "HotUKDeals", "url": "https://www.hotukdeals.com/rss/new"}
+  ]
+}
