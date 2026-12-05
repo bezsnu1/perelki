@@ -78,6 +78,7 @@ class Tests(unittest.TestCase):
         self.cfg_orig = scanner.load_json
         cfg = json.loads((scanner.ROOT / "config.json").read_text())
         cfg["feeds"] = [{"name": "Test", "url": "https://feed.test/rss"}]
+        cfg["clothes_max_price_pln"], cfg["shoes_max_price_pln"] = 300, 400       # testy nie zależą od progów użytkownika
         self.cfg = cfg
         shops = [{"domain": "shop.test", "currency": "EUR"}, {"domain": "broken.test", "currency": "EUR"}]
         def loader(path, default):
@@ -412,6 +413,7 @@ class VerifyAndKidsTest(unittest.TestCase):
 class ShoesAndClothesTest(unittest.TestCase):
     def setUp(self):
         self.cfg = json.loads((Path(__file__).resolve().parent.parent / "config.json").read_text())
+        self.cfg["clothes_max_price_pln"], self.cfg["shoes_max_price_pln"] = 300, 400
         self.bre = scanner.brand_pattern(self.cfg["brands"])
 
     def offer(self, title, vendor, price_eur, cmp_eur, ptype="Shoes", size="42"):

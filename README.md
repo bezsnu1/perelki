@@ -54,4 +54,4 @@ Marki: wszystkie z listy `brands` (m.in. Nike, Adidas, Puma, Reima).
 ## Buty i ubrania
 - **Buty** (wykrywane po tytule/typie/tagach): popularne modele z `config.json → shoes.popular_models` przechodzą normalne progi;
   pozostałe modele tylko przy ogromnej zniżce (`shoes.other_min_discount`, domyślnie 85%) lub nagłym spadku ceny (błąd cenowy).
-- **Ubrania**: tylko do `clothes_max_price_pln` (domyślnie 300 zł) po obniżce – tanie oryginalne ciuchy schodzą lepiej na Vinted.
+- **Ubrania**: tylko do `clothes_max_price_pln` (domyślnie 100 zł) po obniżce – tanie oryginalne ciuchy schodzą lepiej na Vinted.
