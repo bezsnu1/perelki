@@ -373,5 +373,1413 @@
         "phantom"
       ]
     }
+  },
+  "electronics": {
+    "enabled": true,
+    "_opis": "Skaner elektroniki: whitelista modeli, progi, źródła i limity. Opis pól w README (sekcja Elektronika).",
+    "max_buy_pln": 300,
+    "min_price_pln": 40,
+    "min_profit_pln": 60,
+    "min_roi": 0.4,
+    "loud_profit_pln": 120,
+    "loud_high_confidence_roi": 0.7,
+    "max_alerts_per_run": 12,
+    "valuation": {
+      "haircut": 0.9,
+      "min_sample": 5,
+      "high_confidence_sample": 10,
+      "cache_hours": 12,
+      "outlier_low": 0.4,
+      "outlier_high": 2.5,
+      "iqr_k": 1.5,
+      "ref_cap_factor": 1.4,
+      "prefer_same_condition": true,
+      "sell_costs_pln": 3
+    },
+    "suspicious_below": 0.6,
+    "repair_mode": {
+      "enabled": false,
+      "max_price_ratio": 0.5,
+      "alert_loud": false
+    },
+    "min_seller_rating": 0,
+    "costs": {
+      "vinted": {
+        "ship_pln": 14,
+        "buyer_fee_pct": 0.05,
+        "buyer_fee_fixed_pln": 3.0
+      },
+      "olx": {
+        "ship_pln": 14,
+        "buyer_fee_pct": 0.0,
+        "buyer_fee_fixed_pln": 0.0
+      },
+      "allegro_lokalnie": {
+        "ship_pln": 14,
+        "buyer_fee_pct": 0.0,
+        "buyer_fee_fixed_pln": 0.0
+      }
+    },
+    "condition": {
+      "require_new": true,
+      "unknown_policy": "reject",
+      "new_status_prefixes": [
+        "nowy",
+        "nowa",
+        "nowe",
+        "new"
+      ],
+      "new_keywords": [
+        "nowy",
+        "nowa",
+        "nowe",
+        "nieuzywan",
+        "nieużywan",
+        "zapakowan",
+        "fabrycznie",
+        "sealed",
+        "w folii",
+        "nierozpakowan",
+        "nowka",
+        "nowość",
+        "nowosc"
+      ],
+      "used_keywords": [
+        "uzywan",
+        "używan",
+        "po uzytkowaniu",
+        "po użytkowaniu",
+        "poleasingow",
+        "refurbished",
+        "odnowion",
+        "stan dobry",
+        "bardzo dobry stan",
+        "ślady użytkowania",
+        "slady uzytkowania",
+        "otwierane",
+        "rozpakowan"
+      ]
+    },
+    "exclude_hard": [
+      "icloud",
+      "blokada",
+      "replika",
+      "kopia",
+      "fake",
+      "podrobka",
+      "podróbka",
+      "podrobk",
+      "imitacja",
+      "zamiennik",
+      "nieoryginaln",
+      "chinska kopia",
+      "1:1"
+    ],
+    "exclude_damaged": [
+      "uszkodzon",
+      "na czesci",
+      "na części",
+      "do naprawy",
+      "do remontu",
+      "zepsut",
+      "niesprawn",
+      "nie dziala",
+      "nie działa",
+      "wadliw",
+      "pekni",
+      "pęknię",
+      "peknie",
+      "dryf",
+      "drift",
+      "klika",
+      "dwuklik",
+      "double click",
+      "bez nausznik",
+      "brak nausznik",
+      "uszkodz"
+    ],
+    "exclude_accessories": [
+      "etui",
+      "pokrowiec",
+      "case",
+      "obudowa",
+      "nakladk",
+      "nakładk",
+      "nausznik",
+      "gabki",
+      "gąbki",
+      "poduszk",
+      "kabel",
+      "przewod",
+      "ladowark",
+      "ładowark",
+      "stacja ladowania",
+      "podstawka",
+      "stojak",
+      "uchwyt",
+      "naklejk",
+      "skin",
+      "grip",
+      "kapturki",
+      "thumbstick",
+      "pudelko",
+      "pudełko",
+      "karton",
+      "opakowanie",
+      "instrukcja",
+      "puste",
+      "pasek",
+      "rama",
+      "adapter",
+      "przejsciowka"
+    ],
+    "negation_phrases": [
+      "bez uszkodzen",
+      "bez uszkodzeń",
+      "nieuszkodzon",
+      "nie uszkodzon",
+      "bez wad",
+      "bez zadnych uszkodzen",
+      "bez blokady",
+      "bez blokad",
+      "nie podrobka",
+      "nie podróbka",
+      "nie kopia",
+      "nie replika",
+      "nie fake",
+      "nie jest podrobka",
+      "nie jest kopia",
+      "nie jest replika",
+      "no fake",
+      "not fake",
+      "nie dryfuje",
+      "bez dryfu",
+      "bez driftu",
+      "nie klika",
+      "nie ma dryfu"
+    ],
+    "http": {
+      "user_agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36 ElektronikaBot/1.0 (+https://github.com/bezsnu1/perelki)",
+      "accept_language": "pl-PL,pl;q=0.9,en;q=0.5",
+      "timeout_s": 20,
+      "delay_min_s": 2.5,
+      "delay_max_s": 6.0,
+      "max_retries": 2,
+      "backoff_base_s": 15,
+      "backoff_max_s": 120,
+      "block_after": 2,
+      "respect_robots": true,
+      "source_cooldown_min": 30,
+      "source_cooldown_max_min": 360
+    },
+    "sources": {
+      "vinted": {
+        "enabled": true,
+        "domain": "www.vinted.pl",
+        "per_page": 96,
+        "queries_per_run": 14
+      },
+      "olx": {
+        "enabled": true,
+        "base_url": "https://www.olx.pl",
+        "limit": 50,
+        "queries_per_run": 10
+      },
+      "allegro_lokalnie": {
+        "enabled": true,
+        "base_url": "https://allegrolokalnie.pl",
+        "queries_per_run": 8
+      }
+    },
+    "telegram": {
+      "commands_enabled": true,
+      "command_poll_seconds": 60
+    },
+    "daily_report_hour_utc": 6,
+    "models": [
+      {
+        "id": "logitech-g502",
+        "name": "Logitech G502 (Hero/X)",
+        "category": "myszki",
+        "brand": "Logitech",
+        "query": "logitech g502",
+        "keywords": [
+          "logitech g502",
+          "g502",
+          "g 502"
+        ],
+        "ref_price_pln": 230,
+        "max_buy_pln": 160,
+        "repair": {
+          "issues": [
+            {
+              "label": "klikający przycisk (wymiana mikroprzełącznika)",
+              "keywords": [
+                "klika",
+                "dwuklik",
+                "double click",
+                "doubleclick",
+                "podwojne klikniecie",
+                "podwójne kliknięcie"
+              ],
+              "cost_pln": 30
+            }
+          ]
+        }
+      },
+      {
+        "id": "logitech-g305",
+        "name": "Logitech G305",
+        "category": "myszki",
+        "brand": "Logitech",
+        "query": "logitech g305",
+        "keywords": [
+          "logitech g305",
+          "g305",
+          "g 305"
+        ],
+        "ref_price_pln": 140,
+        "max_buy_pln": 100,
+        "repair": {
+          "issues": [
+            {
+              "label": "klikający przycisk (wymiana mikroprzełącznika)",
+              "keywords": [
+                "klika",
+                "dwuklik",
+                "double click",
+                "doubleclick",
+                "podwojne klikniecie",
+                "podwójne kliknięcie"
+              ],
+              "cost_pln": 30
+            }
+          ]
+        }
+      },
+      {
+        "id": "logitech-g-pro-wireless",
+        "name": "Logitech G Pro Wireless",
+        "category": "myszki",
+        "brand": "Logitech",
+        "query": "logitech g pro wireless",
+        "keywords": [
+          "g pro wireless",
+          "gpro wireless",
+          "g pro bezprzewodowa"
+        ],
+        "ref_price_pln": 300,
+        "max_buy_pln": 200,
+        "exclude": [
+          "superlight",
+          "super light",
+          "gpx"
+        ],
+        "repair": {
+          "issues": [
+            {
+              "label": "klikający przycisk (wymiana mikroprzełącznika)",
+              "keywords": [
+                "klika",
+                "dwuklik",
+                "double click",
+                "doubleclick",
+                "podwojne klikniecie",
+                "podwójne kliknięcie"
+              ],
+              "cost_pln": 30
+            }
+          ]
+        }
+      },
+      {
+        "id": "logitech-g-pro-x-superlight",
+        "name": "Logitech G Pro X Superlight",
+        "category": "myszki",
+        "brand": "Logitech",
+        "query": "logitech g pro x superlight",
+        "keywords": [
+          "g pro x superlight",
+          "gpro x superlight",
+          "gpx superlight",
+          "pro x superlight",
+          "superlight 2",
+          "superlight"
+        ],
+        "ref_price_pln": 480,
+        "max_buy_pln": 300,
+        "must_have": [
+          [
+            "logitech",
+            "g pro",
+            "gpro",
+            "gpx",
+            "pro x"
+          ]
+        ],
+        "repair": {
+          "issues": [
+            {
+              "label": "klikający przycisk (wymiana mikroprzełącznika)",
+              "keywords": [
+                "klika",
+                "dwuklik",
+                "double click",
+                "doubleclick",
+                "podwojne klikniecie",
+                "podwójne kliknięcie"
+              ],
+              "cost_pln": 30
+            }
+          ]
+        }
+      },
+      {
+        "id": "logitech-mx-master-2s",
+        "name": "Logitech MX Master 2S",
+        "category": "myszki",
+        "brand": "Logitech",
+        "query": "logitech mx master 2s",
+        "keywords": [
+          "mx master 2s",
+          "mx master 2 s"
+        ],
+        "ref_price_pln": 200,
+        "max_buy_pln": 130
+      },
+      {
+        "id": "logitech-mx-master-3",
+        "name": "Logitech MX Master 3 / 3S",
+        "category": "myszki",
+        "brand": "Logitech",
+        "query": "logitech mx master 3",
+        "keywords": [
+          "mx master 3s",
+          "mx master 3"
+        ],
+        "ref_price_pln": 330,
+        "max_buy_pln": 220
+      },
+      {
+        "id": "razer-viper",
+        "name": "Razer Viper (Mini/Ultimate/V2/V3)",
+        "category": "myszki",
+        "brand": "Razer",
+        "query": "razer viper",
+        "keywords": [
+          "razer viper",
+          "viper ultimate",
+          "viper mini",
+          "viper v2",
+          "viper v3",
+          "viper 8k"
+        ],
+        "ref_price_pln": 250,
+        "max_buy_pln": 170,
+        "must_have": [
+          [
+            "razer"
+          ]
+        ],
+        "repair": {
+          "issues": [
+            {
+              "label": "klikający przycisk (wymiana mikroprzełącznika)",
+              "keywords": [
+                "klika",
+                "dwuklik",
+                "double click",
+                "doubleclick",
+                "podwojne klikniecie",
+                "podwójne kliknięcie"
+              ],
+              "cost_pln": 30
+            }
+          ]
+        }
+      },
+      {
+        "id": "razer-deathadder",
+        "name": "Razer DeathAdder",
+        "category": "myszki",
+        "brand": "Razer",
+        "query": "razer deathadder",
+        "keywords": [
+          "razer deathadder",
+          "razer death adder",
+          "deathadder",
+          "death adder"
+        ],
+        "ref_price_pln": 200,
+        "max_buy_pln": 140,
+        "repair": {
+          "issues": [
+            {
+              "label": "klikający przycisk (wymiana mikroprzełącznika)",
+              "keywords": [
+                "klika",
+                "dwuklik",
+                "double click",
+                "doubleclick",
+                "podwojne klikniecie",
+                "podwójne kliknięcie"
+              ],
+              "cost_pln": 30
+            }
+          ]
+        }
+      },
+      {
+        "id": "keychron-k2",
+        "name": "Keychron K2",
+        "category": "klawiatury",
+        "brand": "Keychron",
+        "query": "keychron k2",
+        "keywords": [
+          "keychron k2",
+          "k2 keychron"
+        ],
+        "ref_price_pln": 330,
+        "max_buy_pln": 220
+      },
+      {
+        "id": "keychron-k6",
+        "name": "Keychron K6",
+        "category": "klawiatury",
+        "brand": "Keychron",
+        "query": "keychron k6",
+        "keywords": [
+          "keychron k6",
+          "k6 keychron"
+        ],
+        "ref_price_pln": 280,
+        "max_buy_pln": 190
+      },
+      {
+        "id": "keychron-q1",
+        "name": "Keychron Q1",
+        "category": "klawiatury",
+        "brand": "Keychron",
+        "query": "keychron q1",
+        "keywords": [
+          "keychron q1",
+          "q1 keychron"
+        ],
+        "ref_price_pln": 600,
+        "max_buy_pln": 300
+      },
+      {
+        "id": "logitech-g413",
+        "name": "Logitech G413",
+        "category": "klawiatury",
+        "brand": "Logitech",
+        "query": "logitech g413",
+        "keywords": [
+          "logitech g413",
+          "g413"
+        ],
+        "ref_price_pln": 250,
+        "max_buy_pln": 170
+      },
+      {
+        "id": "logitech-g512",
+        "name": "Logitech G512",
+        "category": "klawiatury",
+        "brand": "Logitech",
+        "query": "logitech g512",
+        "keywords": [
+          "logitech g512",
+          "g512"
+        ],
+        "ref_price_pln": 330,
+        "max_buy_pln": 220
+      },
+      {
+        "id": "logitech-g915",
+        "name": "Logitech G915",
+        "category": "klawiatury",
+        "brand": "Logitech",
+        "query": "logitech g915",
+        "keywords": [
+          "logitech g915",
+          "g915"
+        ],
+        "ref_price_pln": 650,
+        "max_buy_pln": 300
+      },
+      {
+        "id": "razer-blackwidow",
+        "name": "Razer BlackWidow",
+        "category": "klawiatury",
+        "brand": "Razer",
+        "query": "razer blackwidow",
+        "keywords": [
+          "razer blackwidow",
+          "razer black widow",
+          "blackwidow",
+          "black widow v3",
+          "blackwidow v3",
+          "blackwidow v4"
+        ],
+        "ref_price_pln": 350,
+        "max_buy_pln": 240,
+        "must_have": [
+          [
+            "razer",
+            "klawiatura",
+            "keyboard"
+          ]
+        ]
+      },
+      {
+        "id": "ducky",
+        "name": "Ducky (One 2/3, Mecha, Shine)",
+        "category": "klawiatury",
+        "brand": "Ducky",
+        "query": "ducky klawiatura",
+        "keywords": [
+          "ducky one 3",
+          "ducky one 2",
+          "ducky mecha",
+          "ducky shine",
+          "ducky one",
+          "ducky"
+        ],
+        "ref_price_pln": 400,
+        "max_buy_pln": 270,
+        "must_have": [
+          [
+            "klawiatura",
+            "keyboard",
+            "mechaniczna",
+            "mechanical",
+            "one 2",
+            "one 3",
+            "mecha"
+          ]
+        ]
+      },
+      {
+        "id": "hyperx-cloud-ii",
+        "name": "HyperX Cloud II",
+        "category": "słuchawki",
+        "brand": "HyperX",
+        "query": "hyperx cloud ii",
+        "keywords": [
+          "hyperx cloud ii",
+          "hyperx cloud 2",
+          "hyper x cloud ii",
+          "hyper x cloud 2",
+          "cloud ii wireless",
+          "cloud 2 wireless",
+          "cloud ii",
+          "cloud 2"
+        ],
+        "ref_price_pln": 250,
+        "max_buy_pln": 170,
+        "exclude": [
+          "alpha",
+          "stinger",
+          "flight",
+          "core",
+          "mix",
+          "revolver"
+        ],
+        "must_have": [
+          [
+            "hyperx",
+            "hyper x"
+          ]
+        ],
+        "repair": {
+          "issues": [
+            {
+              "label": "brak nauszników (zestaw zamienny)",
+              "keywords": [
+                "bez nausznik",
+                "brak nausznik",
+                "bez gabek",
+                "bez gąbek",
+                "zniszczone nausznik",
+                "starte nausznik"
+              ],
+              "cost_pln": 40
+            }
+          ]
+        }
+      },
+      {
+        "id": "hyperx-cloud-alpha",
+        "name": "HyperX Cloud Alpha",
+        "category": "słuchawki",
+        "brand": "HyperX",
+        "query": "hyperx cloud alpha",
+        "keywords": [
+          "hyperx cloud alpha",
+          "hyper x cloud alpha",
+          "cloud alpha"
+        ],
+        "ref_price_pln": 300,
+        "max_buy_pln": 200,
+        "must_have": [
+          [
+            "hyperx",
+            "hyper x",
+            "cloud alpha"
+          ]
+        ],
+        "repair": {
+          "issues": [
+            {
+              "label": "brak nauszników (zestaw zamienny)",
+              "keywords": [
+                "bez nausznik",
+                "brak nausznik",
+                "bez gabek",
+                "bez gąbek",
+                "zniszczone nausznik",
+                "starte nausznik"
+              ],
+              "cost_pln": 40
+            }
+          ]
+        }
+      },
+      {
+        "id": "steelseries-arctis-5",
+        "name": "SteelSeries Arctis 5",
+        "category": "słuchawki",
+        "brand": "SteelSeries",
+        "query": "steelseries arctis 5",
+        "keywords": [
+          "steelseries arctis 5",
+          "arctis 5"
+        ],
+        "ref_price_pln": 280,
+        "max_buy_pln": 190,
+        "repair": {
+          "issues": [
+            {
+              "label": "brak nauszników (zestaw zamienny)",
+              "keywords": [
+                "bez nausznik",
+                "brak nausznik",
+                "bez gabek",
+                "bez gąbek",
+                "zniszczone nausznik",
+                "starte nausznik"
+              ],
+              "cost_pln": 40
+            }
+          ]
+        }
+      },
+      {
+        "id": "steelseries-arctis-7",
+        "name": "SteelSeries Arctis 7 / 7+",
+        "category": "słuchawki",
+        "brand": "SteelSeries",
+        "query": "steelseries arctis 7",
+        "keywords": [
+          "steelseries arctis 7",
+          "arctis 7"
+        ],
+        "ref_price_pln": 450,
+        "max_buy_pln": 300,
+        "repair": {
+          "issues": [
+            {
+              "label": "brak nauszników (zestaw zamienny)",
+              "keywords": [
+                "bez nausznik",
+                "brak nausznik",
+                "bez gabek",
+                "bez gąbek",
+                "zniszczone nausznik",
+                "starte nausznik"
+              ],
+              "cost_pln": 40
+            }
+          ]
+        }
+      },
+      {
+        "id": "steelseries-arctis-nova-3",
+        "name": "SteelSeries Arctis Nova 1/3",
+        "category": "słuchawki",
+        "brand": "SteelSeries",
+        "query": "steelseries arctis nova 3",
+        "keywords": [
+          "arctis nova 3",
+          "arctis nova 1"
+        ],
+        "ref_price_pln": 280,
+        "max_buy_pln": 190
+      },
+      {
+        "id": "steelseries-arctis-nova-5",
+        "name": "SteelSeries Arctis Nova 5",
+        "category": "słuchawki",
+        "brand": "SteelSeries",
+        "query": "steelseries arctis nova 5",
+        "keywords": [
+          "arctis nova 5"
+        ],
+        "ref_price_pln": 480,
+        "max_buy_pln": 300
+      },
+      {
+        "id": "steelseries-arctis-nova-7",
+        "name": "SteelSeries Arctis Nova 7",
+        "category": "słuchawki",
+        "brand": "SteelSeries",
+        "query": "steelseries arctis nova 7",
+        "keywords": [
+          "arctis nova 7"
+        ],
+        "ref_price_pln": 650,
+        "max_buy_pln": 300
+      },
+      {
+        "id": "logitech-g433",
+        "name": "Logitech G433",
+        "category": "słuchawki",
+        "brand": "Logitech",
+        "query": "logitech g433",
+        "keywords": [
+          "logitech g433",
+          "g433"
+        ],
+        "ref_price_pln": 250,
+        "max_buy_pln": 170,
+        "repair": {
+          "issues": [
+            {
+              "label": "brak nauszników (zestaw zamienny)",
+              "keywords": [
+                "bez nausznik",
+                "brak nausznik",
+                "bez gabek",
+                "bez gąbek",
+                "zniszczone nausznik",
+                "starte nausznik"
+              ],
+              "cost_pln": 40
+            }
+          ]
+        }
+      },
+      {
+        "id": "logitech-g-pro-x-headset",
+        "name": "Logitech G Pro X (słuchawki)",
+        "category": "słuchawki",
+        "brand": "Logitech",
+        "query": "logitech g pro x słuchawki",
+        "keywords": [
+          "g pro x headset",
+          "g pro x gaming headset",
+          "pro x wireless headset",
+          "g pro x sluchawki",
+          "g pro x słuchawki",
+          "gpro x headset"
+        ],
+        "ref_price_pln": 300,
+        "max_buy_pln": 200,
+        "exclude": [
+          "superlight",
+          "klawiatura",
+          "keyboard",
+          "myszka",
+          "mouse"
+        ],
+        "must_have": [
+          [
+            "sluchawki",
+            "headset",
+            "headphones",
+            "gaming headset"
+          ]
+        ],
+        "repair": {
+          "issues": [
+            {
+              "label": "brak nauszników (zestaw zamienny)",
+              "keywords": [
+                "bez nausznik",
+                "brak nausznik",
+                "bez gabek",
+                "bez gąbek",
+                "zniszczone nausznik",
+                "starte nausznik"
+              ],
+              "cost_pln": 40
+            }
+          ]
+        }
+      },
+      {
+        "id": "razer-blackshark",
+        "name": "Razer BlackShark (V2/V2 Pro)",
+        "category": "słuchawki",
+        "brand": "Razer",
+        "query": "razer blackshark",
+        "keywords": [
+          "razer blackshark",
+          "razer black shark",
+          "blackshark v2",
+          "black shark v2"
+        ],
+        "ref_price_pln": 350,
+        "max_buy_pln": 240,
+        "exclude": [
+          "xiaomi",
+          "telefon",
+          "smartfon",
+          "phone"
+        ],
+        "must_have": [
+          [
+            "razer"
+          ]
+        ],
+        "repair": {
+          "issues": [
+            {
+              "label": "brak nauszników (zestaw zamienny)",
+              "keywords": [
+                "bez nausznik",
+                "brak nausznik",
+                "bez gabek",
+                "bez gąbek",
+                "zniszczone nausznik",
+                "starte nausznik"
+              ],
+              "cost_pln": 40
+            }
+          ]
+        }
+      },
+      {
+        "id": "sony-wh-1000xm3",
+        "name": "Sony WH-1000XM3",
+        "category": "słuchawki",
+        "brand": "Sony",
+        "query": "sony wh-1000xm3",
+        "keywords": [
+          "wh 1000xm3",
+          "wh1000xm3",
+          "1000xm3",
+          "sony xm3"
+        ],
+        "ref_price_pln": 450,
+        "max_buy_pln": 280,
+        "repair": {
+          "issues": [
+            {
+              "label": "brak nauszników (zestaw zamienny)",
+              "keywords": [
+                "bez nausznik",
+                "brak nausznik",
+                "bez gabek",
+                "bez gąbek",
+                "zniszczone nausznik",
+                "starte nausznik"
+              ],
+              "cost_pln": 40
+            }
+          ]
+        }
+      },
+      {
+        "id": "sony-wh-1000xm4",
+        "name": "Sony WH-1000XM4",
+        "category": "słuchawki",
+        "brand": "Sony",
+        "query": "sony wh-1000xm4",
+        "keywords": [
+          "wh 1000xm4",
+          "wh1000xm4",
+          "1000xm4",
+          "sony xm4"
+        ],
+        "ref_price_pln": 700,
+        "max_buy_pln": 300,
+        "repair": {
+          "issues": [
+            {
+              "label": "brak nauszników (zestaw zamienny)",
+              "keywords": [
+                "bez nausznik",
+                "brak nausznik",
+                "bez gabek",
+                "bez gąbek",
+                "zniszczone nausznik",
+                "starte nausznik"
+              ],
+              "cost_pln": 40
+            }
+          ]
+        }
+      },
+      {
+        "id": "sony-wh-1000xm5",
+        "name": "Sony WH-1000XM5",
+        "category": "słuchawki",
+        "brand": "Sony",
+        "query": "sony wh-1000xm5",
+        "keywords": [
+          "wh 1000xm5",
+          "wh1000xm5",
+          "1000xm5",
+          "sony xm5"
+        ],
+        "ref_price_pln": 900,
+        "max_buy_pln": 300,
+        "repair": {
+          "issues": [
+            {
+              "label": "brak nauszników (zestaw zamienny)",
+              "keywords": [
+                "bez nausznik",
+                "brak nausznik",
+                "bez gabek",
+                "bez gąbek",
+                "zniszczone nausznik",
+                "starte nausznik"
+              ],
+              "cost_pln": 40
+            }
+          ]
+        }
+      },
+      {
+        "id": "bose-qc35",
+        "name": "Bose QuietComfort 35 (II)",
+        "category": "słuchawki",
+        "brand": "Bose",
+        "query": "bose qc35",
+        "keywords": [
+          "bose qc35",
+          "bose qc 35",
+          "qc35",
+          "qc 35",
+          "quietcomfort 35",
+          "quiet comfort 35"
+        ],
+        "ref_price_pln": 450,
+        "max_buy_pln": 280,
+        "repair": {
+          "issues": [
+            {
+              "label": "brak nauszników (zestaw zamienny)",
+              "keywords": [
+                "bez nausznik",
+                "brak nausznik",
+                "bez gabek",
+                "bez gąbek",
+                "zniszczone nausznik",
+                "starte nausznik"
+              ],
+              "cost_pln": 40
+            }
+          ]
+        }
+      },
+      {
+        "id": "dualshock-4",
+        "name": "Sony DualShock 4",
+        "category": "pady",
+        "brand": "Sony",
+        "query": "dualshock 4",
+        "keywords": [
+          "dualshock 4",
+          "dualshock4",
+          "dual shock 4",
+          "ds4",
+          "pad ps4",
+          "kontroler ps4",
+          "pad do ps4",
+          "kontroler do ps4"
+        ],
+        "ref_price_pln": 150,
+        "max_buy_pln": 100,
+        "repair": {
+          "issues": [
+            {
+              "label": "dryf analogów (wymiana modułu gałki)",
+              "keywords": [
+                "dryf",
+                "drift",
+                "drifting",
+                "dryfuje",
+                "samo sie rusza",
+                "samo się rusza"
+              ],
+              "cost_pln": 35
+            }
+          ]
+        }
+      },
+      {
+        "id": "dualsense",
+        "name": "Sony DualSense (PS5)",
+        "category": "pady",
+        "brand": "Sony",
+        "query": "dualsense",
+        "keywords": [
+          "dualsense",
+          "dual sense",
+          "pad ps5",
+          "kontroler ps5",
+          "pad do ps5",
+          "kontroler do ps5"
+        ],
+        "ref_price_pln": 250,
+        "max_buy_pln": 170,
+        "exclude": [
+          "edge"
+        ],
+        "repair": {
+          "issues": [
+            {
+              "label": "dryf analogów (wymiana modułu gałki)",
+              "keywords": [
+                "dryf",
+                "drift",
+                "drifting",
+                "dryfuje",
+                "samo sie rusza",
+                "samo się rusza"
+              ],
+              "cost_pln": 35
+            }
+          ]
+        }
+      },
+      {
+        "id": "xbox-controller",
+        "name": "Xbox One / Series (pad)",
+        "category": "pady",
+        "brand": "Microsoft",
+        "query": "pad xbox",
+        "keywords": [
+          "xbox series controller",
+          "xbox wireless controller",
+          "xbox one controller",
+          "pad xbox series",
+          "pad xbox one",
+          "kontroler xbox series",
+          "kontroler xbox one",
+          "pad do xbox",
+          "kontroler do xbox",
+          "pad xbox",
+          "kontroler xbox"
+        ],
+        "ref_price_pln": 200,
+        "max_buy_pln": 140,
+        "exclude": [
+          "elite",
+          "adaptive"
+        ],
+        "repair": {
+          "issues": [
+            {
+              "label": "dryf analogów (wymiana modułu gałki)",
+              "keywords": [
+                "dryf",
+                "drift",
+                "drifting",
+                "dryfuje",
+                "samo sie rusza",
+                "samo się rusza"
+              ],
+              "cost_pln": 35
+            }
+          ]
+        }
+      },
+      {
+        "id": "kindle-paperwhite",
+        "name": "Amazon Kindle Paperwhite",
+        "category": "inne",
+        "brand": "Amazon",
+        "query": "kindle paperwhite",
+        "keywords": [
+          "kindle paperwhite",
+          "kindle pw",
+          "paperwhite"
+        ],
+        "ref_price_pln": 500,
+        "max_buy_pln": 300,
+        "must_have": [
+          [
+            "kindle",
+            "amazon"
+          ]
+        ]
+      },
+      {
+        "id": "kindle-basic",
+        "name": "Amazon Kindle (podstawowy)",
+        "category": "inne",
+        "brand": "Amazon",
+        "query": "kindle czytnik",
+        "keywords": [
+          "amazon kindle",
+          "kindle 10",
+          "kindle 11",
+          "czytnik kindle",
+          "kindle"
+        ],
+        "ref_price_pln": 330,
+        "max_buy_pln": 220,
+        "exclude": [
+          "paperwhite",
+          "oasis",
+          "scribe",
+          "voyage",
+          "touch"
+        ]
+      },
+      {
+        "id": "garmin-forerunner-45-55",
+        "name": "Garmin Forerunner 45 / 55",
+        "category": "inne",
+        "brand": "Garmin",
+        "query": "garmin forerunner 55",
+        "keywords": [
+          "garmin forerunner 55",
+          "garmin forerunner 45",
+          "forerunner 55",
+          "forerunner 45"
+        ],
+        "ref_price_pln": 500,
+        "max_buy_pln": 300
+      },
+      {
+        "id": "garmin-forerunner-245",
+        "name": "Garmin Forerunner 245",
+        "category": "inne",
+        "brand": "Garmin",
+        "query": "garmin forerunner 245",
+        "keywords": [
+          "garmin forerunner 245",
+          "forerunner 245"
+        ],
+        "ref_price_pln": 650,
+        "max_buy_pln": 300
+      },
+      {
+        "id": "garmin-vivoactive-3-4",
+        "name": "Garmin Vivoactive 3 / 4",
+        "category": "inne",
+        "brand": "Garmin",
+        "query": "garmin vivoactive",
+        "keywords": [
+          "garmin vivoactive 4",
+          "garmin vivoactive 3",
+          "vivoactive 4",
+          "vivoactive 3"
+        ],
+        "ref_price_pln": 450,
+        "max_buy_pln": 300
+      },
+      {
+        "id": "garmin-instinct",
+        "name": "Garmin Instinct",
+        "category": "inne",
+        "brand": "Garmin",
+        "query": "garmin instinct",
+        "keywords": [
+          "garmin instinct",
+          "instinct 2",
+          "instinct solar"
+        ],
+        "ref_price_pln": 600,
+        "max_buy_pln": 300
+      },
+      {
+        "id": "ssd-nvme-1tb",
+        "name": "SSD NVMe 1 TB (Samsung/WD/Crucial/Kingston)",
+        "category": "inne",
+        "brand": "różne",
+        "query": "ssd nvme 1tb",
+        "keywords": [
+          "samsung 980 pro",
+          "samsung 980",
+          "samsung 970 evo plus",
+          "samsung 970 evo",
+          "wd black sn770",
+          "wd black sn850",
+          "wd blue sn570",
+          "wd black sn850x",
+          "crucial p3",
+          "crucial p5",
+          "kingston nv2",
+          "kingston kc3000",
+          "kingston fury renegade"
+        ],
+        "ref_price_pln": 300,
+        "max_buy_pln": 220,
+        "exclude": [
+          "etui",
+          "obudowa",
+          "kieszen"
+        ],
+        "must_have": [
+          [
+            "1tb",
+            "1 tb",
+            "1000gb",
+            "1000 gb"
+          ]
+        ]
+      },
+      {
+        "id": "ssd-sata-1tb",
+        "name": "SSD SATA 1 TB (Samsung/Crucial/Kingston)",
+        "category": "inne",
+        "brand": "różne",
+        "query": "ssd sata 1tb",
+        "keywords": [
+          "samsung 870 evo",
+          "samsung 860 evo",
+          "crucial mx500",
+          "kingston a400",
+          "wd blue sa510",
+          "sandisk ultra 3d"
+        ],
+        "ref_price_pln": 280,
+        "max_buy_pln": 200,
+        "must_have": [
+          [
+            "1tb",
+            "1 tb",
+            "1000gb",
+            "1000 gb"
+          ]
+        ]
+      },
+      {
+        "id": "ram-ddr4-16gb",
+        "name": "RAM DDR4 16 GB (2×8 / 1×16)",
+        "category": "inne",
+        "brand": "różne",
+        "query": "ram ddr4 16gb",
+        "keywords": [
+          "ddr4 16gb",
+          "ddr4 2x8gb",
+          "ddr4 2x8",
+          "ddr4 16 gb",
+          "16gb ddr4",
+          "2x8gb ddr4"
+        ],
+        "ref_price_pln": 170,
+        "max_buy_pln": 110,
+        "exclude": [
+          "laptop",
+          "so dimm",
+          "sodimm",
+          "ecc",
+          "serwer",
+          "rdimm"
+        ],
+        "must_have": [
+          [
+            "kingston",
+            "corsair",
+            "crucial",
+            "g skill",
+            "gskill",
+            "hyperx",
+            "teamgroup",
+            "team group",
+            "patriot",
+            "adata",
+            "samsung"
+          ]
+        ]
+      },
+      {
+        "id": "ram-ddr4-32gb",
+        "name": "RAM DDR4 32 GB (2×16 / 4×8)",
+        "category": "inne",
+        "brand": "różne",
+        "query": "ram ddr4 32gb",
+        "keywords": [
+          "ddr4 32gb",
+          "ddr4 2x16gb",
+          "ddr4 2x16",
+          "ddr4 32 gb",
+          "32gb ddr4",
+          "2x16gb ddr4"
+        ],
+        "ref_price_pln": 260,
+        "max_buy_pln": 180,
+        "exclude": [
+          "laptop",
+          "so dimm",
+          "sodimm",
+          "ecc",
+          "serwer",
+          "rdimm"
+        ],
+        "must_have": [
+          [
+            "kingston",
+            "corsair",
+            "crucial",
+            "g skill",
+            "gskill",
+            "hyperx",
+            "teamgroup",
+            "team group",
+            "patriot",
+            "adata",
+            "samsung"
+          ]
+        ]
+      },
+      {
+        "id": "ram-ddr5-32gb",
+        "name": "RAM DDR5 32 GB (2×16)",
+        "category": "inne",
+        "brand": "różne",
+        "query": "ram ddr5 32gb",
+        "keywords": [
+          "ddr5 32gb",
+          "ddr5 2x16gb",
+          "ddr5 2x16",
+          "ddr5 32 gb",
+          "32gb ddr5",
+          "2x16gb ddr5"
+        ],
+        "ref_price_pln": 500,
+        "max_buy_pln": 300,
+        "exclude": [
+          "laptop",
+          "so dimm",
+          "sodimm",
+          "ecc",
+          "serwer",
+          "rdimm"
+        ],
+        "must_have": [
+          [
+            "kingston",
+            "corsair",
+            "crucial",
+            "g skill",
+            "gskill",
+            "hyperx",
+            "teamgroup",
+            "team group",
+            "patriot",
+            "adata",
+            "samsung"
+          ]
+        ]
+      }
+    ]
   }
 }
