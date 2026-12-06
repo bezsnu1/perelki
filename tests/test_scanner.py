@@ -725,3 +725,35 @@ class PriceErrorSignalsTest(unittest.TestCase):
                                                        "option1": "M", "title": "M"}]
         o = scanner.parse_offer(p, {"domain": "a.de", "currency": "EUR"}, cfg, self.rates, scanner.brand_pattern(cfg["brands"]))
         self.assertEqual((o["price"], o["var_median"], o["var_n"], o["best_size"]), (30.0, 100.0, 3, "M"))
+
+
+class SchedulingTest(unittest.TestCase):
+    """Lekki skan sięga do działów wyprzedaży; zimne sklepy są skanowane rzadziej."""
+
+    def test_light_scan_uses_known_sale_collection(self):
+        calls = []
+
+        def fake(url, params=None, **kw):
+            calls.append(url)
+            return types.SimpleNamespace(status_code=200, json=lambda: {"products": [{"id": 1}]})
+        shop = {"domain": "big.test", "currency": "EUR", "sale_path": "/collections/sale/products.json"}
+        with mock.patch.object(scanner, "http_get", fake):
+            got = scanner.fetch_shop_products(shop, {"max_pages": 20}, max_pages=2)
+        self.assertEqual(got, [{"id": 1}])
+        self.assertEqual(calls, ["https://big.test/collections/sale/products.json"])
+
+    def test_pick_hot_includes_big_shop_with_sale(self):
+        st = {"shops": {"big.test": {"count": 50000}, "small.test": {"count": 100}}, "shop_yield": {}}
+        shops = [{"domain": "big.test", "sale_path": "/collections/sale/products.json"}, {"domain": "small.test"}]
+        self.assertEqual([x["domain"] for x in scanner.pick_hot(shops, st, {"light_max_products": 3000})],
+                         ["big.test", "small.test"])
+
+    def test_cold_shops(self):
+        day, ts = 86400, 100 * 86400
+        st = {"shops": {"old.test": {"first": ts - 30 * day}, "hit.test": {"first": ts - 30 * day},
+                        "new.test": {"first": ts - 2 * day}}, "shop_hit": {"hit.test": ts - day}, "full_n": 1}
+        shops = [{"domain": d} for d in ("old.test", "hit.test", "new.test")]
+        hot, cold = scanner.split_cold(shops, st, {"cold_days": 14, "cold_every": 4}, ts)
+        self.assertEqual([x["domain"] for x in cold], ["old.test"])
+        st["full_n"] = 4                                                 # co 4. pełny skan – wszystkie
+        self.assertEqual(scanner.split_cold(shops, st, {"cold_days": 14, "cold_every": 4}, ts)[1], [])

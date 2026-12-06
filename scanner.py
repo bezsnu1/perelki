@@ -152,6 +152,10 @@ def fetch_shop_products(shop, cfg, max_pages=None, budget=150):
     """Lista produktów sklepu w formacie Shopify albo None, gdy sklep nie odpowiada. budget = sekundy na cały sklep."""
     if shop.get("type") == "woo":
         return fetch_woo_products(shop, cfg, max_pages, budget)
+    if max_pages and shop.get("sale_path"):                  # lekki skan: tylko dział wyprzedaży (tam zmieniają się ceny)
+        got = fetch_sale_collection(shop, dict(cfg, sale_max_pages=max_pages), budget)
+        if got:
+            return got
     base = "https://" + shop["domain"]
     path = shop.get("path", "/products.json")
     products = []
@@ -1389,10 +1393,25 @@ def pick_hot(shops, state, cfg):
         if count is None or info.get("fails", 0) >= 3:
             continue
         y = state["shop_yield"].get(x["domain"], 0)
-        if count <= cfg.get("light_max_products", 3000) or y > 0:
-            scored.append((-y, count, x["domain"], x))
-    scored.sort(key=lambda t: t[:3])
-    return [t[3] for t in scored[:cfg.get("light_max_shops", 20)]]
+        if count <= cfg.get("light_max_products", 3000) or y > 0 or x.get("sale_path"):
+            scored.append((-y, 0 if x.get("sale_path") else 1, count, x["domain"], x))
+    scored.sort(key=lambda t: t[:4])
+    return [t[4] for t in scored[:cfg.get("light_max_shops", 20)]]
+
+
+def split_cold(shops, state, cfg, ts):
+    """Pełny skan: sklepy bez żadnej okazji od `cold_days` dni skanujemy tylko co `cold_every`-ty pełny skan.
+    Zwraca (do_skanu, pominięte_zimne)."""
+    days, every = cfg.get("cold_days", 14), max(1, cfg.get("cold_every", 4))
+    if state.get("full_n", 0) % every == 0:
+        return shops, []
+    hot, cold = [], []
+    for x in shops:
+        info = state["shops"].get(x["domain"], {})
+        first = info.get("first") or ts
+        last_hit = state.get("shop_hit", {}).get(x["domain"], first)
+        (cold if ts - first > days * 86400 and ts - last_hit > days * 86400 else hot).append(x)
+    return hot, cold
 
 
 # ----------------------------------------------------------------------------- główny przebieg
@@ -1435,13 +1454,17 @@ def run(args, full=True):
         if info.get("fails", 0) >= 12 and ts - info.get("last_try", 0) < 86400:
             continue
         active.append(x)
-    if not full:
-        active = pick_hot(active, state, cfg)
-    max_pages = None if full else cfg.get("light_max_pages", 8)
     sale_paths = state.setdefault("sale_paths", {})
     for x in active:
         if x["domain"] in sale_paths:
             x["sale_path"] = sale_paths[x["domain"]]
+    cold = []
+    if full:
+        state["full_n"] = state.get("full_n", 0) + 1
+        active, cold = split_cold(active, state, cfg, ts)
+    else:
+        active = pick_hot(active, state, cfg)
+    max_pages = None if full else cfg.get("light_max_pages", 8)
     results = parallel_map(lambda x: fetch_shop_products(x, cfg, max_pages), active, workers=cfg.get("scan_workers", 12),
                            total_timeout=cfg.get("scan_deadline_s", 420))
 
@@ -1461,6 +1484,7 @@ def run(args, full=True):
             info["last_try"] = ts
             info["fails"] = 0
             info["count"] = len(products)
+            info.setdefault("first", ts)
         scanned += len(products)
         for p in products:
             ref = build_ref(p, shop, cfg, rates, bre)
@@ -1511,6 +1535,10 @@ def run(args, full=True):
               "rabat>=30%": sum(1 for o in offers if o["discount"] >= 0.30),
               "rabat>=50%": sum(1 for o in offers if o["discount"] >= 0.50),
               "rabat>=60%": sum(1 for o in offers if o["discount"] >= 0.60)}
+    hits = state.setdefault("shop_hit", {})
+    for o in offers:                                      # „trafienie" sklepu: realna okazja albo sygnał błędu
+        if o.get("discount_eff", 0) >= cfg["min_discount"] or any(x["strong"] for x in o.get("signals", ())):
+            hits[o["shop"]] = ts
     for o in sorted(offers, key=lambda o: -o["discount"]):
         if not dedupe(o, state):
             funnel["juz_wyslane"] = funnel.get("juz_wyslane", 0) + 1
@@ -1615,6 +1643,8 @@ def run(args, full=True):
 
     if skipped and full:
         print(f"Pominięte (nie wysyłają do PL / waluta wykluczona): {len(skipped)}")
+    if cold:
+        print(f"Zimne sklepy (bez okazji od {cfg.get('cold_days', 14)} dni) pominięte w tym pełnym skanie: {len(cold)}")
     print(f"[{'pełny' if full else 'lekki'}] Sklepów: {len(active)} (błędy: {len(failed)}), produktów: {scanned}, markowych: {len(offers)}, "
           f"alertów: {sent}+{rss_sent} RSS, odkryto: {discovered}")
     if failed:
