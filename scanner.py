@@ -1059,7 +1059,8 @@ def evaluate(offer, vinted, cfg, state, funnel=None):
         bump("cena_katalogowa_zawyzona")
         if not urgent:
             return None
-    if not (deff >= cfg["min_discount"] or urgent):
+    need_disc = cfg["shoes"].get("min_discount", cfg["min_discount"]) if offer.get("category") == "shoes" else cfg["min_discount"]
+    if not (deff >= need_disc or urgent):
         bump("maly_rabat")
         return None
     bump("rabat_ok")
@@ -1372,6 +1373,23 @@ def rss_details(it, rates):
     return price, temp, code.group(1) if code else None
 
 
+def _kw_re(words):
+    return re.compile(r"(?<![a-zà-ž])(" + "|".join(re.escape(w.lower()) for w in words) + r")", re.I)
+
+
+def rss_is_apparel(title, blob, brand, cfg):
+    """Wpis RSS o ubraniu lub (rzadziej) bucie z popularnego modelu – a nie o grze, elektronice itp."""
+    rc = cfg.get("rss_filter", {})
+    if _kw_re(rc.get("exclude", ["steam"])).search(blob):
+        return False
+    title_l = title.lower()
+    if _kw_re(rc.get("apparel", ["hoodie"])).search(title_l):
+        return True
+    if _kw_re(rc.get("shoes", ["sneaker"])).search(title_l) or is_popular_shoe(title, brand, cfg):
+        return is_popular_shoe(title, brand, cfg)          # buty: tylko popularne modele
+    return False
+
+
 def scan_feeds(cfg, state, bre, dry, rates=None):
     sent, ok, fail = 0, 0, []
     kw = [k.lower() for k in cfg["error_keywords"]]
@@ -1392,6 +1410,8 @@ def scan_feeds(cfg, state, bre, dry, rates=None):
                 continue
             blob = f"{it['title']} {it['desc'][:600]}".lower()
             brand = bre.search(blob)
+            if brand and not rss_is_apparel(it["title"], blob, CANON.get(brand.group(1), brand.group(1)), cfg):
+                continue                                  # np. „Champion Edition" gry albo elektronika – nie ciuchy
             is_err = any(k in blob for k in kw)
             pct = [int(x) for x in re.findall(r"-\s?(\d{2})\s?%", blob)]
             big = bool(pct) and max(pct) >= cfg["rss_min_percent"]

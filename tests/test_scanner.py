@@ -947,3 +947,21 @@ class UserLimitsTest(unittest.TestCase):
         self.assertIsNone(self.ev(title="Nike Obscure Runner", popular=False, signals=strong)[0])
         self.assertEqual(self.ev(category="clothes", title="Nike Tech Fleece", price_pln=220.0, landed_pln=220.0)[1]
                          .get("ubranie_za_drogie"), 1)
+
+
+class RssApparelFilterTest(unittest.TestCase):
+    """RSS: tylko ciuchy i popularne buty – bez gier („Champion Edition”) i elektroniki."""
+
+    def setUp(self):
+        self.cfg = scanner.load_json(scanner.ROOT / "config.json", {})
+
+    def ok(self, title, brand):
+        return scanner.rss_is_apparel(title, title.lower(), brand, self.cfg)
+
+    def test_filter(self):
+        self.assertFalse(self.ok("Steam, World Racing 2 - Champion Edition (-85% -> Bestpreis)", "Champion"))
+        self.assertFalse(self.ok("Hugo Boss Smartwatch -70%", "Boss"))
+        self.assertTrue(self.ok("Nike Tech Fleece Hoodie -65%", "Nike"))
+        self.assertTrue(self.ok("Adidas Trainingsanzug für 29€", "Adidas"))
+        self.assertTrue(self.ok("Adidas Samba OG -60%", "Adidas"))                    # popularny model butów
+        self.assertFalse(self.ok("Adidas Laufschuh Runfalcon -70%", "Adidas"))          # buty niepopularne

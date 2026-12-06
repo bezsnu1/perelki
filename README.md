@@ -52,7 +52,7 @@ filtr rozmiarów jest wyłączony (92, 128, „6-7 lat", 30 EU…). Alert ma iko
 Marki: wszystkie z listy `brands` (m.in. Nike, Adidas, Puma, Reima).
 
 ## Buty i ubrania
-- **Buty** (wykrywane po tytule/typie/tagach): tylko popularne modele z `config.json → shoes.popular_models` (`shoes.only_popular` = true).
+- **Buty** (wykrywane po tytule/typie/tagach): wyższy próg rabatu `shoes.min_discount` (60%, ubrania `min_discount` 50%) i tylko popularne modele z `config.json → shoes.popular_models` (`shoes.only_popular` = true).
   Po ustawieniu `only_popular` na false inne modele przechodzą przy ogromnej zniżce (`shoes.other_min_discount`, 85%) lub błędzie cenowym.
 - **Ubrania**: tylko do `clothes_max_price_pln` (domyślnie 200 zł; buty `shoes_max_price_pln` 200 zł) po obniżce – tanie oryginalne ciuchy schodzą lepiej na Vinted.
 
@@ -113,4 +113,5 @@ Zysk liczony jest od sprzedaży netto: minus `costs.return_risk_pct` (5% – zwr
 - Raport dzienny podaje medianę opóźnienia „zmiana produktu w sklepie (`updated_at`) → alert”.
 
 ### RSS
+Tylko wpisy o ubraniach (słowa z `rss_filter.apparel`) i butach z listy popularnych modeli; wpisy ze słowami z `rss_filter.exclude` (gry, elektronika, perfumy…) są pomijane.
 Z wpisu wyciągane są cena, temperatura (°) i kod rabatowy. Gorący wpis (≥ `rss_hot_temp` = 300°) z marką z listy i rabatem ≥ `rss_hot_min_percent` (60%) to alert. Dodatkowe serwisy sieci Pepper: Dealabs (FR), Chollometro (ES), Preisjäger (AT), Pepper IT – adresy niesprawdzone; niedziałające widać w raporcie dziennym.
