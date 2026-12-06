@@ -41,9 +41,9 @@ Skaner sprawdza heurystycznie, czy sklep wysyła do Polski (pomija m.in. sklepy 
 
 ## Weryfikacja ceny katalogowej
 Skaner szuka tego samego modelu w innych sklepach (po kodzie producenta ze SKU/tytułu, np. `1326799-390`, `DD1391-100`, `IG1234`):
-- ✅ **potwierdzona** – inne sklepy mają podobną cenę regularną → rabat jest prawdziwy; wystarczy rabat ≥60%,
+- ✅ **potwierdzona** – inne sklepy mają podobną cenę regularną → rabat jest prawdziwy; wystarczy rabat ≥50% (`min_discount`),
 - ❌ **zawyżona** – „było" jest >1,4× wyższe niż cena regularna gdzie indziej → oferta odrzucona,
-- ℹ️ **niepotwierdzona** – modelu nie ma w innych sklepach → cena „było" ze sklepu NIE jest brana na wiarę: potrzebny rabat ≥85% (`unverified_min_discount`), albo realny spadek ceny widziany przez skaner (≥50% względem najwyższej ceny z ostatnich 45 dni), albo wycena z Vinted potwierdzająca zysk.
+- ℹ️ **niepotwierdzona** – modelu nie ma w innych sklepach → cena „było" ze sklepu NIE jest brana na wiarę: potrzebny rabat ≥70% (`unverified_min_discount`), albo realny spadek ceny widziany przez skaner (≥50% względem najwyższej ceny z ostatnich 45 dni), albo wycena z Vinted potwierdzająca zysk.
 Sklepy spoza UE nie są brane jako punkt odniesienia.
 
 ## Ubrania dziecięce
@@ -54,7 +54,7 @@ Marki: wszystkie z listy `brands` (m.in. Nike, Adidas, Puma, Reima).
 ## Buty i ubrania
 - **Buty** (wykrywane po tytule/typie/tagach): popularne modele z `config.json → shoes.popular_models` przechodzą normalne progi;
   pozostałe modele tylko przy ogromnej zniżce (`shoes.other_min_discount`, domyślnie 85%) lub nagłym spadku ceny (błąd cenowy).
-- **Ubrania**: tylko do `clothes_max_price_pln` (domyślnie 100 zł) po obniżce – tanie oryginalne ciuchy schodzą lepiej na Vinted.
+- **Ubrania**: tylko do `clothes_max_price_pln` (domyślnie 250 zł; buty `shoes_max_price_pln` 400 zł) po obniżce – tanie oryginalne ciuchy schodzą lepiej na Vinted.
 
 ## Dostawa do Polski – wykluczenia
 - Sklepy w walutach z `excluded_currencies` (domyślnie USD, CAD, AUD – sklepy z USA/Kanady/Australii) nie są skanowane.
@@ -66,3 +66,51 @@ Marki: wszystkie z listy `brands` (m.in. Nike, Adidas, Puma, Reima).
 - **Wycena używanych**: Vinted API → Vinted HTML → OLX (pierwsze działające źródło; status w raporcie dziennym).
 - **WooCommerce** (Store API) obok Shopify – więcej polskich sklepów.
 - **Automatyczna korekta waluty sklepu** na podstawie cen tych samych modeli w innych sklepach (powiadomienie na Telegramie).
+
+## v3 – błędy cenowe, wynik okazji, pomiar trafności
+
+### Jak czytać alert
+```
+🚨 MOŻLIWY BŁĄD CENOWY · Nike          ← albo 🔥 Mocna perełka / 💎 Perełka
+Nike Dunk Low Retro
+🏪 sklep.de
+💡 Wynik okazji: 82/100 · pewność: wysoka – porównanie z 4 sklepami, znany sklep
+❗ Powód: 4,1× taniej niż mediana z 4 sklepów
+⚡ Kup szybko – sklep może anulować zamówienie …
+💰 cena teraz ← cena „było” ze sklepu
+🏷 Realny rabat: −72% od ceny rynkowej ~620 zł   (gdy inne sklepy potwierdzają cenę)
+🔁 Też w: inny-sklep.pl (~260 zł)                 (ten sam model w kilku sklepach = jeden alert)
+📈 Wartość używanych … ✅ Szac. zysk … (ROI …)
+[🛒 Kup] [🔎 Vinted] [👍 trafione/kupiłem] [👎 śmieć]
+```
+**Klikaj 👍/👎** – oceny trafiają do stanu (`alog`), a raport dzienny pokazuje trafność i najlepsze sklepy.
+
+### Sygnały błędu cenowego (`config.json → errors`)
+| Sygnał | Kiedy | Próg |
+|---|---|---|
+| porównanie między sklepami | ten sam kod producenta jest gdzie indziej (UE/PL) dużo droższy | cena < `cross_ratio` (0,35) × mediana; mocny przy ≥ `cross_min_shops` (2) sklepach |
+| tańszy wariant | jeden rozmiar/kolor dużo tańszy od pozostałych | ≤ `variant_ratio` (0,5) × mediana, ≥ `variant_min_others` (2) innych wariantów |
+| przecinek | cena ~10× poniżej rynku | stosunek 8–12,5× |
+| zła waluta | stosunek do rynku ≈ kurs innej waluty (np. kwota EUR wpisana w sklepie PLN) | tolerancja `currency_tolerance` (12%) |
+| nagły spadek | spadek ≥ `price_drop_alert` (50%) od poprzedniego skanu | mocny, gdy w ciągu `fast_drop_hours` (6 h) |
+| wolny spadek / ogromny rabat | 50% poniżej maksimum z 45 dni; rabat ≥ `error_discount` wg sklepu | słaby sygnał (bez potwierdzenia) |
+
+Mocny sygnał omija progi rabatu i „niszowych” butów; limit ceny dla błędów to `errors.max_price_pln` (800 zł).
+
+### Zaufanie do sklepu (`config.json → trust`)
+- **wysokie** – sklep z `trust.trusted_shops`, `trust.official_brand_domains` albo z `shops.json`,
+- **niskie** – podejrzana końcówka domeny (`suspicious_tlds`), domena podszywająca się pod markę (np. `nike-outlet-sale.com`), ciąg cyfr w nazwie → oferta odrzucona,
+- **średnie** – pozostałe. Drogie marki z `trust.premium.brands` poniżej `trust.premium.min_pln` (150 zł) w sklepie spoza „wysokich” są odrzucane jako prawdopodobne podróbki.
+Słowa-klucze podróbek (`exclude_keywords`) obejmują m.in. „AAA”, „UA quality”, „mirror grade”, „1:1”, „reps”.
+
+### Wynik okazji 0–100 (`config.json → score`, `costs`)
+Zysk (30 pkt, pełne przy `profit_full_pln` = 200 zł), ROI (15, pełne przy `roi_full` = 1,5), pewność ceny (20: Vinted / porównanie z ≥2 sklepami / potwierdzona cena katalogowa), zaufanie do sklepu (15), płynność (10: popularny model lub wysoki współczynnik `resale`), pilność (10: mocny sygnał błędu). Alerty są sortowane po wyniku; poniżej `score.min` (40) odpadają (poza błędami cenowymi).
+Zysk liczony jest od sprzedaży netto: minus `costs.return_risk_pct` (5% – zwroty/reklamacje), `costs.vinted_seller_fee_pct` (0% – w PL płaci kupujący), `costs.packaging_pln` (3 zł).
+
+### Szybkość i harmonogram
+- Lekki skan (co 5 min) w sklepach z wykrytym działem wyprzedaży pobiera tylko ten dział (`/collections/sale/products.json` itp.).
+- Pełny skan pomija „zimne” sklepy – bez żadnej okazji od `cold_days` (14) dni – i sprawdza je co `cold_every`-ty (4.) pełny skan.
+- Raport dzienny podaje medianę opóźnienia „zmiana produktu w sklepie (`updated_at`) → alert”.
+
+### RSS
+Z wpisu wyciągane są cena, temperatura (°) i kod rabatowy. Gorący wpis (≥ `rss_hot_temp` = 300°) z marką z listy i rabatem ≥ `rss_hot_min_percent` (60%) to alert. Dodatkowe serwisy sieci Pepper: Dealabs (FR), Chollometro (ES), Preisjäger (AT), Pepper IT – adresy niesprawdzone; niedziałające widać w raporcie dziennym.
