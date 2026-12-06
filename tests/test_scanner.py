@@ -793,3 +793,42 @@ class TrustTest(unittest.TestCase):
         for t in ("Nike Dunk Low AAA quality", "Nike Tech Fleece UA quality", "Adidas Samba mirror grade"):
             self.assertIsNone(scanner.parse_offer(prod(1, t, "Nike", 20, 100), {"domain": "a.de", "currency": "EUR"},
                                                   cfg, {"EUR": 4.25}, bre), t)
+
+
+class ScoreAndGroupingTest(unittest.TestCase):
+    """P4/P5: koszt netto, wynik okazji z pewnością, jeden alert dla tego samego modelu z kilku sklepów."""
+
+    def setUp(self):
+        self.cfg = scanner.load_json(scanner.ROOT / "config.json", {})
+
+    def test_net_sale(self):
+        self.assertAlmostEqual(scanner.net_sale(200, self.cfg), 200 * 0.95 - 3)
+
+    def test_score_orders_certainty_and_trust(self):
+        good = {"profit": 150, "roi": 1.2, "level": 0, "comps": 12, "source": "Vinted", "trust": "wysokie",
+                "trust_why": "znany sklep", "popular": True, "title": "Adidas Samba OG", "brand": "Adidas"}
+        weak = dict(good, level=2, comps=0, trust="średnie", trust_why="sklep spoza listy znanych", popular=False,
+                    verify={"status": "none"}, title="Adidas Tee")
+        s1, c1, w1 = scanner.deal_score(good, self.cfg)
+        s2, c2, w2 = scanner.deal_score(weak, self.cfg)
+        self.assertGreater(s1, s2)
+        self.assertEqual((c1, c2), ("wysoka", "niska"))
+        self.assertIn("wycena z Vinted (12 ofert)", w1)
+        self.assertIn("cena „było” tylko według sklepu", w2)
+        self.assertLessEqual(s1, 100)
+
+    def test_error_gets_urgency(self):
+        o = {"profit": None, "error": True, "trust": "wysokie", "title": "Nike Dunk", "brand": "Nike",
+             "signals": [{"code": "cross", "strong": True, "text": "x"}], "verify": {"status": "confirmed", "n": 3}}
+        s, conf, why = scanner.deal_score(o, self.cfg)
+        self.assertEqual(conf, "wysoka")
+        self.assertIn("porównanie z 3 sklepami", why)
+
+    def test_group_same_model(self):
+        a = {"key": "a:1", "shop": "a.de", "keys": {"nike|DD1391100"}, "landed_pln": 200, "url": "u1", "price": 47}
+        b = {"key": "b:1", "shop": "b.de", "keys": {"nike|DD1391100"}, "landed_pln": 220, "url": "u2", "price": 52}
+        c = {"key": "c:1", "shop": "c.de", "keys": set(), "landed_pln": 100, "url": "u3", "price": 24}
+        d = {"key": "d:1", "shop": "d.de", "keys": set(), "landed_pln": 100, "url": "u4", "price": 24}
+        out = scanner.group_same_model([a, b, c, d])
+        self.assertEqual([x["key"] for x in out], ["a:1", "c:1", "d:1"])               # bez kodu nie łączymy
+        self.assertEqual(out[0]["also"][0]["shop"], "b.de")

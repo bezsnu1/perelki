@@ -934,10 +934,75 @@ def price_error_signals(offer, cfg, rates, ts=None):
         fast = mins <= ec.get("fast_drop_hours", 6) * 60
         out.append({"code": "fast_drop", "strong": fast,
                     "text": f"cena spadła o {(1 - offer['price'] / prev[0]) * 100:.0f}% od poprzedniego skanu ({mins} min temu)"})
+    if offer.get("discount", 0) >= cfg.get("error_discount", 0.85):
+        out.append({"code": "huge_discount", "strong": False,
+                    "text": f"rabat −{offer['discount'] * 100:.0f}% według sklepu (sprawdź, czy nie podwójny)"})
     hm = offer.get("hist_max")
     if hm and offer["price"] <= hm * (1 - cfg["price_drop_alert"]) and not any(x["code"] == "fast_drop" for x in out):
         out.append({"code": "slow_drop", "strong": False,
                     "text": f"{(1 - offer['price'] / hm) * 100:.0f}% poniżej najwyższej ceny z 45 dni"})
+    return out
+
+
+def net_sale(sale, cfg):
+    """Ile realnie zostaje ze sprzedaży na Vinted: minus ryzyko zwrotu/reklamacji, prowizja sprzedającego, pakowanie."""
+    c = cfg.get("costs", {})
+    return sale * (1 - c.get("return_risk_pct", 0.05) - c.get("vinted_seller_fee_pct", 0.0)) - c.get("packaging_pln", 3)
+
+
+def deal_score(o, cfg):
+    """(wynik 0–100, pewność wysoka/średnia/niska, uzasadnienie). Łączy zysk, ROI, pewność ceny, sklep, płynność, pilność."""
+    sc = cfg.get("score", {})
+    clamp = lambda x: max(0.0, min(1.0, x))
+    sig = o.get("signals") or []
+    strong = any(x["strong"] for x in sig)
+    ver = o.get("verify") or {}
+    why = []
+    if o.get("profit") is not None:
+        p = clamp(o["profit"] / sc.get("profit_full_pln", 200)) * 30
+        r = clamp(o.get("roi", 0) / sc.get("roi_full", 1.5)) * 15
+    else:
+        p, r = (8, 5) if o.get("error") else (0, 0)
+    if o.get("level") in (0, 1) and o.get("comps"):
+        c = 20 if o["level"] == 0 else 15
+        why.append(f"wycena z {o.get('source') or 'Vinted'} ({o['comps']} ofert)")
+    elif any(x["code"] == "cross" and x["strong"] for x in sig):
+        c = 20
+        why.append(f"porównanie z {ver.get('n')} sklepami")
+    elif ver.get("status") == "confirmed":
+        c = 18 if ver.get("n", 0) >= 2 else 12
+        why.append(f"cena katalogowa potwierdzona w {ver.get('n')} {'sklepach' if ver.get('n', 0) != 1 else 'sklepie'}")
+    elif ver.get("status") == "inflated":
+        c = 3
+        why.append("cena „było” zawyżona względem rynku")
+    else:
+        c = 8 if strong else 5
+        why.append("cena „było” tylko według sklepu" if not strong else "sygnał błędu bez porównania z rynkiem")
+    t = {"wysokie": 15, "średnie": 8}.get(o.get("trust"), 0)
+    why.append(o.get("trust_why") or "sklep nieoceniony")
+    if o.get("popular"):
+        liq = 10
+    else:
+        liq = clamp((resale_factor(o, cfg) - 0.3) / 0.3) * 10 if cfg.get("resale") else 5
+    u = 10 if strong else (5 if o.get("price_drop") else 0)
+    score = round(p + r + c + t + liq + u)
+    conf = "wysoka" if c >= 15 and t >= 8 else ("niska" if c <= 5 or t == 0 else "średnia")
+    return min(score, 100), conf, ", ".join(why)
+
+
+def group_same_model(alerts):
+    """Ten sam model (wspólny kod producenta) w kilku sklepach = jeden alert (najlepszy) z listą pozostałych sklepów."""
+    out, seen = [], []
+    for a in alerts:                                     # alerty są już posortowane od najlepszego
+        keys = set(a.get("keys") or ())
+        host = next((b for b, ks in seen if keys and keys & ks), None)
+        if host is None:
+            a = dict(a, also=[])
+            out.append(a)
+            seen.append((a, keys))
+        else:
+            host["also"].append({"shop": a["shop"], "price_pln": a["landed_pln"], "url": a["url"], "key": a["key"],
+                                 "price": a["price"]})
     return out
 
 
@@ -990,7 +1055,7 @@ def evaluate(offer, vinted, cfg, state, funnel=None):
     if est:
         sale, n, median, level, used_q, src = est
         cost = offer["landed_pln"] + offer["ship_pln"]
-        profit = sale - cost
+        profit = net_sale(sale, cfg) - cost
         roi = profit / cost if cost else 0
         bump("wycena_ok")
         if profit < cfg["min_profit_pln"] or roi < cfg["min_roi"]:
@@ -1013,7 +1078,7 @@ def evaluate(offer, vinted, cfg, state, funnel=None):
             factor = resale_factor(offer, cfg) * (1.0 if trusted else cfg["resale"].get("unverified_haircut", 0.8))
             sale = ref * factor
             cost = offer["landed_pln"] + offer["ship_pln"]
-            profit = sale - cost
+            profit = net_sale(sale, cfg) - cost
             roi = profit / cost if cost else 0
             bump("wycena_szacunkowa")
             if not urgent and (profit < cfg["min_profit_pln"] or roi < cfg["min_roi"]):
@@ -1108,6 +1173,8 @@ def format_offer(o, vinted, cfg=None):
     if o.get("kids"):
         head = "👶 " + head
     lines = [f"{head} · {e(o['brand'])}", f"<b>{e(o['title'][:90])}</b>", f"🏪 {e(o['shop'])}"]
+    if o.get("score") is not None:
+        lines.append(f"💡 Wynik okazji: <b>{o['score']}/100</b> · pewność: <b>{o.get('confidence')}</b> – {e(o.get('conf_why', ''))}")
     sig = o.get("signals") or []
     if sig:
         lines.append("❗ Powód: " + e("; ".join(x["text"] for x in sig)))
@@ -1131,8 +1198,12 @@ def format_offer(o, vinted, cfg=None):
         lines.append("ℹ️ Nie znalazłem tego modelu w innych sklepach – cena katalogowa niepotwierdzona")
     if o.get("price_drop") and o.get("prev_price"):
         lines.append(f"📉 Widziałem ją wcześniej za {o['prev_price']:.2f} {o['currency']} (−{(1 - o['price'] / o['prev_price']) * 100:.0f}%)")
+    if ver.get("status") == "confirmed" and ver.get("market_discount", 0) > 0:
+        lines.append(f"🏷 Realny rabat: −{ver['market_discount'] * 100:.0f}% od ceny rynkowej ~{ver['median_regular']:.0f} zł")
     if o["sizes"]:
         lines.append("📏 Rozmiary: " + e(", ".join(o["sizes"])))
+    if o.get("also"):
+        lines.append("🔁 Też w: " + e(", ".join(f"{x['shop']} (~{x['price_pln']:.0f} zł)" for x in o["also"][:4])))
     if o["profit"] is not None:
         approx = {1: " (przybliżone – podobne produkty)", 2: " (szacunek, bez danych z Vinted)"}.get(o.get("level"), "")
         lines.append(f"📈 Wartość używanych ({o.get('source') or 'Vinted'}): ok. <b>{o['sale']:.0f} zł</b>{approx}")
@@ -1586,6 +1657,12 @@ def run(args, full=True):
             continue
         res = evaluate(o, vinted, cfg, state, funnel)
         if res:
+            res["score"], res["confidence"], res["conf_why"] = deal_score(res, cfg)
+            if res["score"] < cfg.get("score", {}).get("min", 40) and not res["error"]:
+                funnel["niski_wynik"] = funnel.get("niski_wynik", 0) + 1
+                f_near = funnel.setdefault("_near", [])
+                f_near.append((round(res["profit"] or 0), res["title"][:50], res["shop"], round(res["discount"] * 100)))
+                continue
             alerts.append(res)
     near = sorted(funnel.pop("_near", []), reverse=True)[:5]
     print(f"[{'pełny' if full else 'lekki'}] Lejek:", ", ".join(f"{k}={v}" for k, v in funnel.items()))
@@ -1605,16 +1682,19 @@ def run(args, full=True):
             for n in near[:5]:
                 lines.append(f"🔎 {html.escape(n[1])} ({n[2]}, -{n[3]}%, szac. zysk {n[0]} zł)")
             notify("\n".join(lines), dry=dry, silent=True)
-    alerts.sort(key=lambda a: (not a["error"], -(a["profit"] if a["profit"] is not None else -1)))
+    alerts.sort(key=lambda a: (not a["error"], -a.get("score", 0), -(a["profit"] if a["profit"] is not None else -1)))
+    alerts = group_same_model(alerts)
 
     sent = 0
     for a in alerts[:cfg["max_alerts_per_run"]]:
         aid = alert_id(a["key"])
-        buttons = [[("🛒 Kup", a["url"])], [("🔎 Vinted", vinted.search_url(a.get("used_query") or a["vinted_query"]))],
-                   feedback_buttons(aid)]
+        buttons = [[("🛒 Kup", a["url"])]] + [[(f"🛒 {x['shop']} (~{x['price_pln']:.0f} zł)", x["url"])] for x in a["also"][:2]] \
+            + [[("🔎 Vinted", vinted.search_url(a.get("used_query") or a["vinted_query"]))], feedback_buttons(aid)]
         if notify(format_offer(a, vinted, cfg), photo=a["image"], buttons=buttons, dry=dry, silent=not is_loud(a, cfg)):
             record_alert(state, a, ts)
             state["alerts"][a["key"]] = {"price": a["price"], "ts": ts}
+            for x in a["also"]:
+                state["alerts"][x["key"]] = {"price": x["price"], "ts": ts}
             state["shop_yield"][a["shop"]] = state["shop_yield"].get(a["shop"], 0) + 1
             sent += 1
     if len(alerts) > cfg["max_alerts_per_run"]:
