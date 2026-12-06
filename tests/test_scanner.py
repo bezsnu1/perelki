@@ -139,9 +139,9 @@ class Tests(unittest.TestCase):
             out = scanner.run(self.args)
         texts = " ".join(self.sent)
         self.assertIn("Stone Island Hoodie", texts)                # 95% off -> bez wyceny
-        self.assertIn("Brak wyceny używanych", texts)
+        self.assertIn("szacunek, bez danych z Vinted", texts)       # wycena z ceny katalogowej × współczynnik marki
         self.assertNotIn("Orientacyjna wartość", texts)
-        self.assertIn("Levi&#x27;s 501", texts)                    # 70% wg sklepu, niepotwierdzone, bez wyceny -> przechodzi (próg 70%)
+        self.assertNotIn("<b>Levi&#x27;s 501", texts)               # 70% wg sklepu, ale szacowany zysk ujemny -> odrzucone
 
     def test_build_query(self):
         q = scanner.Vinted.build_query({"title": "Carhartt WIP Men's Detroit Jacket SS24 (Black)", "brand": "Carhartt"})
@@ -448,6 +448,7 @@ class ShoesAndClothesTest(unittest.TestCase):
     def setUp(self):
         self.cfg = json.loads((Path(__file__).resolve().parent.parent / "config.json").read_text())
         self.cfg["clothes_max_price_pln"], self.cfg["shoes_max_price_pln"] = 300, 400
+        self.cfg.pop("resale", None)                                     # izolujemy reguły cen/butów od wyceny szacunkowej
         self.bre = scanner.brand_pattern(self.cfg["brands"])
 
     def offer(self, title, vendor, price_eur, cmp_eur, ptype="Shoes", size="42"):
@@ -507,7 +508,7 @@ class HistoryTest(Tests):
         with mock.patch.object(scanner.Vinted, "_init", lambda s: False):
             scanner.run(self.args)
             texts = " ".join(self.sent)
-            self.assertIn("Levi&#x27;s 501", texts)                    # próg niepotwierdzonych to 70%
+            self.assertNotIn("<b>Levi&#x27;s 501", texts)               # szacowany zysk ujemny
             self.assertIn("NIEPOTWIERDZONE", texts)                    # Stone Island/Carhartt (95%/88% wg sklepu)
             st = json.loads(Path(self.args.state).read_text())
             self.assertIn("maxp", st)
@@ -580,9 +581,26 @@ class FallbackValuationTest(unittest.TestCase):
         got = scanner.evaluate(self.offer(150, 500), None, cfg, {})
         self.assertIsNotNone(got)
         self.assertEqual(got["level"], 2)
-        self.assertAlmostEqual(got["sale"], 250)
+        self.assertAlmostEqual(got["sale"], 500 * scanner.resale_factor(self.offer(150, 500), cfg))
         self.assertGreater(got["profit"], cfg["min_profit_pln"])
 
     def test_small_margin_rejected(self):
         cfg = scanner.load_json(scanner.ROOT / "config.json", {})
         self.assertIsNone(scanner.evaluate(self.offer(200, 400), None, cfg, {}))
+
+
+class ResaleFactorTest(unittest.TestCase):
+    def setUp(self):
+        self.cfg = scanner.load_json(scanner.ROOT / "config.json", {})
+
+    def f(self, title, brand, **kw):
+        return scanner.resale_factor(dict({"title": title, "brand": brand}, **kw), self.cfg)
+
+    def test_hits_beat_generic(self):
+        self.assertGreater(self.f("Nike Tech Fleece Hoodie", "Nike"), self.f("Nike Basic Tee", "Nike"))
+        self.assertGreater(self.f("Adidas Samba OG", "Adidas"), self.f("Adidas Basic Tee", "Adidas"))
+        self.assertGreater(self.f("Stone Island Hoodie", "Stone Island"), self.f("Superdry Hoodie", "Superdry"))
+
+    def test_kids_lower_and_capped(self):
+        self.assertLess(self.f("Nike Tech Fleece", "Nike", kids=True), self.f("Nike Tech Fleece", "Nike"))
+        self.assertLessEqual(self.f("Air Jordan 4 Retro", "Jordan", popular=True), self.cfg["resale"]["max"])

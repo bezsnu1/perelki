@@ -165,6 +165,32 @@
     {
       "name": "HotUKDeals",
       "url": "https://www.hotukdeals.com/rss/new"
+    },
+    {
+      "name": "Pepper PL Nike",
+      "urls": [
+        "https://www.pepper.pl/rss/szukaj?q=nike",
+        "https://www.pepper.pl/rss/search?q=nike"
+      ]
+    },
+    {
+      "name": "Pepper PL Adidas",
+      "urls": [
+        "https://www.pepper.pl/rss/szukaj?q=adidas",
+        "https://www.pepper.pl/rss/search?q=adidas"
+      ]
+    },
+    {
+      "name": "mydealz Nike",
+      "urls": [
+        "https://www.mydealz.de/rss/search?q=nike"
+      ]
+    },
+    {
+      "name": "mydealz Adidas",
+      "urls": [
+        "https://www.mydealz.de/rss/search?q=adidas"
+      ]
     }
   ],
   "resale_rrp_factor": 0.4,
@@ -397,5 +423,91 @@
   "scan_deadline_s": 420,
   "currency_min_samples": 6,
   "olx_domain": "www.olx.pl",
-  "fallback_resale_factor": 0.5
+  "resale": {
+    "default": 0.35,
+    "max": 0.7,
+    "popular_shoe_bonus": 0.05,
+    "kids_factor": 0.8,
+    "unverified_haircut": 0.8,
+    "brands": {
+      "nike": 0.45,
+      "jordan": 0.5,
+      "adidas": 0.45,
+      "new balance": 0.45,
+      "asics": 0.45,
+      "salomon": 0.5,
+      "carhartt": 0.5,
+      "the north face": 0.5,
+      "patagonia": 0.5,
+      "arc'teryx": 0.6,
+      "stone island": 0.55,
+      "c.p. company": 0.5,
+      "moncler": 0.55,
+      "canada goose": 0.5,
+      "ralph lauren": 0.4,
+      "lacoste": 0.4,
+      "stussy": 0.5,
+      "supreme": 0.55,
+      "levi's": 0.4,
+      "dickies": 0.4,
+      "barbour": 0.45,
+      "aime leon dore": 0.5,
+      "ami paris": 0.45,
+      "represent": 0.45,
+      "dr. martens": 0.4,
+      "ugg": 0.45,
+      "birkenstock": 0.45,
+      "puma": 0.35,
+      "reebok": 0.35,
+      "converse": 0.35,
+      "vans": 0.35,
+      "tommy hilfiger": 0.35,
+      "calvin klein": 0.3,
+      "guess": 0.3,
+      "superdry": 0.25,
+      "hollister": 0.25,
+      "abercrombie": 0.3,
+      "champion": 0.3,
+      "fila": 0.3,
+      "kappa": 0.3
+    },
+    "keywords": {
+      "tech fleece": 0.6,
+      "samba": 0.6,
+      "gazelle": 0.55,
+      "spezial": 0.55,
+      "campus": 0.5,
+      "sl 72": 0.5,
+      "taekwondo": 0.5,
+      "dunk": 0.55,
+      "air force 1": 0.5,
+      "air max 95": 0.5,
+      "air max plus": 0.5,
+      "jordan 1": 0.6,
+      "jordan 4": 0.65,
+      "p-6000": 0.5,
+      "nuptse": 0.6,
+      "1996": 0.6,
+      "mountain jacket": 0.55,
+      "beta": 0.6,
+      "alpha sv": 0.65,
+      "atom": 0.55,
+      "xt-6": 0.6,
+      "9060": 0.55,
+      "2002r": 0.5,
+      "1906": 0.5,
+      "gel-1130": 0.5,
+      "gel-kayano 14": 0.55,
+      "detroit": 0.55,
+      "active jacket": 0.5,
+      "retro x": 0.55,
+      "synchilla": 0.5,
+      "speedcat": 0.55,
+      "palermo": 0.45,
+      "vintage": 0.5,
+      "track jacket": 0.5,
+      "firebird": 0.5,
+      "windrunner": 0.45
+    }
+  }
 }

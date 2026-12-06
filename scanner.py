@@ -783,6 +783,21 @@ class Vinted:
 
 
 # ----------------------------------------------------------------------------- ocena
+def resale_factor(offer, cfg):
+    """Jaką część ceny katalogowej da się zwykle odzyskać na Vinted (marka, hitowe modele, buty, dzieci)."""
+    rc = cfg.get("resale", {})
+    blob = f"{offer.get('brand', '')} {offer.get('title', '')}".lower()
+    f = rc.get("brands", {}).get(str(offer.get("brand", "")).lower(), rc.get("default", 0.4))
+    for kw, v in rc.get("keywords", {}).items():
+        if re.search(r"(?<![a-z0-9])" + re.escape(kw.lower()) + r"(?![a-z0-9])", blob):
+            f = max(f, v)
+    if offer.get("popular"):
+        f += rc.get("popular_shoe_bonus", 0.05)
+    if offer.get("kids"):
+        f *= rc.get("kids_factor", 0.8)
+    return min(f, rc.get("max", 0.7))
+
+
 def evaluate(offer, vinted, cfg, state, funnel=None):
     """Zwraca dict z alertem albo None."""
     prev = offer.get("hist_max")                              # najwyższa cena, jaką skaner sam widział w ostatnich 45 dniach
@@ -828,29 +843,32 @@ def evaluate(offer, vinted, cfg, state, funnel=None):
         offer.update(sale=sale, comps=n, median=median, profit=profit, roi=roi, level=level, used_query=used_q, source=src,
                      error=bool(offer["landed_pln"] <= cfg["error_price_ratio"] * median
                                 or offer["discount"] >= cfg["error_discount"] or price_drop))
-    elif ver["status"] == "confirmed" and ver.get("median_regular") and cfg.get("fallback_resale_factor"):
-        # Vinted/OLX niedostępne (blokują IP GitHuba): szacuję cenę używanych z potwierdzonej ceny katalogowej
-        ref = ver["median_regular"]
-        sale = ref * cfg["fallback_resale_factor"]
-        cost = offer["landed_pln"] + offer["ship_pln"]
-        profit = sale - cost
-        roi = profit / cost if cost else 0
-        bump("wycena_szacunkowa")
-        if profit < cfg["min_profit_pln"] or roi < cfg["min_roi"]:
-            bump("zysk_za_maly")
-            f.setdefault("_near", []).append((round(profit), offer["title"][:50], offer["shop"], round(offer["discount"] * 100)))
-            return None
-        offer.update(sale=sale, comps=ver["n"], median=ref, profit=profit, roi=roi, level=2,
-                     used_query=None, source="szacunek z ceny katalogowej",
-                     error=bool(offer["discount"] >= cfg["error_discount"] or price_drop))
     else:
-        bump("bez_wyceny")
-        need = cfg["min_discount"] if ver["status"] == "confirmed" else cfg["unverified_min_discount"]
+        # Vinted/OLX niedostępne: szacunek z ceny katalogowej × współczynnik „jak schodzi" danej marki/modelu
+        trusted = ver["status"] == "confirmed" and bool(ver.get("median_regular"))
+        ref = ver["median_regular"] if trusted else (offer["compare_pln"] if offer.get("compare_pln", 0) > offer["price_pln"] else None)
+        need = cfg["min_discount"] if trusted else cfg["unverified_min_discount"]
         if deff < need and not price_drop:
+            bump("bez_wyceny")
             bump("bez_wyceny_odrzucone")
             return None
-        offer.update(sale=None, comps=0, median=None, profit=None, roi=None, level=None, used_query=None, source=None,
-                     error=bool(deff >= cfg["error_discount"] or price_drop))
+        if ref and cfg.get("resale"):
+            factor = resale_factor(offer, cfg) * (1.0 if trusted else cfg["resale"].get("unverified_haircut", 0.8))
+            sale = ref * factor
+            cost = offer["landed_pln"] + offer["ship_pln"]
+            profit = sale - cost
+            roi = profit / cost if cost else 0
+            bump("wycena_szacunkowa")
+            if not price_drop and (profit < cfg["min_profit_pln"] or roi < cfg["min_roi"]):
+                bump("zysk_za_maly")
+                f.setdefault("_near", []).append((round(profit), offer["title"][:50], offer["shop"], round(offer["discount"] * 100)))
+                return None
+            offer.update(sale=sale, comps=ver.get("n", 0), median=ref, profit=profit, roi=roi, level=2, factor=factor,
+                         used_query=None, source="szacunek", error=bool(deff >= cfg["error_discount"] or price_drop))
+        else:
+            bump("bez_wyceny")
+            offer.update(sale=None, comps=0, median=None, profit=None, roi=None, level=None, used_query=None, source=None,
+                         error=bool(deff >= cfg["error_discount"] or price_drop))
     return offer
 
 
@@ -947,10 +965,10 @@ def format_offer(o, vinted, cfg=None):
     if o["sizes"]:
         lines.append("📏 Rozmiary: " + e(", ".join(o["sizes"])))
     if o["profit"] is not None:
-        approx = " (przybliżone – podobne produkty)" if o.get("level") else ""
+        approx = {1: " (przybliżone – podobne produkty)", 2: " (szacunek, bez danych z Vinted)"}.get(o.get("level"), "")
         lines.append(f"📈 Wartość używanych ({o.get('source') or 'Vinted'}): ok. <b>{o['sale']:.0f} zł</b>{approx}")
         if o.get("level") == 2:
-            lines.append(f"   szacunek: ~{o['median']:.0f} zł (cena katalogowa) × współczynnik używanych – sprawdź na Vinted")
+            lines.append(f"   szacunek: {o['median']:.0f} zł (cena katalogowa) × {o.get('factor', 0) * 100:.0f}% – sprawdź na Vinted")
         else:
             lines.append(f"   {o['comps']} ofert, mediana {o['median']:.0f} zł")
         lines.append(f"✅ Szac. zysk: <b>{o['profit']:.0f} zł</b> (ROI {o['roi'] * 100:.0f}%, w tym wysyłka ~{o['ship_pln']:.0f} zł)")
