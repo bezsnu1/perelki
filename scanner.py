@@ -430,6 +430,7 @@ class Vinted:
             if r.status_code != 200:
                 self.stats["err"] += 1
                 self.stats["last"] = r.status_code
+                self.stats["body"] = re.sub(r"\s+", " ", (r.text or ""))[:160]
                 return None
             try:
                 items = r.json().get("items", [])
@@ -864,10 +865,10 @@ def run(args):
             state["maxp"][o["key"]] = [round(o["price"], 2), ts]
 
     vs = vinted.stats
-    print(f"Vinted API: ok={vs['ok']} błędy={vs['err']} ostatni_kod={vs['last']}")
+    print(f"Vinted API: ok={vs['ok']} błędy={vs['err']} ostatni_kod={vs['last']} treść={vs.get('body', '')!r}")
     if vs["err"] > 0 and vs["ok"] == 0 and state.get("vinted_warn") != today and not args.no_summary:
         state["vinted_warn"] = today
-        notify(f"⚠️ <b>Vinted odrzuca zapytania</b> (kod: {vs['last']}). Wyceny z Vinted są niedostępne, "
+        notify(f"⚠️ <b>Vinted odrzuca zapytania</b> (kod: {vs['last']}, odpowiedź: {html.escape(vs.get('body', '')[:100])}). Wyceny z Vinted są niedostępne, "
                f"więc alerty pokazują tylko orientacyjny szacunek z ceny katalogowej – traktuj go ostrożnie.",
                dry=args.dry_run, silent=True)
 
@@ -960,13 +961,21 @@ def loop(args):
     max_s, interval = args.max_minutes * 60, args.interval * 60
     head = git_out("rev-parse", "HEAD")
     n = 0
+    last_err = {}
     while True:
         t0 = time.time()
         n += 1
         try:
             run(args)
         except Exception as exc:                       # jeden zły skan nie zatrzymuje pętli
+            import traceback
+            traceback.print_exc()
             print("Błąd skanu:", repr(exc))
+            sig = repr(exc)[:120]
+            if last_err.get(sig, 0) < time.time() - 3600:
+                last_err[sig] = time.time()
+                notify(f"⚠️ <b>Błąd skanera</b>: {html.escape(sig)}", dry=args.dry_run, silent=True)
+        print(f"Iteracja {n} trwała {time.time() - t0:.0f} s")
         if os.environ.get("GITHUB_ACTIONS") and not args.no_save:
             print("stan zapisany" if push_state(args.state) else "UWAGA: nie udało się zapisać stanu")
         if time.time() - start + interval + 180 > max_s:
