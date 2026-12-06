@@ -1119,7 +1119,9 @@ def discover_shops(cfg, state):
         if res and canon(d) not in known:
             state["extra_shops"].append(res)
             known.add(canon(d))
-            state.setdefault("new_today", []).append(f"{d} ({res['currency']}{', Woo' if res.get('type') == 'woo' else ''})")
+            nt = state.setdefault("new_today", [])
+            if not any(canon(x.split()[0]) == canon(d) for x in nt):      # www.x i x to ten sam sklep
+                nt.append(f"{d} ({res['currency']}{', Woo' if res.get('type') == 'woo' else ''})")
             added += 1
     return added
 
