@@ -635,3 +635,30 @@ class SaleCollectionTest(unittest.TestCase):
             got = scanner.fetch_shop_products(shop, {"max_pages": 2}, max_pages=1)
         self.assertEqual(len(got), 250)
         self.assertNotIn("sale_path", shop)
+
+
+class AlertLogTest(unittest.TestCase):
+    """Pomiar: dziennik alertów, oceny 👍/👎 z Telegrama i raport trafności."""
+
+    def test_record_feedback_and_report(self):
+        st, ts = {}, 1_800_000_000
+        a = {"key": "s.test:1", "shop": "s.test", "title": "Nike Tech Fleece", "url": "https://s.test/p",
+             "price_pln": 100, "landed_pln": 100, "compare_pln": 400, "discount": 0.75, "sale": 250, "profit": 105,
+             "error": True, "updated_at": "2027-01-15T08:00:00Z"}
+        aid = scanner.record_alert(st, a, ts)
+        rec = st["alog"][aid]
+        self.assertEqual(rec["shop"], "s.test")
+        self.assertEqual(rec["lat"], ts - scanner._iso_ts("2027-01-15T08:00:00Z"))
+        acks = scanner.apply_feedback(st, [{"update_id": 7, "callback_query": {"id": "c1", "data": f"fb:+:{aid}"}},
+                                           {"update_id": 8, "message": {"text": "hej"}},
+                                           {"update_id": 9, "callback_query": {"id": "c2", "data": "fb:-:0123456789"}}])
+        self.assertEqual(rec["fb"], "+")
+        self.assertEqual(st["tg_offset"], 10)
+        self.assertEqual([t for _, t in acks], ["Zapisane 👍", "Ten alert jest już za stary"])
+        rep = scanner.accuracy_report(st, ts)
+        self.assertIn("trafność 100%", rep)
+        self.assertIn("s.test (1👍)", rep)
+
+    def test_callback_button(self):
+        self.assertEqual(scanner._button("👍", "cb:fb:+:abc"), {"text": "👍", "callback_data": "fb:+:abc"})
+        self.assertEqual(scanner._button("Kup", "https://x"), {"text": "Kup", "url": "https://x"})

@@ -9,6 +9,7 @@ Co robi (wszystko za darmo):
   5. Wysyła alerty na Telegram.
 """
 import argparse
+import hashlib
 import html
 import json
 import math
@@ -440,6 +441,7 @@ def parse_offer(product, shop, cfg, rates, bre):
         "kids": kids,
         "category": "shoes" if shoe else "clothes",
         "popular": popular,
+        "updated_at": product.get("updated_at"),
     }
 
 
@@ -947,6 +949,13 @@ def _tg_send(method, payload):
     return r is not None and r.status_code == 200
 
 
+def _button(text, target):
+    """Przycisk z linkiem albo – gdy cel zaczyna się od „cb:" – przycisk zwrotny (np. ocena 👍/👎)."""
+    if str(target).startswith("cb:"):
+        return {"text": text, "callback_data": str(target)[3:][:64]}
+    return {"text": text, "url": target}
+
+
 def notify(text, photo=None, buttons=None, dry=False, silent=False):
     """Wysyła alert. Kolejno: zdjęcie+HTML → tekst HTML → zwykły tekst z przyciskami → zwykły tekst bez przycisków."""
     chat = os.environ.get("TELEGRAM_CHAT_ID")
@@ -954,7 +963,7 @@ def notify(text, photo=None, buttons=None, dry=False, silent=False):
         print("\n[ALERT" + ("-CICHY" if silent else "-GŁOŚNY") + "]" + ("[foto " + photo + "]" if photo else ""),
               re.sub(r"<[^>]+>", "", text), buttons or "")
         return True
-    markup = {"inline_keyboard": [[{"text": t, "url": u} for t, u in row] for row in buttons]} if buttons else None
+    markup = {"inline_keyboard": [[_button(t, u) for t, u in row] for row in buttons]} if buttons else None
     extra = {"reply_markup": markup} if markup else {}
     base = {"chat_id": chat, "disable_notification": silent}
     plain = re.sub(r"<[^>]+>", "", html.unescape(text))[:4000]
@@ -1019,6 +1028,97 @@ def format_offer(o, vinted, cfg=None):
         lines.append(f"✅ Szac. zysk: <b>{o['profit']:.0f} zł</b> (ROI {o['roi'] * 100:.0f}%, w tym wysyłka ~{o['ship_pln']:.0f} zł)")
     else:
         lines.append("⚠️ Brak wyceny używanych (Vinted/OLX niedostępne) – sprawdź ręcznie")
+    return "\n".join(lines)
+
+
+# ----------------------------------------------------------------------------- pomiar: dziennik alertów i oceny 👍/👎
+def alert_id(key):
+    return hashlib.sha1(str(key).encode()).hexdigest()[:10]
+
+
+def _iso_ts(v):
+    try:
+        return int(datetime.fromisoformat(str(v).replace("Z", "+00:00")).timestamp())
+    except (TypeError, ValueError):
+        return None
+
+
+def record_alert(state, a, ts, src="sklep"):
+    """Zapis alertu do stanu (state["alog"]) – na tej podstawie liczona jest trafność i opóźnienie alertów."""
+    upd = _iso_ts(a.get("updated_at"))
+    ver = a.get("verify") or {}
+    rec = {"ts": ts, "shop": a.get("shop"), "title": str(a.get("title", ""))[:80], "url": a.get("url"),
+           "price_pln": round(a.get("landed_pln") or a.get("price_pln") or 0, 2),
+           "regular_pln": round(ver.get("median_regular") or a.get("compare_pln") or 0, 2),
+           "disc": round(a.get("discount_eff", a.get("discount", 0)) or 0, 3),
+           "sale": round(a["sale"], 2) if a.get("sale") else None,
+           "profit": round(a["profit"], 2) if a.get("profit") is not None else None,
+           "score": a.get("score"), "conf": a.get("confidence"), "signals": a.get("signals", []),
+           "error": bool(a.get("error")), "src": src, "val": a.get("source"),
+           "lat": (ts - upd) if upd and upd <= ts else None, "fb": None}
+    aid = alert_id(a.get("key") or a.get("url"))
+    state.setdefault("alog", {})[aid] = rec
+    return aid
+
+
+def feedback_buttons(aid):
+    return [("👍 trafione/kupiłem", f"cb:fb:+:{aid}"), ("👎 śmieć", f"cb:fb:-:{aid}")]
+
+
+def apply_feedback(state, updates):
+    """Zapisuje oceny z przycisków. Zwraca listę (callback_id, tekst) do potwierdzenia w Telegramie."""
+    acks = []
+    for u in updates:
+        if not isinstance(u, dict):
+            continue
+        state["tg_offset"] = max(state.get("tg_offset", 0), int(u.get("update_id", 0)) + 1)
+        cq = u.get("callback_query") or {}
+        m = re.fullmatch(r"fb:([+-]):([0-9a-f]{10})", str(cq.get("data", "")))
+        if not m:
+            continue
+        rec = state.get("alog", {}).get(m.group(2))
+        if rec is None:
+            acks.append((cq.get("id"), "Ten alert jest już za stary"))
+            continue
+        rec["fb"], rec["fb_ts"] = m.group(1), now_ts()
+        acks.append((cq.get("id"), "Zapisane 👍" if m.group(1) == "+" else "Zapisane 👎"))
+    return acks
+
+
+def poll_feedback(state):
+    r = tg_call("getUpdates", {"offset": state.get("tg_offset", 0), "timeout": 0})
+    if r is None or r.status_code != 200:
+        return 0
+    try:
+        updates = r.json().get("result", [])
+    except ValueError:
+        return 0
+    acks = apply_feedback(state, updates)
+    for cid, text in acks:
+        if cid:
+            tg_call("answerCallbackQuery", {"callback_query_id": cid, "text": text})
+    return len(acks)
+
+
+def accuracy_report(state, ts, days=1):
+    """Tekst do raportu dziennego: liczba alertów, oceny, trafność, najlepsze sklepy, opóźnienie."""
+    recs = [r for r in state.get("alog", {}).values() if ts - r["ts"] < days * 86400]
+    allr = list(state.get("alog", {}).values())
+    up, down = sum(r.get("fb") == "+" for r in allr), sum(r.get("fb") == "-" for r in allr)
+    lines = [f"🎯 Alerty (24 h): {len(recs)}, w tym błędy cenowe: {sum(r['error'] for r in recs)}"]
+    if up + down:
+        lines.append(f"Oceny (30 dni): 👍 {up} / 👎 {down} – trafność {up / (up + down) * 100:.0f}%")
+    else:
+        lines.append("Oceny (30 dni): brak – klikaj 👍/👎 pod alertami, to pozwoli stroić progi")
+    shops = {}
+    for r in allr:
+        if r.get("fb") == "+":
+            shops[r["shop"]] = shops.get(r["shop"], 0) + 1
+    if shops:
+        lines.append("Najlepsze sklepy: " + ", ".join(f"{d} ({n}👍)" for d, n in sorted(shops.items(), key=lambda t: -t[1])[:5]))
+    lats = sorted(r["lat"] for r in recs if r.get("lat") is not None)
+    if lats:
+        lines.append(f"Opóźnienie (zmiana produktu → alert): mediana {lats[len(lats) // 2] // 60} min")
     return "\n".join(lines)
 
 
@@ -1234,6 +1334,8 @@ def run(args, full=True):
     today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
     dry = args.dry_run
     vinted = Vinted(cfg if full else dict(cfg, vinted_max_lookups_per_run=cfg.get("light_vinted_lookups", 10)), state)
+    if not dry:
+        poll_feedback(state)                                 # oceny 👍/👎 kliknięte od ostatniego skanu
 
     discovered = discover_shops(cfg, state) if full else 0
     fixes = state["currency_fix"]
@@ -1362,8 +1464,11 @@ def run(args, full=True):
 
     sent = 0
     for a in alerts[:cfg["max_alerts_per_run"]]:
-        buttons = [[("🛒 Kup", a["url"])], [("🔎 Vinted", vinted.search_url(a.get("used_query") or a["vinted_query"]))]]
+        aid = alert_id(a["key"])
+        buttons = [[("🛒 Kup", a["url"])], [("🔎 Vinted", vinted.search_url(a.get("used_query") or a["vinted_query"]))],
+                   feedback_buttons(aid)]
         if notify(format_offer(a, vinted, cfg), photo=a["image"], buttons=buttons, dry=dry, silent=not is_loud(a, cfg)):
+            record_alert(state, a, ts)
             state["alerts"][a["key"]] = {"price": a["price"], "ts": ts}
             state["shop_yield"][a["shop"]] = state["shop_yield"].get(a["shop"], 0) + 1
             sent += 1
@@ -1392,6 +1497,7 @@ def run(args, full=True):
     state["seen_links"] = {k: v for k, v in state["seen_links"].items() if ts - v < 14 * 86400}
     state["vinted"] = {k: v for k, v in state["vinted"].items() if ts - v["ts"] < 14 * 86400}
     state["vcache"] = {k: v for k, v in state["vcache"].items() if ts - v["ts"] < 48 * 3600}
+    state["alog"] = {k: v for k, v in state.get("alog", {}).items() if ts - v["ts"] < 30 * 86400}
     d = state["daily"]
     d["alerts"] = d.get("alerts", 0) + sent + rss_sent
     d["scans"] = d.get("scans", 0) + 1
@@ -1417,6 +1523,7 @@ def run(args, full=True):
                 f"bez wyceny {lf.get('bez_wyceny', 0)}\n"
                 + ("🔎 Prawie: " + "; ".join(f"{n[1]} ({n[2]}, -{n[3]}%, zysk {n[0]} zł)" for n in state["near"][:3]) + "\n" if state.get("near") else "") +
                 f"Wycena używanych: {vinted.status_text()}\n"
+                + accuracy_report(state, ts) + "\n"
                 f"Źródła RSS ok: {feeds_ok}/{len(cfg['feeds'])}" +
                 (f"\n⚠️ Nie działają: {', '.join(broken[:8])}" if broken else "") +
                 (f"\n⚠️ RSS: {', '.join(feeds_fail)}" if feeds_fail else "") +
