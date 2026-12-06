@@ -757,3 +757,39 @@ class SchedulingTest(unittest.TestCase):
         self.assertEqual([x["domain"] for x in cold], ["old.test"])
         st["full_n"] = 4                                                 # co 4. pełny skan – wszystkie
         self.assertEqual(scanner.split_cold(shops, st, {"cold_days": 14, "cold_every": 4}, ts)[1], [])
+
+
+class TrustTest(unittest.TestCase):
+    """P2: zaufanie do sklepu i filtr podróbek."""
+
+    def setUp(self):
+        self.cfg = scanner.load_json(scanner.ROOT / "config.json", {})
+
+    def test_levels(self):
+        t = lambda d, cur=(): scanner.shop_trust(d, self.cfg, cur)[0]
+        self.assertEqual(t("www.endclothing.com"), "wysokie")
+        self.assertEqual(t("mojsklep.pl", ["www.mojsklep.pl"]), "wysokie")              # z shops.json
+        self.assertEqual(t("nike-outlet-sale.com"), "niskie")
+        self.assertEqual(t("stoneislandstore.com"), "niskie")
+        self.assertEqual(t("cheap-kicks.top"), "niskie")
+        self.assertEqual(t("eu.stussy.com"), "wysokie")
+        self.assertEqual(t("www.asics.com"), "wysokie")                                   # oficjalny sklep marki
+        self.assertEqual(t("jakis-butik.de"), "średnie")
+
+    def test_low_trust_and_absurd_premium_rejected(self):
+        base = {"price": 20.0, "price_pln": 85.0, "landed_pln": 85.0, "ship_pln": 45, "discount": 0.9,
+                "discount_eff": 0.9, "title": "Stone Island Hoodie", "brand": "Stone Island", "category": "clothes",
+                "shop": "x.de", "key": "x.de:1", "type": "Hoodie", "compare_pln": 850, "verify": {"status": "none"}}
+        f = {}
+        self.assertIsNone(scanner.evaluate(dict(base, trust="średnie"), None, self.cfg, {}, f))
+        self.assertEqual(f.get("podejrzanie_tanio"), 1)
+        self.assertIsNone(scanner.evaluate(dict(base, brand="Carhartt", trust="niskie"), None, self.cfg, {}, f))
+        self.assertEqual(f.get("sklep_niezaufany"), 1)
+        self.assertIsNotNone(scanner.evaluate(dict(base, trust="wysokie"), None, self.cfg, {}))
+
+    def test_fake_keywords(self):
+        cfg = dict(self.cfg, sizes={"enabled": False})
+        bre = scanner.brand_pattern(cfg["brands"])
+        for t in ("Nike Dunk Low AAA quality", "Nike Tech Fleece UA quality", "Adidas Samba mirror grade"):
+            self.assertIsNone(scanner.parse_offer(prod(1, t, "Nike", 20, 100), {"domain": "a.de", "currency": "EUR"},
+                                                  cfg, {"EUR": 4.25}, bre), t)

@@ -862,6 +862,38 @@ def resale_factor(offer, cfg):
     return min(f, rc.get("max", 0.7))
 
 
+def shop_trust(domain, cfg, curated=()):
+    """(poziom, powód): „wysokie" – znany sklep z listy; „niskie" – sygnały oszustwa; „średnie" – reszta."""
+    tc = cfg.get("trust", {})
+    d = canon(domain)
+    if d in {canon(x) for x in tc.get("trusted_shops", [])} or d in {canon(x) for x in curated}:
+        return "wysokie", "znany sklep"
+    official = {canon(x) for x in tc.get("official_brand_domains", [])}
+    if d in official:
+        return "wysokie", "oficjalny sklep marki"
+    tld = d.rsplit(".", 1)[-1]
+    if tld in tc.get("suspicious_tlds", []):
+        return "niskie", f"podejrzana końcówka domeny .{tld}"
+    host = d.split(".")[0] if d.count(".") <= 1 else ".".join(d.split(".")[:-1])
+    for b in cfg.get("brands", []):
+        slug = re.sub(r"[^a-z0-9]", "", b.lower())
+        if len(slug) >= 4 and slug in re.sub(r"[^a-z0-9]", "", host) and d not in official:
+            if re.search(r"outlet|sale|cheap|tanio|promo|store|shop|official|discount|deal", host):
+                return "niskie", f"domena podszywa się pod markę {b}"
+    if re.search(r"\d{3,}", host):
+        return "niskie", "nietypowa domena z ciągiem cyfr"
+    return "średnie", "sklep spoza listy znanych"
+
+
+def suspicious_cheap(offer, cfg):
+    """Drogie marki za grosze w sklepie spoza listy znanych to częściej podróbka/oszustwo niż okazja."""
+    pc = cfg.get("trust", {}).get("premium", {})
+    if offer.get("trust") == "wysokie":
+        return False
+    return (str(offer.get("brand", "")).lower() in {b.lower() for b in pc.get("brands", [])}
+            and offer["price_pln"] < pc.get("min_pln", 150))
+
+
 def _fmt_x(x):
     return f"{x:.1f}".replace(".", ",")
 
@@ -921,6 +953,12 @@ def evaluate(offer, vinted, cfg, state, funnel=None):
     urgent = price_drop or strong                             # błąd cenowy: omija progi rabatu i „niszowych" butów
     if offer["price_pln"] < cfg["min_price_pln"]:
         bump("za_tanie")
+        return None
+    if offer.get("trust") == "niskie":
+        bump("sklep_niezaufany")
+        return None
+    if suspicious_cheap(offer, cfg):
+        bump("podejrzanie_tanio")
         return None
     if strong:
         if offer["price_pln"] > cfg.get("errors", {}).get("max_price_pln", 800):
@@ -1517,6 +1555,8 @@ def run(args, full=True):
             for k in list(index):
                 index[k] = [e for e in index[k] if e[0] not in bad]
 
+    curated = [x["domain"] for x in load_json(ROOT / "shops.json", [])]
+    trust_map = {}
     for o in offers:
         o["verify"] = verify_price(o, index, cfg) if full else cached_verify(o, state, cfg, ts)
         o["discount_eff"] = o["verify"]["discount_eff"]
@@ -1524,6 +1564,7 @@ def run(args, full=True):
         o["hist_max"] = h[0] if h else None
         o["prev_seen"] = state.setdefault("lastp", {}).get(o["key"])
         o["signals"] = price_error_signals(o, cfg, rates, ts)
+        o["trust"], o["trust_why"] = trust_map.setdefault(o["shop"], shop_trust(o["shop"], cfg, curated))
         v = o["verify"]
         if full and v["status"] != "none" and (o["discount"] >= 0.3 or v.get("market_discount", 0) >= 0.3):
             state["vcache"][o["key"]] = {"ts": ts, "n": v["n"], "m": round(v["median_regular"], 2), "b": round(v["best_other"], 2),
