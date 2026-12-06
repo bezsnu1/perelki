@@ -690,7 +690,8 @@ class PriceErrorSignalsTest(unittest.TestCase):
         self.assertEqual(self.codes(self.offer(verify={"n": 3, "median_price": 150.0})), set())
 
     def test_variant_anomaly(self):
-        self.assertIn(("variant", True), self.codes(self.offer(var_median=100.0, var_n=4, best_size="M")))
+        self.assertIn(("variant", True), self.codes(self.offer(var_median=100.0, var_n=4, best_size="M", discount=0.5)))
+        self.assertIn(("variant", False), self.codes(self.offer(var_median=100.0, var_n=4, best_size="M")))  # bez obniżki
         self.assertNotIn(("variant", True), self.codes(self.offer(var_median=30.0, var_n=4)))
         self.assertNotIn(("variant", True), self.codes(self.offer(var_median=100.0, var_n=1)))
 
@@ -852,3 +853,67 @@ class RssDetailsTest(unittest.TestCase):
         price, temp, code = scanner.rss_details(b, rates)
         self.assertAlmostEqual(price, 39.95 * 4.25)
         self.assertEqual((temp, code), (None, None))
+
+
+class OutlierShopTest(unittest.TestCase):
+    """Regresja z 6.12: sklep z cenami ~10× (źle rozpoznana waluta) dawał fałszywe „błędy cenowe”."""
+
+    def setUp(self):
+        self.cfg = scanner.load_json(scanner.ROOT / "config.json", {})
+        self.rates = {"PLN": 1.0, "EUR": 4.25, "GBP": 5.0, "CAD": 2.9}
+
+    def offer(self, price_pln, cmp_pln=0):
+        return {"shop": "patta.nl", "keys": {"nike|CW2288111"}, "price_pln": price_pln, "price": price_pln / 4.25,
+                "compare_pln": cmp_pln, "discount": 0.0, "currency": "EUR"}
+
+    def test_single_crazy_shop_ignored(self):
+        idx = {"nike|CW2288111": [("tres-bien.com", 6400.0, 7100.0, "EU")]}
+        o = self.offer(620.0)
+        v = scanner.verify_price(o, idx, self.cfg)
+        self.assertEqual(v["status"], "none")
+        o["verify"] = v
+        self.assertEqual(scanner.price_error_signals(o, self.cfg, self.rates), [])
+
+    def test_outlier_dropped_among_many(self):
+        idx = {"nike|CW2288111": [("a.de", 600.0, 640.0, "EU"), ("b.pl", 590.0, 650.0, "PL"),
+                                  ("tres-bien.com", 6400.0, 7100.0, "EU")]}
+        v = scanner.verify_price(self.offer(620.0), idx, self.cfg)
+        self.assertEqual(v["n"], 2)
+        self.assertLess(v["median_regular"], 700)
+
+    def test_real_cross_error_still_found(self):
+        idx = {"nike|CW2288111": [("a.de", 600.0, 640.0, "EU"), ("b.pl", 590.0, 650.0, "PL"), ("c.de", 610.0, 640.0, "EU")]}
+        o = self.offer(150.0, cmp_pln=640.0)
+        o["verify"] = scanner.verify_price(o, idx, self.cfg)
+        codes = {x["code"] for x in scanner.price_error_signals(o, self.cfg, self.rates)}
+        self.assertIn("cross", codes)
+
+    def test_currency_signal_only_common_currencies(self):
+        o = {"price": 539.0, "price_pln": 539.0, "currency": "PLN", "discount": 0.0,
+             "verify": {"n": 2, "median_price": 1650.0, "median_regular": 1650.0}}         # 3,06× ≈ kurs CAD
+        self.assertFalse(any(x["code"] == "currency" for x in scanner.price_error_signals(o, self.cfg, self.rates)))
+
+
+class DiscoveryQueueTest(unittest.TestCase):
+    """Regresja: kandydaci bez odpowiedzi blokowali kolejkę odkrywania sklepów."""
+
+    def test_dead_candidates_do_not_block_queue(self):
+        tmp = Path(tempfile.mkdtemp())
+        cands = ["dead%d.test" % i for i in range(3)] + ["fresh.test"]
+        st = {"tested": [], "woo_tested": [], "extra_shops": [], "probe_fails": {"dead0.test": 1, "dead1.test": 1, "dead2.test": 1}}
+        cfg = {"discover_per_run": 3, "probe_max_tries": 3}
+        seen = []
+
+        def probe_shopify(d):
+            seen.append(d)
+            return ({"domain": d, "currency": "EUR"}, True) if d == "fresh.test" else (None, False)
+        with mock.patch.object(scanner, "ROOT", tmp), mock.patch.object(scanner, "probe_shopify", probe_shopify), \
+                mock.patch.object(scanner, "probe_woo", lambda d: (None, False)), \
+                mock.patch.object(scanner, "load_json", lambda p, d: [] if str(p).endswith("shops.json") else d):
+            (tmp / "candidates.txt").write_text("\n".join(cands))
+            added = scanner.discover_shops(cfg, st)
+            self.assertEqual(added, 1)
+            self.assertEqual(seen[0], "fresh.test")                         # świeży kandydat idzie pierwszy
+            self.assertEqual(st["probe_fails"]["dead0.test"], 2)
+            scanner.discover_shops(cfg, st)                                 # trzecia porażka -> odpada z kolejki
+            self.assertIn("dead0.test", st["tested"])

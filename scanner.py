@@ -549,11 +549,24 @@ def verify_price(offer, index, cfg):
                 continue
             cur = others.get(shop)
             others[shop] = (min(price, cur[0]), max(regular, cur[1])) if cur else (price, regular)
+    others = drop_outlier_shops(offer, others, cfg)
     if not others:
         return {"status": "none", "discount_eff": offer["discount"]}
     regs = sorted(v[1] for v in others.values())
     prices = sorted(v[0] for v in others.values())
     return _verdict(offer, len(others), statistics.median(regs), prices[0], cfg, statistics.median(prices))
+
+
+def drop_outlier_shops(offer, others, cfg):
+    """Odrzuca sklepy z cenami „z innej planety" (zwykle źle rozpoznana waluta, np. korony liczone jako euro).
+    ≥2 sklepy: wypada sklep, którego cena regularna różni się > outlier_ratio× od mediany pozostałych.
+    1 sklep: zostaje tylko, gdy jego cena regularna jest w granicach outlier_ratio× ceny regularnej tego sklepu."""
+    k = cfg.get("errors", {}).get("outlier_ratio", 2.5)
+    own = offer.get("compare_pln") if offer.get("compare_pln", 0) > offer["price_pln"] else offer["price_pln"]
+    if len(others) >= 2:                                  # mediana z innych sklepów + własnej ceny (≥3 głosy)
+        m = statistics.median([v[1] for v in others.values() if v[1] > 0] + ([own] if own > 0 else []))
+        return {d: (p, r) for d, (p, r) in others.items() if r > 0 and m > 0 and 1 / k <= r / m <= k}
+    return {d: (p, r) for d, (p, r) in others.items() if own > 0 and r > 0 and 1 / k <= r / own <= k}
 
 
 def cached_verify(offer, state, cfg, ts):
@@ -914,16 +927,19 @@ def price_error_signals(offer, cfg, rates, ts=None):
     vm = offer.get("var_median")
     if vm and offer.get("var_n", 0) >= ec.get("variant_min_others", 2) and offer["price"] <= ec.get("variant_ratio", 0.5) * vm:
         size = offer.get("best_size") or "jeden wariant"
-        out.append({"code": "variant", "strong": True,
+        real_cut = max(offer.get("discount", 0), ver.get("market_discount", 0)) >= ec.get("variant_min_discount", 0.3)
+        out.append({"code": "variant", "strong": real_cut,                 # bez realnej obniżki: reszta rozmiarów może być zawyżona
                     "text": f"rozmiar {size} {_fmt_x(vm / offer['price'])}× taniej niż pozostałe warianty"})
     ref = med_p or ver.get("median_regular")
-    if ref:
+    if ref and n >= ec.get("cross_min_shops", 2):
         ratio = ref / price
         if 8 <= ratio <= 12.5:
             out.append({"code": "decimal", "strong": True, "text": f"~{ratio:.0f}× poniżej rynku – przesunięty przecinek?"})
         cur = offer.get("currency", "EUR")
         rc = rates.get(cur, 1.0)
         for c, r in sorted(rates.items()):
+            if c not in ec.get("currency_candidates", ["EUR", "USD", "GBP", "PLN"]):
+                continue
             exp = r / rc if rc else 0
             if c != cur and exp >= 2 and abs(ratio / exp - 1) < ec.get("currency_tolerance", 0.12):
                 out.append({"code": "currency", "strong": True, "text": f"cena wygląda na wpisaną w {c} zamiast {cur}"})
@@ -1512,6 +1528,8 @@ def discover_shops(cfg, state):
         if d in tested and d in woo_done:
             continue
         jobs.append(d)
+    fails = state.setdefault("probe_fails", {})
+    jobs.sort(key=lambda d: fails.get(d, 0))               # nowi kandydaci przed tymi, którzy już nie odpowiadali
     jobs = jobs[:cfg["discover_per_run"]]
 
     def probe(d):
@@ -1527,6 +1545,9 @@ def discover_shops(cfg, state):
     added = 0
     for d, out in zip(jobs, parallel_map(probe, jobs, workers=10, total_timeout=240)):
         res, conclusive = out if out else (None, False)
+        if not conclusive:                               # brak odpowiedzi: po `probe_max_tries` próbach kandydat odpada
+            fails[d] = fails.get(d, 0) + 1
+            conclusive = fails[d] >= cfg.get("probe_max_tries", 3)
         if conclusive:                                   # nie zapamiętujemy kandydata, jeśli serwer po prostu nie odpowiedział
             if d not in tested:
                 state["tested"].append(d)

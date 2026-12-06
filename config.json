@@ -542,11 +542,19 @@
   "errors": {
     "cross_ratio": 0.35,
     "cross_min_shops": 2,
-    "variant_ratio": 0.5,
-    "variant_min_others": 2,
+    "variant_ratio": 0.4,
+    "variant_min_others": 3,
     "currency_tolerance": 0.12,
     "fast_drop_hours": 6,
-    "max_price_pln": 800
+    "max_price_pln": 800,
+    "outlier_ratio": 2.5,
+    "currency_candidates": [
+      "EUR",
+      "USD",
+      "GBP",
+      "PLN"
+    ],
+    "variant_min_discount": 0.3
   },
   "cold_days": 14,
   "cold_every": 4,
