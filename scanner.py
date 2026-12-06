@@ -828,6 +828,21 @@ def evaluate(offer, vinted, cfg, state, funnel=None):
         offer.update(sale=sale, comps=n, median=median, profit=profit, roi=roi, level=level, used_query=used_q, source=src,
                      error=bool(offer["landed_pln"] <= cfg["error_price_ratio"] * median
                                 or offer["discount"] >= cfg["error_discount"] or price_drop))
+    elif ver["status"] == "confirmed" and ver.get("median_regular") and cfg.get("fallback_resale_factor"):
+        # Vinted/OLX niedostępne (blokują IP GitHuba): szacuję cenę używanych z potwierdzonej ceny katalogowej
+        ref = ver["median_regular"]
+        sale = ref * cfg["fallback_resale_factor"]
+        cost = offer["landed_pln"] + offer["ship_pln"]
+        profit = sale - cost
+        roi = profit / cost if cost else 0
+        bump("wycena_szacunkowa")
+        if profit < cfg["min_profit_pln"] or roi < cfg["min_roi"]:
+            bump("zysk_za_maly")
+            f.setdefault("_near", []).append((round(profit), offer["title"][:50], offer["shop"], round(offer["discount"] * 100)))
+            return None
+        offer.update(sale=sale, comps=ver["n"], median=ref, profit=profit, roi=roi, level=2,
+                     used_query=None, source="szacunek z ceny katalogowej",
+                     error=bool(offer["discount"] >= cfg["error_discount"] or price_drop))
     else:
         bump("bez_wyceny")
         need = cfg["min_discount"] if ver["status"] == "confirmed" else cfg["unverified_min_discount"]
@@ -934,7 +949,10 @@ def format_offer(o, vinted, cfg=None):
     if o["profit"] is not None:
         approx = " (przybliżone – podobne produkty)" if o.get("level") else ""
         lines.append(f"📈 Wartość używanych ({o.get('source') or 'Vinted'}): ok. <b>{o['sale']:.0f} zł</b>{approx}")
-        lines.append(f"   {o['comps']} ofert, mediana {o['median']:.0f} zł")
+        if o.get("level") == 2:
+            lines.append(f"   szacunek: ~{o['median']:.0f} zł (cena katalogowa) × współczynnik używanych – sprawdź na Vinted")
+        else:
+            lines.append(f"   {o['comps']} ofert, mediana {o['median']:.0f} zł")
         lines.append(f"✅ Szac. zysk: <b>{o['profit']:.0f} zł</b> (ROI {o['roi'] * 100:.0f}%, w tym wysyłka ~{o['ship_pln']:.0f} zł)")
     else:
         lines.append("⚠️ Brak wyceny używanych (Vinted/OLX niedostępne) – sprawdź ręcznie")

@@ -141,7 +141,7 @@ class Tests(unittest.TestCase):
         self.assertIn("Stone Island Hoodie", texts)                # 95% off -> bez wyceny
         self.assertIn("Brak wyceny używanych", texts)
         self.assertNotIn("Orientacyjna wartość", texts)
-        self.assertNotIn("Levi&#x27;s 501", texts)                 # 70% wg sklepu, niepotwierdzone, bez wyceny -> odrzucone (próg 85%)
+        self.assertIn("Levi&#x27;s 501", texts)                    # 70% wg sklepu, niepotwierdzone, bez wyceny -> przechodzi (próg 70%)
 
     def test_build_query(self):
         q = scanner.Vinted.build_query({"title": "Carhartt WIP Men's Detroit Jacket SS24 (Black)", "brand": "Carhartt"})
@@ -507,7 +507,7 @@ class HistoryTest(Tests):
         with mock.patch.object(scanner.Vinted, "_init", lambda s: False):
             scanner.run(self.args)
             texts = " ".join(self.sent)
-            self.assertNotIn("Levi&#x27;s 501", texts)
+            self.assertIn("Levi&#x27;s 501", texts)                    # próg niepotwierdzonych to 70%
             self.assertIn("NIEPOTWIERDZONE", texts)                    # Stone Island/Carhartt (95%/88% wg sklepu)
             st = json.loads(Path(self.args.state).read_text())
             self.assertIn("maxp", st)
@@ -565,3 +565,24 @@ class ShipsToPolandTest(unittest.TestCase):
         self.assertEqual([u for u in seen if "shop.test" in u or "us.test" in u or "nopl.test" in u],
                          ["https://shop.test/products.json"])
         self.assertIs(out["state"]["ship_pl"]["nopl.test"], False)
+
+
+class FallbackValuationTest(unittest.TestCase):
+    """Gdy Vinted/OLX są niedostępne, wycena idzie z potwierdzonej ceny katalogowej."""
+
+    def offer(self, landed, regular):
+        return {"price": landed, "price_pln": landed, "landed_pln": landed, "ship_pln": 15, "discount": 0.6,
+                "title": "Adidas Samba OG", "shop": "s.test", "brand": "Adidas", "category": "shoes", "popular": True,
+                "verify": {"status": "confirmed", "n": 3, "median_regular": regular, "best_other": regular}}
+
+    def test_profit_estimated_without_vinted(self):
+        cfg = scanner.load_json(scanner.ROOT / "config.json", {})
+        got = scanner.evaluate(self.offer(150, 500), None, cfg, {})
+        self.assertIsNotNone(got)
+        self.assertEqual(got["level"], 2)
+        self.assertAlmostEqual(got["sale"], 250)
+        self.assertGreater(got["profit"], cfg["min_profit_pln"])
+
+    def test_small_margin_rejected(self):
+        cfg = scanner.load_json(scanner.ROOT / "config.json", {})
+        self.assertIsNone(scanner.evaluate(self.offer(200, 400), None, cfg, {}))
