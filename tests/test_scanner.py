@@ -131,7 +131,7 @@ class Tests(unittest.TestCase):
         SHOP[-1] = prod(8, "Ralph Lauren Cashmere Sweater", "Ralph Lauren", 30, None)
         m = len(self.sent)
         scanner.run(self.args)
-        self.assertTrue(any("Ralph Lauren Cashmere" in t and "Widziałem ją wcześniej" in t for t in self.sent[m:]))
+        self.assertTrue(any("Ralph Lauren Cashmere" in t and ("spadła o" in t or "najwyższej ceny" in t) for t in self.sent[m:]))
         SHOP.pop(); VINTED_ITEMS.pop("ralph")
 
     def test_vinted_down_fallback(self):
@@ -139,7 +139,7 @@ class Tests(unittest.TestCase):
             out = scanner.run(self.args)
         texts = " ".join(self.sent)
         self.assertIn("Stone Island Hoodie", texts)                # 95% off -> bez wyceny
-        self.assertIn("szacunek, bez danych z Vinted", texts)       # wycena z ceny katalogowej × współczynnik marki
+        self.assertIn("(szacunek)", texts)                          # wycena z ceny katalogowej × współczynnik marki
         self.assertNotIn("Orientacyjna wartość", texts)
         self.assertNotIn("<b>Levi&#x27;s 501", texts)               # 70% wg sklepu, ale szacowany zysk ujemny -> odrzucone
 
@@ -521,7 +521,7 @@ class HistoryTest(Tests):
                 SHOP[-1] = prod(20, "Lacoste Zip Hoodie", "Lacoste", 40, None)
                 n = len(self.sent)
                 scanner.run(self.args)
-                self.assertTrue(any("Lacoste Zip Hoodie" in x and "Widziałem ją wcześniej" in x for x in self.sent[n:]))
+                self.assertTrue(any("Lacoste Zip Hoodie" in x and ("spadła o" in x or "najwyższej ceny" in x) for x in self.sent[n:]))
             finally:
                 SHOP.pop()
 
@@ -965,3 +965,20 @@ class RssApparelFilterTest(unittest.TestCase):
         self.assertTrue(self.ok("Adidas Trainingsanzug für 29€", "Adidas"))
         self.assertTrue(self.ok("Adidas Samba OG -60%", "Adidas"))                    # popularny model butów
         self.assertFalse(self.ok("Adidas Laufschuh Runfalcon -70%", "Adidas"))          # buty niepopularne
+
+
+class ShortAlertTest(unittest.TestCase):
+    """Alert ma być krótki: bez „Kup szybko”, ze średnią ceną rynkową ze wszystkich sklepów z tym modelem."""
+
+    def test_format(self):
+        idx = {"jordan|DQ8423104": [("a.pl", 900.0, 1300.0, "PL"), ("b.de", 950.0, 1500.0, "EU"), ("c.de", 1000.0, 1400.0, "EU")]}
+        o = {"shop": "spicysneakers.pl", "keys": {"jordan|DQ8423104"}, "price": 599.0, "price_pln": 599.0, "compare_at": 799.0,
+             "compare_pln": 799.0, "discount": 0.25, "currency": "PLN", "brand": "Jordan", "title": "Jordan 1 Mid (GS)",
+             "error": False, "kids": True, "sizes": ["37.5"], "ship_pln": 15, "region": "PL", "score": 55, "confidence": "wysoka",
+             "profit": 120.0, "roi": 0.2, "sale": 700.0, "level": 2, "comps": 3, "signals": []}
+        o["verify"] = scanner.verify_price(o, idx, scanner.load_json(scanner.ROOT / "config.json", {}))
+        txt = scanner.format_offer(o, None)
+        self.assertNotIn("Kup szybko", txt)
+        self.assertIn("średnio 1400 zł w 3 sklepach", txt)
+        self.assertIn("💰 <b>599 zł</b> · było 799 zł (−25%)", txt)
+        self.assertLessEqual(len(txt.splitlines()), 8)

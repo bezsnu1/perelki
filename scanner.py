@@ -554,7 +554,9 @@ def verify_price(offer, index, cfg):
         return {"status": "none", "discount_eff": offer["discount"]}
     regs = sorted(v[1] for v in others.values())
     prices = sorted(v[0] for v in others.values())
-    return _verdict(offer, len(others), statistics.median(regs), prices[0], cfg, statistics.median(prices))
+    res = _verdict(offer, len(others), statistics.median(regs), prices[0], cfg, statistics.median(prices))
+    res["mean_regular"] = statistics.fmean(regs)                # do alertu: średnia ze wszystkich sklepów z tym modelem
+    return res
 
 
 def drop_outlier_shops(offer, others, cfg):
@@ -574,7 +576,9 @@ def cached_verify(offer, state, cfg, ts):
     c = state.get("vcache", {}).get(offer["key"])
     if not c or ts - c["ts"] > 12 * 3600:
         return {"status": "none", "discount_eff": offer["discount"]}
-    return _verdict(offer, c["n"], c["m"], c["b"], cfg, c.get("p"))
+    res = _verdict(offer, c["n"], c["m"], c["b"], cfg, c.get("p"))
+    res["mean_regular"] = c.get("a")
+    return res
 
 
 def currency_issues(index, shop_cur, rates, cfg):
@@ -1179,7 +1183,15 @@ def is_loud(o, cfg):
                                             and o["profit"] >= cfg.get("loud_profit_pln", 100)))
 
 
+def _money(o, value, cur_value=None):
+    """„599 zł" dla sklepów w PLN, „160 EUR (~712 zł)" dla pozostałych."""
+    if o["currency"] == "PLN":
+        return f"{value:.0f} zł"
+    return f"{cur_value:.0f} {o['currency']} (~{value:.0f} zł)" if cur_value is not None else f"~{value:.0f} zł"
+
+
 def format_offer(o, vinted, cfg=None):
+    """Krótki alert: co, gdzie, za ile, ile to warte i ile zostaje."""
     e = html.escape
     if o["error"]:
         head = "🚨 <b>MOŻLIWY BŁĄD CENOWY</b>"
@@ -1189,48 +1201,36 @@ def format_offer(o, vinted, cfg=None):
         head = "💎 <b>Perełka</b>"
     if o.get("kids"):
         head = "👶 " + head
-    lines = [f"{head} · {e(o['brand'])}", f"<b>{e(o['title'][:90])}</b>", f"🏪 {e(o['shop'])}"]
+    shop = f"🏪 {e(o['shop'])}"
     if o.get("score") is not None:
-        lines.append(f"💡 Wynik okazji: <b>{o['score']}/100</b> · pewność: <b>{o.get('confidence')}</b> – {e(o.get('conf_why', ''))}")
-    sig = o.get("signals") or []
-    if sig:
-        lines.append("❗ Powód: " + e("; ".join(x["text"] for x in sig)))
-    if o["error"]:
-        lines.append("⚡ Kup szybko – sklep może anulować zamówienie (płać kartą/PayPalem, zwrot pieniędzy jest wtedy prosty).")
-    price = f"{o['price']:.2f} {o['currency']} (~{o['price_pln']:.0f} zł)"
+        shop += f" · 💡 {o['score']}/100, pewność {o.get('confidence')}"
+    lines = [f"{head} · {e(o['brand'])}", f"<b>{e(o['title'][:90])}</b>", shop]
+    price = f"💰 <b>{_money(o, o['price_pln'], o['price'])}</b>"
     if o["compare_at"] > o["price"]:
-        tag = "potwierdzone" if (o.get("verify") or {}).get("status") == "confirmed" else "wg sklepu – NIEPOTWIERDZONE"
-        price += f" ← sklep podaje {o['compare_at']:.0f} {o['currency']} (−{o['discount'] * 100:.0f}%, {tag})"
-    lines.append("💰 " + price)
-    region = {"PL": "sklep w Polsce", "EU": "UE, kurier/punkt odbioru",
-              "NON_EU": "spoza UE: doliczam VAT 23%, możliwe też cło"}[o["region"]]
-    lines.append(f"🚚 Do PL: ok. {o['ship_pln']:.0f} zł ({region}) – sprawdź w koszyku, czy sklep dowozi do Polski")
-    if o.get("category") == "shoes":
-        lines.append("👟 Popularny model" if o.get("popular") else "👟 Model niszowy – ale ogromna zniżka")
+        tag = "" if (o.get("verify") or {}).get("status") == "confirmed" else ", NIEPOTWIERDZONE"
+        price += f" · było {_money(o, o['compare_pln'], o['compare_at'])} (−{o['discount'] * 100:.0f}%{tag})"
+    lines.append(price)
     ver = o.get("verify") or {}
-    if ver.get("status") == "confirmed":
-        lines.append(f"✅ Cena katalogowa potwierdzona: w {ver['n']} innych sklepach zwykle ok. {ver['median_regular']:.0f} zł "
-                     f"(teraz najtaniej {ver['best_other']:.0f} zł)")
-    elif ver.get("status") == "none":
-        lines.append("ℹ️ Nie znalazłem tego modelu w innych sklepach – cena katalogowa niepotwierdzona")
-    if o.get("price_drop") and o.get("prev_price"):
-        lines.append(f"📉 Widziałem ją wcześniej za {o['prev_price']:.2f} {o['currency']} (−{(1 - o['price'] / o['prev_price']) * 100:.0f}%)")
-    if ver.get("status") == "confirmed" and ver.get("market_discount", 0) > 0:
-        lines.append(f"🏷 Realny rabat: −{ver['market_discount'] * 100:.0f}% od ceny rynkowej ~{ver['median_regular']:.0f} zł")
-    if o["sizes"]:
-        lines.append("📏 Rozmiary: " + e(", ".join(o["sizes"])))
-    if o.get("also"):
-        lines.append("🔁 Też w: " + e(", ".join(f"{x['shop']} (~{x['price_pln']:.0f} zł)" for x in o["also"][:4])))
+    if ver.get("status") in ("confirmed", "inflated"):
+        avg = ver.get("mean_regular") or ver["median_regular"]
+        shops = f"{ver['n']} {'sklepie' if ver['n'] == 1 else 'sklepach'}"
+        real = f" → realnie −{ver['market_discount'] * 100:.0f}%" if ver.get("market_discount", 0) > 0 else ""
+        lines.append(f"🏷 Cena rynkowa: średnio {avg:.0f} zł w {shops}{real}")
+    sig = [x for x in (o.get("signals") or []) if x["code"] != "huge_discount"]
+    if sig:
+        lines.append("❗ " + e("; ".join(x["text"] for x in sig)))
     if o["profit"] is not None:
-        approx = {1: " (przybliżone – podobne produkty)", 2: " (szacunek, bez danych z Vinted)"}.get(o.get("level"), "")
-        lines.append(f"📈 Wartość używanych ({o.get('source') or 'Vinted'}): ok. <b>{o['sale']:.0f} zł</b>{approx}")
-        if o.get("level") == 2:
-            lines.append(f"   szacunek: {o['median']:.0f} zł (cena katalogowa) × {o.get('factor', 0) * 100:.0f}% – sprawdź na Vinted")
-        else:
-            lines.append(f"   {o['comps']} ofert, mediana {o['median']:.0f} zł")
-        lines.append(f"✅ Szac. zysk: <b>{o['profit']:.0f} zł</b> (ROI {o['roi'] * 100:.0f}%, w tym wysyłka ~{o['ship_pln']:.0f} zł)")
+        how = {2: "szacunek"}.get(o.get("level"), f"{o['comps']} ofert" + (", podobne" if o.get("level") == 1 else ""))
+        lines.append(f"📈 Vinted ~{o['sale']:.0f} zł ({how}) · zysk <b>{o['profit']:.0f} zł</b> (ROI {o['roi'] * 100:.0f}%)")
     else:
-        lines.append("⚠️ Brak wyceny używanych (Vinted/OLX niedostępne) – sprawdź ręcznie")
+        lines.append("⚠️ Brak wyceny – sprawdź na Vinted")
+    extra = []
+    if o["sizes"]:
+        extra.append("📏 " + e(", ".join(o["sizes"][:6])) + ("…" if len(o["sizes"]) > 6 else ""))
+    extra.append(f"🚚 ~{o['ship_pln']:.0f} zł" + (" + VAT/cło" if o["region"] == "NON_EU" else ""))
+    lines.append(" · ".join(extra))
+    if o.get("also"):
+        lines.append("🔁 Też w: " + e(", ".join(f"{x['shop']} (~{x['price_pln']:.0f} zł)" for x in o["also"][:3])))
     return "\n".join(lines)
 
 
@@ -1729,7 +1729,8 @@ def run(args, full=True):
         v = o["verify"]
         if full and v["status"] != "none" and (o["discount"] >= 0.3 or v.get("market_discount", 0) >= 0.3):
             state["vcache"][o["key"]] = {"ts": ts, "n": v["n"], "m": round(v["median_regular"], 2), "b": round(v["best_other"], 2),
-                                         "p": round(v["median_price"], 2) if v.get("median_price") else None}
+                                         "p": round(v["median_price"], 2) if v.get("median_price") else None,
+                                         "a": round(v["mean_regular"], 2) if v.get("mean_regular") else None}
 
     # wycena i alerty
     alerts = []

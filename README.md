@@ -71,18 +71,19 @@ Marki: wszystkie z listy `brands` (m.in. Nike, Adidas, Puma, Reima).
 
 ### Jak czytać alert
 ```
-🚨 MOŻLIWY BŁĄD CENOWY · Nike          ← albo 🔥 Mocna perełka / 💎 Perełka
+🚨 MOŻLIWY BŁĄD CENOWY · Nike              ← albo 🔥 Mocna perełka / 💎 Perełka
 Nike Dunk Low Retro
-🏪 sklep.de
-💡 Wynik okazji: 82/100 · pewność: wysoka – porównanie z 4 sklepami, znany sklep
-❗ Powód: 4,1× taniej niż mediana z 4 sklepów
-⚡ Kup szybko – sklep może anulować zamówienie …
-💰 cena teraz ← cena „było” ze sklepu
-🏷 Realny rabat: −72% od ceny rynkowej ~620 zł   (gdy inne sklepy potwierdzają cenę)
-🔁 Też w: inny-sklep.pl (~260 zł)                 (ten sam model w kilku sklepach = jeden alert)
-📈 Wartość używanych … ✅ Szac. zysk … (ROI …)
+🏪 sklep.pl · 💡 82/100, pewność wysoka     ← wynik okazji i pewność
+💰 160 zł · było 499 zł (−68%)              ← „NIEPOTWIERDZONE”, gdy cenę „było” podaje tylko ten sklep
+🏷 Cena rynkowa: średnio 520 zł w 4 sklepach → realnie −69%
+❗ 3,1× taniej niż mediana z 4 sklepów      ← powód (tylko przy sygnale błędu cenowego)
+📈 Vinted ~260 zł (szacunek) · zysk 85 zł (ROI 48%)
+📏 M, L · 🚚 ~15 zł
+🔁 Też w: inny-sklep.pl (~190 zł)
 [🛒 Kup] [🔎 Vinted] [👍 trafione/kupiłem] [👎 śmieć]
 ```
+Cena rynkowa to średnia cen regularnych tego samego modelu (ten sam kod producenta) we wszystkich skanowanych sklepach;
+sklepy z cenami „z innej planety” (np. źle rozpoznana waluta) są pomijane (`errors.outlier_ratio`).
 **Klikaj 👍/👎** – oceny trafiają do stanu (`alog`), a raport dzienny pokazuje trafność i najlepsze sklepy.
 
 ### Sygnały błędu cenowego (`config.json → errors`)
