@@ -60,3 +60,9 @@ Marki: wszystkie z listy `brands` (m.in. Nike, Adidas, Puma, Reima).
 - Sklepy w walutach z `excluded_currencies` (domyślnie USD, CAD, AUD – sklepy z USA/Kanady/Australii) nie są skanowane.
 - Dla pozostałych skaner sprawdza stronę główną: jeśli sklep ma selektor krajów bez Polski albo napis „ship to the USA only", jest pomijany (`state → ship_pl`).
 - Gdy nie da się ustalić (brak selektora) – sklep jest skanowany, a alert prosi o sprawdzenie dostawy w koszyku.
+
+## v2 – co nowego
+- **Skan lekki co 5 min + pełny co 15 min** (`--interval 5 --full-every 3`): lekki sprawdza tylko małe/„gorące" sklepy (szybkie łapanie błędów cenowych).
+- **Wycena używanych**: Vinted API → Vinted HTML → OLX (pierwsze działające źródło; status w raporcie dziennym).
+- **WooCommerce** (Store API) obok Shopify – więcej polskich sklepów.
+- **Automatyczna korekta waluty sklepu** na podstawie cen tych samych modeli w innych sklepach (powiadomienie na Telegramie).

@@ -139,7 +139,7 @@ class Tests(unittest.TestCase):
             out = scanner.run(self.args)
         texts = " ".join(self.sent)
         self.assertIn("Stone Island Hoodie", texts)                # 95% off -> bez wyceny
-        self.assertIn("Brak wyceny z Vinted", texts)
+        self.assertIn("Brak wyceny używanych", texts)
         self.assertNotIn("Orientacyjna wartość", texts)
         self.assertNotIn("Levi&#x27;s 501", texts)                 # 70% wg sklepu, niepotwierdzone, bez wyceny -> odrzucone (próg 85%)
 
@@ -303,15 +303,15 @@ class CurrencyGuessTest(unittest.TestCase):
 
 class LoopTest(unittest.TestCase):
     def args(self, **kw):
-        base = dict(state="x", dry_run=True, no_rss=False, no_save=True, no_summary=True, interval=15, max_minutes=60)
+        base = dict(state="x", dry_run=True, no_rss=False, no_save=True, no_summary=True, interval=15, max_minutes=60, full_every=3)
         base.update(kw)
         return types.SimpleNamespace(**base)
 
     def test_loop_stops_on_time_limit_and_survives_errors(self):
         calls = []
         clock = {"t": 0.0}
-        def fake_run(a):
-            calls.append(1)
+        def fake_run(a, full=True):
+            calls.append(full)
             clock["t"] += 100
             if len(calls) == 2:
                 raise RuntimeError("boom")
@@ -321,15 +321,42 @@ class LoopTest(unittest.TestCase):
              mock.patch.object(scanner, "git_out", lambda *a: ""):
             n = scanner.loop(self.args())
         self.assertGreaterEqual(n, 3)                      # błąd w 2. skanie nie przerwał pętli
+        self.assertEqual(calls[:4], [True, False, False, True])   # co 3-ci skan pełny
         self.assertLessEqual(clock["t"], 60 * 60)          # nie przekracza limitu
 
     def test_loop_stops_when_new_code_is_pushed(self):
         calls = []
-        with mock.patch.object(scanner, "run", lambda a: calls.append(1)), \
+        with mock.patch.object(scanner, "run", lambda a, full=True: calls.append(full)), \
              mock.patch.object(scanner.time, "sleep", lambda s: None), \
              mock.patch.object(scanner, "git_out", lambda *a: "abc123" if a[0] == "rev-parse" else "def456\trefs/heads/main"):
             n = scanner.loop(self.args(max_minutes=600))
         self.assertEqual(n, 1)
+
+
+class V2Test(Tests):
+    """Lekki skan, pick_hot i automatyczne wykrywanie błędnej waluty."""
+    def test_light_scan_only_hot_shops_and_no_state_counters(self):
+        scanner.run(self.args)                                        # pełny: uczy się liczby produktów
+        st = scanner.load_state(self.args.state)
+        self.assertEqual(st["shops"]["shop.test"]["count"], 7)
+        hot = scanner.pick_hot([{"domain": "shop.test"}, {"domain": "broken.test"}], st, self.cfg)
+        self.assertEqual([x["domain"] for x in hot], ["shop.test"])   # broken.test nie ma count
+        n = len(self.sent)
+        out = scanner.run(self.args, full=False)
+        self.assertFalse(out["full"])
+        self.assertEqual([t for t in self.sent[n:] if "Stone Island" in t], [])   # duplikaty wyciszone
+        self.assertEqual(out["state"]["shops"]["broken.test"]["fails"], 1)       # lekki skan nie liczy błędów
+
+    def test_currency_issues_detects_wrong_currency(self):
+        rates = {"PLN": 1.0, "EUR": 4.25, "GBP": 5.0}
+        index = {}
+        for i in range(8):
+            reg = 100 + i
+            index["k%d" % i] = [("a.test", 10, reg, "EU"), ("b.test", 10, reg, "EU"), ("c.test", 10, reg, "EU"),
+                                ("bad.test", 10, reg * 4.25, "EU")]      # PLN potraktowane jak EUR
+        out = scanner.currency_issues(index, {d: "EUR" for d in ("a.test", "b.test", "c.test", "bad.test")}, rates, self.cfg)
+        self.assertIn("bad.test", out)
+        self.assertNotIn("a.test", out)
 
 
 class FixCurrencyTest(unittest.TestCase):

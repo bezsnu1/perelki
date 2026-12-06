@@ -11,13 +11,14 @@ Co robi (wszystko za darmo):
 import argparse
 import html
 import json
+import math
 import os
 import random
 import re
 import statistics
 import sys
 import time
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, TimeoutError as FutureTimeout
 from datetime import datetime, timezone
 from pathlib import Path
 from xml.etree import ElementTree as ET
@@ -32,21 +33,69 @@ NOISE = {"men", "mens", "men's", "women", "womens", "women's", "unisex", "the", 
 
 
 # ----------------------------------------------------------------------------- HTTP
-def http_get(url, params=None, headers=None, timeout=20, retries=2):
+def http_get(url, params=None, headers=None, timeout=20, retries=2, deadline=45, max_bytes=40_000_000):
+    """GET z limitem łącznego czasu pobierania (deadline) i rozmiaru – wolny serwer nie zawiesi skanu."""
     h = {"User-Agent": UA, "Accept": "application/json,text/html,*/*;q=0.8"}
     if headers:
         h.update(headers)
     for attempt in range(retries + 1):
+        r = None
         try:
-            r = requests.get(url, params=params, headers=h, timeout=timeout)
+            r = requests.get(url, params=params, headers=h, timeout=timeout, stream=True)
             if r.status_code in (429, 503) and attempt < retries:
+                r.close()
                 time.sleep(2 + attempt * 3)
                 continue
+            chunks, size, t0 = [], 0, time.monotonic()
+            for chunk in r.iter_content(65536):
+                chunks.append(chunk)
+                size += len(chunk)
+                if size > max_bytes or time.monotonic() - t0 > deadline:
+                    r.close()
+                    return None
+            r._content = b"".join(chunks)
+            r._content_consumed = True
             return r
         except requests.RequestException:
+            if r is not None:
+                r.close()
             if attempt < retries:
                 time.sleep(1 + attempt)
     return None
+
+
+def parallel_map(fn, items, workers=6, total_timeout=420):
+    """fn(element) równolegle. Wynik None dla elementów, które zgłosiły wyjątek albo nie zdążyły w limicie czasu."""
+    results = [None] * len(items)
+    if not items:
+        return results
+    ex = ThreadPoolExecutor(max_workers=workers)
+    futs = [ex.submit(fn, it) for it in items]
+    end = time.monotonic() + total_timeout
+    for i, f in enumerate(futs):
+        try:
+            results[i] = f.result(timeout=max(0.1, end - time.monotonic()))
+        except FutureTimeout:
+            f.cancel()
+        except Exception:
+            results[i] = None
+    ex.shutdown(wait=False, cancel_futures=True)
+    return results
+
+
+def canon(domain):
+    return str(domain).lower().removeprefix("www.")
+
+
+def dedupe_shops(shops):
+    """Ten sam sklep pod `x.pl` i `www.x.pl` liczymy raz."""
+    seen, out = set(), []
+    for x in shops:
+        c = canon(x["domain"])
+        if c not in seen:
+            seen.add(c)
+            out.append(x)
+    return out
 
 
 def now_ts():
@@ -67,7 +116,8 @@ def load_state(path):
     if old_prices and "maxp" not in st:
         t0 = now_ts()
         st["maxp"] = {k: [v, t0] for k, v in old_prices.items()}
-    for k, v in (("maxp", {}), ("alerts", {}), ("shops", {}), ("extra_shops", []), ("tested", []),
+    for k, v in (("vcache", {}), ("shop_yield", {}), ("currency_fix", {}), ("currency_suspect", {}), ("woo_tested", []),
+                 ("maxp", {}), ("alerts", {}), ("shops", {}), ("extra_shops", []), ("tested", []),
                  ("vinted", {}), ("vstats", {"ok": 0, "err": 0, "last": None}), ("last_funnel", {}), ("near", []), ("seen_links", {}), ("daily", {}), ("last_summary", "")):
         st.setdefault(k, v)
     return st
@@ -78,7 +128,10 @@ def save_state(path, st):
 
 
 # ----------------------------------------------------------------------------- kursy
-def get_rates(cfg):
+def get_rates(cfg, state=None):
+    cached = (state or {}).get("rates")
+    if cached and now_ts() - cached["ts"] < 6 * 3600:
+        return dict(cached["r"])
     rates = dict(cfg["rates_to_pln"])
     r = http_get("https://api.frankfurter.app/latest", params={"from": "PLN"}, timeout=10, retries=0)
     try:
@@ -86,17 +139,25 @@ def get_rates(cfg):
             for cur, per_pln in r.json().get("rates", {}).items():
                 if per_pln:
                     rates[cur] = 1.0 / per_pln
-    except (ValueError, ZeroDivisionError):
+            if state is not None:
+                state["rates"] = {"ts": now_ts(), "r": rates}
+    except (ValueError, ZeroDivisionError, AttributeError):
         pass
     return rates
 
 
 # ----------------------------------------------------------------------------- Shopify
-def fetch_shop_products(shop, cfg):
+def fetch_shop_products(shop, cfg, max_pages=None, budget=150):
+    """Lista produktów sklepu w formacie Shopify albo None, gdy sklep nie odpowiada. budget = sekundy na cały sklep."""
+    if shop.get("type") == "woo":
+        return fetch_woo_products(shop, cfg, max_pages, budget)
     base = "https://" + shop["domain"]
     path = shop.get("path", "/products.json")
     products = []
-    for page in range(1, shop.get("max_pages", cfg["max_pages"]) + 1):
+    t0 = time.monotonic()
+    for page in range(1, (max_pages or shop.get("max_pages", cfg["max_pages"])) + 1):
+        if page > 1 and time.monotonic() - t0 > budget:
+            break
         r = http_get(f"{base}{path}", params={"limit": 250, "page": page})
         if r is None or r.status_code != 200:
             if page == 1:
@@ -104,7 +165,7 @@ def fetch_shop_products(shop, cfg):
             break
         try:
             items = r.json().get("products", [])
-        except ValueError:
+        except (ValueError, AttributeError):
             return None if page == 1 else products
         if not items:
             break
@@ -113,6 +174,79 @@ def fetch_shop_products(shop, cfg):
             break
         time.sleep(0.3)
     return products
+
+
+def woo_to_product(it):
+    """Produkt ze Store API WooCommerce -> format zbliżony do Shopify (reszta skanera go rozumie)."""
+    pr = it.get("prices") or {}
+    try:
+        minor = int(pr.get("currency_minor_unit", 2))
+    except (TypeError, ValueError):
+        minor = 2
+
+    def money(v):
+        try:
+            return int(v) / (10 ** minor)
+        except (TypeError, ValueError):
+            return 0.0
+
+    rng = pr.get("price_range") or {}
+    price = money(rng.get("min_amount")) if rng.get("min_amount") else money(pr.get("price"))
+    regular = money(pr.get("regular_price"))
+    cats = [str(c.get("name", "")) for c in (it.get("categories") or []) if isinstance(c, dict)]
+    brands = [str(b.get("name", "")) for b in (it.get("brands") or []) if isinstance(b, dict)]
+    tags = cats + [str(t.get("name", "")) for t in (it.get("tags") or []) if isinstance(t, dict)]
+    sizes = []
+    for a in it.get("attributes") or []:
+        if isinstance(a, dict) and any(n in str(a.get("name", "")).lower() for n in SIZE_OPTION_NAMES):
+            sizes = [str(t.get("name")) for t in (a.get("terms") or []) if isinstance(t, dict) and t.get("name")]
+    in_stock = bool(it.get("is_in_stock", True))
+    cmp_ = f"{regular:.2f}" if regular > price else None
+    sku = it.get("sku") or ""
+    variants = [{"price": f"{price:.2f}", "compare_at_price": cmp_, "available": in_stock,
+                 "option1": sz, "title": sz, "sku": sku} for sz in sizes]
+    if not variants:
+        variants = [{"price": f"{price:.2f}", "compare_at_price": cmp_, "available": in_stock,
+                     "option1": None, "title": "Default Title", "sku": sku}]
+    return {"id": f"w{it.get('id')}", "title": html.unescape(str(it.get("name") or "")),
+            "vendor": html.unescape(brands[0]) if brands else "", "handle": it.get("slug") or "",
+            "product_type": cats[0] if cats else "", "tags": tags,
+            "images": [{"src": i["src"]} for i in (it.get("images") or []) if isinstance(i, dict) and i.get("src")],
+            "variants": variants, "options": [{"name": "Size", "position": 1}] if sizes else [],
+            "_url": it.get("permalink")}
+
+
+def fetch_woo_products(shop, cfg, max_pages=None, budget=150):
+    """Sklepy WooCommerce: publiczne Store API, tylko produkty przecenione (on_sale)."""
+    base = "https://" + shop["domain"]
+    out = []
+    t0 = time.monotonic()
+    for page in range(1, (max_pages or shop.get("max_pages", cfg["max_pages"])) + 1):
+        if page > 1 and time.monotonic() - t0 > budget:
+            break
+        r = http_get(f"{base}/wp-json/wc/store/v1/products", params={"per_page": 100, "page": page, "on_sale": "true"})
+        if r is None or r.status_code != 200:
+            if page == 1:
+                return None
+            break
+        try:
+            items = r.json()
+        except ValueError:
+            return None if page == 1 else out
+        if not isinstance(items, list):
+            return None if page == 1 else out
+        if not items:
+            break
+        out += [woo_to_product(it) for it in items if isinstance(it, dict)]
+        try:
+            if page >= int(r.headers.get("X-WP-TotalPages", 0)) > 0:
+                break
+        except (TypeError, ValueError):
+            pass
+        if len(items) < 100:
+            break
+        time.sleep(0.3)
+    return out
 
 
 CANON = {}
@@ -192,7 +326,9 @@ def is_popular_shoe(title, brand, cfg):
 
 
 def parse_offer(product, shop, cfg, rates, bre):
-    hay = f"{product.get('vendor', '')} {product.get('title', '')}".lower()
+    title = str(product.get("title") or "")
+    vendor = str(product.get("vendor") or "")
+    hay = f"{vendor} {title}".lower()
     m = bre.search(hay)
     if not m:
         return None
@@ -203,7 +339,7 @@ def parse_offer(product, shop, cfg, rates, bre):
     kids = is_kids(product)
     shoe = is_shoe(product)
     brand_name = CANON.get(m.group(1), m.group(1))
-    popular = shoe and is_popular_shoe(product.get("title", ""), brand_name, cfg)
+    popular = shoe and is_popular_shoe(title, brand_name, cfg)
     kcfg = cfg.get("kids", {})
     if kids and not kcfg.get("enabled", True):
         return None
@@ -246,13 +382,14 @@ def parse_offer(product, shop, cfg, rates, bre):
         img = product["image"].get("src")
     return {
         "key": f"{shop['domain']}:{product.get('id')}",
-        "shop": shop["domain"], "title": product.get("title", ""), "vendor": product.get("vendor", ""),
-        "brand": CANON.get(m.group(1), m.group(1)), "url": f"https://{shop['domain']}/products/{product.get('handle')}",
+        "shop": shop["domain"], "title": title, "vendor": vendor,
+        "brand": CANON.get(m.group(1), m.group(1)),
+        "url": product.get("_url") or f"https://{shop['domain']}/products/{product.get('handle')}",
         "image": img, "price": price, "compare_at": cmp_, "currency": cur,
         "price_pln": price * rate, "compare_pln": cmp_ * rate,
         "landed_pln": price * rate * factor, "region": region,
         "discount": (1 - price / cmp_) if cmp_ > price else 0.0,
-        "sizes": sorted(set(sizes))[:10], "type": product.get("product_type", ""),
+        "sizes": sorted(set(sizes))[:10], "type": str(product.get("product_type") or ""),
         "ship_pln": ship,
         "keys": style_keys(product, CANON.get(m.group(1), m.group(1))),
         "kids": kids,
@@ -299,7 +436,7 @@ def region_of(cur, cfg):
 
 def build_ref(product, shop, cfg, rates, bre):
     """(keys, cena_pln, cena_regularna_pln, region) – najtańszy dostępny wariant, dowolny rozmiar."""
-    hay = f"{product.get('vendor', '')} {product.get('title', '')}".lower()
+    hay = f"{product.get('vendor') or ''} {product.get('title') or ''}".lower()
     m = bre.search(hay)
     if not m:
         return None
@@ -326,6 +463,16 @@ def build_ref(product, shop, cfg, rates, bre):
     return keys, price * rate, regular * rate, region_of(cur, cfg)
 
 
+def _verdict(offer, n, med_reg, best_other, cfg):
+    market_disc = max(0.0, 1 - offer["price_pln"] / med_reg) if med_reg else 0.0
+    res = {"n": n, "median_regular": med_reg, "best_other": best_other, "market_discount": market_disc}
+    if offer["compare_pln"] > 0 and offer["compare_pln"] > cfg["inflated_ratio"] * med_reg:
+        res.update(status="inflated", discount_eff=market_disc)         # „było" zawyżone względem rynku
+    else:
+        res.update(status="confirmed", discount_eff=max(offer["discount"], market_disc))
+    return res
+
+
 def verify_price(offer, index, cfg):
     """Porównanie z tym samym modelem w innych sklepach (UE/PL; sklepy spoza UE pomijam).
 
@@ -342,26 +489,94 @@ def verify_price(offer, index, cfg):
         return {"status": "none", "discount_eff": offer["discount"]}
     regs = sorted(v[1] for v in others.values())
     prices = sorted(v[0] for v in others.values())
-    med_reg = statistics.median(regs)
-    market_disc = max(0.0, 1 - offer["price_pln"] / med_reg) if med_reg else 0.0
-    res = {"n": len(others), "median_regular": med_reg, "best_other": prices[0], "market_discount": market_disc}
-    if offer["compare_pln"] > 0 and offer["compare_pln"] > cfg["inflated_ratio"] * med_reg:
-        res.update(status="inflated", discount_eff=market_disc)         # „było" zawyżone względem rynku
-    else:
-        res.update(status="confirmed", discount_eff=max(offer["discount"], market_disc))
-    return res
+    return _verdict(offer, len(others), statistics.median(regs), prices[0], cfg)
+
+
+def cached_verify(offer, state, cfg, ts):
+    """Lekki skan nie ma pełnego indeksu sklepów – korzysta z werdyktu z ostatniego pełnego skanu (do 12 h)."""
+    c = state.get("vcache", {}).get(offer["key"])
+    if not c or ts - c["ts"] > 12 * 3600:
+        return {"status": "none", "discount_eff": offer["discount"]}
+    return _verdict(offer, c["n"], c["m"], c["b"], cfg)
+
+
+def currency_issues(index, shop_cur, rates, cfg):
+    """Wykrywa sklepy z błędnie ustawioną walutą, porównując ceny regularne tych samych modeli parami sklepów.
+
+    Sklep jest oskarżany tylko wtedy, gdy ≥2 inne sklepy (każdy po ≥N wspólnych modeli) pokazują wobec niego
+    spójnie skrajny stosunek cen (≥2,5× lub ≤0,4×) i żaden nie zgadza się z nim. Zwraca
+    {domena: (obecna_waluta, sugerowana_waluta|None, liczba_partnerów, stosunek)}.
+    """
+    pair = {}
+    for entries in index.values():
+        valid = {}
+        for d, _p, reg, region in entries:
+            if region != "NON_EU" and reg > 0:
+                valid[d] = reg
+        ds = sorted(valid)
+        for a in ds:
+            for b in ds:
+                if a != b:
+                    pair.setdefault((a, b), []).append(valid[a] / valid[b])
+    minn = cfg.get("currency_min_samples", 6)
+    per = {}
+    for (a, _b), rs in pair.items():
+        if len(rs) >= minn:
+            per.setdefault(a, []).append(statistics.median(rs))
+    out = {}
+    for a, meds in per.items():
+        extreme = [m for m in meds if m >= 2.5 or m <= 0.4]
+        normal = [m for m in meds if 0.6 <= m <= 1.6]
+        if len(extreme) < 2 or len(extreme) <= len(normal) or max(extreme) / min(extreme) > 1.6:
+            continue
+        cur = shop_cur.get(a)
+        if not cur:
+            continue
+        mr = statistics.median(extreme)
+        true_rate = rates.get(cur, 1.0) / mr
+        best, err = None, 0.15
+        for c, rt in rates.items():
+            if rt > 0:
+                e = abs(math.log(rt / true_rate))
+                if e < err:
+                    best, err = c, e
+        out[a] = (cur, best if best != cur else None, len(extreme), mr)
+    return out
 
 
 # ----------------------------------------------------------------------------- Vinted
 class Vinted:
+    """Wycena „po ile chodzą używane": Vinted (API) → Vinted (HTML) → OLX. Każde źródło może zawieść – skan idzie dalej."""
+    SOURCES = ("vinted", "vinted_html", "olx")
+
     def __init__(self, cfg, state):
         self.cfg, self.state = cfg, state
         self.domain = cfg["vinted_domain"]
+        self.olx_domain = cfg.get("olx_domain", "www.olx.pl")
         self.s = requests.Session()
         self.s.headers.update({"User-Agent": UA, "Accept-Language": "pl-PL,pl;q=0.9,en;q=0.8"})
         self.ready = None
         self.calls = 0
         self.stats = state.setdefault("vstats", {"ok": 0, "err": 0, "last": None})
+        self.extra = state.setdefault("vstats_extra", {})
+        for k in ("vinted_html", "olx"):
+            self.extra.setdefault(k, {"ok": 0, "err": 0, "last": None})
+        self.streak = {k: 0 for k in self.SOURCES}
+
+    def _stat(self, src):
+        return self.stats if src == "vinted" else self.extra[src]
+
+    def _ok(self, src):
+        self._stat(src)["ok"] += 1
+        self.streak[src] = 0
+
+    def _fail(self, src, code, body=None):
+        st = self._stat(src)
+        st["err"] += 1
+        st["last"] = code
+        if body is not None:
+            st["body"] = re.sub(r"\s+", " ", body)[:160]
+        self.streak[src] += 1
 
     def _init(self, force=False):
         if self.ready is None or force:
@@ -404,14 +619,34 @@ class Vinted:
     def search_url(self, query):
         return f"https://{self.domain}/catalog?search_text={requests.utils.quote(query)}"
 
-    def _fetch(self, query, brand):
-        """Lista cen z Vinted dla zapytania (z cache) albo None przy błędzie."""
-        cache = self.state["vinted"].get(query.lower())
-        if cache and now_ts() - cache["ts"] < self.cfg["vinted_cache_days"] * 86400:
-            return cache["prices"]
-        if self.calls >= self.cfg["vinted_max_lookups_per_run"] or not self._init():
-            return None
+    # --- cache
+    def _cache_key(self, src, query):
+        return ("olx:" if src == "olx" else "") + query.lower()
+
+    def _cached(self, src, query):
+        c = self.state["vinted"].get(self._cache_key(src, query))
+        if c and now_ts() - c["ts"] < self.cfg["vinted_cache_days"] * 86400:
+            return c["prices"]
+        return None
+
+    def _store(self, src, query, prices):
+        self.state["vinted"][self._cache_key(src, query)] = {"ts": now_ts(), "prices": prices}
+
+    def _budget(self):
+        if self.calls >= self.cfg["vinted_max_lookups_per_run"]:
+            return False
         self.calls += 1
+        return True
+
+    @staticmethod
+    def _brand_ok(brand, blob):
+        return brand.lower().split()[0] in blob.lower()
+
+    # --- źródła
+    def _fetch_vinted(self, query, brand):
+        if not self._init():
+            self.streak["vinted"] += 1
+            return None
         time.sleep(random.uniform(0.8, 1.6))
         items = None
         for attempt in range(2):
@@ -420,34 +655,27 @@ class Vinted:
                                params={"search_text": query, "order": "relevance", "per_page": 40},
                                headers={"Accept": "application/json"}, timeout=20)
             except requests.RequestException:
-                self.stats["err"] += 1
-                self.stats["last"] = "conn"
+                self._fail("vinted", "conn")
                 return None
             if r.status_code in (401, 403) and attempt == 0:
                 self.stats["last"] = r.status_code
                 self._init(force=True)          # odśwież ciasteczka sesji i spróbuj raz jeszcze
                 continue
             if r.status_code != 200:
-                self.stats["err"] += 1
-                self.stats["last"] = r.status_code
-                self.stats["body"] = re.sub(r"\s+", " ", (r.text or ""))[:160]
+                self._fail("vinted", r.status_code, r.text or "")
                 return None
             try:
                 items = r.json().get("items", [])
-            except ValueError:
-                self.stats["err"] += 1
-                self.stats["last"] = "json"
+            except (ValueError, AttributeError):
+                self._fail("vinted", "json")
                 return None
             break
         if items is None:
-            self.stats["err"] += 1
+            self._fail("vinted", "auth")
             return None
-        self.stats["ok"] += 1
         prices = []
-        key = brand.lower().split()[0]
         for it in items:
-            blob = f"{it.get('brand_title', '')} {it.get('title', '')}".lower()
-            if key not in blob:
+            if not isinstance(it, dict) or not self._brand_ok(brand, f"{it.get('brand_title', '')} {it.get('title', '')}"):
                 continue
             p = it.get("price")
             try:
@@ -456,18 +684,88 @@ class Vinted:
                 continue
             if p > 0:
                 prices.append(p)
-        self.state["vinted"][query.lower()] = {"ts": now_ts(), "prices": prices}
+        self._ok("vinted")
         return prices
 
+    def _fetch_vinted_html(self, query, brand):
+        """Zapasowo: ceny z wyników wyszukiwania na stronie (bez filtra marki – zapytanie zaczyna się od marki)."""
+        if not self._init():
+            self.streak["vinted_html"] += 1
+            return None
+        time.sleep(random.uniform(0.8, 1.6))
+        try:
+            r = self.s.get(f"https://{self.domain}/catalog", params={"search_text": query, "order": "relevance"},
+                           headers={"Accept": "text/html"}, timeout=20)
+        except requests.RequestException:
+            self._fail("vinted_html", "conn")
+            return None
+        if r.status_code != 200:
+            self._fail("vinted_html", r.status_code)
+            return None
+        found = re.findall(r'price\\?"\s*:\s*\{\s*\\?"amount\\?"\s*:\s*\\?"?([0-9]+(?:\.[0-9]+)?)', r.text or "")
+        prices = [float(x) for x in found if float(x) > 0]
+        if len(prices) < 3:
+            self._fail("vinted_html", "no-data")
+            return None
+        self._ok("vinted_html")
+        return prices
+
+    def _fetch_olx(self, query, brand):
+        try:
+            r = self.s.get(f"https://{self.olx_domain}/api/v1/offers/",
+                           params={"offset": 0, "limit": 40, "query": query, "sort_by": "relevance:desc"},
+                           headers={"Accept": "application/json"}, timeout=20)
+        except requests.RequestException:
+            self._fail("olx", "conn")
+            return None
+        if r.status_code != 200:
+            self._fail("olx", r.status_code, r.text or "")
+            return None
+        try:
+            data = r.json().get("data", [])
+        except (ValueError, AttributeError):
+            self._fail("olx", "json")
+            return None
+        prices = []
+        for it in data:
+            if not isinstance(it, dict) or not self._brand_ok(brand, str(it.get("title", ""))):
+                continue
+            for p in it.get("params") or []:
+                if isinstance(p, dict) and p.get("key") == "price":
+                    try:
+                        v = float((p.get("value") or {}).get("value"))
+                    except (TypeError, ValueError):
+                        continue
+                    if v > 0:
+                        prices.append(v)
+        self._ok("olx")
+        return prices
+
+    def _prices(self, query, brand):
+        """(lista cen, nazwa źródła) z pierwszego działającego źródła albo (None, None)."""
+        for src in self.SOURCES:
+            if self.streak[src] >= 3:                   # źródło padło 3× w tym skanie – nie męczymy go dalej
+                continue
+            got = self._cached(src if src != "vinted_html" else "vinted", query)
+            if got is None:
+                if not self._budget():
+                    return None, None
+                got = getattr(self, "_fetch_" + src)(query, brand)
+                if got is not None:
+                    self._store("olx" if src == "olx" else "vinted", query, got)
+            if got is not None:
+                return got, ("OLX" if src == "olx" else "Vinted")
+        return None, None
+
     def comps(self, offer):
-        """(est_sale_pln, n_comps, median, poziom) albo None. poziom 0 = dokładne, 1 = przybliżone."""
+        """(est_sale_pln, n_comps, median, poziom, zapytanie, źródło) albo None. poziom 0 = dokładne, 1 = przybliżone."""
         for level, q in enumerate(self.queries(offer)):
-            prices = self._fetch(q, offer["brand"])
+            prices, src = self._prices(q, offer["brand"])
             if prices is None:
                 return None
             est = self._estimate(prices)
             if est:
-                return est + (0 if level == 0 else 1, q)
+                return est + (0 if level == 0 else 1, q, src)
         return None
 
     def _estimate(self, prices):
@@ -476,6 +774,12 @@ class Vinted:
         s = sorted(prices)
         p40 = s[int(len(s) * 0.4)]
         return p40 * self.cfg["vinted_haircut"], len(s), statistics.median(s)
+
+    def status_text(self):
+        def part(name, st):
+            return f"{name} ok {st['ok']}/błędy {st['err']}" + (f" (kod {st['last']})" if st["err"] and st["last"] else "")
+        return "; ".join([part("Vinted API", self.stats), part("Vinted HTML", self.extra["vinted_html"]),
+                          part("OLX", self.extra["olx"])])
 
 
 # ----------------------------------------------------------------------------- ocena
@@ -512,7 +816,7 @@ def evaluate(offer, vinted, cfg, state, funnel=None):
     est = vinted.comps(offer) if vinted else None
     offer = dict(offer, price_drop=price_drop, prev_price=prev, vinted_query=Vinted.build_query(offer))
     if est:
-        sale, n, median, level, used_q = est
+        sale, n, median, level, used_q, src = est
         cost = offer["landed_pln"] + offer["ship_pln"]
         profit = sale - cost
         roi = profit / cost if cost else 0
@@ -521,7 +825,7 @@ def evaluate(offer, vinted, cfg, state, funnel=None):
             bump("zysk_za_maly")
             f.setdefault("_near", []).append((round(profit), offer["title"][:50], offer["shop"], round(offer["discount"] * 100)))
             return None
-        offer.update(sale=sale, comps=n, median=median, profit=profit, roi=roi, level=level, used_query=used_q,
+        offer.update(sale=sale, comps=n, median=median, profit=profit, roi=roi, level=level, used_query=used_q, source=src,
                      error=bool(offer["landed_pln"] <= cfg["error_price_ratio"] * median
                                 or offer["discount"] >= cfg["error_discount"] or price_drop))
     else:
@@ -530,7 +834,7 @@ def evaluate(offer, vinted, cfg, state, funnel=None):
         if deff < need and not price_drop:
             bump("bez_wyceny_odrzucone")
             return None
-        offer.update(sale=None, comps=0, median=None, profit=None, roi=None, level=None, used_query=None,
+        offer.update(sale=None, comps=0, median=None, profit=None, roi=None, level=None, used_query=None, source=None,
                      error=bool(deff >= cfg["error_discount"] or price_drop))
     return offer
 
@@ -553,20 +857,40 @@ def tg_call(method, payload):
         return None
 
 
+def _tg_send(method, payload):
+    r = tg_call(method, payload)
+    if r is not None and r.status_code == 429:                   # limit Telegrama: odczekaj tyle, ile każe
+        try:
+            wait = min(30, int(r.json().get("parameters", {}).get("retry_after", 5)))
+        except (ValueError, AttributeError, TypeError):
+            wait = 5
+        time.sleep(wait + 1)
+        r = tg_call(method, payload)
+    return r is not None and r.status_code == 200
+
+
 def notify(text, photo=None, buttons=None, dry=False, silent=False):
+    """Wysyła alert. Kolejno: zdjęcie+HTML → tekst HTML → zwykły tekst z przyciskami → zwykły tekst bez przycisków."""
     chat = os.environ.get("TELEGRAM_CHAT_ID")
     if dry or not os.environ.get("TELEGRAM_BOT_TOKEN") or not chat:
-        print("\n[ALERT" + ("-CICHY" if silent else "-GŁOŚNY") + "]" + ("[foto " + photo + "]" if photo else ""), re.sub(r"<[^>]+>", "", text), buttons or "")
+        print("\n[ALERT" + ("-CICHY" if silent else "-GŁOŚNY") + "]" + ("[foto " + photo + "]" if photo else ""),
+              re.sub(r"<[^>]+>", "", text), buttons or "")
         return True
     markup = {"inline_keyboard": [[{"text": t, "url": u} for t, u in row] for row in buttons]} if buttons else None
+    extra = {"reply_markup": markup} if markup else {}
+    base = {"chat_id": chat, "disable_notification": silent}
+    plain = re.sub(r"<[^>]+>", "", html.unescape(text))[:4000]
+    attempts = []
     if photo:
-        r = tg_call("sendPhoto", {"chat_id": chat, "photo": photo, "caption": text[:1000],
-                                  "parse_mode": "HTML", "disable_notification": silent, **({"reply_markup": markup} if markup else {})})
-        if r is not None and r.status_code == 200:
+        attempts.append(("sendPhoto", {**base, "photo": photo, "caption": text[:1000], "parse_mode": "HTML", **extra}))
+    attempts.append(("sendMessage", {**base, "text": text[:4000], "parse_mode": "HTML", **extra}))
+    attempts.append(("sendMessage", {**base, "text": plain, **extra}))
+    attempts.append(("sendMessage", {**base, "text": plain}))
+    for method, payload in attempts:
+        if _tg_send(method, payload):
+            time.sleep(1.0)                                      # Telegram: ~1 wiadomość/s do jednego czatu
             return True
-    r = tg_call("sendMessage", {"chat_id": chat, "text": text[:4000], "parse_mode": "HTML",
-                                "disable_web_page_preview": False, "disable_notification": silent, **({"reply_markup": markup} if markup else {})})
-    return bool(r is not None and r.status_code == 200)
+    return False
 
 
 def is_loud(o, cfg):
@@ -609,11 +933,11 @@ def format_offer(o, vinted, cfg=None):
         lines.append("📏 Rozmiary: " + e(", ".join(o["sizes"])))
     if o["profit"] is not None:
         approx = " (przybliżone – podobne produkty)" if o.get("level") else ""
-        lines.append(f"📈 Realna wartość na Vinted: ok. <b>{o['sale']:.0f} zł</b>{approx}")
+        lines.append(f"📈 Wartość używanych ({o.get('source') or 'Vinted'}): ok. <b>{o['sale']:.0f} zł</b>{approx}")
         lines.append(f"   {o['comps']} ofert, mediana {o['median']:.0f} zł")
         lines.append(f"✅ Szac. zysk: <b>{o['profit']:.0f} zł</b> (ROI {o['roi'] * 100:.0f}%, w tym wysyłka ~{o['ship_pln']:.0f} zł)")
     else:
-        lines.append("⚠️ Brak wyceny z Vinted – sprawdź ręcznie, po ile chodzą używane")
+        lines.append("⚠️ Brak wyceny używanych (Vinted/OLX niedostępne) – sprawdź ręcznie")
     return "\n".join(lines)
 
 
@@ -705,101 +1029,173 @@ def ships_to_poland(domain):
     return None
 
 
-def fix_currency(shop, cfg):
-    """Waluta sklepu: domena .pl i wpisy z config.json mają pierwszeństwo przed tym, co zgłosił sklep."""
-    d = shop["domain"].lower().removeprefix("www.")
-    forced = cfg.get("currency_overrides", {}).get(d) or cfg.get("currency_overrides", {}).get("www." + d)
+def fix_currency(shop, cfg, fixes=None):
+    """Waluta sklepu. Pierwszeństwo: wpis w config.json > domena .pl > sklepy UK z .com > automatyczna korekta > to, co zgłosił sklep."""
+    d = canon(shop["domain"])
+    ov = cfg.get("currency_overrides", {})
+    forced = ov.get(d) or ov.get("www." + d)
     if forced:
         shop["currency"] = forced
     elif d.endswith(".pl"):
         shop["currency"] = "PLN"
     elif d in UK_COM_SHOPS:
         shop["currency"] = "GBP"
+    elif fixes and fixes.get(shop["domain"]):
+        shop["currency"] = fixes[shop["domain"]]
     return shop
 
 
+def probe_shopify(d):
+    """(sklep|None, rozstrzygające). rozstrzygające=False, gdy serwer w ogóle nie odpowiedział (można spróbować później)."""
+    r = http_get(f"https://{d}/products.json", params={"limit": 1}, retries=0, timeout=15)
+    if r is None:
+        return None, False
+    try:
+        ok = r.status_code == 200 and bool(r.json().get("products"))
+    except (ValueError, AttributeError):
+        ok = False
+    if not ok:
+        return None, True
+    cur = guess_currency(d)
+    m = http_get(f"https://{d}/meta.json", retries=0, timeout=15)
+    try:
+        if m is not None and m.status_code == 200:
+            cur = m.json().get("currency") or cur
+    except (ValueError, AttributeError):
+        pass
+    return {"domain": d, "currency": cur}, True
+
+
+def probe_woo(d):
+    r = http_get(f"https://{d}/wp-json/wc/store/v1/products", params={"per_page": 1}, retries=0, timeout=15)
+    if r is None:
+        return None, False
+    try:
+        data = r.json() if r.status_code == 200 else None
+    except ValueError:
+        data = None
+    if not (isinstance(data, list) and data and isinstance(data[0], dict) and "prices" in data[0]):
+        return None, True
+    cur = (data[0].get("prices") or {}).get("currency_code") or guess_currency(d)
+    return {"domain": d, "currency": cur, "type": "woo"}, True
+
+
 def discover_shops(cfg, state):
+    """Sprawdza kolejnych kandydatów z candidates.txt (Shopify, a potem WooCommerce) i dodaje działające."""
     path = ROOT / "candidates.txt"
     if not path.exists():
         return 0
-    known = {s["domain"] for s in load_json(ROOT / "shops.json", [])} | {s["domain"] for s in state["extra_shops"]}
-    todo = []
+    known = {canon(x["domain"]) for x in load_json(ROOT / "shops.json", [])} | {canon(x["domain"]) for x in state["extra_shops"]}
+    tested, woo_done = set(state["tested"]), set(state.setdefault("woo_tested", []))
+    jobs, seen = [], set()
     for line in path.read_text(encoding="utf-8").splitlines():
         d = line.strip()
-        if d and not d.startswith("#") and d not in known and d not in state["tested"]:
-            todo.append(d)
-    added = 0
-    for d in todo[:cfg["discover_per_run"]]:
-        state["tested"].append(d)
-        r = http_get(f"https://{d}/products.json", params={"limit": 1}, retries=0, timeout=15)
-        try:
-            ok = bool(r is not None and r.status_code == 200 and r.json().get("products"))
-        except ValueError:
-            ok = False
-        if not ok:
+        if not d or d.startswith("#") or canon(d) in known or d in seen:
             continue
-        cur = guess_currency(d)
-        m = http_get(f"https://{d}/meta.json", retries=0, timeout=15)
-        try:
-            if m is not None and m.status_code == 200:
-                cur = m.json().get("currency") or cur
-        except ValueError:
-            pass
-        state["extra_shops"].append({"domain": d, "currency": cur})
-        state.setdefault("new_today", []).append(f"{d} ({cur})")
-        added += 1
+        seen.add(d)
+        if d in tested and d in woo_done:
+            continue
+        jobs.append(d)
+    jobs = jobs[:cfg["discover_per_run"]]
+
+    def probe(d):
+        res, conclusive = None, True
+        if d not in tested:
+            res, c1 = probe_shopify(d)
+            conclusive = conclusive and c1
+        if res is None and d not in woo_done:
+            res, c2 = probe_woo(d)
+            conclusive = conclusive and c2
+        return res, conclusive
+
+    added = 0
+    for d, out in zip(jobs, parallel_map(probe, jobs, workers=6, total_timeout=180)):
+        res, conclusive = out if out else (None, False)
+        if conclusive:                                   # nie zapamiętujemy kandydata, jeśli serwer po prostu nie odpowiedział
+            if d not in tested:
+                state["tested"].append(d)
+            if d not in woo_done:
+                state["woo_tested"].append(d)
+        if res and canon(d) not in known:
+            state["extra_shops"].append(res)
+            known.add(canon(d))
+            state.setdefault("new_today", []).append(f"{d} ({res['currency']}{', Woo' if res.get('type') == 'woo' else ''})")
+            added += 1
     return added
 
 
+def pick_hot(shops, state, cfg):
+    """Sklepy do lekkiego skanu: małe (szybkie do pobrania) i te, z których już były alerty."""
+    scored = []
+    for x in shops:
+        info = state["shops"].get(x["domain"], {})
+        count = info.get("count")
+        if count is None or info.get("fails", 0) >= 3:
+            continue
+        y = state["shop_yield"].get(x["domain"], 0)
+        if count <= cfg.get("light_max_products", 3000) or y > 0:
+            scored.append((-y, count, x["domain"], x))
+    scored.sort(key=lambda t: t[:3])
+    return [t[3] for t in scored[:cfg.get("light_max_shops", 20)]]
+
+
 # ----------------------------------------------------------------------------- główny przebieg
-def run(args):
+def run(args, full=True):
+    """Jeden przebieg. full=True: pełny skan (wszystkie sklepy, odkrywanie, raport dzienny).
+    full=False: lekki skan – tylko małe i „gorące" sklepy, szybki, do łapania błędów cenowych między pełnymi skanami."""
     cfg = load_json(ROOT / "config.json", {})
     state = load_state(args.state)
-    shops = []
     bre = brand_pattern(cfg["brands"])
-    rates = get_rates(cfg)
-    vinted = Vinted(cfg, state)
+    rates = get_rates(cfg, state)
     ts = now_ts()
     today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    dry = args.dry_run
+    vinted = Vinted(cfg if full else dict(cfg, vinted_max_lookups_per_run=cfg.get("light_vinted_lookups", 10)), state)
 
-    discovered = discover_shops(cfg, state)
-    shops = [fix_currency(dict(x), cfg) for x in load_json(ROOT / "shops.json", []) + state["extra_shops"]]
+    discovered = discover_shops(cfg, state) if full else 0
+    fixes = state["currency_fix"]
     for x in state["extra_shops"]:
-        fix_currency(x, cfg)
+        fix_currency(x, cfg, fixes)
+    shops = dedupe_shops([fix_currency(dict(x), cfg, fixes) for x in load_json(ROOT / "shops.json", []) + state["extra_shops"]])
 
     # dostawa do Polski: wykluczone waluty (np. sklepy z USA) i sklepy, które nie wysyłają do PL
     shipmap = state.setdefault("ship_pl", {})
-    unchecked = [x["domain"] for x in shops if x["domain"] not in shipmap][:cfg.get("ship_checks_per_run", 20)]
-    for dom in unchecked:
-        shipmap[dom] = ships_to_poland(dom)
+    if full:
+        unchecked = [x["domain"] for x in shops if x["domain"] not in shipmap][:cfg.get("ship_checks_per_run", 20)]
+        for dom, res in zip(unchecked, parallel_map(ships_to_poland, unchecked, workers=6, total_timeout=120)):
+            shipmap[dom] = res
+    suspects = {d: t for d, t in state["currency_suspect"].items() if ts - t < 86400}
+    state["currency_suspect"] = suspects
     skipped = [x["domain"] for x in shops if x.get("currency") in cfg.get("excluded_currencies", [])
                or shipmap.get(x["domain"]) is False]
-    shops = [x for x in shops if x["domain"] not in skipped]
+    shops = [x for x in shops if x["domain"] not in skipped and x["domain"] not in suspects]
+
     # które sklepy skanować (zepsute sprawdzamy rzadziej)
     active = []
-    for s in shops:
-        info = state["shops"].get(s["domain"], {})
+    for x in shops:
+        info = state["shops"].get(x["domain"], {})
         if info.get("fails", 0) >= 12 and ts - info.get("last_try", 0) < 86400:
             continue
-        active.append(s)
+        active.append(x)
+    if not full:
+        active = pick_hot(active, state, cfg)
+    max_pages = None if full else cfg.get("light_max_pages", 8)
+    results = parallel_map(lambda x: fetch_shop_products(x, cfg, max_pages), active, workers=6,
+                           total_timeout=cfg.get("scan_deadline_s", 420))
 
-    def work(shop):
-        return shop, fetch_shop_products(shop, cfg)
-
-    with ThreadPoolExecutor(max_workers=6) as ex:
-        results = list(ex.map(work, active))
-
-    offers, scanned, failed = [], 0, []
-    index = {}
-    for shop, products in results:
+    offers, scanned, failed, index = [], 0, [], {}
+    for shop, products in zip(active, results):
         info = state["shops"].setdefault(shop["domain"], {"fails": 0, "last_try": 0})
-        info["last_try"] = ts
         if products is None:
-            info["fails"] = info.get("fails", 0) + 1
+            if full:                                     # „błędy z rzędu" liczymy tylko w pełnych skanach
+                info["last_try"] = ts
+                info["fails"] = info.get("fails", 0) + 1
             failed.append(shop["domain"])
             continue
-        info["fails"] = 0
-        info["count"] = len(products)
+        if full:
+            info["last_try"] = ts
+            info["fails"] = 0
+            info["count"] = len(products)
         scanned += len(products)
         for p in products:
             ref = build_ref(p, shop, cfg, rates, bre)
@@ -809,11 +1205,37 @@ def run(args):
             o = parse_offer(p, shop, cfg, rates, bre)
             if o:
                 offers.append(o)
+
+    # automatyczne wykrywanie błędnej waluty sklepu (tylko pełny skan – potrzebny pełny indeks modeli)
+    if full and index:
+        ov = cfg.get("currency_overrides", {})
+        bad = set()
+        for dom, (cur, sug, n, ratio) in currency_issues(index, {x["domain"]: x["currency"] for x in active}, rates, cfg).items():
+            if canon(dom) in ov or "www." + canon(dom) in ov or canon(dom).endswith(".pl"):
+                continue
+            bad.add(dom)
+            if sug:
+                state["currency_fix"][dom] = sug
+                msg = (f"🛠 Poprawiłem walutę sklepu <b>{html.escape(dom)}</b>: {cur} → {sug} "
+                       f"(ceny tych samych modeli różnią się ~{ratio:.1f}× od {n} innych sklepów). Liczę w {sug} od następnego skanu.")
+            else:
+                state["currency_suspect"][dom] = ts
+                msg = (f"⚠️ Sklep <b>{html.escape(dom)}</b> ma ceny ~{ratio:.1f}× inne niż {n} innych sklepów i nie pasują do żadnej "
+                       f"znanej waluty. Pomijam go na dobę. Jeśli znasz walutę, wpisz ją w config.json → currency_overrides.")
+            notify(msg, dry=dry, silent=True)
+        if bad:
+            offers = [o for o in offers if o["shop"] not in bad]
+            for k in list(index):
+                index[k] = [e for e in index[k] if e[0] not in bad]
+
     for o in offers:
-        o["verify"] = verify_price(o, index, cfg)
+        o["verify"] = verify_price(o, index, cfg) if full else cached_verify(o, state, cfg, ts)
         o["discount_eff"] = o["verify"]["discount_eff"]
         h = state["maxp"].get(o["key"])
         o["hist_max"] = h[0] if h else None
+        v = o["verify"]
+        if full and v["status"] != "none" and (o["discount"] >= 0.3 or v.get("market_discount", 0) >= 0.3):
+            state["vcache"][o["key"]] = {"ts": ts, "n": v["n"], "m": round(v["median_regular"], 2), "b": round(v["best_other"], 2)}
 
     # wycena i alerty
     alerts = []
@@ -821,8 +1243,7 @@ def run(args):
               "rabat>=30%": sum(1 for o in offers if o["discount"] >= 0.30),
               "rabat>=50%": sum(1 for o in offers if o["discount"] >= 0.50),
               "rabat>=60%": sum(1 for o in offers if o["discount"] >= 0.60)}
-    cand = sorted(offers, key=lambda o: -o["discount"])
-    for o in cand:
+    for o in sorted(offers, key=lambda o: -o["discount"]):
         if not dedupe(o, state):
             funnel["juz_wyslane"] = funnel.get("juz_wyslane", 0) + 1
             continue
@@ -830,98 +1251,102 @@ def run(args):
         if res:
             alerts.append(res)
     near = sorted(funnel.pop("_near", []), reverse=True)[:5]
-    state["last_funnel"] = funnel
-    state["near"] = near
-    print("Lejek:", ", ".join(f"{k}={v}" for k, v in funnel.items()))
-    if not state.get("funnel_intro"):                 # jednorazowa diagnostyka po wdrożeniu lejka
-        state["funnel_intro"] = True
-        lines = ["🔬 <b>Diagnostyka skanu</b>",
-                 f"Sklepów: {funnel['sklepow_ok']}, produktów: {funnel['produktow']}, markowych dostępnych: {funnel['markowe_dostepne']}",
-                 f"Z rabatem ≥30%: {funnel['rabat>=30%']}, ≥50%: {funnel['rabat>=50%']}, ≥60%: {funnel['rabat>=60%']}",
-                 f"Odpadło: już wysłane {funnel.get('juz_wyslane', 0)}, za mały rabat {funnel.get('maly_rabat', 0)}, "
-                 f"zysk za mały {funnel.get('zysk_za_maly', 0)}, bez wyceny {funnel.get('bez_wyceny', 0)} "
-                 f"(w tym odrzucone {funnel.get('bez_wyceny_odrzucone', 0)})"]
-        for n in near[:5]:
-            lines.append(f"🔎 {html.escape(n[1])} ({n[2]}, -{n[3]}%, szac. zysk {n[0]} zł)")
-        notify("\n".join(lines), dry=args.dry_run, silent=True)
+    print(f"[{'pełny' if full else 'lekki'}] Lejek:", ", ".join(f"{k}={v}" for k, v in funnel.items()))
     if near:
         print("Prawie (zysk, produkt, sklep, rabat%):", near)
+    if full:
+        state["last_funnel"] = funnel
+        state["near"] = near
+        if not state.get("funnel_intro"):                 # jednorazowa diagnostyka po wdrożeniu lejka
+            state["funnel_intro"] = True
+            lines = ["🔬 <b>Diagnostyka skanu</b>",
+                     f"Sklepów: {funnel['sklepow_ok']}, produktów: {funnel['produktow']}, markowych dostępnych: {funnel['markowe_dostepne']}",
+                     f"Z rabatem ≥30%: {funnel['rabat>=30%']}, ≥50%: {funnel['rabat>=50%']}, ≥60%: {funnel['rabat>=60%']}",
+                     f"Odpadło: już wysłane {funnel.get('juz_wyslane', 0)}, za mały rabat {funnel.get('maly_rabat', 0)}, "
+                     f"zysk za mały {funnel.get('zysk_za_maly', 0)}, bez wyceny {funnel.get('bez_wyceny', 0)} "
+                     f"(w tym odrzucone {funnel.get('bez_wyceny_odrzucone', 0)})"]
+            for n in near[:5]:
+                lines.append(f"🔎 {html.escape(n[1])} ({n[2]}, -{n[3]}%, szac. zysk {n[0]} zł)")
+            notify("\n".join(lines), dry=dry, silent=True)
     alerts.sort(key=lambda a: (not a["error"], -(a["profit"] if a["profit"] is not None else -1)))
 
     sent = 0
     for a in alerts[:cfg["max_alerts_per_run"]]:
         buttons = [[("🛒 Kup", a["url"])], [("🔎 Vinted", vinted.search_url(a.get("used_query") or a["vinted_query"]))]]
-        if notify(format_offer(a, vinted, cfg), photo=a["image"], buttons=buttons, dry=args.dry_run,
-                  silent=not is_loud(a, cfg)):
+        if notify(format_offer(a, vinted, cfg), photo=a["image"], buttons=buttons, dry=dry, silent=not is_loud(a, cfg)):
             state["alerts"][a["key"]] = {"price": a["price"], "ts": ts}
+            state["shop_yield"][a["shop"]] = state["shop_yield"].get(a["shop"], 0) + 1
             sent += 1
     if len(alerts) > cfg["max_alerts_per_run"]:
-        notify(f"ℹ️ Jeszcze {len(alerts) - cfg['max_alerts_per_run']} okazji czeka – pokażę w kolejnym skanie.", dry=args.dry_run, silent=True)
+        notify(f"ℹ️ Jeszcze {len(alerts) - cfg['max_alerts_per_run']} okazji czeka – pokażę w kolejnym skanie.", dry=dry, silent=True)
 
-    # zapamiętaj ceny produktów markowych (do wykrywania spadków)
+    # historia cen (najwyższa widziana cena) – do wykrywania realnych spadków
     for o in offers:
         h = state["maxp"].get(o["key"])
         if h is None or o["price"] >= h[0] or ts - h[1] > 45 * 86400:
             state["maxp"][o["key"]] = [round(o["price"], 2), ts]
 
-    vs = vinted.stats
-    print(f"Vinted API: ok={vs['ok']} błędy={vs['err']} ostatni_kod={vs['last']} treść={vs.get('body', '')!r}")
-    if vs["err"] > 0 and vs["ok"] == 0 and state.get("vinted_warn") != today and not args.no_summary:
+    print("Wycena używanych:", vinted.status_text(), f"| treść ostatniego błędu Vinted: {vinted.stats.get('body', '')!r}")
+    all_failed = all(st["ok"] == 0 for st in (vinted.stats, vinted.extra["vinted_html"], vinted.extra["olx"]))
+    if full and all_failed and vinted.stats["err"] > 0 and state.get("vinted_warn") != today and not args.no_summary:
         state["vinted_warn"] = today
-        notify(f"⚠️ <b>Vinted odrzuca zapytania</b> (kod: {vs['last']}, odpowiedź: {html.escape(vs.get('body', '')[:100])}). Wyceny z Vinted są niedostępne, "
-               f"więc alerty pokazują tylko orientacyjny szacunek z ceny katalogowej – traktuj go ostrożnie.",
-               dry=args.dry_run, silent=True)
+        notify(f"⚠️ <b>Wycena używanych niedostępna</b> – {html.escape(vinted.status_text())}. "
+               f"Ostatnia odpowiedź Vinted: {html.escape(vinted.stats.get('body', '')[:100])}. "
+               f"Alerty opierają się wtedy na weryfikacji cen w sklepach i historii cen.", dry=dry, silent=True)
 
-    rss_sent, feeds_ok, feeds_fail = scan_feeds(cfg, state, bre, args.dry_run) if not args.no_rss else (0, 0, [])
+    rss_sent, feeds_ok, feeds_fail = scan_feeds(cfg, state, bre, dry) if not args.no_rss else (0, 0, [])
 
     # sprzątanie
     state["alerts"] = {k: v for k, v in state["alerts"].items() if ts - v["ts"] < 14 * 86400}
     state["maxp"] = {k: v for k, v in state["maxp"].items() if ts - v[1] < 90 * 86400}
     state["seen_links"] = {k: v for k, v in state["seen_links"].items() if ts - v < 14 * 86400}
     state["vinted"] = {k: v for k, v in state["vinted"].items() if ts - v["ts"] < 14 * 86400}
+    state["vcache"] = {k: v for k, v in state["vcache"].items() if ts - v["ts"] < 48 * 3600}
     d = state["daily"]
     d["alerts"] = d.get("alerts", 0) + sent + rss_sent
     d["scans"] = d.get("scans", 0) + 1
 
     # dzienne podsumowanie
-    if state["last_summary"] != today and datetime.now(timezone.utc).hour >= 6 and not args.no_summary:
+    if full and state["last_summary"] != today and datetime.now(timezone.utc).hour >= 6 and not args.no_summary:
+        lf = state["last_funnel"]
         broken = [dom for dom, i in state["shops"].items() if i.get("fails", 0) >= 3]
+        woo = sum(1 for x in state["extra_shops"] if x.get("type") == "woo")
         text = (f"📊 <b>Perełki – raport dzienny</b>\n"
                 f"Skanów: {d['scans']}, alertów: {d['alerts']}\n"
-                f"Sklepów aktywnych: {len(shops) - len(broken)}/{len(shops)} (pominięte, bo nie dowożą do PL: {len(skipped)})\n"
+                f"Sklepów aktywnych: {len(shops) - len(broken)}/{len(shops)} (w tym WooCommerce: {woo}; pominięte, bo nie dowożą do PL: {len(skipped)})\n"
                 f"Kandydaci sprawdzeni: {len(state['tested'])}, z czego działa: {len(state['extra_shops'])}\n"
                 + (f"➕ Nowe sklepy: {', '.join(state.get('new_today', [])[:15])}\n" if state.get("new_today") else "") +
-                f"Ostatni skan – produktów: {state['last_funnel'].get('produktow')}, markowych dostępnych: {state['last_funnel'].get('markowe_dostepne')}\n"
-                f"Z rabatem ≥30%: {state['last_funnel'].get('rabat>=30%')}, ≥50%: {state['last_funnel'].get('rabat>=50%')}, "
-                f"≥60%: {state['last_funnel'].get('rabat>=60%')}\n"
-                f"Cena katalogowa: potwierdzona {state['last_funnel'].get('potwierdzone', 0)}, zawyżona (odrzucone) "
-                f"{state['last_funnel'].get('cena_katalogowa_zawyzona', 0)}, niepotwierdzona {state['last_funnel'].get('niepotwierdzone', 0)}\n"
-                f"Odfiltrowane: ubrania >{cfg['clothes_max_price_pln']} zł {state['last_funnel'].get('ubranie_za_drogie', 0)}, "
-                f"buty >{cfg['shoes_max_price_pln']} zł {state['last_funnel'].get('buty_za_drogie', 0)}, "
-                f"buty niszowe bez ogromnej zniżki {state['last_funnel'].get('buty_niszowe_bez_ogromnej_zniżki', 0)}\n"
-                f"Odpadło: już wysłane {state['last_funnel'].get('juz_wyslane', 0)}, zysk za mały {state['last_funnel'].get('zysk_za_maly', 0)}, "
-                f"bez wyceny {state['last_funnel'].get('bez_wyceny', 0)}\n"
+                f"Ostatni pełny skan – produktów: {lf.get('produktow')}, markowych dostępnych: {lf.get('markowe_dostepne')}\n"
+                f"Z rabatem ≥30%: {lf.get('rabat>=30%')}, ≥50%: {lf.get('rabat>=50%')}, ≥60%: {lf.get('rabat>=60%')}\n"
+                f"Cena katalogowa: potwierdzona {lf.get('potwierdzone', 0)}, zawyżona (odrzucone) "
+                f"{lf.get('cena_katalogowa_zawyzona', 0)}, niepotwierdzona {lf.get('niepotwierdzone', 0)}\n"
+                f"Odfiltrowane: ubrania >{cfg['clothes_max_price_pln']} zł {lf.get('ubranie_za_drogie', 0)}, "
+                f"buty >{cfg['shoes_max_price_pln']} zł {lf.get('buty_za_drogie', 0)}, "
+                f"buty niszowe bez ogromnej zniżki {lf.get('buty_niszowe_bez_ogromnej_zniżki', 0)}\n"
+                f"Odpadło: już wysłane {lf.get('juz_wyslane', 0)}, zysk za mały {lf.get('zysk_za_maly', 0)}, "
+                f"bez wyceny {lf.get('bez_wyceny', 0)}\n"
                 + ("🔎 Prawie: " + "; ".join(f"{n[1]} ({n[2]}, -{n[3]}%, zysk {n[0]} zł)" for n in state["near"][:3]) + "\n" if state.get("near") else "") +
-                f"Vinted API: ok {vinted.stats['ok']}, błędy {vinted.stats['err']}"
-                f" (ostatni kod: {vinted.stats['last']})\n"
+                f"Wycena używanych: {vinted.status_text()}\n"
                 f"Źródła RSS ok: {feeds_ok}/{len(cfg['feeds'])}" +
                 (f"\n⚠️ Nie działają: {', '.join(broken[:8])}" if broken else "") +
-                (f"\n⚠️ RSS: {', '.join(feeds_fail)}" if feeds_fail else ""))
-        notify(text, dry=args.dry_run, silent=True)
+                (f"\n⚠️ RSS: {', '.join(feeds_fail)}" if feeds_fail else "") +
+                (f"\n🛠 Poprawione waluty: {', '.join(f'{k}→{v}' for k, v in state['currency_fix'].items())}" if state["currency_fix"] else ""))
+        notify(text, dry=dry, silent=True)
         state["last_summary"] = today
         state["daily"] = {}
         state["vstats"] = {"ok": 0, "err": 0, "last": None}
+        state["vstats_extra"] = {}
         state["new_today"] = []
 
-    if skipped:
+    if skipped and full:
         print(f"Pominięte (nie wysyłają do PL / waluta wykluczona): {len(skipped)}")
-    print(f"Sklepów: {len(active)} (błędy: {len(failed)}), produktów: {scanned}, markowych: {len(offers)}, "
+    print(f"[{'pełny' if full else 'lekki'}] Sklepów: {len(active)} (błędy: {len(failed)}), produktów: {scanned}, markowych: {len(offers)}, "
           f"alertów: {sent}+{rss_sent} RSS, odkryto: {discovered}")
     if failed:
         print("Nie działają:", ", ".join(failed))
     if not args.no_save:
         save_state(args.state, state)
-    return {"alerts": alerts, "sent": sent, "state": state}
+    return {"alerts": alerts, "sent": sent + rss_sent, "state": state, "full": full}
 
 
 def git_out(*cmd):
@@ -957,16 +1382,20 @@ def code_changed(head):
 
 
 def loop(args):
+    """Pętla: co `interval` minut skan; co `full_every`-ty jest pełny, pozostałe lekkie (szybkie, gorące sklepy)."""
     start = time.time()
     max_s, interval = args.max_minutes * 60, args.interval * 60
+    every = max(1, int(getattr(args, "full_every", 3)))
     head = git_out("rev-parse", "HEAD")
     n = 0
     last_err = {}
     while True:
         t0 = time.time()
         n += 1
+        full = (n - 1) % every == 0
+        res = None
         try:
-            run(args)
+            res = run(args, full=full)
         except Exception as exc:                       # jeden zły skan nie zatrzymuje pętli
             import traceback
             traceback.print_exc()
@@ -975,8 +1404,8 @@ def loop(args):
             if last_err.get(sig, 0) < time.time() - 3600:
                 last_err[sig] = time.time()
                 notify(f"⚠️ <b>Błąd skanera</b>: {html.escape(sig)}", dry=args.dry_run, silent=True)
-        print(f"Iteracja {n} trwała {time.time() - t0:.0f} s")
-        if os.environ.get("GITHUB_ACTIONS") and not args.no_save:
+        print(f"Iteracja {n} ({'pełna' if full else 'lekka'}) trwała {time.time() - t0:.0f} s")
+        if os.environ.get("GITHUB_ACTIONS") and not args.no_save and (full or (res and res.get("sent"))):
             print("stan zapisany" if push_state(args.state) else "UWAGA: nie udało się zapisać stanu")
         if time.time() - start + interval + 180 > max_s:
             print(f"Koniec pętli po {n} skanach (limit czasu).")
@@ -1006,7 +1435,8 @@ def main():
     ap.add_argument("--no-save", action="store_true")
     ap.add_argument("--no-summary", action="store_true")
     ap.add_argument("--loop", action="store_true", help="skanuj w pętli (GitHub Actions)")
-    ap.add_argument("--interval", type=float, default=15, help="minuty między skanami w pętli")
+    ap.add_argument("--interval", type=float, default=5, help="minuty między skanami w pętli")
+    ap.add_argument("--full-every", type=int, default=3, help="co który skan w pętli jest pełny (reszta lekkie)")
     ap.add_argument("--max-minutes", type=float, default=335, help="maks. czas pętli w minutach")
     ap.add_argument("--get-chat-id", action="store_true", help="wypisz chat_id po napisaniu do bota")
     ap.add_argument("--test-telegram", action="store_true")
