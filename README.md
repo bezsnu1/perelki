@@ -1,6 +1,6 @@
 # Perełki – skaner okazji pod resell na Vinted
 
-Działa w całości za darmo w GitHub Actions. Jedno uruchomienie trwa ~5,5 h i skanuje co 15 min, na końcu samo startuje następne (zapas: harmonogram co 2 h). Alerty trafiają na Telegram.
+Działa w całości za darmo w GitHub Actions. Jedno uruchomienie trwa ~5,5 h i skanuje co 5 min (lekki skan gorących sklepów) i co 15 min (pełny), na końcu samo startuje następne (zapas: harmonogram co 2 h). Alerty trafiają na Telegram.
 
 ## Jednorazowa konfiguracja (ok. 5 min)
 1. **Bot Telegram:** w Telegramie napisz do `@BotFather` → `/newbot` → skopiuj token.
@@ -37,7 +37,7 @@ Skaner szacuje koszt „landed" wg waluty sklepu (to tylko szacunek, ostateczny 
 - **EUR/DKK/SEK/CZK** – UE: ~45 zł kurier/punkt odbioru. `default_ship_pln`
 - **GBP/USD/CHF/NOK…** – spoza UE: cena ×1,23 (VAT importowy) + ~70 zł wysyłki, możliwe cło. `non_eu_*`
 Dla konkretnego sklepu można podać własną wysyłkę w `shops.json`: `{"domain": "...", "currency": "EUR", "ship_pln": 0}`.
-Skaner nie wie, czy sklep dowozi do Polski – to trzeba sprawdzić w koszyku.
+Skaner sprawdza heurystycznie, czy sklep wysyła do Polski (pomija m.in. sklepy tylko na USA i waluty USD/CAD/AUD), ale ostateczne potwierdzenie to koszyk.
 
 ## Weryfikacja ceny katalogowej
 Skaner szuka tego samego modelu w innych sklepach (po kodzie producenta ze SKU/tytułu, np. `1326799-390`, `DD1391-100`, `IG1234`):

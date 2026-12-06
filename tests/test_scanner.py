@@ -333,6 +333,13 @@ class LoopTest(unittest.TestCase):
         self.assertEqual(n, 1)
 
 
+class CounterfeitTest(unittest.TestCase):
+    def test_counterfeit_keywords_present(self):
+        cfg = json.loads((scanner.ROOT / "config.json").read_text())
+        for w in ("replica", "fake", "bootleg", "podróbka"):
+            self.assertIn(w, cfg["exclude_keywords"])
+
+
 class V2Test(Tests):
     """Lekki skan, pick_hot i automatyczne wykrywanie błędnej waluty."""
     def test_light_scan_only_hot_shops_and_no_state_counters(self):
