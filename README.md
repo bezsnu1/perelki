@@ -52,9 +52,9 @@ filtr rozmiarów jest wyłączony (92, 128, „6-7 lat", 30 EU…). Alert ma iko
 Marki: wszystkie z listy `brands` (m.in. Nike, Adidas, Puma, Reima).
 
 ## Buty i ubrania
-- **Buty** (wykrywane po tytule/typie/tagach): popularne modele z `config.json → shoes.popular_models` przechodzą normalne progi;
-  pozostałe modele tylko przy ogromnej zniżce (`shoes.other_min_discount`, domyślnie 85%) lub nagłym spadku ceny (błąd cenowy).
-- **Ubrania**: tylko do `clothes_max_price_pln` (domyślnie 250 zł; buty `shoes_max_price_pln` 400 zł) po obniżce – tanie oryginalne ciuchy schodzą lepiej na Vinted.
+- **Buty** (wykrywane po tytule/typie/tagach): tylko popularne modele z `config.json → shoes.popular_models` (`shoes.only_popular` = true).
+  Po ustawieniu `only_popular` na false inne modele przechodzą przy ogromnej zniżce (`shoes.other_min_discount`, 85%) lub błędzie cenowym.
+- **Ubrania**: tylko do `clothes_max_price_pln` (domyślnie 200 zł; buty `shoes_max_price_pln` 200 zł) po obniżce – tanie oryginalne ciuchy schodzą lepiej na Vinted.
 
 ## Dostawa do Polski – wykluczenia
 - Sklepy w walutach z `excluded_currencies` (domyślnie USD, CAD, AUD – sklepy z USA/Kanady/Australii) nie są skanowane.
@@ -95,7 +95,7 @@ Nike Dunk Low Retro
 | nagły spadek | spadek ≥ `price_drop_alert` (50%) od poprzedniego skanu | mocny, gdy w ciągu `fast_drop_hours` (6 h) |
 | wolny spadek / ogromny rabat | 50% poniżej maksimum z 45 dni; rabat ≥ `error_discount` wg sklepu | słaby sygnał (bez potwierdzenia) |
 
-Mocny sygnał omija progi rabatu i „niszowych” butów; limit ceny dla błędów to `errors.max_price_pln` (800 zł).
+Mocny sygnał omija progi rabatu i „niszowych” butów; limit ceny dla błędów to `errors.max_price_pln` (200 zł).
 
 ### Zaufanie do sklepu (`config.json → trust`)
 - **wysokie** – sklep z `trust.trusted_shops`, `trust.official_brand_domains` albo z `shops.json`,

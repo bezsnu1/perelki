@@ -258,7 +258,7 @@
   "kids": {
     "enabled": true
   },
-  "clothes_max_price_pln": 250,
+  "clothes_max_price_pln": 200,
   "shoes": {
     "other_min_discount": 0.85,
     "popular_models": {
@@ -433,9 +433,10 @@
         "hovr",
         "phantom"
       ]
-    }
+    },
+    "only_popular": true
   },
-  "shoes_max_price_pln": 400,
+  "shoes_max_price_pln": 200,
   "unverified_min_discount": 0.7,
   "excluded_currencies": [
     "USD",
@@ -546,7 +547,7 @@
     "variant_min_others": 3,
     "currency_tolerance": 0.12,
     "fast_drop_hours": 6,
-    "max_price_pln": 800,
+    "max_price_pln": 200,
     "outlier_ratio": 2.5,
     "currency_candidates": [
       "EUR",

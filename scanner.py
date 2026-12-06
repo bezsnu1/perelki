@@ -1041,18 +1041,18 @@ def evaluate(offer, vinted, cfg, state, funnel=None):
     if suspicious_cheap(offer, cfg):
         bump("podejrzanie_tanio")
         return None
-    if strong:
-        if offer["price_pln"] > cfg.get("errors", {}).get("max_price_pln", 800):
-            bump("blad_za_drogi")
-            return None
-    elif offer.get("category") == "shoes":
-        if offer["price_pln"] > cfg["shoes_max_price_pln"]:
+    if strong and offer["price_pln"] > cfg.get("errors", {}).get("max_price_pln", 800):
+        bump("blad_za_drogi")
+        return None
+    if offer.get("category") == "shoes":
+        if offer["price_pln"] > cfg["shoes_max_price_pln"] and not strong:
             bump("buty_za_drogie")
             return None
-        if not offer.get("popular") and not (deff >= cfg["shoes"]["other_min_discount"] or urgent):
+        if not offer.get("popular") and (cfg["shoes"].get("only_popular") or
+                                         not (deff >= cfg["shoes"]["other_min_discount"] or urgent)):
             bump("buty_niszowe_bez_ogromnej_zniżki")          # nie-popularny model: tylko błędy cenowe / ogromne zniżki
             return None
-    elif offer["price_pln"] > cfg["clothes_max_price_pln"]:
+    elif offer["price_pln"] > cfg["clothes_max_price_pln"] and not strong:
         bump("ubranie_za_drogie")                              # lepiej schodzą tanie, oryginalne ciuchy
         return None
     if ver["status"] == "inflated":

@@ -449,6 +449,7 @@ class ShoesAndClothesTest(unittest.TestCase):
         self.cfg = json.loads((Path(__file__).resolve().parent.parent / "config.json").read_text())
         self.cfg["clothes_max_price_pln"], self.cfg["shoes_max_price_pln"] = 300, 400
         self.cfg.pop("resale", None)                                     # izolujemy reguły cen/butów od wyceny szacunkowej
+        self.cfg["shoes"]["only_popular"] = False                       # stare zachowanie: niszowe przy ogromnej zniżce
         self.bre = scanner.brand_pattern(self.cfg["brands"])
 
     def offer(self, title, vendor, price_eur, cmp_eur, ptype="Shoes", size="42"):
@@ -709,8 +710,8 @@ class PriceErrorSignalsTest(unittest.TestCase):
         self.assertIn(("slow_drop", False), self.codes(self.offer(hist_max=50.0)))
 
     def test_strong_signal_bypasses_discount_gates(self):
-        o = self.offer(title="Adidas Obscure Runner Shoes", brand="Adidas", landed_pln=85.0, ship_pln=45, discount=0.0,
-                       category="shoes", popular=False, kids=False, shop="s.test", key="s.test:1", type="Shoes",
+        o = self.offer(title="Adidas Samba OG Shoes", brand="Adidas", landed_pln=85.0, ship_pln=45, discount=0.0,
+                       category="shoes", popular=True, kids=False, shop="s.test", key="s.test:1", type="Shoes",
                        verify={"status": "confirmed", "n": 3, "median_price": 400.0, "median_regular": 500.0})
         o["signals"] = scanner.price_error_signals(o, self.cfg, self.rates)
         got = scanner.evaluate(o, None, self.cfg, {})
@@ -917,3 +918,32 @@ class DiscoveryQueueTest(unittest.TestCase):
             self.assertEqual(st["probe_fails"]["dead0.test"], 2)
             scanner.discover_shops(cfg, st)                                 # trzecia porażka -> odpada z kolejki
             self.assertIn("dead0.test", st["tested"])
+
+
+class UserLimitsTest(unittest.TestCase):
+    """Ustawienia użytkownika: buty i ubrania do 200 zł, buty tylko popularne modele (także przy błędzie cenowym)."""
+
+    def setUp(self):
+        self.cfg = scanner.load_json(scanner.ROOT / "config.json", {})
+
+    def ev(self, **kw):
+        o = {"price": 30.0, "price_pln": 130.0, "landed_pln": 130.0, "ship_pln": 45, "discount": 0.7, "discount_eff": 0.7,
+             "title": "Nike Air Force 1", "brand": "Nike", "category": "shoes", "popular": True, "trust": "wysokie",
+             "shop": "s.de", "key": "s.de:1", "type": "Shoes", "compare_pln": 600,
+             "verify": {"status": "confirmed", "n": 3, "median_regular": 600.0}}
+        o.update(kw)
+        f = {}
+        return scanner.evaluate(o, None, self.cfg, {}, f), f
+
+    def test_limits(self):
+        self.assertEqual((self.cfg["shoes_max_price_pln"], self.cfg["clothes_max_price_pln"]), (200, 200))
+        self.assertIsNotNone(self.ev()[0])
+        self.assertEqual(self.ev(price_pln=250.0, landed_pln=250.0)[1].get("buty_za_drogie"), 1)
+        res, f = self.ev(title="Nike Obscure Runner", popular=False, discount=0.95, discount_eff=0.95)
+        self.assertIsNone(res)
+        self.assertEqual(f.get("buty_niszowe_bez_ogromnej_zniżki"), 1)
+        strong = [{"code": "cross", "strong": True, "text": "x"}]
+        self.assertEqual(self.ev(price_pln=300.0, landed_pln=300.0, signals=strong)[1].get("blad_za_drogi"), 1)
+        self.assertIsNone(self.ev(title="Nike Obscure Runner", popular=False, signals=strong)[0])
+        self.assertEqual(self.ev(category="clothes", title="Nike Tech Fleece", price_pln=220.0, landed_pln=220.0)[1]
+                         .get("ubranie_za_drogie"), 1)
