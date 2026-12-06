@@ -107,7 +107,7 @@ class Tests(unittest.TestCase):
         titles = " ".join(self.sent)
         self.assertIn("Carhartt WIP Detroit Jacket", titles)       # perełka
         self.assertIn("Stone Island Hoodie", titles)               # błąd cenowy
-        self.assertIn("BŁĄD CENOWY?", titles)
+        self.assertIn("MOŻLIWY BŁĄD CENOWY", titles)
         self.assertNotIn("Levi's 501", titles)                     # za mały zysk
         self.assertNotIn("Socks", titles)
         self.assertNotIn("Lacoste", titles)                        # niedostępne
@@ -122,7 +122,7 @@ class Tests(unittest.TestCase):
         scanner.run(self.args)
         n = len(self.sent)
         scanner.run(self.args)                                       # drugi skan: bez duplikatów produktów
-        shop_alerts_second = [t for t in self.sent[n:] if "Perełka" in t or "BŁĄD CENOWY?" in t]
+        shop_alerts_second = [t for t in self.sent[n:] if "Perełka" in t or "MOŻLIWY BŁĄD CENOWY" in t]
         self.assertEqual(shop_alerts_second, [])
         # spadek ceny o >50% na produkcie bez rabatu compare_at
         SHOP.append(prod(8, "Ralph Lauren Cashmere Sweater", "Ralph Lauren", 200, None))
@@ -662,3 +662,66 @@ class AlertLogTest(unittest.TestCase):
     def test_callback_button(self):
         self.assertEqual(scanner._button("👍", "cb:fb:+:abc"), {"text": "👍", "callback_data": "fb:+:abc"})
         self.assertEqual(scanner._button("Kup", "https://x"), {"text": "Kup", "url": "https://x"})
+
+
+class PriceErrorSignalsTest(unittest.TestCase):
+    """P1: sygnały błędów cenowych bez sieci."""
+
+    def setUp(self):
+        self.cfg = scanner.load_json(scanner.ROOT / "config.json", {})
+        self.rates = {"PLN": 1.0, "EUR": 4.25, "GBP": 5.0}
+
+    def offer(self, **kw):
+        o = {"price": 20.0, "price_pln": 85.0, "currency": "EUR", "discount": 0.0, "compare_pln": 0,
+             "verify": {"status": "none"}, "hist_max": None, "prev_seen": None, "var_median": None, "var_n": 0}
+        o.update(kw)
+        return o
+
+    def codes(self, o):
+        return {(s["code"], s["strong"]) for s in scanner.price_error_signals(o, self.cfg, self.rates, ts=10_000)}
+
+    def test_cross_shop(self):
+        o = self.offer(verify={"status": "confirmed", "n": 3, "median_price": 400.0, "median_regular": 500.0})
+        self.assertIn(("cross", True), self.codes(o))
+        txt = scanner.price_error_signals(o, self.cfg, self.rates)[0]["text"]
+        self.assertIn("4,7× taniej niż mediana z 3 sklepów", txt)
+        one = self.offer(verify={"status": "confirmed", "n": 1, "median_price": 400.0, "median_regular": 500.0})
+        self.assertIn(("cross", False), self.codes(one))                   # jeden sklep = słabszy sygnał
+        self.assertEqual(self.codes(self.offer(verify={"n": 3, "median_price": 150.0})), set())
+
+    def test_variant_anomaly(self):
+        self.assertIn(("variant", True), self.codes(self.offer(var_median=100.0, var_n=4, best_size="M")))
+        self.assertNotIn(("variant", True), self.codes(self.offer(var_median=30.0, var_n=4)))
+        self.assertNotIn(("variant", True), self.codes(self.offer(var_median=100.0, var_n=1)))
+
+    def test_decimal_and_currency(self):
+        dec = self.offer(price=8.5, price_pln=36.1, verify={"n": 2, "median_price": 361.0})
+        self.assertIn(("decimal", True), self.codes(dec))
+        # sklep w PLN, kwota wpisana w EUR: 100 zamiast 425
+        cur = self.offer(price=100.0, price_pln=100.0, currency="PLN", verify={"n": 2, "median_price": 425.0})
+        sig = scanner.price_error_signals(cur, self.cfg, self.rates)
+        self.assertTrue(any(s["code"] == "currency" and "EUR zamiast PLN" in s["text"] for s in sig))
+
+    def test_fast_vs_slow_drop(self):
+        self.assertIn(("fast_drop", True), self.codes(self.offer(prev_seen=[50.0, 10_000 - 900])))
+        self.assertIn(("fast_drop", False), self.codes(self.offer(prev_seen=[50.0, 10_000 - 3 * 86400])))
+        self.assertIn(("slow_drop", False), self.codes(self.offer(hist_max=50.0)))
+
+    def test_strong_signal_bypasses_discount_gates(self):
+        o = self.offer(title="Adidas Obscure Runner Shoes", brand="Adidas", landed_pln=85.0, ship_pln=45, discount=0.0,
+                       category="shoes", popular=False, kids=False, shop="s.test", key="s.test:1", type="Shoes",
+                       verify={"status": "confirmed", "n": 3, "median_price": 400.0, "median_regular": 500.0})
+        o["signals"] = scanner.price_error_signals(o, self.cfg, self.rates)
+        got = scanner.evaluate(o, None, self.cfg, {})
+        self.assertIsNotNone(got)
+        self.assertTrue(got["error"])
+        self.assertIsNone(scanner.evaluate(dict(o, signals=[]), None, self.cfg, {}))   # bez sygnału: za mały rabat
+
+    def test_variant_fields_from_shopify(self):
+        cfg = dict(self.cfg, sizes={"enabled": False})
+        p = prod(5, "Nike Tech Fleece Hoodie", "Nike", 100, None)
+        p["variants"] = [{"price": "100.00", "compare_at_price": None, "available": True, "option1": s, "title": s}
+                         for s in ("S", "L", "XL")] + [{"price": "30.00", "compare_at_price": None, "available": True,
+                                                       "option1": "M", "title": "M"}]
+        o = scanner.parse_offer(p, {"domain": "a.de", "currency": "EUR"}, cfg, self.rates, scanner.brand_pattern(cfg["brands"]))
+        self.assertEqual((o["price"], o["var_median"], o["var_n"], o["best_size"]), (30.0, 100.0, 3, "M"))

@@ -408,10 +408,21 @@ def parse_offer(product, shop, cfg, rates, bre):
         if size_raw and size_raw != "Default Title":
             sizes.append(str(size_raw))
         if best is None or price < best[0]:
-            best = (price, cmp_)
+            best = (price, cmp_, str(size_raw or ""))
     if best is None:
         return None
-    price, cmp_ = best
+    price, cmp_, best_size = best
+    others = []                                        # ceny pozostałych dostępnych wariantów (wszystkie rozmiary)
+    for v in product.get("variants", []):
+        try:
+            vp = float(v["price"])
+        except (TypeError, ValueError, KeyError):
+            continue
+        if v.get("available") and vp > 0:
+            others.append(vp)
+    if others:
+        others.remove(price) if price in others else None
+    var_median = statistics.median(others) if len(others) >= 2 else None
     cur = shop.get("currency", "EUR")
     rate = rates.get(cur, 1.0)
     if cur == "PLN":                                   # sklep polski: paczkomat/kurier krajowy
@@ -442,6 +453,7 @@ def parse_offer(product, shop, cfg, rates, bre):
         "category": "shoes" if shoe else "clothes",
         "popular": popular,
         "updated_at": product.get("updated_at"),
+        "var_median": var_median, "var_n": len(others), "best_size": best_size,
     }
 
 
@@ -510,9 +522,10 @@ def build_ref(product, shop, cfg, rates, bre):
     return keys, price * rate, regular * rate, region_of(cur, cfg)
 
 
-def _verdict(offer, n, med_reg, best_other, cfg):
+def _verdict(offer, n, med_reg, best_other, cfg, med_price=None):
     market_disc = max(0.0, 1 - offer["price_pln"] / med_reg) if med_reg else 0.0
-    res = {"n": n, "median_regular": med_reg, "best_other": best_other, "market_discount": market_disc}
+    res = {"n": n, "median_regular": med_reg, "best_other": best_other, "market_discount": market_disc,
+           "median_price": med_price}
     if offer["compare_pln"] > 0 and offer["compare_pln"] > cfg["inflated_ratio"] * med_reg:
         res.update(status="inflated", discount_eff=market_disc)         # „było" zawyżone względem rynku
     else:
@@ -536,7 +549,7 @@ def verify_price(offer, index, cfg):
         return {"status": "none", "discount_eff": offer["discount"]}
     regs = sorted(v[1] for v in others.values())
     prices = sorted(v[0] for v in others.values())
-    return _verdict(offer, len(others), statistics.median(regs), prices[0], cfg)
+    return _verdict(offer, len(others), statistics.median(regs), prices[0], cfg, statistics.median(prices))
 
 
 def cached_verify(offer, state, cfg, ts):
@@ -544,7 +557,7 @@ def cached_verify(offer, state, cfg, ts):
     c = state.get("vcache", {}).get(offer["key"])
     if not c or ts - c["ts"] > 12 * 3600:
         return {"status": "none", "discount_eff": offer["discount"]}
-    return _verdict(offer, c["n"], c["m"], c["b"], cfg)
+    return _verdict(offer, c["n"], c["m"], c["b"], cfg, c.get("p"))
 
 
 def currency_issues(index, shop_cur, rates, cfg):
@@ -845,6 +858,53 @@ def resale_factor(offer, cfg):
     return min(f, rc.get("max", 0.7))
 
 
+def _fmt_x(x):
+    return f"{x:.1f}".replace(".", ",")
+
+
+def price_error_signals(offer, cfg, rates, ts=None):
+    """Sygnały możliwego błędu cenowego: [{"code", "text", "strong"}]. Mocny sygnał = alert 🚨 nawet bez ceny „było"."""
+    ec = cfg.get("errors", {})
+    out = []
+    price = offer["price_pln"]
+    if price <= 0:
+        return out
+    ver = offer.get("verify") or {}
+    med_p, n = ver.get("median_price"), ver.get("n", 0)
+    if med_p and price <= ec.get("cross_ratio", 0.35) * med_p:
+        strong = n >= ec.get("cross_min_shops", 2)
+        out.append({"code": "cross", "strong": strong,
+                    "text": f"{_fmt_x(med_p / price)}× taniej niż mediana z {n} {'sklepów' if n != 1 else 'innego sklepu'}"})
+    vm = offer.get("var_median")
+    if vm and offer.get("var_n", 0) >= ec.get("variant_min_others", 2) and offer["price"] <= ec.get("variant_ratio", 0.5) * vm:
+        size = offer.get("best_size") or "jeden wariant"
+        out.append({"code": "variant", "strong": True,
+                    "text": f"rozmiar {size} {_fmt_x(vm / offer['price'])}× taniej niż pozostałe warianty"})
+    ref = med_p or ver.get("median_regular")
+    if ref:
+        ratio = ref / price
+        if 8 <= ratio <= 12.5:
+            out.append({"code": "decimal", "strong": True, "text": f"~{ratio:.0f}× poniżej rynku – przesunięty przecinek?"})
+        cur = offer.get("currency", "EUR")
+        rc = rates.get(cur, 1.0)
+        for c, r in sorted(rates.items()):
+            exp = r / rc if rc else 0
+            if c != cur and exp >= 2 and abs(ratio / exp - 1) < ec.get("currency_tolerance", 0.12):
+                out.append({"code": "currency", "strong": True, "text": f"cena wygląda na wpisaną w {c} zamiast {cur}"})
+                break
+    prev = offer.get("prev_seen")
+    if prev and prev[0] > 0 and offer["price"] <= prev[0] * (1 - cfg["price_drop_alert"]):
+        mins = max(1, ((ts or now_ts()) - prev[1]) // 60)
+        fast = mins <= ec.get("fast_drop_hours", 6) * 60
+        out.append({"code": "fast_drop", "strong": fast,
+                    "text": f"cena spadła o {(1 - offer['price'] / prev[0]) * 100:.0f}% od poprzedniego skanu ({mins} min temu)"})
+    hm = offer.get("hist_max")
+    if hm and offer["price"] <= hm * (1 - cfg["price_drop_alert"]) and not any(x["code"] == "fast_drop" for x in out):
+        out.append({"code": "slow_drop", "strong": False,
+                    "text": f"{(1 - offer['price'] / hm) * 100:.0f}% poniżej najwyższej ceny z 45 dni"})
+    return out
+
+
 def evaluate(offer, vinted, cfg, state, funnel=None):
     """Zwraca dict z alertem albo None."""
     prev = offer.get("hist_max")                              # najwyższa cena, jaką skaner sam widział w ostatnich 45 dniach
@@ -853,14 +913,20 @@ def evaluate(offer, vinted, cfg, state, funnel=None):
     bump = lambda k: f.__setitem__(k, f.get(k, 0) + 1)
     ver = offer.get("verify") or {"status": "none"}
     deff = offer.get("discount_eff", offer["discount"])
+    strong = any(x["strong"] for x in offer.get("signals", ()))
+    urgent = price_drop or strong                             # błąd cenowy: omija progi rabatu i „niszowych" butów
     if offer["price_pln"] < cfg["min_price_pln"]:
         bump("za_tanie")
         return None
-    if offer.get("category") == "shoes":
+    if strong:
+        if offer["price_pln"] > cfg.get("errors", {}).get("max_price_pln", 800):
+            bump("blad_za_drogi")
+            return None
+    elif offer.get("category") == "shoes":
         if offer["price_pln"] > cfg["shoes_max_price_pln"]:
             bump("buty_za_drogie")
             return None
-        if not offer.get("popular") and not (deff >= cfg["shoes"]["other_min_discount"] or price_drop):
+        if not offer.get("popular") and not (deff >= cfg["shoes"]["other_min_discount"] or urgent):
             bump("buty_niszowe_bez_ogromnej_zniżki")          # nie-popularny model: tylko błędy cenowe / ogromne zniżki
             return None
     elif offer["price_pln"] > cfg["clothes_max_price_pln"]:
@@ -868,15 +934,17 @@ def evaluate(offer, vinted, cfg, state, funnel=None):
         return None
     if ver["status"] == "inflated":
         bump("cena_katalogowa_zawyzona")
-        if not price_drop:
+        if not urgent:
             return None
-    if not (deff >= cfg["min_discount"] or price_drop):
+    if not (deff >= cfg["min_discount"] or urgent):
         bump("maly_rabat")
         return None
     bump("rabat_ok")
     bump("potwierdzone" if ver["status"] == "confirmed" else "niepotwierdzone")
     est = vinted.comps(offer) if vinted else None
     offer = dict(offer, price_drop=price_drop, prev_price=prev, vinted_query=Vinted.build_query(offer))
+    if strong:
+        bump("sygnal_bledu")
     if est:
         sale, n, median, level, used_q, src = est
         cost = offer["landed_pln"] + offer["ship_pln"]
@@ -889,13 +957,13 @@ def evaluate(offer, vinted, cfg, state, funnel=None):
             return None
         offer.update(sale=sale, comps=n, median=median, profit=profit, roi=roi, level=level, used_query=used_q, source=src,
                      error=bool(offer["landed_pln"] <= cfg["error_price_ratio"] * median
-                                or offer["discount"] >= cfg["error_discount"] or price_drop))
+                                or offer["discount"] >= cfg["error_discount"] or urgent))
     else:
         # Vinted/OLX niedostępne: szacunek z ceny katalogowej × współczynnik „jak schodzi" danej marki/modelu
         trusted = ver["status"] == "confirmed" and bool(ver.get("median_regular"))
         ref = ver["median_regular"] if trusted else (offer["compare_pln"] if offer.get("compare_pln", 0) > offer["price_pln"] else None)
         need = cfg["min_discount"] if trusted else cfg["unverified_min_discount"]
-        if deff < need and not price_drop:
+        if deff < need and not urgent:
             bump("bez_wyceny")
             bump("bez_wyceny_odrzucone")
             return None
@@ -906,16 +974,16 @@ def evaluate(offer, vinted, cfg, state, funnel=None):
             profit = sale - cost
             roi = profit / cost if cost else 0
             bump("wycena_szacunkowa")
-            if not price_drop and (profit < cfg["min_profit_pln"] or roi < cfg["min_roi"]):
+            if not urgent and (profit < cfg["min_profit_pln"] or roi < cfg["min_roi"]):
                 bump("zysk_za_maly")
                 f.setdefault("_near", []).append((round(profit), offer["title"][:50], offer["shop"], round(offer["discount"] * 100)))
                 return None
             offer.update(sale=sale, comps=ver.get("n", 0), median=ref, profit=profit, roi=roi, level=2, factor=factor,
-                         used_query=None, source="szacunek", error=bool(deff >= cfg["error_discount"] or price_drop))
+                         used_query=None, source="szacunek", error=bool(deff >= cfg["error_discount"] or urgent))
         else:
             bump("bez_wyceny")
             offer.update(sale=None, comps=0, median=None, profit=None, roi=None, level=None, used_query=None, source=None,
-                         error=bool(deff >= cfg["error_discount"] or price_drop))
+                         error=bool(deff >= cfg["error_discount"] or urgent))
     return offer
 
 
@@ -990,7 +1058,7 @@ def is_loud(o, cfg):
 def format_offer(o, vinted, cfg=None):
     e = html.escape
     if o["error"]:
-        head = "🚨 <b>BŁĄD CENOWY?</b>"
+        head = "🚨 <b>MOŻLIWY BŁĄD CENOWY</b>"
     elif cfg and is_loud(o, cfg):
         head = "🔥 <b>Mocna perełka</b>"
     else:
@@ -998,6 +1066,11 @@ def format_offer(o, vinted, cfg=None):
     if o.get("kids"):
         head = "👶 " + head
     lines = [f"{head} · {e(o['brand'])}", f"<b>{e(o['title'][:90])}</b>", f"🏪 {e(o['shop'])}"]
+    sig = o.get("signals") or []
+    if sig:
+        lines.append("❗ Powód: " + e("; ".join(x["text"] for x in sig)))
+    if o["error"]:
+        lines.append("⚡ Kup szybko – sklep może anulować zamówienie (płać kartą/PayPalem, zwrot pieniędzy jest wtedy prosty).")
     price = f"{o['price']:.2f} {o['currency']} (~{o['price_pln']:.0f} zł)"
     if o["compare_at"] > o["price"]:
         tag = "potwierdzone" if (o.get("verify") or {}).get("status") == "confirmed" else "wg sklepu – NIEPOTWIERDZONE"
@@ -1425,9 +1498,12 @@ def run(args, full=True):
         o["discount_eff"] = o["verify"]["discount_eff"]
         h = state["maxp"].get(o["key"])
         o["hist_max"] = h[0] if h else None
+        o["prev_seen"] = state.setdefault("lastp", {}).get(o["key"])
+        o["signals"] = price_error_signals(o, cfg, rates, ts)
         v = o["verify"]
         if full and v["status"] != "none" and (o["discount"] >= 0.3 or v.get("market_discount", 0) >= 0.3):
-            state["vcache"][o["key"]] = {"ts": ts, "n": v["n"], "m": round(v["median_regular"], 2), "b": round(v["best_other"], 2)}
+            state["vcache"][o["key"]] = {"ts": ts, "n": v["n"], "m": round(v["median_regular"], 2), "b": round(v["best_other"], 2),
+                                         "p": round(v["median_price"], 2) if v.get("median_price") else None}
 
     # wycena i alerty
     alerts = []
@@ -1475,8 +1551,9 @@ def run(args, full=True):
     if len(alerts) > cfg["max_alerts_per_run"]:
         notify(f"ℹ️ Jeszcze {len(alerts) - cfg['max_alerts_per_run']} okazji czeka – pokażę w kolejnym skanie.", dry=dry, silent=True)
 
-    # historia cen (najwyższa widziana cena) – do wykrywania realnych spadków
+    # historia cen (najwyższa widziana cena + ostatnia cena) – do wykrywania realnych i nagłych spadków
     for o in offers:
+        state["lastp"][o["key"]] = [round(o["price"], 2), ts]
         h = state["maxp"].get(o["key"])
         if h is None or o["price"] >= h[0] or ts - h[1] > 45 * 86400:
             state["maxp"][o["key"]] = [round(o["price"], 2), ts]
@@ -1494,6 +1571,7 @@ def run(args, full=True):
     # sprzątanie
     state["alerts"] = {k: v for k, v in state["alerts"].items() if ts - v["ts"] < 14 * 86400}
     state["maxp"] = {k: v for k, v in state["maxp"].items() if ts - v[1] < 90 * 86400}
+    state["lastp"] = {k: v for k, v in state.get("lastp", {}).items() if ts - v[1] < 7 * 86400}
     state["seen_links"] = {k: v for k, v in state["seen_links"].items() if ts - v < 14 * 86400}
     state["vinted"] = {k: v for k, v in state["vinted"].items() if ts - v["ts"] < 14 * 86400}
     state["vcache"] = {k: v for k, v in state["vcache"].items() if ts - v["ts"] < 48 * 3600}
