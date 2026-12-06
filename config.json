@@ -14,7 +14,7 @@
   "default_ship_pln": 45,
   "max_pages": 20,
   "max_alerts_per_run": 15,
-  "discover_per_run": 25,
+  "discover_per_run": 60,
   "rates_to_pln": {
     "PLN": 1,
     "EUR": 4.25,
@@ -415,12 +415,12 @@
     "CAD",
     "AUD"
   ],
-  "ship_checks_per_run": 20,
+  "ship_checks_per_run": 50,
   "light_max_pages": 8,
   "light_max_products": 3000,
   "light_max_shops": 20,
   "light_vinted_lookups": 10,
-  "scan_deadline_s": 420,
+  "scan_deadline_s": 600,
   "currency_min_samples": 6,
   "olx_domain": "www.olx.pl",
   "resale": {
@@ -509,5 +509,7 @@
       "firebird": 0.5,
       "windrunner": 0.45
     }
-  }
+  },
+  "sale_max_pages": 20,
+  "scan_workers": 12
 }

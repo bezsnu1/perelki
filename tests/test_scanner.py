@@ -604,3 +604,34 @@ class ResaleFactorTest(unittest.TestCase):
     def test_kids_lower_and_capped(self):
         self.assertLess(self.f("Nike Tech Fleece", "Nike", kids=True), self.f("Nike Tech Fleece", "Nike"))
         self.assertLessEqual(self.f("Air Jordan 4 Retro", "Jordan", popular=True), self.cfg["resale"]["max"])
+
+
+class SaleCollectionTest(unittest.TestCase):
+    """Duży sklep obcięty limitem stron: skaner dociąga kolekcję wyprzedaży i zapamiętuje jej adres."""
+
+    def fake(self, url, params=None, **kw):
+        page = (params or {}).get("page", 1)
+        if url.endswith("/products.json") and "/collections/" not in url:
+            items = [{"id": page * 1000 + i} for i in range(250)]          # zawsze pełna strona -> obcięte
+        elif url.endswith("/collections/outlet/products.json") and page == 1:
+            items = [{"id": 1000}, {"id": 99999}]                           # 1000 już jest, 99999 nowy
+        else:
+            return types.SimpleNamespace(status_code=404, json=lambda: {})
+        return types.SimpleNamespace(status_code=200, json=lambda: {"products": items})
+
+    def test_sale_collection_merged_and_remembered(self):
+        cfg = {"max_pages": 2, "sale_max_pages": 3}
+        shop = {"domain": "big.test", "currency": "EUR"}
+        with mock.patch.object(scanner, "http_get", self.fake), mock.patch.object(scanner.time, "sleep", lambda s: None):
+            got = scanner.fetch_shop_products(shop, cfg)
+        ids = {p["id"] for p in got}
+        self.assertIn(99999, ids)
+        self.assertEqual(len(got), 501)
+        self.assertEqual(shop["sale_path"], "/collections/outlet/products.json")
+
+    def test_light_scan_skips_sale_collection(self):
+        shop = {"domain": "big.test", "currency": "EUR"}
+        with mock.patch.object(scanner, "http_get", self.fake), mock.patch.object(scanner.time, "sleep", lambda s: None):
+            got = scanner.fetch_shop_products(shop, {"max_pages": 2}, max_pages=1)
+        self.assertEqual(len(got), 250)
+        self.assertNotIn("sale_path", shop)

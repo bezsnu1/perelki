@@ -155,6 +155,7 @@ def fetch_shop_products(shop, cfg, max_pages=None, budget=150):
     path = shop.get("path", "/products.json")
     products = []
     t0 = time.monotonic()
+    truncated = False
     for page in range(1, (max_pages or shop.get("max_pages", cfg["max_pages"])) + 1):
         if page > 1 and time.monotonic() - t0 > budget:
             break
@@ -173,7 +174,51 @@ def fetch_shop_products(shop, cfg, max_pages=None, budget=150):
         if len(items) < 250:
             break
         time.sleep(0.3)
+    else:
+        truncated = True
+    if max_pages is None and (truncated or time.monotonic() - t0 > budget):   # tylko pełny skan
+        products = _merge(products, fetch_sale_collection(shop, cfg, min(budget, 90)))
     return products
+
+
+SALE_HANDLES = ("sale", "outlet", "archive-sale", "wyprzedaz", "promocje", "sale-1", "all-sale", "mens-sale",
+                "sale-men", "reduziert", "soldes", "rebajas", "saldi", "uitverkoop", "rea")
+
+
+def _merge(products, extra):
+    seen = {p.get("id") for p in products}
+    return products + [p for p in extra or () if p.get("id") not in seen]
+
+
+def fetch_sale_collection(shop, cfg, budget=150):
+    """Duży sklep (obcięty limitem stron): dociąga kolekcję wyprzedaży, żeby nie przegapić przecen.
+    Znaleziona ścieżka trafia do shop["sale_path"] (run() zapamiętuje ją w stanie)."""
+    base = "https://" + shop["domain"]
+    if shop.get("sale_path") == "":                       # już sprawdzone: sklep nie ma kolekcji wyprzedaży
+        return []
+    handles = [shop["sale_path"]] if shop.get("sale_path") else [f"/collections/{h}/products.json" for h in SALE_HANDLES]
+    t0 = time.monotonic()
+    for path in handles:
+        if time.monotonic() - t0 > budget:
+            break
+        out = []
+        for page in range(1, cfg.get("sale_max_pages", 20) + 1):
+            r = http_get(f"{base}{path}", params={"limit": 250, "page": page}, retries=0)
+            if r is None or r.status_code != 200:
+                break
+            try:
+                items = r.json().get("products", [])
+            except (ValueError, AttributeError):
+                break
+            out += items
+            if len(items) < 250 or time.monotonic() - t0 > budget:
+                break
+            time.sleep(0.3)
+        if out:
+            shop["sale_path"] = path
+            return out
+    shop["sale_path"] = shop.get("sale_path") or ""
+    return []
 
 
 def woo_to_product(it):
@@ -1145,7 +1190,7 @@ def discover_shops(cfg, state):
         return res, conclusive
 
     added = 0
-    for d, out in zip(jobs, parallel_map(probe, jobs, workers=6, total_timeout=180)):
+    for d, out in zip(jobs, parallel_map(probe, jobs, workers=10, total_timeout=240)):
         res, conclusive = out if out else (None, False)
         if conclusive:                                   # nie zapamiętujemy kandydata, jeśli serwer po prostu nie odpowiedział
             if d not in tested:
@@ -1218,9 +1263,16 @@ def run(args, full=True):
     if not full:
         active = pick_hot(active, state, cfg)
     max_pages = None if full else cfg.get("light_max_pages", 8)
-    results = parallel_map(lambda x: fetch_shop_products(x, cfg, max_pages), active, workers=6,
+    sale_paths = state.setdefault("sale_paths", {})
+    for x in active:
+        if x["domain"] in sale_paths:
+            x["sale_path"] = sale_paths[x["domain"]]
+    results = parallel_map(lambda x: fetch_shop_products(x, cfg, max_pages), active, workers=cfg.get("scan_workers", 12),
                            total_timeout=cfg.get("scan_deadline_s", 420))
 
+    for x in active:
+        if "sale_path" in x:
+            sale_paths[x["domain"]] = x["sale_path"]
     offers, scanned, failed, index = [], 0, [], {}
     for shop, products in zip(active, results):
         info = state["shops"].setdefault(shop["domain"], {"fails": 0, "last_try": 0})
