@@ -55,3 +55,8 @@ Marki: wszystkie z listy `brands` (m.in. Nike, Adidas, Puma, Reima).
 - **Buty** (wykrywane po tytule/typie/tagach): popularne modele z `config.json → shoes.popular_models` przechodzą normalne progi;
   pozostałe modele tylko przy ogromnej zniżce (`shoes.other_min_discount`, domyślnie 85%) lub nagłym spadku ceny (błąd cenowy).
 - **Ubrania**: tylko do `clothes_max_price_pln` (domyślnie 100 zł) po obniżce – tanie oryginalne ciuchy schodzą lepiej na Vinted.
+
+## Dostawa do Polski – wykluczenia
+- Sklepy w walutach z `excluded_currencies` (domyślnie USD, CAD, AUD – sklepy z USA/Kanady/Australii) nie są skanowane.
+- Dla pozostałych skaner sprawdza stronę główną: jeśli sklep ma selektor krajów bez Polski albo napis „ship to the USA only", jest pomijany (`state → ship_pl`).
+- Gdy nie da się ustalić (brak selektora) – sklep jest skanowany, a alert prosi o sprawdzenie dostawy w koszyku.

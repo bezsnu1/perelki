@@ -686,6 +686,24 @@ def guess_currency(domain):
     return "EUR"
 
 
+US_ONLY_RE = re.compile(r"(ship(s|ping)? (only )?(to )?(the )?(usa|u\.s\.|united states|us only|within the (us|usa|united states))|"
+                        r"us (shipping )?only|domestic (us )?shipping only|continental us only|we (currently )?only ship)")
+
+
+def ships_to_poland(domain):
+    """True / False / None (nie wiem). Szuka Polski w selektorze krajów sklepu albo komunikatu „tylko USA"."""
+    r = http_get(f"https://{domain}/", retries=0, timeout=15, headers={"Accept": "text/html"})
+    if r is None or r.status_code != 200:
+        return None
+    page = (r.text or "").lower()
+    has_selector = 'name="country_code"' in page or "localization-form" in page or "country-selector" in page
+    if has_selector:
+        return bool(re.search(r'value="pl"|data-value="pl"|>\s*poland\s*<|>\s*polska\s*<', page))
+    if US_ONLY_RE.search(page):
+        return False
+    return None
+
+
 def fix_currency(shop, cfg):
     """Waluta sklepu: domena .pl i wpisy z config.json mają pierwszeństwo przed tym, co zgłosił sklep."""
     d = shop["domain"].lower().removeprefix("www.")
@@ -748,6 +766,14 @@ def run(args):
     for x in state["extra_shops"]:
         fix_currency(x, cfg)
 
+    # dostawa do Polski: wykluczone waluty (np. sklepy z USA) i sklepy, które nie wysyłają do PL
+    shipmap = state.setdefault("ship_pl", {})
+    unchecked = [x["domain"] for x in shops if x["domain"] not in shipmap][:cfg.get("ship_checks_per_run", 20)]
+    for dom in unchecked:
+        shipmap[dom] = ships_to_poland(dom)
+    skipped = [x["domain"] for x in shops if x.get("currency") in cfg.get("excluded_currencies", [])
+               or shipmap.get(x["domain"]) is False]
+    shops = [x for x in shops if x["domain"] not in skipped]
     # które sklepy skanować (zepsute sprawdzamy rzadziej)
     active = []
     for s in shops:
@@ -861,7 +887,7 @@ def run(args):
         broken = [dom for dom, i in state["shops"].items() if i.get("fails", 0) >= 3]
         text = (f"📊 <b>Perełki – raport dzienny</b>\n"
                 f"Skanów: {d['scans']}, alertów: {d['alerts']}\n"
-                f"Sklepów aktywnych: {len(shops) - len(broken)}/{len(shops)}\n"
+                f"Sklepów aktywnych: {len(shops) - len(broken)}/{len(shops)} (pominięte, bo nie dowożą do PL: {len(skipped)})\n"
                 f"Kandydaci sprawdzeni: {len(state['tested'])}, z czego działa: {len(state['extra_shops'])}\n"
                 + (f"➕ Nowe sklepy: {', '.join(state.get('new_today', [])[:15])}\n" if state.get("new_today") else "") +
                 f"Ostatni skan – produktów: {state['last_funnel'].get('produktow')}, markowych dostępnych: {state['last_funnel'].get('markowe_dostepne')}\n"
@@ -886,6 +912,8 @@ def run(args):
         state["vstats"] = {"ok": 0, "err": 0, "last": None}
         state["new_today"] = []
 
+    if skipped:
+        print(f"Pominięte (nie wysyłają do PL / waluta wykluczona): {len(skipped)}")
     print(f"Sklepów: {len(active)} (błędy: {len(failed)}), produktów: {scanned}, markowych: {len(offers)}, "
           f"alertów: {sent}+{rss_sent} RSS, odkryto: {discovered}")
     if failed:

@@ -374,5 +374,11 @@
     }
   },
   "shoes_max_price_pln": 200,
-  "unverified_min_discount": 0.85
+  "unverified_min_discount": 0.85,
+  "excluded_currencies": [
+    "USD",
+    "CAD",
+    "AUD"
+  ],
+  "ship_checks_per_run": 20
 }

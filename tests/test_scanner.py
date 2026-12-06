@@ -495,3 +495,39 @@ class HistoryTest(Tests):
         st = scanner.load_state(str(p))
         self.assertEqual(st["maxp"]["shop.test:1"][0], 99.0)
         self.assertNotIn("prices", st)
+
+
+class ShipsToPolandTest(unittest.TestCase):
+    def check(self, html, status=200):
+        with mock.patch.object(scanner, "http_get", lambda *a, **k: Resp(None, status=status, text=html)):
+            return scanner.ships_to_poland("x.test")
+
+    def test_detection(self):
+        self.assertTrue(self.check('<select name="country_code"><option value="PL">Poland</option></select>'))
+        self.assertFalse(self.check('<select name="country_code"><option value="US">United States</option><option value="DE">Germany</option></select>'))
+        self.assertFalse(self.check("<p>Free shipping. We ship to the USA only.</p>"))
+        self.assertIsNone(self.check("<p>Welcome to our store</p>"))
+        self.assertIsNone(self.check("", status=403))
+
+    def test_us_currency_and_non_shipping_shops_are_skipped(self):
+        tmp = Path(tempfile.mkdtemp())
+        cfg = json.loads((scanner.ROOT / "config.json").read_text())
+        cfg["feeds"] = []
+        shops = [{"domain": "shop.test", "currency": "EUR"}, {"domain": "us.test", "currency": "USD"},
+                 {"domain": "nopl.test", "currency": "EUR"}]
+        seen = []
+        def http(url, params=None, **kw):
+            if url.endswith("/products.json"):
+                seen.append(url)
+                return Resp({"products": []})
+            if "nopl.test" in url:
+                return Resp(None, text='<select name="country_code"><option value="DE">Germany</option></select>')
+            return Resp(None, text="<p>hi</p>")
+        args = types.SimpleNamespace(state=str(tmp / "s.json"), dry_run=True, no_rss=True, no_save=False, no_summary=True)
+        with mock.patch.object(scanner, "load_json", lambda p, d: cfg if Path(p).name == "config.json" else shops if Path(p).name == "shops.json" else d), \
+             mock.patch.object(scanner, "http_get", http), mock.patch.object(scanner.time, "sleep", lambda s: None), \
+             mock.patch.object(scanner, "notify", lambda *a, **k: True), mock.patch.object(scanner.requests, "Session", FakeSession):
+            out = scanner.run(args)
+        self.assertEqual([u for u in seen if "shop.test" in u or "us.test" in u or "nopl.test" in u],
+                         ["https://shop.test/products.json"])
+        self.assertIs(out["state"]["ship_pl"]["nopl.test"], False)
