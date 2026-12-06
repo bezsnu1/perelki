@@ -202,6 +202,22 @@
       "urls": [
         "https://www.mydealz.de/rss/search?q=adidas"
       ]
+    },
+    {
+      "name": "Dealabs FR",
+      "url": "https://www.dealabs.com/rss/new"
+    },
+    {
+      "name": "Chollometro ES",
+      "url": "https://www.chollometro.com/rss/new"
+    },
+    {
+      "name": "Preisjäger AT",
+      "url": "https://www.preisjaeger.at/rss/new"
+    },
+    {
+      "name": "Pepper IT",
+      "url": "https://www.pepper.it/rss/new"
     }
   ],
   "resale_rrp_factor": 0.4,
@@ -646,5 +662,7 @@
     "min": 40,
     "profit_full_pln": 200,
     "roi_full": 1.5
-  }
+  },
+  "rss_hot_temp": 300,
+  "rss_hot_min_percent": 60
 }

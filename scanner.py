@@ -1316,12 +1316,47 @@ def parse_rss(xml_text):
     except ET.ParseError:
         return out
     for it in root.iter("item"):
+        attrs = {}
+        for ch in it:                                    # np. <pepper:merchant name="..." price="..."/>
+            for k, v in ch.attrib.items():
+                attrs.setdefault(k.split("}")[-1].lower(), v)
         out.append({"title": (it.findtext("title") or "").strip(), "link": (it.findtext("link") or "").strip(),
-                    "desc": re.sub(r"<[^>]+>", " ", html.unescape(it.findtext("description") or ""))})
+                    "desc": re.sub(r"<[^>]+>", " ", html.unescape(it.findtext("description") or "")), "attrs": attrs})
     return out
 
 
-def scan_feeds(cfg, state, bre, dry):
+PRICE_RE = re.compile(r"(?:(\d{1,5}(?:[.,]\d{1,2})?)\s?(zł|pln|€|eur|£|gbp)|(€|£)\s?(\d{1,5}(?:[.,]\d{1,2})?))", re.I)
+CODE_RE = re.compile(r"(?:kod(?:em)?|code|gutschein(?:code)?|coupon|rabattcode|código|codice)\s*[:\-]?\s*[„\"']?([A-Z0-9]{4,20})\b")
+TEMP_RE = re.compile(r"(-?\d{1,4})\s?°")
+
+
+def rss_details(it, rates):
+    """(cena_pln|None, temperatura|None, kod|None) z wpisu RSS – z atrybutów, tytułu albo opisu."""
+    blob = f"{it['title']} {it['desc'][:800]}"
+    price = None
+    raw = it.get("attrs", {}).get("price")
+    cands = ([raw] if raw else []) + [blob]
+    for txt in cands:
+        m = PRICE_RE.search(str(txt))
+        if m:
+            num = (m.group(1) or m.group(4)).replace(",", ".")
+            sym = (m.group(2) or m.group(3)).lower()
+            cur = {"zł": "PLN", "pln": "PLN", "€": "EUR", "eur": "EUR", "£": "GBP", "gbp": "GBP"}[sym]
+            try:
+                price = float(num) * rates.get(cur, 1.0)
+            except ValueError:
+                price = None
+            break
+    t = it.get("attrs", {}).get("temperature") or (TEMP_RE.search(blob).group(1) if TEMP_RE.search(blob) else None)
+    try:
+        temp = int(float(t)) if t is not None else None
+    except ValueError:
+        temp = None
+    code = CODE_RE.search(blob)
+    return price, temp, code.group(1) if code else None
+
+
+def scan_feeds(cfg, state, bre, dry, rates=None):
     sent, ok, fail = 0, 0, []
     kw = [k.lower() for k in cfg["error_keywords"]]
     for feed in cfg["feeds"]:
@@ -1344,11 +1379,25 @@ def scan_feeds(cfg, state, bre, dry):
             is_err = any(k in blob for k in kw)
             pct = [int(x) for x in re.findall(r"-\s?(\d{2})\s?%", blob)]
             big = bool(pct) and max(pct) >= cfg["rss_min_percent"]
-            if brand and (is_err or big):
+            price, temp, code = rss_details(it, rates or cfg["rates_to_pln"])
+            hot = (temp is not None and temp >= cfg.get("rss_hot_temp", 300) and bool(pct)
+                   and max(pct) >= cfg.get("rss_hot_min_percent", 60))
+            if brand and (is_err or big or hot):
                 state["seen_links"][it["link"]] = now_ts()
-                tag = "🚨 <b>Możliwy błąd cenowy</b>" if is_err else "🔥 <b>Duża przecena</b>"
-                notify(f"{tag} · {html.escape(feed['name'])}\n<b>{html.escape(it['title'][:140])}</b>",
-                       buttons=[[("🔗 Otwórz", it["link"])]], dry=dry, silent=not is_err)
+                tag = ("🚨 <b>MOŻLIWY BŁĄD CENOWY</b>" if is_err else
+                       "🔥 <b>Gorąca okazja</b>" if hot and not big else "🔥 <b>Duża przecena</b>")
+                info = [x for x in (f"~{price:.0f} zł" if price else None, f"{temp}°" if temp is not None else None,
+                                    f"−{max(pct)}%" if pct else None, f"kod: <code>{html.escape(code)}</code>" if code else None) if x]
+                text = f"{tag} · {html.escape(feed['name'])}\n<b>{html.escape(it['title'][:140])}</b>"
+                if info:
+                    text += "\n" + " · ".join(info)
+                if is_err:
+                    text += "\n⚡ Kup szybko – sklep może anulować zamówienie."
+                aid = record_alert(state, {"key": it["link"], "shop": feed["name"], "title": it["title"], "url": it["link"],
+                                           "price_pln": price or 0, "error": is_err,
+                                           "signals": [{"code": "rss", "strong": is_err, "text": f"{temp}°" if temp else "RSS"}]},
+                                   now_ts(), src="rss")
+                notify(text, buttons=[[("🔗 Otwórz", it["link"])], feedback_buttons(aid)], dry=dry, silent=not is_err)
                 sent += 1
     return sent, ok, fail
 
@@ -1715,7 +1764,7 @@ def run(args, full=True):
                f"Ostatnia odpowiedź Vinted: {html.escape(vinted.stats.get('body', '')[:100])}. "
                f"Alerty opierają się wtedy na weryfikacji cen w sklepach i historii cen.", dry=dry, silent=True)
 
-    rss_sent, feeds_ok, feeds_fail = scan_feeds(cfg, state, bre, dry) if not args.no_rss else (0, 0, [])
+    rss_sent, feeds_ok, feeds_fail = scan_feeds(cfg, state, bre, dry, rates) if not args.no_rss else (0, 0, [])
 
     # sprzątanie
     state["alerts"] = {k: v for k, v in state["alerts"].items() if ts - v["ts"] < 14 * 86400}

@@ -832,3 +832,23 @@ class ScoreAndGroupingTest(unittest.TestCase):
         out = scanner.group_same_model([a, b, c, d])
         self.assertEqual([x["key"] for x in out], ["a:1", "c:1", "d:1"])               # bez kodu nie łączymy
         self.assertEqual(out[0]["also"][0]["shop"], "b.de")
+
+
+class RssDetailsTest(unittest.TestCase):
+    """P3: cena, temperatura i kod rabatowy z wpisu RSS."""
+
+    def test_details(self):
+        rates = {"PLN": 1.0, "EUR": 4.25}
+        xml = ('<rss xmlns:pepper="https://www.pepper.com/rss"><channel><item><title>Nike Tech Fleece -65% za 149,99 zł</title>'
+               '<link>https://p/1</link><description>Z kodem: EXTRA20 dodatkowo 512°</description>'
+               '<pepper:merchant name="Sizeer" price="149,99zł"/></item>'
+               '<item><title>Adidas Samba €39.95</title><link>https://p/2</link><description>bez kodu</description></item>'
+               '</channel></rss>')
+        a, b = scanner.parse_rss(xml)
+        self.assertEqual(a["attrs"]["name"], "Sizeer")
+        price, temp, code = scanner.rss_details(a, rates)
+        self.assertAlmostEqual(price, 149.99)
+        self.assertEqual((temp, code), (512, "EXTRA20"))
+        price, temp, code = scanner.rss_details(b, rates)
+        self.assertAlmostEqual(price, 39.95 * 4.25)
+        self.assertEqual((temp, code), (None, None))
