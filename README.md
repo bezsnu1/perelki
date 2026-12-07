@@ -104,6 +104,12 @@ Mocny sygnał omija progi rabatu i „niszowych” butów; limit ceny dla błęd
 - **średnie** – pozostałe. Drogie marki z `trust.premium.brands` poniżej `trust.premium.min_pln` (150 zł) w sklepie spoza „wysokich” są odrzucane jako prawdopodobne podróbki.
 Słowa-klucze podróbek (`exclude_keywords`) obejmują m.in. „AAA”, „UA quality”, „mirror grade”, „1:1”, „reps”.
 
+### Progi zysku i znane sklepy
+- Minimalny szacowany zysk: ubrania `min_profit_pln` (50 zł), buty `shoes.min_profit_pln` (150 zł); do tego ROI ≥ `min_roi` (50%).
+- W sklepach z wysokim zaufaniem (`trust.trusted_shops`, `trust.official_brand_domains`, `shops.json`) cena „było” jest traktowana jak potwierdzona
+  (`trust.trust_shop_compare` = true): wystarcza rabat `min_discount` (50%), a w alercie widać „wg znanego sklepu”. W pozostałych sklepach bez
+  potwierdzenia w innych sklepach dalej potrzeba `unverified_min_discount` (70%).
+
 ### Wynik okazji 0–100 (`config.json → score`, `costs`)
 Zysk (30 pkt, pełne przy `profit_full_pln` = 200 zł), ROI (15, pełne przy `roi_full` = 1,5), pewność ceny (20: Vinted / porównanie z ≥2 sklepami / potwierdzona cena katalogowa), zaufanie do sklepu (15), płynność (10: popularny model lub wysoki współczynnik `resale`), pilność (10: mocny sygnał błędu). Alerty są sortowane po wyniku; poniżej `score.min` (40) odpadają (poza błędami cenowymi).
 Zysk liczony jest od sprzedaży netto: minus `costs.return_risk_pct` (5% – zwroty/reklamacje), `costs.vinted_seller_fee_pct` (0% – w PL płaci kupujący), `costs.packaging_pln` (3 zł).

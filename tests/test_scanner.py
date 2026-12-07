@@ -510,7 +510,7 @@ class HistoryTest(Tests):
             scanner.run(self.args)
             texts = " ".join(self.sent)
             self.assertNotIn("<b>Levi&#x27;s 501", texts)               # szacowany zysk ujemny
-            self.assertIn("NIEPOTWIERDZONE", texts)                    # Stone Island/Carhartt (95%/88% wg sklepu)
+            self.assertIn("wg znanego sklepu", texts)                  # shop.test jest w shops.json -> cena „było” z zaufanego sklepu
             st = json.loads(Path(self.args.state).read_text())
             self.assertIn("maxp", st)
             self.assertNotIn("prices", st)
@@ -579,10 +579,10 @@ class FallbackValuationTest(unittest.TestCase):
 
     def test_profit_estimated_without_vinted(self):
         cfg = scanner.load_json(scanner.ROOT / "config.json", {})
-        got = scanner.evaluate(self.offer(150, 500), None, cfg, {})
+        got = scanner.evaluate(self.offer(150, 600), None, cfg, {})      # buty: zysk ≥ shoes.min_profit_pln
         self.assertIsNotNone(got)
         self.assertEqual(got["level"], 2)
-        self.assertAlmostEqual(got["sale"], 500 * scanner.resale_factor(self.offer(150, 500), cfg))
+        self.assertAlmostEqual(got["sale"], 600 * scanner.resale_factor(self.offer(150, 600), cfg))
         self.assertGreater(got["profit"], cfg["min_profit_pln"])
 
     def test_small_margin_rejected(self):
@@ -929,8 +929,8 @@ class UserLimitsTest(unittest.TestCase):
     def ev(self, **kw):
         o = {"price": 30.0, "price_pln": 130.0, "landed_pln": 130.0, "ship_pln": 45, "discount": 0.7, "discount_eff": 0.7,
              "title": "Nike Air Force 1", "brand": "Nike", "category": "shoes", "popular": True, "trust": "wysokie",
-             "shop": "s.de", "key": "s.de:1", "type": "Shoes", "compare_pln": 600,
-             "verify": {"status": "confirmed", "n": 3, "median_regular": 600.0}}
+             "shop": "s.de", "key": "s.de:1", "type": "Shoes", "compare_pln": 800,
+             "verify": {"status": "confirmed", "n": 3, "median_regular": 800.0}}
         o.update(kw)
         f = {}
         return scanner.evaluate(o, None, self.cfg, {}, f), f
@@ -982,3 +982,39 @@ class ShortAlertTest(unittest.TestCase):
         self.assertIn("średnio 1400 zł w 3 sklepach", txt)
         self.assertIn("💰 <b>599 zł</b> · było 799 zł (−25%)", txt)
         self.assertLessEqual(len(txt.splitlines()), 8)
+
+
+class ProfitThresholdTest(unittest.TestCase):
+    """Zysk min. 50 zł (ubrania) i 150 zł (buty); cena „było” ze znanego sklepu wystarcza przy rabacie ≥ min_discount."""
+
+    def setUp(self):
+        self.cfg = scanner.load_json(scanner.ROOT / "config.json", {})
+
+    def offer(self, **kw):
+        o = {"price": 20.0, "price_pln": 85.0, "landed_pln": 85.0, "ship_pln": 15, "discount": 0.55, "discount_eff": 0.55,
+             "title": "Carhartt WIP Chase Hoodie", "brand": "Carhartt", "category": "clothes", "popular": False,
+             "trust": "wysokie", "trust_why": "znany sklep", "shop": "s.pl", "key": "s.pl:1", "type": "Hoodie",
+             "compare_pln": 400.0, "verify": {"status": "none"}}
+        o.update(kw)
+        f = {}
+        return scanner.evaluate(o, None, self.cfg, {}, f), f
+
+    def test_thresholds(self):
+        self.assertEqual((self.cfg["min_profit_pln"], self.cfg["shoes"]["min_profit_pln"]), (50, 150))
+        self.assertEqual(scanner.min_profit({"category": "shoes"}, self.cfg), 150)
+        self.assertEqual(scanner.min_profit({"category": "clothes"}, self.cfg), 50)
+
+    def test_known_shop_compare_trusted(self):
+        res, f = self.offer()                                             # −55% w znanym sklepie: wycena z ceny „było”
+        self.assertIsNotNone(res)
+        self.assertEqual(res["ref_src"], "znany_sklep")
+        self.assertGreaterEqual(res["profit"], 50)
+        res, f = self.offer(trust="średnie")                              # nieznany sklep: −55% to za mało (próg 70%)
+        self.assertIsNone(res)
+        self.assertEqual(f.get("bez_wyceny_odrzucone"), 1)
+
+    def test_shoes_need_150(self):
+        res, f = self.offer(category="shoes", popular=True, title="Nike Air Force 1", brand="Nike", discount=0.65,
+                            discount_eff=0.65, compare_pln=450.0, price_pln=150.0, landed_pln=150.0)
+        self.assertIsNone(res)                                            # zysk ~70 zł < 150 zł
+        self.assertEqual(f.get("zysk_za_maly"), 1)

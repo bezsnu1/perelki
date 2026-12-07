@@ -964,6 +964,13 @@ def price_error_signals(offer, cfg, rates, ts=None):
     return out
 
 
+def min_profit(offer, cfg):
+    """Minimalny szacowany zysk: buty mają osobny, wyższy próg (shoes.min_profit_pln)."""
+    if offer.get("category") == "shoes":
+        return cfg.get("shoes", {}).get("min_profit_pln", cfg["min_profit_pln"])
+    return cfg["min_profit_pln"]
+
+
 def net_sale(sale, cfg):
     """Ile realnie zostaje ze sprzedaży na Vinted: minus ryzyko zwrotu/reklamacji, prowizja sprzedającego, pakowanie."""
     c = cfg.get("costs", {})
@@ -995,6 +1002,9 @@ def deal_score(o, cfg):
     elif ver.get("status") == "inflated":
         c = 3
         why.append("cena „było” zawyżona względem rynku")
+    elif o.get("ref_src") == "znany_sklep":
+        c = 12
+        why.append("cena „było” ze znanego sklepu")
     else:
         c = 8 if strong else 5
         why.append("cena „było” tylko według sklepu" if not strong else "sygnał błędu bez porównania z rynkiem")
@@ -1079,7 +1089,7 @@ def evaluate(offer, vinted, cfg, state, funnel=None):
         profit = net_sale(sale, cfg) - cost
         roi = profit / cost if cost else 0
         bump("wycena_ok")
-        if profit < cfg["min_profit_pln"] or roi < cfg["min_roi"]:
+        if profit < min_profit(offer, cfg) or roi < cfg["min_roi"]:
             bump("zysk_za_maly")
             f.setdefault("_near", []).append((round(profit), offer["title"][:50], offer["shop"], round(offer["discount"] * 100)))
             return None
@@ -1089,20 +1099,25 @@ def evaluate(offer, vinted, cfg, state, funnel=None):
     else:
         # Vinted/OLX niedostępne: szacunek z ceny katalogowej × współczynnik „jak schodzi" danej marki/modelu
         trusted = ver["status"] == "confirmed" and bool(ver.get("median_regular"))
-        ref = ver["median_regular"] if trusted else (offer["compare_pln"] if offer.get("compare_pln", 0) > offer["price_pln"] else None)
-        need = cfg["min_discount"] if trusted else cfg["unverified_min_discount"]
+        own_cmp = offer["compare_pln"] if offer.get("compare_pln", 0) > offer["price_pln"] else None
+        # znany/oficjalny sklep nie zawyża ceny „było" – traktujemy ją jak potwierdzoną
+        shop_ok = not trusted and own_cmp and offer.get("trust") == "wysokie" and cfg.get("trust", {}).get("trust_shop_compare", True)
+        ref = ver["median_regular"] if trusted else own_cmp
+        need = cfg["min_discount"] if (trusted or shop_ok) else cfg["unverified_min_discount"]
+        if shop_ok:
+            offer["ref_src"] = "znany_sklep"
         if deff < need and not urgent:
             bump("bez_wyceny")
             bump("bez_wyceny_odrzucone")
             return None
         if ref and cfg.get("resale"):
-            factor = resale_factor(offer, cfg) * (1.0 if trusted else cfg["resale"].get("unverified_haircut", 0.8))
+            factor = resale_factor(offer, cfg) * (1.0 if (trusted or shop_ok) else cfg["resale"].get("unverified_haircut", 0.8))
             sale = ref * factor
             cost = offer["landed_pln"] + offer["ship_pln"]
             profit = net_sale(sale, cfg) - cost
             roi = profit / cost if cost else 0
             bump("wycena_szacunkowa")
-            if not urgent and (profit < cfg["min_profit_pln"] or roi < cfg["min_roi"]):
+            if not urgent and (profit < min_profit(offer, cfg) or roi < cfg["min_roi"]):
                 bump("zysk_za_maly")
                 f.setdefault("_near", []).append((round(profit), offer["title"][:50], offer["shop"], round(offer["discount"] * 100)))
                 return None
@@ -1207,7 +1222,8 @@ def format_offer(o, vinted, cfg=None):
     lines = [f"{head} · {e(o['brand'])}", f"<b>{e(o['title'][:90])}</b>", shop]
     price = f"💰 <b>{_money(o, o['price_pln'], o['price'])}</b>"
     if o["compare_at"] > o["price"]:
-        tag = "" if (o.get("verify") or {}).get("status") == "confirmed" else ", NIEPOTWIERDZONE"
+        tag = "" if (o.get("verify") or {}).get("status") == "confirmed" else (
+            ", wg znanego sklepu" if o.get("ref_src") == "znany_sklep" else ", NIEPOTWIERDZONE")
         price += f" · było {_money(o, o['compare_pln'], o['compare_at'])} (−{o['discount'] * 100:.0f}%{tag})"
     lines.append(price)
     ver = o.get("verify") or {}

@@ -4,7 +4,7 @@
   "error_price_ratio": 0.3,
   "error_discount": 0.85,
   "min_price_pln": 30,
-  "min_profit_pln": 40,
+  "min_profit_pln": 50,
   "min_roi": 0.5,
   "vinted_domain": "www.vinted.pl",
   "vinted_haircut": 0.9,
@@ -435,7 +435,8 @@
       ]
     },
     "only_popular": true,
-    "min_discount": 0.6
+    "min_discount": 0.6,
+    "min_profit_pln": 150
   },
   "shoes_max_price_pln": 200,
   "unverified_min_discount": 0.7,
@@ -661,7 +662,8 @@
         "Aime Leon Dore",
         "Supreme"
       ]
-    }
+    },
+    "trust_shop_compare": true
   },
   "costs": {
     "return_risk_pct": 0.05,
