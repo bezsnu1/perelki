@@ -1052,3 +1052,21 @@ class MultiUnitTest(unittest.TestCase):
         self.assertIn('<a href="https://a/p">Puma Speedcat</a> – asphaltgold.com, −69%, zysk ~101 zł', rep)
         self.assertIn("• Old – x.pl", rep)
         self.assertEqual(scanner.near_report([]), "")
+
+
+class PolishFirstDiscoveryTest(unittest.TestCase):
+    def test_pl_candidates_first(self):
+        tmp = Path(tempfile.mkdtemp())
+        seen = []
+        st = {"tested": [], "woo_tested": [], "extra_shops": [], "probe_fails": {}}
+
+        def probe_shopify(d):
+            seen.append(d)
+            return None, True
+        with mock.patch.object(scanner, "ROOT", tmp), mock.patch.object(scanner, "probe_shopify", probe_shopify), \
+                mock.patch.object(scanner, "probe_woo", lambda d: (None, True)), \
+                mock.patch.object(scanner, "parallel_map", lambda fn, items, **kw: [fn(x) for x in items]), \
+                mock.patch.object(scanner, "load_json", lambda p, d: [] if str(p).endswith("shops.json") else d):
+            (tmp / "candidates.txt").write_text("www.a.de\nwww.b.co.uk\nwww.sklep.pl\nc.pl\n")
+            scanner.discover_shops({"discover_per_run": 2}, st)
+        self.assertEqual(seen, ["www.sklep.pl", "c.pl"])

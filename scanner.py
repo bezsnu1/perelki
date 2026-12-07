@@ -1592,7 +1592,8 @@ def discover_shops(cfg, state):
             continue
         jobs.append(d)
     fails = state.setdefault("probe_fails", {})
-    jobs.sort(key=lambda d: fails.get(d, 0))               # nowi kandydaci przed tymi, którzy już nie odpowiadali
+    # nowi przed tymi, którzy nie odpowiadali; polskie (.pl, wysyłka ~15 zł) przed zagranicznymi
+    jobs.sort(key=lambda d: (fails.get(d, 0), not canon(d).endswith(".pl")))
     jobs = jobs[:cfg["discover_per_run"]]
 
     def probe(d):

@@ -122,3 +122,9 @@ Zysk liczony jest od sprzedaży netto: minus `costs.return_risk_pct` (5% – zwr
 ### RSS
 Tylko wpisy o ubraniach (słowa z `rss_filter.apparel`) i butach z listy popularnych modeli; wpisy ze słowami z `rss_filter.exclude` (gry, elektronika, perfumy…) są pomijane.
 Z wpisu wyciągane są cena, temperatura (°) i kod rabatowy. Gorący wpis (≥ `rss_hot_temp` = 300°) z marką z listy i rabatem ≥ `rss_hot_min_percent` (60%) to alert. Dodatkowe serwisy sieci Pepper: Dealabs (FR), Chollometro (ES), Preisjäger (AT), Pepper IT – adresy niesprawdzone; niedziałające widać w raporcie dziennym.
+
+## v4 – więcej trafnych alertów przy Twoich progach
+
+- **Kilka sztuk w paczce** (`config.json → multi`). Gdy rabat ≥70% albo to błąd cenowy, zysk liczony jest przy 3 sztukach w jednej paczce. Wysyłka dzieli się wtedy na sztuki, a alert pokazuje „📦 Przy 3 szt.: wysyłka ~X zł/szt., zysk razem ~Y zł”. `multi.enabled=false` wyłącza tę opcję.
+- **Prawie okazje.** Dzienny raport pokazuje 5 ofert, którym zabrakło trochę do progu zysku, z linkami. Możesz je sprawdzić ręcznie.
+- **Polskie sklepy najpierw.** Odkrywanie sklepów sprawdza domeny `.pl` (wysyłka ~15 zł) przed zagranicznymi. W `candidates.txt` doszły kolejne polskie sklepy.
