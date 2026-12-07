@@ -964,6 +964,14 @@ def price_error_signals(offer, cfg, rates, ts=None):
     return out
 
 
+def multi_units(deff, urgent, cfg):
+    """Ile sztuk zakładamy w jednej paczce: przy mega okazji/błędzie cenowym użytkownik zamawia kilka (wysyłka dzieli się)."""
+    mc = cfg.get("multi", {})
+    if mc.get("enabled", True) and (urgent or deff >= mc.get("min_discount", 0.7)):
+        return max(1, int(mc.get("units", 3)))
+    return 1
+
+
 def min_profit(offer, cfg):
     """Minimalny szacowany zysk: buty mają osobny, wyższy próg (shoes.min_profit_pln)."""
     if offer.get("category") == "shoes":
@@ -1081,17 +1089,19 @@ def evaluate(offer, vinted, cfg, state, funnel=None):
     bump("potwierdzone" if ver["status"] == "confirmed" else "niepotwierdzone")
     est = vinted.comps(offer) if vinted else None
     offer = dict(offer, price_drop=price_drop, prev_price=prev, vinted_query=Vinted.build_query(offer))
+    units = multi_units(deff, urgent, cfg)
+    offer.update(units=units, ship_unit=offer["ship_pln"] / units)
     if strong:
         bump("sygnal_bledu")
     if est:
         sale, n, median, level, used_q, src = est
-        cost = offer["landed_pln"] + offer["ship_pln"]
+        cost = offer["landed_pln"] + offer["ship_unit"]
         profit = net_sale(sale, cfg) - cost
         roi = profit / cost if cost else 0
         bump("wycena_ok")
         if profit < min_profit(offer, cfg) or roi < cfg["min_roi"]:
             bump("zysk_za_maly")
-            f.setdefault("_near", []).append((round(profit), offer["title"][:50], offer["shop"], round(offer["discount"] * 100)))
+            f.setdefault("_near", []).append((round(profit), offer["title"][:50], offer["shop"], round(deff * 100), offer.get("url")))
             return None
         offer.update(sale=sale, comps=n, median=median, profit=profit, roi=roi, level=level, used_query=used_q, source=src,
                      error=bool(offer["landed_pln"] <= cfg["error_price_ratio"] * median
@@ -1113,13 +1123,13 @@ def evaluate(offer, vinted, cfg, state, funnel=None):
         if ref and cfg.get("resale"):
             factor = resale_factor(offer, cfg) * (1.0 if (trusted or shop_ok) else cfg["resale"].get("unverified_haircut", 0.8))
             sale = ref * factor
-            cost = offer["landed_pln"] + offer["ship_pln"]
+            cost = offer["landed_pln"] + offer["ship_unit"]
             profit = net_sale(sale, cfg) - cost
             roi = profit / cost if cost else 0
             bump("wycena_szacunkowa")
             if not urgent and (profit < min_profit(offer, cfg) or roi < cfg["min_roi"]):
                 bump("zysk_za_maly")
-                f.setdefault("_near", []).append((round(profit), offer["title"][:50], offer["shop"], round(offer["discount"] * 100)))
+                f.setdefault("_near", []).append((round(profit), offer["title"][:50], offer["shop"], round(deff * 100), offer.get("url")))
                 return None
             offer.update(sale=sale, comps=ver.get("n", 0), median=ref, profit=profit, roi=roi, level=2, factor=factor,
                          used_query=None, source="szacunek", error=bool(deff >= cfg["error_discount"] or urgent))
@@ -1237,7 +1247,11 @@ def format_offer(o, vinted, cfg=None):
         lines.append("❗ " + e("; ".join(x["text"] for x in sig)))
     if o["profit"] is not None:
         how = {2: "szacunek"}.get(o.get("level"), f"{o['comps']} ofert" + (", podobne" if o.get("level") == 1 else ""))
-        lines.append(f"📈 Vinted ~{o['sale']:.0f} zł ({how}) · zysk <b>{o['profit']:.0f} zł</b> (ROI {o['roi'] * 100:.0f}%)")
+        per = "/szt." if o.get("units", 1) > 1 else ""
+        lines.append(f"📈 Vinted ~{o['sale']:.0f} zł ({how}) · zysk <b>{o['profit']:.0f} zł{per}</b> (ROI {o['roi'] * 100:.0f}%)")
+        if o.get("units", 1) > 1:
+            lines.append(f"📦 Przy {o['units']} szt. w paczce: wysyłka ~{o['ship_unit']:.0f} zł/szt., zysk razem "
+                         f"~{o['profit'] * o['units']:.0f} zł (jeśli sklep ma tyle sztuk)")
     else:
         lines.append("⚠️ Brak wyceny – sprawdź na Vinted")
     extra = []
@@ -1317,6 +1331,19 @@ def poll_feedback(state):
         if cid:
             tg_call("answerCallbackQuery", {"callback_query_id": cid, "text": text})
     return len(acks)
+
+
+def near_report(near):
+    """„Prawie okazje": 5 ofert najbliżej progu zysku, z linkami – widać, co ucieka przy obecnych progach."""
+    if not near:
+        return ""
+    rows = []
+    for n in near[:5]:
+        name = html.escape(str(n[1]))
+        if len(n) > 4 and n[4]:
+            name = f'<a href="{html.escape(str(n[4]), quote=True)}">{name}</a>'
+        rows.append(f"• {name} – {html.escape(str(n[2]))}, −{n[3]}%, zysk ~{n[0]} zł")
+    return "🔎 Prawie okazje (poniżej progu zysku):\n" + "\n".join(rows) + "\n"
 
 
 def accuracy_report(state, ts, days=1):
@@ -1768,7 +1795,7 @@ def run(args, full=True):
             if res["score"] < cfg.get("score", {}).get("min", 40) and not res["error"]:
                 funnel["niski_wynik"] = funnel.get("niski_wynik", 0) + 1
                 f_near = funnel.setdefault("_near", [])
-                f_near.append((round(res["profit"] or 0), res["title"][:50], res["shop"], round(res["discount"] * 100)))
+                f_near.append((round(res["profit"] or 0), res["title"][:50], res["shop"], round(res["discount"] * 100), res.get("url")))
                 continue
             alerts.append(res)
     near = sorted(funnel.pop("_near", []), reverse=True)[:5]
@@ -1855,7 +1882,7 @@ def run(args, full=True):
                 f"buty niszowe bez ogromnej zniżki {lf.get('buty_niszowe_bez_ogromnej_zniżki', 0)}\n"
                 f"Odpadło: już wysłane {lf.get('juz_wyslane', 0)}, zysk za mały {lf.get('zysk_za_maly', 0)}, "
                 f"bez wyceny {lf.get('bez_wyceny', 0)}\n"
-                + ("🔎 Prawie: " + "; ".join(f"{n[1]} ({n[2]}, -{n[3]}%, zysk {n[0]} zł)" for n in state["near"][:3]) + "\n" if state.get("near") else "") +
+                + near_report(state.get("near")) +
                 f"Wycena używanych: {vinted.status_text()}\n"
                 + accuracy_report(state, ts) + "\n"
                 f"Źródła RSS ok: {feeds_ok}/{len(cfg['feeds'])}" +

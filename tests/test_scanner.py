@@ -1018,3 +1018,37 @@ class ProfitThresholdTest(unittest.TestCase):
                             discount_eff=0.65, compare_pln=450.0, price_pln=150.0, landed_pln=150.0)
         self.assertIsNone(res)                                            # zysk ~70 zł < 150 zł
         self.assertEqual(f.get("zysk_za_maly"), 1)
+
+
+class MultiUnitTest(unittest.TestCase):
+    """Mega okazja / błąd cenowy: zakładamy kilka sztuk w paczce, wysyłka dzieli się na sztuki."""
+
+    def setUp(self):
+        self.cfg = scanner.load_json(scanner.ROOT / "config.json", {})
+
+    def offer(self, disc):
+        return {"price": 20.0, "price_pln": 85.0, "landed_pln": 85.0, "ship_pln": 45, "discount": disc, "discount_eff": disc,
+                "title": "Carhartt WIP Chase Hoodie", "brand": "Carhartt", "category": "clothes", "popular": False,
+                "trust": "wysokie", "trust_why": "znany sklep", "shop": "s.de", "key": "s.de:1", "type": "Hoodie",
+                "compare_pln": 85.0 / (1 - disc), "verify": {"status": "none"}, "url": "https://s.de/p", "currency": "EUR",
+                "compare_at": 20.0 / (1 - disc), "error": False, "sizes": ["M"], "region": "EU"}
+
+    def test_units(self):
+        self.assertEqual(scanner.multi_units(0.75, False, self.cfg), 3)
+        self.assertEqual(scanner.multi_units(0.55, False, self.cfg), 1)
+        self.assertEqual(scanner.multi_units(0.1, True, self.cfg), 3)                # błąd cenowy
+
+    def test_shipping_split_raises_profit(self):
+        loose = dict(self.cfg, min_profit_pln=-999, min_roi=-1)             # porównujemy sam koszt wysyłki
+        res = scanner.evaluate(self.offer(0.75), None, loose, {})
+        self.assertEqual((res["units"], res["ship_unit"]), (3, 15))
+        single = scanner.evaluate(self.offer(0.75), None, dict(loose, multi={"enabled": False}), {})
+        self.assertAlmostEqual(res["profit"] - single["profit"], 30)
+        txt = scanner.format_offer(dict(res, score=70, confidence="średnia"), None)
+        self.assertIn("Przy 3 szt. w paczce: wysyłka ~15 zł/szt.", txt)
+
+    def test_near_report_links(self):
+        rep = scanner.near_report([[101, "Puma Speedcat", "asphaltgold.com", 69, "https://a/p"], [64, "Old", "x.pl", 60]])
+        self.assertIn('<a href="https://a/p">Puma Speedcat</a> – asphaltgold.com, −69%, zysk ~101 zł', rep)
+        self.assertIn("• Old – x.pl", rep)
+        self.assertEqual(scanner.near_report([]), "")
