@@ -152,6 +152,8 @@ def fetch_shop_products(shop, cfg, max_pages=None, budget=150):
     """Lista produktów sklepu w formacie Shopify albo None, gdy sklep nie odpowiada. budget = sekundy na cały sklep."""
     if shop.get("type") == "woo":
         return fetch_woo_products(shop, cfg, max_pages, budget)
+    if shop.get("type") == "html":
+        return fetch_html_products(shop, cfg, max_pages, budget)
     if max_pages and shop.get("sale_path"):                  # lekki skan: tylko dział wyprzedaży (tam zmieniają się ceny)
         got = fetch_sale_collection(shop, dict(cfg, sale_max_pages=max_pages), budget)
         if got:
@@ -264,6 +266,179 @@ def woo_to_product(it):
             "images": [{"src": i["src"]} for i in (it.get("images") or []) if isinstance(i, dict) and i.get("src")],
             "variants": variants, "options": [{"name": "Size", "position": 1}] if sizes else [],
             "_url": it.get("permalink")}
+
+
+# ---------- sklepy na innych platformach (Shopware, Magento, własne): mapa strony + dane produktu ze strony ----------
+HTML_CURSOR = {}          # domena -> pozycja w liście adresów (zapisywana w state["html_cursor"])
+_SITEMAP_CACHE = {}       # domena -> (czas, lista adresów); proces w trybie --loop pamięta listę kilka godzin
+LD_RE = re.compile(r'<script[^>]+type=["\']application/ld\+json["\'][^>]*>(.*?)</script>', re.S | re.I)
+MONEY_RE = re.compile(r"(\d{1,3}(?:[ . ]\d{3})*(?:[.,]\d{2})|\d+(?:[.,]\d{2})?)\s*(?:€|zł|eur|pln|£|\$)|(?:€|£|\$)\s*(\d+(?:[.,]\d{2})?)", re.I)
+WAS_RE = re.compile(r"(zamiast|statt|uvp|vorher|instead of|was|rrp|regular price|cena regularna|przed obni[żz]k|"
+                    r"prix barr|precio anterior|prezzo di listino)", re.I)
+STRIKE_RE = re.compile(r"<(del|s|strike)\b[^>]*>(.*?)</\1>|class=[\"'][^\"']*(old|strike|was|regular|list|uvp|crossed)[^\"']*[\"'][^>]*>(.*?)<", re.S | re.I)
+
+
+def _num(s):
+    s = str(s).replace(" ", " ").strip()
+    if re.fullmatch(r"\d{1,3}(?:[ .]\d{3})+(?:,\d{2})?", s):
+        s = s.replace(" ", "").replace(".", "")
+    s = s.replace(" ", "").replace(",", ".")
+    try:
+        return float(s)
+    except ValueError:
+        return 0.0
+
+
+def _ld_products(doc):
+    """Wszystkie obiekty schema.org Product z bloków JSON-LD strony."""
+    out = []
+
+    def walk(x):
+        if isinstance(x, list):
+            for y in x:
+                walk(y)
+        elif isinstance(x, dict):
+            t = x.get("@type")
+            if t == "Product" or (isinstance(t, list) and "Product" in t):
+                out.append(x)
+            for k in ("@graph", "mainEntity", "hasVariant"):
+                if k in x:
+                    walk(x[k])
+    for block in LD_RE.findall(doc):
+        try:
+            walk(json.loads(block.strip()))
+        except ValueError:
+            continue
+    return out
+
+
+def _page_regular(doc, price):
+    """Cena „było” z HTML: przekreślona albo przy słowie „zamiast/statt/UVP”. 0, gdy brak."""
+    cands = []
+    for m in STRIKE_RE.finditer(doc):
+        for g in MONEY_RE.finditer(re.sub(r"<[^>]+>", " ", (m.group(2) or "") + " " + (m.group(4) or ""))):
+            cands.append(_num(g.group(1) or g.group(2)))
+    text = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", doc))
+    for m in WAS_RE.finditer(text):
+        g = MONEY_RE.search(text, m.end(), m.end() + 40)
+        if g:
+            cands.append(_num(g.group(1) or g.group(2)))
+    ok = [c for c in cands if price * 1.05 < c < price * 20]
+    return max(ok) if ok else 0.0
+
+
+def page_to_product(doc, url, currency=None):
+    """Strona produktu -> format Shopify. None, gdy brak danych produktu albo inna waluta."""
+    prods = _ld_products(doc)
+    if not prods:
+        return None
+    p = prods[0]
+    offers = p.get("offers") or {}
+    offers = offers if isinstance(offers, list) else [offers]
+    offers = [o for o in offers if isinstance(o, dict)]
+    price, regular, cur, avail, sizes = 0.0, 0.0, None, False, []
+    for o in offers:
+        v = _num(o.get("price") or o.get("lowPrice") or 0)
+        if v and (not price or v < price):
+            price = v
+        cur = cur or o.get("priceCurrency")
+        a = str(o.get("availability", "InStock"))
+        if "InStock" in a or "LimitedAvailability" in a or "PreOrder" in a:
+            avail = True
+            if o.get("name") and len(str(o["name"])) <= 10:
+                sizes.append(str(o["name"]))
+        specs = o.get("priceSpecification") or []
+        for s in specs if isinstance(specs, list) else [specs]:
+            if isinstance(s, dict) and re.search(r"Strikethrough|ListPrice|SRP|MSRP", str(s.get("priceType", ""))):
+                regular = max(regular, _num(s.get("price") or 0))
+    if not price or (currency and cur and str(cur).upper() != str(currency).upper()):
+        return None
+    if regular <= price:
+        regular = _page_regular(doc, price)
+    brand = p.get("brand")
+    brand = brand.get("name", "") if isinstance(brand, dict) else (brand[0].get("name", "") if isinstance(brand, list) and brand and isinstance(brand[0], dict) else str(brand or ""))
+    img = p.get("image")
+    img = img[0] if isinstance(img, list) and img else img
+    img = img.get("url") if isinstance(img, dict) else img
+    cmp_ = f"{regular:.2f}" if regular > price else None
+    sku = str(p.get("sku") or p.get("mpn") or "")
+    variants = [{"price": f"{price:.2f}", "compare_at_price": cmp_, "available": avail, "option1": sz, "title": sz, "sku": sku}
+                for sz in sizes] or [{"price": f"{price:.2f}", "compare_at_price": cmp_, "available": avail,
+                                      "option1": None, "title": "Default Title", "sku": sku}]
+    return {"id": "h" + hashlib.md5(url.encode()).hexdigest()[:12], "title": html.unescape(str(p.get("name") or "")),
+            "vendor": html.unescape(brand), "handle": url.rstrip("/").rsplit("/", 1)[-1],
+            "product_type": str(p.get("category") or ""), "tags": [], "images": [{"src": img}] if img else [],
+            "variants": variants, "options": [{"name": "Size", "position": 1}] if sizes else [], "_url": url}
+
+
+def _sitemap_urls(domain, cfg, max_files=40):
+    """Adresy z map strony (robots.txt -> sitemap -> indeks), z pamięcią na kilka godzin."""
+    hit = _SITEMAP_CACHE.get(domain)
+    if hit and time.time() - hit[0] < cfg.get("html", {}).get("sitemap_ttl_h", 6) * 3600:
+        return hit[1]
+    queue, seen, urls = [], set(), []
+    r = http_get(f"https://{domain}/robots.txt", retries=0, timeout=15)
+    if r is not None and r.status_code == 200:
+        queue = re.findall(r"(?im)^\s*sitemap:\s*(\S+)", r.text)
+    queue = queue or [f"https://{domain}/sitemap.xml"]
+    while queue and len(seen) < max_files:
+        sm = queue.pop(0)
+        if sm in seen:
+            continue
+        seen.add(sm)
+        r = http_get(sm, retries=0, timeout=30)
+        if r is None or r.status_code != 200:
+            continue
+        body = r.content
+        if body[:2] == b"\x1f\x8b":
+            import gzip
+            try:
+                body = gzip.decompress(body)
+            except OSError:
+                continue
+        locs = re.findall(rb"<loc>\s*(.*?)\s*</loc>", body)
+        if b"<sitemapindex" in body[:2000]:
+            queue += [html.unescape(x.decode("utf-8", "ignore")) for x in locs]
+        else:
+            urls += [html.unescape(x.decode("utf-8", "ignore")) for x in locs]
+    _SITEMAP_CACHE[domain] = (time.time(), urls)
+    return urls
+
+
+def html_candidate_urls(shop, cfg, urls):
+    """Tylko adresy produktów marek z listy (np. „…-adidas-…”) i pasujące do filtra sklepu (np. „/pl/”)."""
+    flt = re.compile(shop["url_filter"]) if shop.get("url_filter") else None
+    slugs = [re.sub(r"[^a-z0-9]+", "-", b.lower()).strip("-") for b in cfg.get("brands", [])]
+    pat = re.compile(r"(?<![a-z0-9])(" + "|".join(re.escape(s) for s in slugs if len(s) >= 3) + r")(?![a-z0-9])")
+    hits = [u for u in urls if pat.search(u.lower())]
+    return [u for u in hits if flt.search(u)] or hits if flt else hits
+
+
+def fetch_html_products(shop, cfg, max_pages=None, budget=150):
+    """Kolejna porcja stron produktów z mapy strony (kursor przechodzi przez cały sklep w kolejnych skanach)."""
+    hc = cfg.get("html", {})
+    urls = html_candidate_urls(shop, cfg, _sitemap_urls(shop["domain"], cfg))
+    if not urls:
+        return None
+    n = int(shop.get("pages_per_run", hc.get("pages_per_run", 150)))
+    if max_pages:                                     # lekki skan: mniejsza porcja
+        n = max(10, n // 3)
+    start = HTML_CURSOR.get(shop["domain"], 0) % len(urls)
+    batch = (urls[start:] + urls[:start])[:n]
+    t0 = time.monotonic()
+
+    def one(u):
+        if time.monotonic() - t0 > budget:
+            return None
+        r = http_get(u, retries=0, timeout=20, max_bytes=3_000_000)
+        if r is None or r.status_code != 200:
+            return None
+        return page_to_product(r.text, u, shop.get("currency")) or {}
+    got = parallel_map(one, batch, workers=hc.get("workers", 4), total_timeout=budget + 30)
+    HTML_CURSOR[shop["domain"]] = start + len(batch)
+    if all(g is None for g in got):                   # żadna strona nie odpowiedziała – sklep niedostępny
+        return None
+    return [g for g in got if g]
 
 
 def fetch_woo_products(shop, cfg, max_pages=None, budget=150):
@@ -1663,6 +1838,7 @@ def run(args, full=True):
     full=False: lekki skan – tylko małe i „gorące" sklepy, szybki, do łapania błędów cenowych między pełnymi skanami."""
     cfg = load_json(ROOT / "config.json", {})
     state = load_state(args.state)
+    HTML_CURSOR.update(state.get("html_cursor", {}))
     bre = brand_pattern(cfg["brands"])
     rates = get_rates(cfg, state)
     ts = now_ts()
@@ -1856,6 +2032,7 @@ def run(args, full=True):
     state["alerts"] = {k: v for k, v in state["alerts"].items() if ts - v["ts"] < 14 * 86400}
     state["maxp"] = {k: v for k, v in state["maxp"].items() if ts - v[1] < 90 * 86400}
     state["lastp"] = {k: v for k, v in state.get("lastp", {}).items() if ts - v[1] < 7 * 86400}
+    state["html_cursor"] = dict(HTML_CURSOR)
     state["seen_links"] = {k: v for k, v in state["seen_links"].items() if ts - v < 14 * 86400}
     state["vinted"] = {k: v for k, v in state["vinted"].items() if ts - v["ts"] < 14 * 86400}
     state["vcache"] = {k: v for k, v in state["vcache"].items() if ts - v["ts"] < 48 * 3600}

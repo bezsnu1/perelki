@@ -536,8 +536,13 @@
       "palermo": 0.45,
       "vintage": 0.5,
       "track jacket": 0.5,
-      "firebird": 0.5,
-      "windrunner": 0.45
+      "firebird": 0.55,
+      "windrunner": 0.45,
+      "figc": 0.55,
+      "italia": 0.5,
+      "track top": 0.55,
+      "beckenbauer": 0.55,
+      "sst": 0.5
     }
   },
   "sale_max_pages": 20,
@@ -600,7 +605,8 @@
       "distance.pl",
       "worldbox.pl",
       "ubierzsie.com",
-      "spicysneakers.pl"
+      "spicysneakers.pl",
+      "picksport.de"
     ],
     "official_brand_domains": [
       "nike.com",
@@ -805,5 +811,10 @@
     "enabled": true,
     "units": 3,
     "min_discount": 0.7
+  },
+  "html": {
+    "pages_per_run": 150,
+    "workers": 4,
+    "sitemap_ttl_h": 6
   }
 }

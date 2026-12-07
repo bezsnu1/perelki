@@ -1070,3 +1070,64 @@ class PolishFirstDiscoveryTest(unittest.TestCase):
             (tmp / "candidates.txt").write_text("www.a.de\nwww.b.co.uk\nwww.sklep.pl\nc.pl\n")
             scanner.discover_shops({"discover_per_run": 2}, st)
         self.assertEqual(seen, ["www.sklep.pl", "c.pl"])
+
+
+class HtmlShopTest(unittest.TestCase):
+    """Sklepy spoza Shopify/WooCommerce (np. picksport.de): mapa strony + JSON-LD + cena „zamiast” z HTML."""
+    PAGE = """<html><head><script type="application/ld+json">{"@context":"https://schema.org","@type":"Product",
+    "name":"Męska bluza treningowa adidas FIGC Aero niebieska","brand":{"@type":"Brand","name":"adidas"},"sku":"JY9630",
+    "image":"https://x/i.jpg","offers":{"@type":"Offer","price":"29.99","priceCurrency":"EUR",
+    "availability":"https://schema.org/InStock"}}</script></head><body>
+    <div class="price">29,99</div><span>zamiast <del>100,00 €</del></span><div>-70,01 €</div></body></html>"""
+
+    def setUp(self):
+        self.cfg = scanner.load_json(scanner.ROOT / "config.json", {})
+
+    def test_page_to_product(self):
+        p = scanner.page_to_product(self.PAGE, "https://www.picksport.de/pl/meska-bluza-adidas-jy9630", "EUR")
+        self.assertEqual(p["title"], "Męska bluza treningowa adidas FIGC Aero niebieska")
+        self.assertEqual(p["vendor"], "adidas")
+        self.assertEqual(p["variants"][0]["price"], "29.99")
+        self.assertEqual(p["variants"][0]["compare_at_price"], "100.00")
+        self.assertTrue(p["variants"][0]["available"])
+        self.assertIsNone(scanner.page_to_product(self.PAGE, "u", "PLN"))          # inna waluta niż sklep
+        self.assertIsNone(scanner.page_to_product("<html>bez danych</html>", "u", "EUR"))
+
+    def test_strikethrough_spec_and_number_formats(self):
+        doc = self.PAGE.replace('"availability"', '"priceSpecification":[{"@type":"UnitPriceSpecification",'
+                                '"priceType":"https://schema.org/StrikethroughPrice","price":"119.95"}],"availability"')
+        self.assertEqual(scanner.page_to_product(doc, "u", "EUR")["variants"][0]["compare_at_price"], "119.95")
+        self.assertEqual(scanner._num("1.299,00"), 1299.0)
+        self.assertEqual(scanner._num("99.95"), 99.95)
+
+    def test_candidate_urls(self):
+        urls = ["https://www.picksport.de/pl/meska-bluza-adidas-figc-jy9630", "https://www.picksport.de/de/herren-adidas-jacke",
+                "https://www.picksport.de/pl/pilka-select-123", "https://www.picksport.de/pl/kontakt"]
+        got = scanner.html_candidate_urls({"url_filter": "/pl/"}, self.cfg, urls)
+        self.assertEqual(got, urls[:1])
+
+    def test_fetch_uses_cursor(self):
+        shop = {"domain": "h.test", "currency": "EUR", "type": "html", "pages_per_run": 2}
+        urls = [f"https://h.test/adidas-{i}" for i in range(5)]
+        resp = mock.Mock(status_code=200, text=self.PAGE)
+        scanner.HTML_CURSOR.pop("h.test", None)
+        with mock.patch.object(scanner, "_sitemap_urls", lambda d, c: urls), \
+                mock.patch.object(scanner, "http_get", lambda *a, **k: resp):
+            a = scanner.fetch_shop_products(shop, self.cfg)
+            b = scanner.fetch_shop_products(shop, self.cfg)
+        self.assertEqual([x["_url"] for x in a + b], urls[:4])
+        with mock.patch.object(scanner, "_sitemap_urls", lambda d, c: urls), \
+                mock.patch.object(scanner, "http_get", lambda *a, **k: None):
+            self.assertIsNone(scanner.fetch_shop_products(shop, self.cfg))          # sklep nie odpowiada
+
+    def test_figc_jacket_passes_thresholds(self):
+        """Oferta ze zrzutu: 29,99 € zamiast 100 € w picksport.de – ma przejść progi (zysk ≥50 zł)."""
+        self.assertEqual(scanner.shop_trust("www.picksport.de", self.cfg)[0], "wysokie")
+        o = {"price": 29.99, "price_pln": 127.5, "landed_pln": 127.5, "ship_pln": self.cfg["default_ship_pln"],
+             "discount": 0.7, "discount_eff": 0.7, "title": "Męska bluza treningowa adidas FIGC Aero niebieska",
+             "brand": "Adidas", "category": "clothes", "popular": False, "trust": "wysokie", "trust_why": "znany sklep",
+             "shop": "www.picksport.de", "key": "picksport:1", "type": "", "compare_pln": 425.0, "verify": {"status": "none"}}
+        f = {}
+        res = scanner.evaluate(o, None, self.cfg, {}, f)
+        self.assertIsNotNone(res, f)
+        self.assertGreaterEqual(res["profit"], 50)
