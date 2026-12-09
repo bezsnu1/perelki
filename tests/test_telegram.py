@@ -1,4 +1,5 @@
 """Telegram: blad wysylki nie moze byc cichy, a alert wraca do kolejki."""
+import io
 import os
 import sys
 import tempfile
@@ -19,6 +20,12 @@ ENV = {"TELEGRAM_BOT_TOKEN": "123:abc", "TELEGRAM_CHAT_ID": "-100"}
 
 
 class TelegramTest(unittest.TestCase):
+    def setUp(self):
+        # Komunikaty "::error::" z testow GitHub pokazuje jako prawdziwe bledy - wyciszamy.
+        p = mock.patch("sys.stdout", new_callable=io.StringIO)
+        p.start()
+        self.addCleanup(p.stop)
+
     def test_format_has_tier_price_and_link(self):
         t = telegram.format_deal(DEAL)
         self.assertIn("MEGA OKAZJA", t)
