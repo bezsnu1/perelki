@@ -13,6 +13,8 @@ from __future__ import annotations
 import html as htmlmod
 import json
 import re
+import time
+from urllib.parse import urljoin
 
 from ..http import fetch, is_blocked
 from ..models import BRANDS, Offer
@@ -194,17 +196,60 @@ def _parse_magento(body: str, store: dict, fx: dict) -> list[Offer]:
     return offers
 
 
+def parse_page(body: str, store: dict, fx: dict) -> list[Offer]:
+    """Kolejno: JSON-LD, bloki Shopware, Magento. Pierwszy, ktory cos da, wygrywa."""
+    for parser in (_parse_jsonld, _parse_blocks, _parse_magento):
+        offers = parser(body, store, fx)
+        if offers:
+            return offers
+    return []
+
+
+NEXT_RE_A = re.compile(r'<link[^>]*rel="next"[^>]*href="([^"]+)"', re.I)
+NEXT_RE_B = re.compile(r'<link[^>]*href="([^"]+)"[^>]*rel="next"', re.I)
+NEXT_RE_C = re.compile(r'<a[^>]*rel="next"[^>]*href="([^"]+)"', re.I)
+NEXT_RE_D = re.compile(r'<a[^>]*href="([^"]+)"[^>]*rel="next"', re.I)
+# Przycisk "Nastepna" z klasa next (Magento: class="action next", Shopware: pagination-next).
+NEXT_RE_E = re.compile(r'<a[^>]*class="[^"]*\b(?:action next|pagination-next|next-page|page-next)\b[^"]*"[^>]*href="([^"]+)"', re.I)
+NEXT_RE_F = re.compile(r'<a[^>]*href="([^"]+)"[^>]*class="[^"]*\b(?:action next|pagination-next|next-page|page-next)\b[^"]*"', re.I)
+
+
+def next_page_url(body: str, current: str) -> str | None:
+    """Adres nastepnej strony: rel="next" (standard SEO), potem przycisk
+    "Nastepna" z klasa next. Bez zgadywania parametrow typu ?page=2."""
+    for rx in (NEXT_RE_A, NEXT_RE_B, NEXT_RE_C, NEXT_RE_D, NEXT_RE_E, NEXT_RE_F):
+        m = rx.search(body or "")
+        if not m:
+            continue
+        href = htmlmod.unescape(m.group(1)).strip()
+        if not href or href.startswith(("#", "javascript:")):
+            continue
+        nxt = urljoin(current, href)
+        if nxt != current:
+            return nxt
+    return None
+
+
 def fetch_store(store: dict, fx: dict, max_pages: int = 1) -> tuple[list[Offer], str | None]:
+    """Zwraca (oferty, problem). problem: None = OK, '401'/'403'/'429' = blokada,
+    inny tekst = blad. Czyta do max_pages stron po rel="next"."""
     url = store["url"]
-    status, body = fetch(url)
-    if is_blocked(status):
-        return [], str(status)
-    if status != 200 or not body:
-        return [], None
-    offers = _parse_jsonld(body, store, fx)
-    if offers:
-        return offers, None
-    offers = _parse_blocks(body, store, fx)
-    if offers:
-        return offers, None
-    return _parse_magento(body, store, fx), None
+    offers: list[Offer] = []
+    seen: set[str] = set()
+    for page in range(1, max(1, max_pages) + 1):
+        if not url or url in seen:
+            break
+        seen.add(url)
+        status, body = fetch(url)
+        if is_blocked(status):
+            return offers, str(status)
+        if status != 200 or not body:
+            return offers, f"HTTP {status} (strona {page})"
+        page_offers = parse_page(body, store, fx)
+        if not page_offers:
+            break
+        offers.extend(page_offers)
+        url = next_page_url(body, url)
+        if url:
+            time.sleep(1.0)
+    return offers, None

@@ -9,6 +9,7 @@ Zasady (zatwierdzone przez Oskara):
   To ucina obscure buty Nike, ktorych nie ma nawet na Vinted.
 - buty max 30% alertow (poza bledami cenowymi)
 - blad cenowy / mega deal (znizka >=60%) moze wyjsc bez Vinted, ale oznaczony.
+  Gdy dane z Vinted SA (lokalnie), to one rozstrzygaja - takze przy -80%.
 """
 from __future__ import annotations
 
@@ -47,6 +48,15 @@ def classify(offer: Offer, vinted_median: float | None, vinted_offers: int,
         return "", 0.0, 0.0, False, "powyzej limitu ceny"
     disc = offer.discount_pct
 
+    # 0. Sa dane z Vinted -> Vinted rozstrzyga, takze przy znizkach 60-80%+.
+    # Test lokalny 9.12.2026: "mega deale" Sambae (koszt 151 zl, mediana Vinted
+    # 163 zl), Air Force 1 LV8 (koszt 156 zl, mediana 190 zl) i Campus 80s
+    # (1 oferta na Vinted) przechodzily mimo braku zysku albo popytu, bo regula
+    # znizki byla sprawdzana przed Vinted. Zysk min. 50 zl obowiazuje zawsze,
+    # gdy da sie go policzyc. Bez danych Vinted (chmura) zostaja reguly 1-3.
+    if vinted_median is not None:
+        return _classify_vinted(offer, vinted_median, vinted_offers, watchlist_match, rules)
+
     # 1. Blad cenowy: TYLKO ekstremalna znizka. W outletach -70% to norma
     # (zawyzone ceny "statt"), nie blad - stad prog 80%.
     # ALE: sama znizka to za malo. Test na zywo 9.12.2026 (50 sklepow):
@@ -71,19 +81,6 @@ def classify(offer: Offer, vinted_median: float | None, vinted_offers: int,
             if mult >= rules["min_resale_multiplier"]:
                 return "MEGA_DEAL", 0.0, mult, False, "mega deal: znizka %.0f%%, mediana rynkowa %.0f zl" % (disc, market_median)
 
-    # 2. Resale zweryfikowany Vinted - TYLKO lokalnie (w chmurze Vinted nie dziala pewnie).
-    if vinted_median is not None:
-        if vinted_offers < rules["min_vinted_offers"]:
-            return "", 0.0, 0.0, False, "brak popytu: tylko %d ofert na Vinted" % vinted_offers
-        p = profit_pln(offer, vinted_median)
-        mult = round(vinted_median / offer.total_cost_pln, 2) if offer.total_cost_pln else 0.0
-        if p is not None and p >= rules["min_profit_pln"] and mult >= rules["min_resale_multiplier"]:
-            note = "zweryfikowane Vinted: mediana %.0f zl (%d ofert)" % (vinted_median, vinted_offers)
-            if watchlist_match:
-                note += "; popularny model: " + watchlist_match
-            return "VERIFIED", p, mult, True, note
-        return "", p or 0.0, mult, False, "za maly zysk po Vinted"
-
     # 3. Bez Vinted (chmura): tylko gdy ten sam produkt jest drozszy w >=3 innych sklepach.
     if market_median and market_stores >= 3:
         mult = round(market_median / offer.total_cost_pln, 2) if offer.total_cost_pln else 0.0
@@ -91,6 +88,21 @@ def classify(offer: Offer, vinted_median: float | None, vinted_offers: int,
         if p >= rules["min_profit_pln"] and mult >= rules["min_resale_multiplier"]:
             return "MARKET", p, mult, False, "bez Vinted (chmura): mediana z %d sklepow %.0f zl - sprawdz Vinted przed kupnem" % (market_stores, market_median)
     return "", 0.0, 0.0, False, "brak weryfikacji (brak Vinted i brak mediany rynkowej)"
+
+
+def _classify_vinted(offer: Offer, vinted_median: float, vinted_offers: int,
+                     watchlist_match: str, rules: dict) -> tuple[str, float, float, bool, str]:
+    """Resale zweryfikowany Vinted (w praktyce lokalnie)."""
+    if vinted_offers < rules["min_vinted_offers"]:
+        return "", 0.0, 0.0, False, "brak popytu: tylko %d ofert na Vinted" % vinted_offers
+    p = profit_pln(offer, vinted_median)
+    mult = round(vinted_median / offer.total_cost_pln, 2) if offer.total_cost_pln else 0.0
+    if p is not None and p >= rules["min_profit_pln"] and mult >= rules["min_resale_multiplier"]:
+        note = "zweryfikowane Vinted: mediana %.0f zl (%d ofert)" % (vinted_median, vinted_offers)
+        if watchlist_match:
+            note += "; popularny model: " + watchlist_match
+        return "VERIFIED", p, mult, True, note
+    return "", p or 0.0, mult, False, "za maly zysk po Vinted (%.0f zl)" % (p or 0.0)
 
 
 def footwear_cap(total: int, apparel_count: int, max_share: float) -> int | None:

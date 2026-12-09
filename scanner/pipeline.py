@@ -39,9 +39,23 @@ def load_rules(base: str) -> dict:
 
 
 def load_stores(base: str, mode: str) -> list[dict]:
-    name = "stores_local.yaml" if mode == "local" else "stores.yaml"
-    data = load_yaml(os.path.join(base, "config", name))
-    return [s for s in data["stores"] if s.get("enabled")]
+    """Chmura: config/stores.yaml. Lokalnie: TE SAME sklepy co chmura
+    + sklepy tylko z polskiego IP (stores_local.yaml). Dzieki temu kandydaci
+    z europejskich sklepow trafiaja do weryfikacji Vinted, ktora dziala
+    tylko lokalnie. Wczesniej lokalnie szlo 6 sklepow i Vinted nie mial
+    czego sprawdzac."""
+    cloud = [s for s in load_yaml(os.path.join(base, "config", "stores.yaml"))["stores"]
+             if s.get("enabled")]
+    if mode != "local":
+        return cloud
+    local = [s for s in load_yaml(os.path.join(base, "config", "stores_local.yaml"))["stores"]
+             if s.get("enabled")]
+    seen = {s["id"] for s in local}
+    return local + [s for s in cloud if s["id"] not in seen]
+
+
+# Statusy, po ktorych sklep dostaje cooldown (blokada antybotowa).
+BLOCK_STATUSES = {"401", "403", "429"}
 
 
 def load_models(base: str) -> list[dict]:
@@ -107,27 +121,46 @@ def run(base: str, mode: str = "cloud", batch: int = 0, batches: int = 1,
                                cache_ttl_hours=rules["vinted"]["cache_ttl_hours"],
                                min_interval=rules["vinted"]["min_interval_seconds"])
 
+    # Uczciwy licznik: "ok" = sklep dal min. 1 oferte. Sklep, ktory odpowiedzial,
+    # ale nic z niego nie odczytano, to "empty" (zmiana strony / brak marek),
+    # wysypany connector albo HTTP != 200 to "error", 401/403/429 to "blocked".
     summary = {"mode": mode, "stores_total": len(stores), "stores_ok": 0,
-               "stores_blocked": 0, "offers": 0, "candidates": 0,
+               "stores_empty": 0, "stores_error": 0,
+               "stores_blocked": 0, "stores_cooldown": 0,
+               "offers": 0, "candidates": 0,
                "vinted_enriched": 0, "deals": 0, "alerts_skipped_unverified": 0}
+    store_report: list[dict] = []
     all_offers = []
     for store in stores:
         if db.in_cooldown(store["id"]):
-            summary["stores_blocked"] += 1
+            summary["stores_cooldown"] += 1
+            store_report.append({"id": store["id"], "status": "cooldown", "offers": 0})
             continue
         if offline:
             continue
         fn = shopify_conn.fetch_store if store["connector"] == "shopify" else html_conn.fetch_store
         try:
-            offers, blocked = fn(store, fx, max_pages=store.get("max_pages", 2))
-        except Exception:
-            offers, blocked = [], None
-        if blocked:
+            offers, problem = fn(store, fx, max_pages=store.get("max_pages", 2))
+        except Exception as e:
+            offers, problem = [], f"wyjatek: {type(e).__name__}: {e}"[:200]
+        if problem in BLOCK_STATUSES:
             db.set_cooldown(store["id"], rules["cooldown_hours_after_403_429"])
             summary["stores_blocked"] += 1
-            continue
-        summary["stores_ok"] += 1
-        all_offers.extend(offers)
+            status = "blocked"
+        elif offers:
+            # Oferty z pierwszych stron licza sie nawet, gdy dalsza strona padla.
+            summary["stores_ok"] += 1
+            status = "ok"
+        elif problem:
+            summary["stores_error"] += 1
+            status = "error"
+        else:
+            summary["stores_empty"] += 1
+            status = "empty"
+        store_report.append({"id": store["id"], "status": status, "offers": len(offers),
+                             **({"detail": problem} if problem else {})})
+        if status != "blocked":
+            all_offers.extend(offers)
         time.sleep(rules["min_interval_seconds"])
     summary["offers"] = len(all_offers)
     # Dedup: ten sam produkt/wariant z tego samego sklepu i w tej samej cenie
@@ -163,6 +196,7 @@ def run(base: str, mode: str = "cloud", batch: int = 0, batches: int = 1,
 
     if vinted is not None:
         summary["vinted_enriched"] = vinted.enrich(cands)
+        summary["vinted"] = dict(vinted.stats)
         vinted.close()
 
     deals: list[Deal] = []
@@ -209,7 +243,8 @@ def run(base: str, mode: str = "cloud", batch: int = 0, batches: int = 1,
 
     summary["deals"] = len(final)
     summary["generated_at"] = datetime.now(timezone.utc).isoformat()
-    result = {"summary": summary, "deals": [d.to_dict() for d in final]}
+    result = {"summary": summary, "deals": [d.to_dict() for d in final],
+              "stores": store_report}
     with open(os.path.join(out_dir, f"deals_{mode}.json"), "w", encoding="utf-8") as f:
         json.dump(result, f, ensure_ascii=False, indent=2)
 

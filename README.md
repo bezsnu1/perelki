@@ -17,10 +17,38 @@ kodem. Dlatego są dwa tryby, które się uzupełniają.
 | Tryb | Gdzie | Co skanuje | Vinted |
 |---|---|---|---|
 | **cloud** (GitHub Actions) | chmura, co godzinę, partiami | 80 sklepów PL + Europa (włączone) z 149 w configu | **NIE** — w chmurze Vinted nie działa pewnie (403/429). Chmura wysyła tylko możliwe błędy cenowe (zniżka ≥80% + sygnał popytu) i mega okazje (≥60% + popularny model albo mediana rynkowa). |
-| **local** (Twój komputer, kilka minut dziennie) | polskie IP | 6 polskich sklepów z testu 9.12.2026: 8a.pl ×3, Butyjana, Spectrum, SK Store | **TAK** — lokalnie Vinted działa (test: 200, ponad 1000 cen PLN na zapytanie). Tylko lokalny przebieg daje zweryfikowane alerty z realną medianą Vinted. |
+| **local** (Twój komputer, kilkanaście minut dziennie) | polskie IP | **te same 80 sklepów co chmura** + sklepy tylko z polskiego IP z `stores_local.yaml` | **TAK** — lokalnie Vinted działa. Tylko lokalny przebieg daje zweryfikowane alerty z realną medianą Vinted. |
+
+**Zmiana po wdrożeniu (9.12.2026):** wcześniej tryb local skanował tylko
+6 sklepów z `stores_local.yaml` (19 ofert, 0 kandydatów), więc Vinted nie
+miał czego sprawdzać, a chmura miała 100+ kandydatów bez Vinted. Teraz
+local skanuje wszystko, co chmura, i weryfikuje kandydatów na Vinted.
+Zapytanie do Vinted to krótkie „marka + model” (`build_query`), bez koloru,
+kodu produktu i słów typu „męskie”. Gdy pełne zapytanie nic nie znajdzie,
+skaner próbuje krótszego (marka + 4, potem marka + 3 słowa modelu), ale
+nigdy krótszego niż 3 słowa modelu, bo „Nike Air Max” to cała rodzina
+butów i mediana byłaby przypadkowa. Wynik „0 ofert” też trafia do cache
+(24 h), więc kolejny przebieg nie pyta drugi raz.
+
+**Vinted ma ostatnie słowo (lokalnie):** jeśli dla oferty jest mediana z
+Vinted, to ona decyduje, także przy zniżce 60–80%+. Test 9.12.2026: „mega
+deale” Sambae (koszt 151 zł, mediana 163 zł) i Air Force 1 LV8 (koszt
+156 zł, mediana 190 zł) wychodziły jako alert, choć zysk po Vinted był
+ujemny. Teraz bez zysku min. 50 zł i mnożnika 1,5 nie ma alertu. Reguły
+„błąd cenowy” i „mega okazja” działają tylko tam, gdzie nie ma danych z
+Vinted (czyli w chmurze).
+
+**Uczciwy licznik sklepów** (w `data/deals_*.json`, pole `summary` i lista
+`stores` z powodem dla każdego sklepu):
+`stores_ok` (min. 1 oferta), `stores_empty` (odpowiedział, ale nic nie
+odczytano: zmiana strony albo brak marek z listy), `stores_error` (HTTP
+≠ 200 albo błąd w kodzie), `stores_blocked` (401/403/429 → cooldown 12 h),
+`stores_cooldown` (pominięty, bo jeszcze trwa cooldown).
 
 Supersklep i Warsaw Sneaker Store dają 403 **nawet z polskiego IP** — są
 wyłączone w `config/stores_local.yaml` (można włączyć, jak zaczną działać).
+Tak samo 8a bluzy (same marki outdoorowe spoza listy), Spectrum Store
+(farby w sprayu) i SK Store (najtańsze buty 369,99 zł przy limicie 200 zł).
 
 ## Dlaczego stare oferty były słabe (i jak v3 to naprawia)
 
@@ -119,8 +147,8 @@ Lokalnie (Windows, po włączeniu komputera na kilka minut):
 scripts\run_local.bat
 ```
 
-albo: `python scripts/run_local.py --once`. Ten sam kod, config
-`stores_local.yaml`, Vinted włączony. Potem komputer można wyłączyć.
+albo: `python scripts/run_local.py --once`. Ten sam kod, sklepy z
+`stores.yaml` + `stores_local.yaml`, Vinted włączony. Potem komputer można wyłączyć.
 
 ## Strona
 
@@ -165,8 +193,7 @@ Co jest na stronie (od 9.12.2026, wersja wizytówka dla firm):
   trafiają na listę (ruch od osób kupujących do resellu, nie
   przypadkowe kliknięcia), informacja o linkach afiliacyjnych,
   możliwość zgłoszenia sklepu do listy (bezpłatnie) i kontakt
-  `wspolpraca@perelki.example` — PLACEHOLDER do podmiany przed
-  publikacją.
+  z zmiennej `PERELKI_CONTACT_EMAIL` (bez niej: „adres kontaktowy wkrótce”).
 - Kontakt: ten sam adres mailowy + informacja, że Telegram wkrótce.
 - Prywatność i afiliacja: krótkie, uczciwe sekcje po polsku —
   strona statyczna, praktycznie żadnych danych nie zbieramy
@@ -186,9 +213,9 @@ ofert jako prawdziwych.
 
 ### Do podmiany przed publikacją
 
-- **Mail kontaktowy** `wspolpraca@perelki.example` — stała
-  `CONTACT_EMAIL` w `scanner/sitegen.py` (używana w sekcjach
-  Dla sklepów i Kontakt). Domena `.example` nie istnieje celowo.
+- **Mail kontaktowy** — ustaw zmienną `PERELKI_CONTACT_EMAIL`
+  (w repo: Settings → Secrets and variables → Actions → Variables).
+  Bez niej strona pisze „adres kontaktowy wkrótce” zamiast zmyślonego adresu.
 - **Domena** — strona nie zakłada żadnej domeny; po wyborze domeny
   trzeba ją dopisać w README i w linkach (np. GitHub Pages).
 - **Afiliacja** — dopiero po podpisaniu umów: `AFFILIATE_ENABLED = True`
@@ -228,8 +255,15 @@ sekretów — w GitHub Secrets dla chmury i w `.env` lokalnie.
 - Zniżki w outletach są liczone od zawyżonych cen „statt” — alert
   PRICE_ERROR to sygnał „sprawdź”, nie gwarancja błędu. Od 9.12.2026
   wymaga też sygnału popytu.
-- HTML parser obsługuje JSON-LD i Shopware; sklepy bez żadnego z nich dadzą
-  0 ofert zamiast zgadywanych cen.
+- HTML parser obsługuje JSON-LD, Shopware i Magento 2 (np. 8a.pl) i czyta
+  kolejne strony (do `max_pages`) po `rel="next"` albo przycisku „Następne”.
+  Sklepy bez żadnego z tych formatów dadzą 0 ofert zamiast zgadywanych cen
+  i pokażą się jako `empty` w raporcie sklepów.
+- Strona pokazuje tylko sklepy z Polski i Europy; wyłączone sklepy z USA/UK/Azji
+  są pominięte.
+- Baza stanu chmury (dedup 7 dni, cooldowny) jest w cache GitHub Actions,
+  nie w repo. Cache nieużywany przez 7 dni GitHub kasuje — wtedy dedup
+  zaczyna od zera.
 - Skaner nie kupuje za Ciebie — decyzja i płatność zawsze Twoja.
 - Stan na 9.12.2026: 149 sklepów w configu, włączone tylko 80 z Polski i Europy (PLN/EUR/DKK/SEK/NOK). 69 sklepów spoza Europy (USA/UK/Azja) wyłączonych decyzją Oskara z 9.12.2026, bo droga wysyłka i cło zjadały zysk.
   Pula działających z IP serwerowni jest wyczerpana; kolejne sklepy

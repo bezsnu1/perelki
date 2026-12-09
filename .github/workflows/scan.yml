@@ -1,8 +1,10 @@
 # v3 - GitHub Actions (darmowy silnik). Co godzine, partiami.
 # Publiczne repo = darmowe minuty. Jeden przebieg skanuje 1/2 sklepow
 # (batch 0 albo 1, naprzemiennie), zeby nie dostawac 429 i zmiescic sie w czasie.
-# Wyniki: data/deals_cloud.json + site/ (GitHub Pages). Telegram WYLACZONY
-# do czasu az Oskar go skonfiguruje (TELEGRAM_* w Secrets) - na razie dry-run strony.
+# Wyniki: data/deals_cloud.json + site/. Telegram WYLACZONY, dopoki
+# workflow nie dostanie TELEGRAM_* w env (na sam koniec prac).
+# Baza stanu (dedup 7 dni, cooldowny sklepow) jest w cache GitHuba,
+# nie w repo - repo nie puchnie od binarnego pliku co godzine.
 name: Perelki v3 - skan
 
 on:
@@ -13,25 +15,53 @@ on:
 permissions:
   contents: write
 
+# Jeden przebieg naraz: kolejny czeka, zamiast walczyc o push i baze stanu.
+concurrency:
+  group: perelki-scan
+  cancel-in-progress: false
+
 jobs:
   scan:
     runs-on: ubuntu-latest
     timeout-minutes: 50
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
+          cache: pip
       - run: pip install -r requirements.txt
+      - name: Przywroc baze stanu
+        uses: actions/cache/restore@v5
+        with:
+          path: data/state_cloud.db
+          key: state-cloud-${{ github.run_id }}
+          restore-keys: state-cloud-
+      - name: Testy
+        run: python -m unittest discover -s tests
       - name: Skan (partia naprzemienna)
+        env:
+          PERELKI_CONTACT_EMAIL: ${{ vars.PERELKI_CONTACT_EMAIL }}
         run: |
           HOUR=$(date +%H)
           BATCH=$((10#$HOUR % 2))
           python -m scanner --mode cloud --batch $BATCH --batches 2 --out data --site site
+      - name: Zapisz baze stanu
+        if: always()
+        uses: actions/cache/save@v5
+        with:
+          path: data/state_cloud.db
+          key: state-cloud-${{ github.run_id }}
       - name: Zapisz wyniki
         run: |
           git config user.name "perelki-v3-bot"
           git config user.email "bot@perelki-v3.local"
-          git add data site || true
-          git diff --cached --quiet || git commit -m "v3: wyniki skanu $(date -u +%Y-%m-%dT%H:%M)"
-          git push || true
+          git add data/deals_cloud.json site
+          if git diff --cached --quiet; then echo "Brak zmian w wynikach."; exit 0; fi
+          git commit -m "v3: wyniki skanu $(date -u +%Y-%m-%dT%H:%M)"
+          for i in 1 2 3; do
+            git pull --rebase -X theirs origin main && git push origin HEAD:main && exit 0
+            echo "Push nieudany, proba $i/3"; sleep 5
+          done
+          echo "::error::Nie udalo sie zapisac wynikow do repo po 3 probach"
+          exit 1

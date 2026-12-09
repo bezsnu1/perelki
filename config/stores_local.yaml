@@ -2,6 +2,13 @@
 # dziala 6/8. Supersklep i Warsaw Sneaker Store daja 403 NAWET lokalnie -
 # sa tu z enabled: false, zeby skaner nie marnowal czasu i nie dostawal banow.
 # Jak kiedys zaczna dzialac, zmien false na true.
+#
+# Przeglad 9.12.2026 (po dodaniu parsera Magento i stronicowania):
+# - 8a_outlet_bluzy: 52 produkty, ale same marki outdoorowe spoza listy
+#   (Dynafit, Salewa, Houdini, Mammut) -> 0 ofert, wylaczone.
+# - spectrumstore_sale: sklep z farbami w sprayu, zero marek z listy -> wylaczone.
+# - skstore_buty_meskie: 24 pary, najtansza 369,99 zl, limit butow to 200 zl
+#   -> 0 szans na alert, wylaczone. Ceny sa w PLN (nie EUR).
 stores:
   - id: 8a_outlet_kurtki
     name: "8a.pl - Outlet Kurtki"
@@ -17,7 +24,7 @@ stores:
     connector: html
     currency: PLN
     shipping_to_pl: 12.0
-    enabled: true
+    enabled: false
     max_pages: 2
   - id: 8a_outlet_buty
     name: "8a.pl - Outlet Buty"
@@ -41,15 +48,15 @@ stores:
     connector: shopify
     currency: EUR
     shipping_to_pl: 10.0
-    enabled: true
+    enabled: false
     max_pages: 2
   - id: skstore_buty_meskie
     name: "SK Store - Buty Sale"
     url: "https://skstore.eu/menu/meskie/sale/obuwie"
     connector: html
-    currency: EUR
+    currency: PLN
     shipping_to_pl: 10.0
-    enabled: true
+    enabled: false
     max_pages: 2
   - id: supersklep_wyprzedaz
     name: "Supersklep - Wyprzedaz"

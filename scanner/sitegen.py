@@ -23,8 +23,21 @@ ACCENT = "#1a7a3a"  # ciemna zielen - tylko zysk i linki
 # Afiliacja: na razie wylaczona. Wlaczyc dopiero po podpisaniu umow.
 AFFILIATE_ENABLED = False
 
-# Kontakt - PLACEHOLDER, do podmiany na prawdziwy adres przed publikacja.
-CONTACT_EMAIL = "wspolpraca@perelki.example"
+# Kontakt: prawdziwy adres ustaw w zmiennej srodowiskowej PERELKI_CONTACT_EMAIL
+# (lokalnie albo jako GitHub Variable). Bez niej strona nie pokazuje
+# zmyslonego adresu, tylko "adres wkrotce".
+CONTACT_EMAIL = os.environ.get("PERELKI_CONTACT_EMAIL", "").strip()
+
+# Sklepy wylaczone spoza tych walut (USA/UK/Azja) nie sa pokazywane na stronie:
+# nie skanujemy ich celowo, wiec "chwilowo niedostepny" byloby nieprawda.
+EU_CURRENCIES = {"PLN", "EUR", "DKK", "SEK", "NOK"}
+
+
+def _contact_html() -> str:
+    if CONTACT_EMAIL:
+        e = html.escape(CONTACT_EMAIL)
+        return f'<a href="mailto:{e}">{e}</a>'
+    return "adres kontaktowy wkrótce"
 
 CSS = """*{box-sizing:border-box}
 body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;color:#111;background:#fff;line-height:1.45}
@@ -169,11 +182,13 @@ def load_shops() -> tuple[list[dict], int, int]:
             data = yaml.safe_load(open(path, encoding="utf-8")) or {}
         except Exception:
             continue
-        entries = data.get("stores") or []
+        entries = [s for s in (data.get("stores") or [])
+                   if s.get("enabled") or str(s.get("currency", "")).upper() in EU_CURRENCIES]
+        n_enabled = sum(1 for s in entries if s.get("enabled"))
         if is_local:
-            n_local += len(entries)
+            n_local += n_enabled
         else:
-            n_cloud += len(entries)
+            n_cloud += n_enabled
         for s in entries:
             url = (s.get("url") or "").split("?")[0]
             dom = urlparse(url).netloc.replace("www.", "")
@@ -310,9 +325,9 @@ def render(deals: list[dict], out_dir: str, generated: str, demo: bool = False) 
     shops_html = "\n".join(shop_rows) if shop_rows else "<p>Lista sklepów jest pusta.</p>"
     off_names = [s["name"] for s in shops if not s["enabled"]]
     off_note = (
-        f'<p class="section-note">Chwilowo niedostępne: {html.escape(", ".join(off_names))} — '
-        "ich strony odrzucają nasze zapytania (błąd 403), także z polskiego IP. "
-        "Wracają na listę, gdy tylko blokada zniknie.</p>"
+        f'<p class="section-note">Chwilowo wyłączone: {html.escape(", ".join(off_names))} — '
+        "przy ostatnim teście ich strony odrzucały nasze zapytania (błąd 403). "
+        "Wrócą na listę, gdy blokada zniknie.</p>"
         if off_names else ""
     )
 
@@ -405,11 +420,11 @@ def render(deals: list[dict], out_dir: str, generated: str, demo: bool = False) 
 <li>Współpraca może być oparta o linki afiliacyjne: link „Kup w sklepie” może prowadzić przez Twoją sieć afiliacyjną. Takie linki oznaczamy jako afiliacyjne.</li>
 <li>Możesz też zgłosić sklep do listy skanowanych — sprawdzimy, czy jego strona da się skanować bez blokad. Wpisanie sklepu na listę nic nie kosztuje.</li>
 </ul>
-<p>Kontakt: <a href="mailto:{CONTACT_EMAIL}">{CONTACT_EMAIL}</a> (adres do podmiany przed publikacją).</p>
+<p>Kontakt: {_contact_html()}.</p>
 </div>
 
 <h2 id="kontakt">Kontakt</h2>
-<p class="contact">Pytania o oferty i współpracę: <a href="mailto:{CONTACT_EMAIL}">{CONTACT_EMAIL}</a><br>
+<p class="contact">Pytania o oferty i współpracę: {_contact_html()}<br>
 Telegram: wkrótce — kanał z alertami jest w przygotowaniu, na razie oferty są na tej stronie.</p>
 
 <h2 id="prywatnosc">Prywatność i afiliacja</h2>

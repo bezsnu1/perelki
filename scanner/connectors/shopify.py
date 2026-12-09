@@ -26,7 +26,8 @@ def _category(title: str, ptype: str) -> str:
 
 
 def fetch_store(store: dict, fx: dict, max_pages: int = 2) -> tuple[list[Offer], str | None]:
-    """Zwraca (oferty, blokada?) - blokada to '403'/'429'/None."""
+    """Zwraca (oferty, problem). problem: None = OK, '401'/'403'/'429' = blokada,
+    inny tekst = blad (HTTP != 200, zly JSON). Pipeline liczy to uczciwie."""
     offers: list[Offer] = []
     base = store["url"].rstrip("/")
     for page in range(1, max_pages + 1):
@@ -35,11 +36,11 @@ def fetch_store(store: dict, fx: dict, max_pages: int = 2) -> tuple[list[Offer],
         if is_blocked(status):
             return offers, str(status)
         if status != 200 or not body:
-            return offers, None
+            return offers, f"HTTP {status} (strona {page})"
         try:
             data = json.loads(body)
         except ValueError:
-            return offers, None
+            return offers, f"zly JSON (strona {page})"
         products = data.get("products", [])
         if not products:
             break

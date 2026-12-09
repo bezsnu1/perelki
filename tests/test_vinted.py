@@ -75,9 +75,26 @@ class TestEnrich(unittest.TestCase):
             vc.get_prices = lambda q: seen.append(q) or (150.0, 5)
             cheap = self._deal("Nike Random Runner", "Nike", 50.0, 200.0)
             wl = self._deal("Air Force 1 Low", "Nike", 120.0, 200.0, wl="Nike Air Force 1")
-            vc.enrich([cheap, wl])
-            self.assertEqual(seen, ["Nike Air Force 1 Low"])
-            vc.close()
+            try:
+                vc.enrich([cheap, wl])
+                # Limit zapytan pilnuje teraz get_prices (tu podmienione),
+                # wiec sprawdzamy kolejnosc: watchlista idzie pierwsza.
+                self.assertEqual(seen[0], "Nike Air Force 1 Low")
+            finally:
+                vc.close()
+
+    def test_limit_stops_network_but_cache_still_used(self):
+        with tempfile.TemporaryDirectory() as d:
+            vc = VintedChecker(os.path.join(d, "t.db"), max_queries=0)
+            try:
+                vc._store("Nike Air Force 1 Low", 210.0, 12)
+                a = self._deal("Nike Random Runner", "Nike", 50.0, 200.0)
+                b = self._deal("Air Force 1 Low", "Nike", 120.0, 200.0)
+                self.assertEqual(vc.enrich([a, b]), 1)  # bez sieci, tylko cache
+                self.assertEqual((b.vinted_median_pln, b.vinted_offers), (210.0, 12))
+                self.assertIsNone(a.vinted_median_pln)
+            finally:
+                vc.close()
 
 
 if __name__ == "__main__":
