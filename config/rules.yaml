@@ -1,0 +1,79 @@
+# Progi v3 - ZATWIERDZONE przez Oskara 9.12.2026, nie zmieniac bez jego zgody.
+# Zysk liczony JUZ PO kosztach: (mediana Vinted * 0.90) - (cena + wysylka do PL).
+# 0.90 to bezpieczny margines na negocjacje / nizsza cene sprzedazy / oplaty.
+min_profit_pln: 50.0
+min_resale_multiplier: 1.5
+max_price_pln:
+  apparel: 150.0
+  footwear: 200.0
+max_total_cost_pln: 250.0
+# Alert "mega deal" / blad cenowy bez Vinted: tylko przy takiej znizce i oznaczony.
+mega_deal_discount_pct: 60.0
+price_error_discount_pct: 80.0
+# Buty max 30% alertow (poza bledami cenowymi).
+max_footwear_alert_share: 0.30
+# Filtr popytu: alert resale tylko przy min. tylu ofertach na Vinted.
+min_vinted_offers: 3
+# Limity skanowania (zeby nie dostawac 429 i banow).
+max_alerts_per_store_per_run: 5
+dedup_days: 7
+request_timeout_seconds: 20.0
+min_interval_seconds: 1.0
+cooldown_hours_after_403_429: 12.0
+# Vinted: lokalnie wiecej zapytan (polskie IP), w chmurze mniej i tylko proba.
+vinted:
+  cache_ttl_hours: 24
+  min_interval_seconds: 2.0
+  max_queries_per_run_local: 50
+  max_queries_per_run_cloud: 20
+  min_offers: 3
+# Kursy zapasowe (gdy API NBP nie odpowie). NBP probowane najpierw.
+# Wartosci z NBP tabela A, 9.12.2026. TWD nie publikuje NBP - tylko fallback
+# (1 USD ~32 TWD, USD ~4,05 PLN -> ~0,13 PLN).
+fallback_rates:
+  PLN: 1.0
+  EUR: 4.30
+  GBP: 5.05
+  USD: 4.05
+  DKK: 0.58
+  SEK: 0.38
+  NOK: 0.37
+  CHF: 4.55
+  CZK: 0.17
+  CAD: 2.87
+  AUD: 2.70
+  HKD: 0.52
+  MYR: 0.99
+  PHP: 0.064
+  SGD: 3.17
+  TWD: 0.13
+
+# Blacklista tytulow - odrzucane przed kandydatami (dzieci, akcesoria, bielizna).
+blacklist_substrings:
+  - "dziec"
+  - "kids"
+  - "kinder"
+  - "junior"
+  - "baby"
+  - "niemowl"
+  - "chlopi"
+  - "chłopi"
+  - "dziewcz"
+  - "skarpet"
+  - "socks"
+  - "czapk"
+  - "beanie"
+  - "klapk"
+  - "sandal"
+  - "sandał"
+  - "plecak"
+  - "torba"
+  - "toreb"
+  - "rekawicz"
+  - "rękawicz"
+  - "szalik"
+  - "visor"
+  - "daszek"
+  - "bielizn"
+  - "bokser"
+  - "boxer"

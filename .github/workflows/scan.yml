@@ -1,59 +1,37 @@
-name: Skan okazji
+# v3 - GitHub Actions (darmowy silnik). Co godzine, partiami.
+# Publiczne repo = darmowe minuty. Jeden przebieg skanuje 1/2 sklepow
+# (batch 0 albo 1, naprzemiennie), zeby nie dostawac 429 i zmiescic sie w czasie.
+# Wyniki: data/deals_cloud.json + site/ (GitHub Pages). Telegram WYLACZONY
+# do czasu az Oskar go skonfiguruje (TELEGRAM_* w Secrets) - na razie dry-run strony.
+name: Perelki v3 - skan
 
-# Jedno uruchomienie trwa ~5,5 h i skanuje w pętli co 15 min. Na końcu samo uruchamia następne.
-# Harmonogram co 2 h to tylko zapas na wypadek, gdyby łańcuch uruchomień się urwał.
 on:
   schedule:
-    - cron: "17 */2 * * *"
+    - cron: "0 * * * *"  # co godzine
   workflow_dispatch:
-    inputs:
-      test_telegram:
-        description: "Wyślij tylko wiadomość testową na Telegram"
-        type: boolean
-        default: false
 
 permissions:
   contents: write
-  actions: write
-
-concurrency:
-  group: ${{ inputs.test_telegram && 'test' || 'skan' }}
-  cancel-in-progress: false
 
 jobs:
   scan:
     runs-on: ubuntu-latest
-    timeout-minutes: 355
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@v4
-
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-          cache: pip
-
       - run: pip install -r requirements.txt
-
-      - name: Przywróć stan z gałęzi "state"
+      - name: Skan (partia naprzemienna)
         run: |
-          git fetch origin state:state 2>/dev/null && git show state:state.json > state.json || echo '{}' > state.json
-
-      - name: Test Telegrama
-        if: ${{ inputs.test_telegram }}
-        env:
-          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
-          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-        run: python scanner.py --test-telegram
-
-      - name: Skan w pętli (co 15 min, do ~5,5 h)
-        if: ${{ !inputs.test_telegram }}
-        env:
-          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
-          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-        run: python -u scanner.py --loop --interval 5 --full-every 3 --max-minutes 335
-
-      - name: Uruchom następną pętlę
-        if: ${{ !cancelled() && !inputs.test_telegram }}
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh workflow run scan.yml --ref main
+          HOUR=$(date +%H)
+          BATCH=$((10#$HOUR % 2))
+          python -m scanner --mode cloud --batch $BATCH --batches 2 --out data --site site
+      - name: Zapisz wyniki
+        run: |
+          git config user.name "perelki-v3-bot"
+          git config user.email "bot@perelki-v3.local"
+          git add data site || true
+          git diff --cached --quiet || git commit -m "v3: wyniki skanu $(date -u +%Y-%m-%dT%H:%M)"
+          git push || true

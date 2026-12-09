@@ -1,124 +1,236 @@
-# Perełki – skaner okazji pod resell na Vinted
+# Perełki v3 — skaner perełek cenowych do resellu na Vinted
 
-Działa w całości za darmo w GitHub Actions. Jedno uruchomienie trwa ~5,5 h i skanuje co 5 min (lekki skan gorących sklepów) i co 15 min (pełny), na końcu samo startuje następne (zapas: harmonogram co 2 h). Alerty trafiają na Telegram.
+Darmowy, w pełni automatyczny skaner. Żadnych płatnych API. Priorytet: **tylko
+realny zarobek** — zysk min. 50 zł po kosztach, z filtrem popytu.
 
-## Jednorazowa konfiguracja (ok. 5 min)
-1. **Bot Telegram:** w Telegramie napisz do `@BotFather` → `/newbot` → skopiuj token.
-2. Napisz cokolwiek do swojego nowego bota (np. „hej"), żeby mógł do Ciebie pisać.
-3. **Chat ID:** uruchom workflow lokalnie `TELEGRAM_BOT_TOKEN=... python scanner.py --get-chat-id`
-   albo otwórz w przeglądarce `https://api.telegram.org/bot<TOKEN>/getUpdates` i znajdź `"chat":{"id":123456789`.
-4. W repo: **Settings → Secrets and variables → Actions → New repository secret**:
-   `TELEGRAM_BOT_TOKEN` i `TELEGRAM_CHAT_ID`.
-5. **Actions → Skan okazji → Run workflow**, zaznacz „test_telegram" – powinna przyjść wiadomość testowa.
-6. Gotowe. Od teraz skan działa sam.
+## Co tu jest (a czego nie ma)
 
-## Jak to działa
-- `shops.json` + automatycznie odkrywane sklepy z `candidates.txt` (dopisz domeny w dowolnym momencie).
-- Marki z `config.json` → filtr rabatu ≥60%, albo nagły spadek ceny ≥50% względem poprzedniego skanu (błąd cenowy).
-- Wycena na Vinted (ceny podobnych ofert × 0,9), zysk po wysyłce, próg `min_profit_pln` i `min_roi`.
-- RSS portali z okazjami (błędy cenowe) – `feeds` w `config.json`.
-- Raz dziennie raport: ile sklepów działa, czy Vinted nas nie blokuje.
+Skaner szuka przecenionych oryginalnych ubrań i butów (Nike, adidas, Jordan,
+New Balance, The North Face, Carhartt, Asics, Salomon, Puma, Ralph Lauren,
+Stüssy, Patagonia) i wysyła tylko oferty, które mają sens do odsprzedaży.
 
-## Dostrajanie (`config.json`)
-`min_discount`, `min_profit_pln`, `min_roi`, lista `brands`, `exclude_keywords`, `feeds`.
+Nie ma tu magii: jeśli strona blokuje IP serwerowni, skaner tego nie ominie
+kodem. Dlatego są dwa tryby, które się uzupełniają.
 
-## Testy
-`python -I -m unittest discover -s tests`
+## Architektura: chmura + lokalnie
 
-## Rozmiary i poziomy alertów
-- `config.json → sizes`: `letters` (rozmiary literowe), `ranges` (numery: spodnie/buty EU 28–46, buty US 7–13), `enabled`.
-  Cena i rozmiary w alercie dotyczą tylko rozmiarów, które przechodzą filtr.
-- 🔴 **Głośny alert** (z dźwiękiem): możliwy błąd cenowy albo zysk ≥ `loud_profit_pln` (domyślnie 100 zł) potwierdzony dokładnymi danymi z Vinted.
-- 🔕 **Cichy alert** (bez dźwięku): pozostałe okazje oraz raport dzienny.
+| Tryb | Gdzie | Co skanuje | Vinted |
+|---|---|---|---|
+| **cloud** (GitHub Actions) | chmura, co godzinę, partiami | 80 sklepów PL + Europa (włączone) z 149 w configu | **NIE** — w chmurze Vinted nie działa pewnie (403/429). Chmura wysyła tylko możliwe błędy cenowe (zniżka ≥80% + sygnał popytu) i mega okazje (≥60% + popularny model albo mediana rynkowa). |
+| **local** (Twój komputer, kilka minut dziennie) | polskie IP | 6 polskich sklepów z testu 9.12.2026: 8a.pl ×3, Butyjana, Spectrum, SK Store | **TAK** — lokalnie Vinted działa (test: 200, ponad 1000 cen PLN na zapytanie). Tylko lokalny przebieg daje zweryfikowane alerty z realną medianą Vinted. |
 
-## Koszty dostawy do Polski
-Skaner szacuje koszt „landed" wg waluty sklepu (to tylko szacunek, ostateczny koszt widać w koszyku):
-- **PLN** – sklep polski: ~15 zł (paczkomat/kurier). `pl_ship_pln`
-- **EUR/DKK/SEK/CZK** – UE: ~45 zł kurier/punkt odbioru. `default_ship_pln`
-- **GBP/USD/CHF/NOK…** – spoza UE: cena ×1,23 (VAT importowy) + ~70 zł wysyłki, możliwe cło. `non_eu_*`
-Dla konkretnego sklepu można podać własną wysyłkę w `shops.json`: `{"domain": "...", "currency": "EUR", "ship_pln": 0}`.
-Skaner sprawdza heurystycznie, czy sklep wysyła do Polski (pomija m.in. sklepy tylko na USA i waluty USD/CAD/AUD), ale ostateczne potwierdzenie to koszyk.
+Supersklep i Warsaw Sneaker Store dają 403 **nawet z polskiego IP** — są
+wyłączone w `config/stores_local.yaml` (można włączyć, jak zaczną działać).
 
-## Weryfikacja ceny katalogowej
-Skaner szuka tego samego modelu w innych sklepach (po kodzie producenta ze SKU/tytułu, np. `1326799-390`, `DD1391-100`, `IG1234`):
-- ✅ **potwierdzona** – inne sklepy mają podobną cenę regularną → rabat jest prawdziwy; wystarczy rabat ≥50% (`min_discount`),
-- ❌ **zawyżona** – „było" jest >1,4× wyższe niż cena regularna gdzie indziej → oferta odrzucona,
-- ℹ️ **niepotwierdzona** – modelu nie ma w innych sklepach → cena „było" ze sklepu NIE jest brana na wiarę: potrzebny rabat ≥70% (`unverified_min_discount`), albo realny spadek ceny widziany przez skaner (≥50% względem najwyższej ceny z ostatnich 45 dni), albo wycena z Vinted potwierdzająca zysk.
-Sklepy spoza UE nie są brane jako punkt odniesienia.
+## Dlaczego stare oferty były słabe (i jak v3 to naprawia)
 
-## Ubrania dziecięce
-Produkty dziecięce są rozpoznawane po tytule/typie/tagach (kids, junior, boys, girls, dziecięce, GS/PS/TD…) i dla nich
-filtr rozmiarów jest wyłączony (92, 128, „6-7 lat", 30 EU…). Alert ma ikonę 👶. Wyłączenie: `config.json → kids.enabled=false`.
-Marki: wszystkie z listy `brands` (m.in. Nike, Adidas, Puma, Reima).
+1. **Obscure buty Nike w świetnej cenie, których nie ma na Vinted.** V2 liczył
+   zysk od szacunku z tabelki. V3 ma **filtr popytu**: alert resale tylko przy
+   min. 3 ofertach na Vinted dla tego modelu. 0–2 oferty = brak popytu = brak
+   alertu, bez względu na cenę.
+2. **Słabe oferty.** Zysk liczony jako `(mediana Vinted × 0,90) − (cena +
+   wysyłka)`, min. 50 zł, mnożnik min. 1,5. Max cena 150 zł ciuchy / 200 zł
+   buty, max koszt całkowity 250 zł. Bez Vinted alert wychodzi tylko jako
+   błąd cenowy / mega deal i jest oznaczony „sprawdź przed kupnem”.
+   **Błąd cenowy też wymaga popytu** (watchlista, mediana rynkowa z ≥2
+   sklepów albo ≥3 oferty na Vinted) — inaczej -80% na koszulce
+   bramkarskiej czy trykocie zapaśniczym to nie okazja, tylko wyprzedaż
+   martwego towaru. To poprawiono po teście na żywo 9.12.2026 (patrz niżej).
+3. **Za mało stron.** V3 używa uniwersalnego connectora Shopify
+   (`/products.json` — ten sam format w setkach sklepów) zamiast ręcznych
+   scraperów HTML do każdego sklepu. Do tego generyczny parser Shopware dla
+   outletów (PickSport, SportSpar, Outlet46) i feedy w przyszłości.
+4. **Dzieci i akcesoria.** Blacklista tytułów (dziecięce, skarpety, czapki itd.).
+5. **Watchlista popularnych modeli** (`config/models.yaml`, 25 modeli):
+   Air Force 1, Dunk Low, Jordan 1, Samba, Campus, Gazelle, New Balance
+   550/530/2002R, Air Max 90, Superstar, Suede, Gel-1130, XT-6, bluzy Nike
+   Club, Essentials, kurtka TNF Nuptse, Carhartt Detroit i inne. Skaner
+   najpierw szuka tych modeli, potem ogólny skan wyprzedaży.
 
-## Buty i ubrania
-- **Buty** (wykrywane po tytule/typie/tagach): wyższy próg rabatu `shoes.min_discount` (60%, ubrania `min_discount` 50%) i tylko popularne modele z `config.json → shoes.popular_models` (`shoes.only_popular` = true).
-  Po ustawieniu `only_popular` na false inne modele przechodzą przy ogromnej zniżce (`shoes.other_min_discount`, 85%) lub błędzie cenowym.
-- **Ubrania**: tylko do `clothes_max_price_pln` (domyślnie 200 zł; buty `shoes_max_price_pln` 200 zł) po obniżce – tanie oryginalne ciuchy schodzą lepiej na Vinted.
+## Skanowanie setek stron
 
-## Dostawa do Polski – wykluczenia
-- Sklepy w walutach z `excluded_currencies` (domyślnie USD, CAD, AUD – sklepy z USA/Kanady/Australii) nie są skanowane.
-- Dla pozostałych skaner sprawdza stronę główną: jeśli sklep ma selektor krajów bez Polski albo napis „ship to the USA only", jest pomijany (`state → ship_pl`).
-- Gdy nie da się ustalić (brak selektora) – sklep jest skanowany, a alert prosi o sprawdzenie dostawy w koszyku.
+Nie wszystko naraz: GitHub Actions skanuje partiami co godzinę
+(`--batch 0/1 --batches 2`), z przerwami i cooldownem 12 h po 403/429.
+Jeden przebieg ma max 50 minut.
 
-## v2 – co nowego
-- **Skan lekki co 5 min + pełny co 15 min** (`--interval 5 --full-every 3`): lekki sprawdza tylko małe/„gorące" sklepy (szybkie łapanie błędów cenowych).
-- **Wycena używanych**: Vinted API → Vinted HTML → OLX (pierwsze działające źródło; status w raporcie dziennym).
-- **WooCommerce** (Store API) obok Shopify – więcej polskich sklepów.
-- **Automatyczna korekta waluty sklepu** na podstawie cen tych samych modeli w innych sklepach (powiadomienie na Telegramie).
+Lista sklepów rosła w dwóch krokach 9.12.2026: baza v2 to 83 sklepy,
+rozbudowa o zweryfikowane na żywo sklepy Shopify (520 przetestowanych
+domen, pełny raport: `docs/shop-expansion-2026-12-09.md`) dała 137,
+a rozszerzenie FX o CAD/AUD/HKD/MYR/PHP/SGD (+TWD tylko fallback,
+NBP go nie publikuje) i dodatkowe weryfikacje dały **149 sklepów
+(111 Shopify + 38 HTML)**. Pula realnych, działających z IP serwerowni
+sklepów jest wyczerpana — największe butiki UE (Footshop, BSTN, Solebox,
+43einhalb, Titolo, Hanon, SVD itd.) blokują IP serwerowni. To kandydaci
+do przebiegu lokalnego z polskiego IP, nie do chmury.
 
-## v3 – błędy cenowe, wynik okazji, pomiar trafności
+## Testy na żywo (uczciwie, z liczbami)
 
-### Jak czytać alert
+**Test 1 — 12 sklepów (szkielet v3):** 201 ofert → 11 deali.
+
+**Test 2 — 50 sklepów, chmura, dry-run, 9.12.2026, 14:36 UTC:**
+48 sklepów OK, 2 zablokowane (R-GOL buty, Skalnik — cooldown 12 h),
+761 ofert → 128 kandydatów → **9 deali**, 117 odrzuconych jako
+niezweryfikowane. Vinted w chmurze wzbogacił tylko 3 kandydatów
+(Samba 205,38 zł / 96 ofert, Predator Sala 137 zł / 96, Nike Vapor
+49 zł / 1 oferta). Wniosek: **8 z 9 deali to były fałszywe „błędy
+cenowe” -80-88%** na koszulkach bramkarskich, trykotach zapaśniczych
+i spodenkach drużynowych z PickSport/SportSpar — towar bez popytu.
+Jedyne sensowne: adidas Sambae W na Asphaltgold (-70,6%, watchlista,
+mediana Vinted 205,38 zł, koszt 147,39 zł — zysk 37,50 zł, poniżej
+progu 50 zł, więc jako MEGA_DEAL do sprawdzenia, nie VERIFIED).
+Dlatego błąd cenowy od tego dnia wymaga też sygnału popytu
+(watchlista, rynek ≥2 sklepów albo Vinted ≥3 oferty) — patrz punkt 2
+wyżej. **Powtórka tego samego przebiegu po poprawce (14:43 UTC):
+47 sklepów OK, 3 zablokowane (R-GOL odzież i buty, Skalnik), 761 ofert
+→ 128 kandydatów → 1 deal** (ta sama Sambae, mediana Vinted 210,45 zł
+— zysk 42 zł, poniżej progu, więc MEGA_DEAL, nie VERIFIED) i 126
+odrzuconych. Czyli filtr działa tak jak miał: zero śmieci, 1 sensowna
+oferta na 50 sklepów przy zimnym starcie.
+
+**Uwaga o tempie:** 9 deali z 50 sklepów to efekt „zimnego startu”
+(cały zaległy asortyment naraz). W trybie ciągłym, z dedupem 7 dni,
+nowych deali będzie mniej — realną miarą jest tydzień ciągłych
+przebiegów, nie jeden test. Tego nie da się przyspieszyć w 5 minut.
+
+**Vinted z chmury (ten sam dzień, test bezpośredni):** Air Force 1
+mediana 168,75 zł, Samba 150 zł — katalog HTML odpowiada z tego IP,
+ale po naprawie zapytań (wcześniej skaner pytał po wewnętrznym SKU
+sklepu, który na Vinted nie istnieje — to był główny powód, dla
+którego „Vinted w chmurze nie działał”). IP GitHub Actions może
+nadal blokować — tego nie da się zweryfikować stąd, tylko żywym
+przebiegiem w Actions.
+
+**Testy jednostkowe:** 20/20 przechodzi (`python -m unittest discover
+-s tests`), w tym nowe testy: filtr popytu dla błędu cenowego i
+pokrycie walut FX (każda waluta w configu musi mieć kurs zapasowy).
+
+## Jak odpalić
+
+```bash
+pip install -r requirements.txt   # tylko PyYAML
+python -m scanner --mode cloud --dry-run --max-stores 5   # test chmurowy
+python -m scanner --offline --site site                    # demo strony bez sieci
+python -m unittest discover -s tests
 ```
-🚨 MOŻLIWY BŁĄD CENOWY · Nike              ← albo 🔥 Mocna perełka / 💎 Perełka
-Nike Dunk Low Retro
-🏪 sklep.pl · 💡 82/100, pewność wysoka     ← wynik okazji i pewność
-💰 160 zł · było 499 zł (−68%)              ← „NIEPOTWIERDZONE”, gdy cenę „było” podaje tylko ten sklep
-🏷 Cena rynkowa: średnio 520 zł w 4 sklepach → realnie −69%
-❗ 3,1× taniej niż mediana z 4 sklepów      ← powód (tylko przy sygnale błędu cenowego)
-📈 Vinted ~260 zł (szacunek) · zysk 85 zł (ROI 48%)
-📏 M, L · 🚚 ~15 zł
-🔁 Też w: inny-sklep.pl (~190 zł)
-[🛒 Kup] [🔎 Vinted] [👍 trafione/kupiłem] [👎 śmieć]
+
+Lokalnie (Windows, po włączeniu komputera na kilka minut):
+
 ```
-Cena rynkowa to średnia cen regularnych tego samego modelu (ten sam kod producenta) we wszystkich skanowanych sklepach;
-sklepy z cenami „z innej planety” (np. źle rozpoznana waluta) są pomijane (`errors.outlier_ratio`).
-**Klikaj 👍/👎** – oceny trafiają do stanu (`alog`), a raport dzienny pokazuje trafność i najlepsze sklepy.
+scripts\run_local.bat
+```
 
-### Sygnały błędu cenowego (`config.json → errors`)
-| Sygnał | Kiedy | Próg |
-|---|---|---|
-| porównanie między sklepami | ten sam kod producenta jest gdzie indziej (UE/PL) dużo droższy | cena < `cross_ratio` (0,35) × mediana; mocny przy ≥ `cross_min_shops` (2) sklepach |
-| tańszy wariant | jeden rozmiar/kolor dużo tańszy od pozostałych | ≤ `variant_ratio` (0,5) × mediana, ≥ `variant_min_others` (2) innych wariantów |
-| przecinek | cena ~10× poniżej rynku | stosunek 8–12,5× |
-| zła waluta | stosunek do rynku ≈ kurs innej waluty (np. kwota EUR wpisana w sklepie PLN) | tolerancja `currency_tolerance` (12%) |
-| nagły spadek | spadek ≥ `price_drop_alert` (50%) od poprzedniego skanu | mocny, gdy w ciągu `fast_drop_hours` (6 h) |
-| wolny spadek / ogromny rabat | 50% poniżej maksimum z 45 dni; rabat ≥ `error_discount` wg sklepu | słaby sygnał (bez potwierdzenia) |
+albo: `python scripts/run_local.py --once`. Ten sam kod, config
+`stores_local.yaml`, Vinted włączony. Potem komputer można wyłączyć.
 
-Mocny sygnał omija progi rabatu i „niszowych” butów; limit ceny dla błędów to `errors.max_price_pln` (200 zł).
+## Strona
 
-### Zaufanie do sklepu (`config.json → trust`)
-- **wysokie** – sklep z `trust.trusted_shops`, `trust.official_brand_domains` albo z `shops.json`,
-- **niskie** – podejrzana końcówka domeny (`suspicious_tlds`), domena podszywająca się pod markę (np. `nike-outlet-sale.com`), ciąg cyfr w nazwie → oferta odrzucona,
-- **średnie** – pozostałe. Drogie marki z `trust.premium.brands` poniżej `trust.premium.min_pln` (150 zł) w sklepie spoza „wysokich” są odrzucane jako prawdopodobne podróbki.
-Słowa-klucze podróbek (`exclude_keywords`) obejmują m.in. „AAA”, „UA quality”, „mirror grade”, „1:1”, „reps”.
+`site/index.html` + `site/style.css` generują się z wyników skanu
+(`scanner/sitegen.py`). Prywatna, statyczna, bez serwera — gotowa na
+GitHub Pages. Wygląd: jak prawdziwy serwis resale — biała strona,
+systemowa czcionka, gęsta lista ofert jak na Vinted, jeden akcent
+(ciemna zieleń na zysk), bez gradientów, bez hero, bez ozdobników.
 
-### Progi zysku i znane sklepy
-- Minimalny szacowany zysk: ubrania `min_profit_pln` (50 zł), buty `shoes.min_profit_pln` (150 zł); do tego ROI ≥ `min_roi` (50%).
-- W sklepach z wysokim zaufaniem (`trust.trusted_shops`, `trust.official_brand_domains`, `shops.json`) cena „było” jest traktowana jak potwierdzona
-  (`trust.trust_shop_compare` = true): wystarcza rabat `min_discount` (50%), a w alercie widać „wg znanego sklepu”. W pozostałych sklepach bez
-  potwierdzenia w innych sklepach dalej potrzeba `unverified_min_discount` (70%).
+Marka publiczna: **Perełki — Radar Okazji** (bez wersji). „v3” nie
+występuje nigdzie na publicznym froncie — ani w tytule, nagłówku,
+stopce, ani w meta. W kodzie i repo nazwa v3 może zostać.
 
-### Wynik okazji 0–100 (`config.json → score`, `costs`)
-Zysk (30 pkt, pełne przy `profit_full_pln` = 200 zł), ROI (15, pełne przy `roi_full` = 1,5), pewność ceny (20: Vinted / porównanie z ≥2 sklepami / potwierdzona cena katalogowa), zaufanie do sklepu (15), płynność (10: popularny model lub wysoki współczynnik `resale`), pilność (10: mocny sygnał błędu). Alerty są sortowane po wyniku; poniżej `score.min` (40) odpadają (poza błędami cenowymi).
-Zysk liczony jest od sprzedaży netto: minus `costs.return_risk_pct` (5% – zwroty/reklamacje), `costs.vinted_seller_fee_pct` (0% – w PL płaci kupujący), `costs.packaging_pln` (3 zł).
+Co jest na stronie (od 9.12.2026, wersja wizytówka dla firm):
+- Nagłówek z nawigacją: Oferty, Sklepy, Jak to działa, O nas,
+  Dla sklepów, Kontakt. Pod nim tylko 1–2 zdania, co to jest — bez sloganu.
+  Tagline: „Perełki — Radar Okazji to skaner przecen markowych ubrań
+  i butów do odsprzedaży na Vinted. Pokazujemy tylko oferty z zyskiem
+  min. 50 zł po kosztach.”
+- Statystyki liczone z danych, nie wymyślone: liczba aktywnych sklepów
+  na liście, liczba ofert, średnia zniżka, najlepszy zysk.
+- Wyróżnione oferty: top 3 wg zysku po kosztach, większe karty ze
+  zdjęciem, zyskiem i medianą Vinted.
+- Wszystkie oferty z filtrami: szukaj po nazwie/modelu, marka,
+  kategoria, min. zysk, tylko zweryfikowane Vinted, sortowanie
+  (zysk / zniżka / cena). Licznik „Pokazano X z Y ofert”.
+- Jak weryfikujemy oferty: 3 kroki prostymi słowami (cena w sklepie,
+  porównanie z innymi sklepami, mediana Vinted lokalnie + filtr
+  popytu min. 3 oferty). Plus uczciwa notka, że Vinted w chmurze
+  nie działa pewnie, więc alerty chmurowe to tylko błędy cenowe /
+  mega okazje oznaczone „sprawdź przed kupnem”. Bez marketingowego bełkotu.
+- Sklepy, które skanujemy: siatka z prawdziwymi nazwami z
+  `config/stores.yaml` i `config/stores_local.yaml`. Z wyszukiwarką sklepów.
+  Lista jest generowana z configu, nie dopisywana ręcznie. Sklepy
+  chwilowo niedostępne (Supersklep i Warsaw Sneaker Store, 403 nawet
+  z polskiego IP) są wypisane z nazwy z wyjaśnieniem, a sklepy
+  „tylko lokalnie” działają tylko z polskiego IP.
+- O nas: kim jesteśmy (niezależny projekt jednej osoby, automatyczny
+  skaner), dla kogo (resellerzy na Vinted), bez wymyślonej historii
+  firmy, dat założenia ani zespołu.
+- Dla sklepów / współpraca: co zyskuje sklep, którego wyprzedaże
+  trafiają na listę (ruch od osób kupujących do resellu, nie
+  przypadkowe kliknięcia), informacja o linkach afiliacyjnych,
+  możliwość zgłoszenia sklepu do listy (bezpłatnie) i kontakt
+  `wspolpraca@perelki.example` — PLACEHOLDER do podmiany przed
+  publikacją.
+- Kontakt: ten sam adres mailowy + informacja, że Telegram wkrótce.
+- Prywatność i afiliacja: krótkie, uczciwe sekcje po polsku —
+  strona statyczna, praktycznie żadnych danych nie zbieramy
+  (bez kont, formularzy, ciasteczek i analityki), linki afiliacyjne
+  oznaczane, ceny mogą się zmienić, znaki towarowe należą do
+  właścicieli. Stopka zawiera też ujawnienie afiliacyjne, datę
+  ostatniej aktualizacji i nawigację do wszystkich sekcji.
 
-### Szybkość i harmonogram
-- Lekki skan (co 5 min) w sklepach z wykrytym działem wyprzedaży pobiera tylko ten dział (`/collections/sale/products.json` itp.).
-- Pełny skan pomija „zimne” sklepy – bez żadnej okazji od `cold_days` (14) dni – i sprawdza je co `cold_every`-ty (4.) pełny skan.
-- Raport dzienny podaje medianę opóźnienia „zmiana produktu w sklepie (`updated_at`) → alert”.
+Afiliacja: link „Kup w sklepie” idzie tylko przez `affiliate_url()`
+w `sitegen.py`, flaga `AFFILIATE_ENABLED = False`. Na razie linki są
+zwykłe, bez `rel="sponsored"`. Po podpisaniu umów wystarczy ustawić
+`True` i dopisać podmianę w jednym miejscu — wtedy linki dostaną
+`rel="sponsored nofollow"`, a stopka już zawiera ujawnienie.
+Demo (`data/demo_deals.json`, 2 oferty) jest wyraźnie oznaczone
+jako demo („DEMO — dane demonstracyjne”); nie wymyślamy fałszywych
+ofert jako prawdziwych.
 
-### RSS
-Tylko wpisy o ubraniach (słowa z `rss_filter.apparel`) i butach z listy popularnych modeli; wpisy ze słowami z `rss_filter.exclude` (gry, elektronika, perfumy…) są pomijane.
-Z wpisu wyciągane są cena, temperatura (°) i kod rabatowy. Gorący wpis (≥ `rss_hot_temp` = 300°) z marką z listy i rabatem ≥ `rss_hot_min_percent` (60%) to alert. Dodatkowe serwisy sieci Pepper: Dealabs (FR), Chollometro (ES), Preisjäger (AT), Pepper IT – adresy niesprawdzone; niedziałające widać w raporcie dziennym.
+### Do podmiany przed publikacją
+
+- **Mail kontaktowy** `wspolpraca@perelki.example` — stała
+  `CONTACT_EMAIL` w `scanner/sitegen.py` (używana w sekcjach
+  Dla sklepów i Kontakt). Domena `.example` nie istnieje celowo.
+- **Domena** — strona nie zakłada żadnej domeny; po wyborze domeny
+  trzeba ją dopisać w README i w linkach (np. GitHub Pages).
+- **Afiliacja** — dopiero po podpisaniu umów: `AFFILIATE_ENABLED = True`
+  i podmiana w `affiliate_url()` w `sitegen.py`. Bez tego linki są zwykłe.
+- **Telegram** — kanał z alertami jest w przygotowaniu; na stronie jest
+  tylko informacja „wkrótce”. Po uruchomieniu trzeba podmienić tekst
+  w sekcji Kontakt i w nagłówku.
+- **Dane demo** — przed publikacją strona ma być wygenerowana z
+  prawdziwego przebiegu skanera, nie z `data/demo_deals.json`.
+
+## Telegram — na sam koniec
+
+Kod jest gotowy (`scanner/notifiers/telegram.py`), ale **domyślnie wyłączony**.
+Bez `TELEGRAM_BOT_TOKEN` i `TELEGRAM_CHAT_ID` w zmiennych środowiskowych
+skaner działa normalnie i nic nie wysyła. Włączenie to tylko dodanie dwóch
+sekretów — w GitHub Secrets dla chmury i w `.env` lokalnie.
+
+## Co jeszcze do zrobienia
+
+- **Test lokalny u Oskara (najważniejszy):** `scripts/run_local.bat --once`
+  na polskim IP — 6 sklepów lokalnych + Vinted z realną medianą. Bez tego
+  nie wiadomo, czy alerty VERIFIED w ogóle będą wpadać.
+- **Tydzień ciągłych przebiegów** (GitHub co godzinę + lokalnie raz
+  dziennie) i policzenie, ile NOWYCH deali wpada dziennie po dedupie.
+  Dopiero to pokaże, czy cel „1 realna oferta na kilka dni” jest spełniony.
+- Telegram (token + chat ID, test jednego alertu) — na samym końcu.
+- Feedy Google Merchant / Awin (szablon w v2, wymaga kluczy afiliacyjnych).
+- Supersklep i Warsaw Sneaker Store — ponowny test, jak zmienią blokady.
+- Zablokowane butiki UE (Footshop, BSTN, Solebox itd.) — kandydaci do
+  jednorazowego przebiegu lokalnego z polskiego IP, nie do chmury.
+
+## Znane ograniczenia (uczciwie)
+
+- Vinted w chmurze działa niestabilnie — nie obiecujemy, że działa.
+  Po naprawie zapytań (marka + tytuł zamiast SKU) katalog odpowiada
+  z tego IP, ale IP GitHub Actions może nadal blokować.
+- Zniżki w outletach są liczone od zawyżonych cen „statt” — alert
+  PRICE_ERROR to sygnał „sprawdź”, nie gwarancja błędu. Od 9.12.2026
+  wymaga też sygnału popytu.
+- HTML parser obsługuje JSON-LD i Shopware; sklepy bez żadnego z nich dadzą
+  0 ofert zamiast zgadywanych cen.
+- Skaner nie kupuje za Ciebie — decyzja i płatność zawsze Twoja.
+- Stan na 9.12.2026: 149 sklepów w configu, włączone tylko 80 z Polski i Europy (PLN/EUR/DKK/SEK/NOK). 69 sklepów spoza Europy (USA/UK/Azja) wyłączonych decyzją Oskara z 9.12.2026, bo droga wysyłka i cło zjadały zysk.
+  Pula działających z IP serwerowni jest wyczerpana; kolejne sklepy
+  wymagają polskiego IP (lokalnie) albo nowych platform.

@@ -1,0 +1,82 @@
+# Watchlista popularnych modeli - to one sprzedaja sie na Vinted.
+# Skaner najpierw szuka tych modeli po nazwie/SKU, potem robi ogolny skan wyprzedazy.
+# Model spoza listy moze wyjsc tylko jako blad cenowy / mega deal albo gdy ma
+# udowodniony popyt na Vinted (min. 3 oferty). Obscure modele bez ofert na Vinted
+# sa odrzucane, nawet jesli cena jest swietna.
+footwear:
+  - brand: Nike
+    model: Air Force 1
+    keywords: ["air force 1", "af1"]
+  - brand: Nike
+    model: Dunk Low
+    keywords: ["dunk low"]
+  - brand: Nike
+    model: Air Jordan 1
+    keywords: ["air jordan 1", "jordan 1"]
+  - brand: Nike
+    model: P-6000
+    keywords: ["p-6000", "p6000"]
+  - brand: adidas
+    model: Samba OG
+    keywords: ["samba"]
+  - brand: adidas
+    model: Campus
+    keywords: ["campus"]
+  - brand: adidas
+    model: Gazelle
+    keywords: ["gazelle"]
+  - brand: New Balance
+    model: "550"
+    keywords: ["550"]
+  - brand: New Balance
+    model: "530"
+    keywords: ["530"]
+  - brand: Puma
+    model: Suede Classic
+    keywords: ["suede"]
+  - brand: Asics
+    model: Gel-1130
+    keywords: ["gel-1130", "gel 1130"]
+  - brand: Nike
+    model: Air Max 90
+    keywords: ["air max 90"]
+  - brand: adidas
+    model: Superstar
+    keywords: ["superstar"]
+  - brand: New Balance
+    model: 2002R
+    keywords: ["2002r", "2002 r"]
+  - brand: Salomon
+    model: XT-6
+    keywords: ["xt-6", "xt6"]
+apparel:
+  - brand: Nike
+    model: Sportswear Club Hoodie
+    keywords: ["club hoodie", "sportswear club"]
+  - brand: Nike
+    model: Sportswear Club T-shirt
+    keywords: ["club t-shirt", "club tshirt"]
+  - brand: adidas
+    model: Essentials Hoodie
+    keywords: ["essentials hoodie", "essentials bluza"]
+  - brand: adidas
+    model: Essentials T-shirt
+    keywords: ["essentials t-shirt", "essentials tshirt"]
+  - brand: The North Face
+    model: Nuptse Jacket
+    keywords: ["nuptse"]
+  - brand: The North Face
+    model: Drew Peak Hoodie
+    keywords: ["drew peak"]
+  - brand: Carhartt WIP
+    model: Detroit Jacket
+    keywords: ["detroit jacket"]
+  - brand: Carhartt WIP
+    model: Chase Hoodie
+    keywords: ["chase hoodie"]
+  - brand: Patagonia
+    model: Better Sweater
+    keywords: ["better sweater"]
+  - brand: Ralph Lauren
+    model: Polo Pique Shirt
+    keywords: ["polo pique", "pique polo"]

@@ -1,0 +1,46 @@
+"""CLI: python -m scanner --mode cloud|local [--dry-run] [--offline] [--batch N --batches M]"""
+import argparse
+import json
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--mode", choices=["cloud", "local"], default="cloud")
+    ap.add_argument("--dry-run", action="store_true", help="nie zapisuj dedup, nie wysylaj Telegrama")
+    ap.add_argument("--offline", action="store_true", help="bez sieci; uzywa data/demo_deals.json")
+    ap.add_argument("--batch", type=int, default=0)
+    ap.add_argument("--batches", type=int, default=1)
+    ap.add_argument("--max-stores", type=int, default=None)
+    ap.add_argument("--out", default="data")
+    ap.add_argument("--site", default="site")
+    args = ap.parse_args()
+    base = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    if args.offline:
+        from .sitegen import render
+        with open(os.path.join(base, "data", "demo_deals.json"), encoding="utf-8") as f:
+            deals = json.load(f)
+        render(deals, args.site, "demo/offline", demo=True)
+        print(f"OFFLINE demo: wygenerowano strone z {len(deals)} przykladowych ofert -> {args.site}/index.html")
+        return 0
+    from .pipeline import run
+    res = run(base, mode=args.mode, batch=args.batch, batches=args.batches,
+              offline=False, dry_run=args.dry_run, out_dir=args.out,
+              site_dir=args.site, max_stores=args.max_stores)
+    print(json.dumps(res["summary"], indent=2, ensure_ascii=False))
+    if not args.dry_run:
+        from .notifiers import telegram
+        if telegram.enabled():
+            for d in res["deals"]:
+                telegram.send(d)
+            print(f"Telegram: wyslano {len(res['deals'])} alertow")
+        else:
+            print("Telegram wylaczony (brak TELEGRAM_BOT_TOKEN / TELEGRAM_CHAT_ID) - to celowe, Telegram na sam koniec.")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

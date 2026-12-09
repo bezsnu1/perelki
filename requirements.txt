@@ -1,1 +1,5 @@
-requests>=2.31
+# v3 - tylko jedna zaleznosc. HTTP robimy na stdlib (urllib), bo to sie
+# sprawdzilo w tescie lokalnym z polskiego IP i z chmury.
+# curl-cffi jest OPCJONALNE (lepszy TLS dla Vinted); jesli jest zainstalowane,
+# scanner/core/vinted.py uzyje go automatycznie, jesli nie - urllib.
+PyYAML>=6.0
