@@ -17,7 +17,10 @@ def main():
     ap.add_argument("--max-stores", type=int, default=None)
     ap.add_argument("--out", default="data")
     ap.add_argument("--site", default="site")
+    ap.add_argument("--test-telegram", action="store_true", help="wyslij tylko wiadomosc testowa")
     args = ap.parse_args()
+    if args.test_telegram:
+        return test_telegram()
     base = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     if args.offline:
         from .sitegen import render
@@ -32,14 +35,54 @@ def main():
               site_dir=args.site, max_stores=args.max_stores)
     print(json.dumps(res["summary"], indent=2, ensure_ascii=False))
     if not args.dry_run:
-        from .notifiers import telegram
-        if telegram.enabled():
-            for d in res["deals"]:
-                telegram.send(d)
-            print(f"Telegram: wyslano {len(res['deals'])} alertow")
-        else:
-            print("Telegram wylaczony (brak TELEGRAM_BOT_TOKEN / TELEGRAM_CHAT_ID) - to celowe, Telegram na sam koniec.")
+        return notify(res["deals"], os.path.join(args.out, f"state_{args.mode}.db"))
     return 0
+
+
+def notify(deals: list, state_db_path: str) -> int:
+    """Wysyla alerty na Telegram. Zwraca 0, albo 3 gdy cos nie doszlo
+    (workflow oznacza wtedy przebieg na czerwono - nie udajemy, ze dziala).
+    Alert, ktory nie doszedl, jest zdejmowany z dedup -> kolejna proba za godzine."""
+    import time
+    from .notifiers import telegram
+    from .storage.db import Store
+    if not telegram.enabled():
+        print("Telegram wylaczony: brak TELEGRAM_BOT_TOKEN / TELEGRAM_CHAT_ID w zmiennych srodowiskowych.")
+        return 0
+    ok, failed = 0, []
+    for i, d in enumerate(deals):
+        if i:
+            time.sleep(1.5)  # limit Telegrama dla grup: ok. 20 wiadomosci / min
+        sent, err = telegram.send(d)
+        if sent:
+            ok += 1
+        else:
+            failed.append((d, err))
+    print(f"Telegram: wyslano {ok} z {len(deals)} alertow")
+    if not failed:
+        return 0
+    db = Store(state_db_path)
+    for d, err in failed:
+        db.unmark_sent(Store.key(d["store_id"], d["title"], d["price_pln"]))
+        print(f"::error::Telegram nie wyslal alertu ({err}): {d['title'][:60]}")
+    db.close()
+    return 3
+
+
+def test_telegram() -> int:
+    from .notifiers import telegram
+    if not telegram.enabled():
+        print("::error::Brak TELEGRAM_BOT_TOKEN / TELEGRAM_CHAT_ID")
+        return 1
+    sent, err = telegram.send_text(
+        "Perelki v3: test polaczenia. Alerty ze skanera beda przychodzic tutaj "
+        "(chmura: bledy cenowe >=80% i mega okazje >=60%; lokalnie: oferty "
+        "zweryfikowane na Vinted, zysk min. 50 zl).")
+    if sent:
+        print("Telegram: wiadomosc testowa wyslana.")
+        return 0
+    print(f"::error::Telegram: test nieudany ({err})")
+    return 1
 
 
 if __name__ == "__main__":

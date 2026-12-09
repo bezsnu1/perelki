@@ -232,12 +232,29 @@ ofert jako prawdziwych.
 - **Dane demo** — przed publikacją strona ma być wygenerowana z
   prawdziwego przebiegu skanera, nie z `data/demo_deals.json`.
 
-## Telegram — na sam koniec
+## Telegram — alerty do grupy (włączony 9.12.2026)
 
-Kod jest gotowy (`scanner/notifiers/telegram.py`), ale **domyślnie wyłączony**.
-Bez `TELEGRAM_BOT_TOKEN` i `TELEGRAM_CHAT_ID` w zmiennych środowiskowych
-skaner działa normalnie i nic nie wysyła. Włączenie to tylko dodanie dwóch
-sekretów — w GitHub Secrets dla chmury i w `.env` lokalnie.
+- **Chmura:** workflow przekazuje sekrety repo `TELEGRAM_BOT_TOKEN` i
+  `TELEGRAM_CHAT_ID` (te same co w poprzedniej wersji skanera). Każdy nowy
+  deal (dedup 7 dni) idzie do grupy. Test bez skanu: Actions → „Perelki v3 -
+  skan” → Run workflow → zaznacz „Wyslij tylko wiadomosc testowa”.
+- **Lokalnie:** plik `.env` w katalogu projektu (jest w `.gitignore`):
+  ```
+  TELEGRAM_BOT_TOKEN=...
+  TELEGRAM_CHAT_ID=...
+  ```
+  Bez niego lokalny skan działa, tylko nic nie wysyła (pisze to na starcie).
+- **Błąd wysyłki nie jest cichy:** alert, który nie doszedł, wraca do kolejki
+  (spróbuje za godzinę), a przebieg w Actions kończy się na czerwono z
+  opisem błędu z Telegrama.
+- Link do grupy na stronie: zmienna repo `PERELKI_TELEGRAM_URL`
+  (np. `https://t.me/...`). Bez niej strona pisze tylko, że alerty idą na
+  Telegram.
+
+## Strona (GitHub Pages)
+
+Workflow po każdym skanie publikuje katalog `site/` na GitHub Pages
+(źródło: „GitHub Actions”, bo Pages z gałęzi umie tylko `/` albo `/docs`).
 
 ## Co jeszcze do zrobienia
 

@@ -1,5 +1,7 @@
 __pycache__/
 *.pyc
+# Token Telegrama lokalnie - nigdy do repo.
+.env
 # Bazy stanu: lokalna zostaje na komputerze, chmurowa jest w cache GitHub Actions.
 data/state_local.db
 data/state_cloud.db

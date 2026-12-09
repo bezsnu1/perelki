@@ -39,6 +39,23 @@ def _contact_html() -> str:
         return f'<a href="mailto:{e}">{e}</a>'
     return "adres kontaktowy wkrótce"
 
+
+# Link do grupy Telegram (zmienna PERELKI_TELEGRAM_URL w GitHub -> Variables).
+# Bez linku strona tylko informuje, ze alerty ida na Telegram.
+TELEGRAM_URL = os.environ.get("PERELKI_TELEGRAM_URL", "").strip()
+
+
+def _telegram_header() -> str:
+    if TELEGRAM_URL.startswith("https://t.me/"):
+        return f'<a class="telegram-soon" style="cursor:pointer;color:inherit" href="{html.escape(TELEGRAM_URL)}">Telegram</a>'
+    return ""
+
+
+def _telegram_contact() -> str:
+    if TELEGRAM_URL.startswith("https://t.me/"):
+        return f'Telegram: <a href="{html.escape(TELEGRAM_URL)}">grupa z alertami</a>.'
+    return "Telegram: alerty z tych ofert idą też do grupy na Telegramie."
+
 CSS = """*{box-sizing:border-box}
 body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;color:#111;background:#fff;line-height:1.45}
 a{color:#1a7a3a}
@@ -359,7 +376,7 @@ def render(deals: list[dict], out_dir: str, generated: str, demo: bool = False) 
 <a href="#dla-sklepow">Dla sklepów</a>
 <a href="#kontakt">Kontakt</a>
 </nav>
-<span class="telegram-soon" title="Telegram na końcu prac">Telegram — wkrótce</span>
+{_telegram_header()}
 </div></header>
 <div class="wrap" id="top">
 <section class="intro">
@@ -426,7 +443,7 @@ def render(deals: list[dict], out_dir: str, generated: str, demo: bool = False) 
 
 <h2 id="kontakt">Kontakt</h2>
 <p class="contact">Pytania o oferty i współpracę: {_contact_html()}<br>
-Telegram: wkrótce — kanał z alertami jest w przygotowaniu, na razie oferty są na tej stronie.</p>
+{_telegram_contact()}</p>
 
 <h2 id="prywatnosc">Prywatność i afiliacja</h2>
 <div class="textblock">

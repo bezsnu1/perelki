@@ -29,6 +29,11 @@ class Store:
         self.db.execute("INSERT OR REPLACE INTO sent VALUES (?,?)", (key, time.time()))
         self.db.commit()
 
+    def unmark_sent(self, key: str):
+        """Alert nie doszedl (np. blad Telegrama) - nastepny przebieg sprobuje znowu."""
+        self.db.execute("DELETE FROM sent WHERE key=?", (key,))
+        self.db.commit()
+
     def in_cooldown(self, store_id: str) -> bool:
         row = self.db.execute("SELECT until FROM cooldown WHERE store_id=?", (store_id,)).fetchone()
         return bool(row and time.time() < row[0])

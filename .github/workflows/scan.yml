@@ -1,8 +1,8 @@
 # v3 - GitHub Actions (darmowy silnik). Co godzine, partiami.
 # Publiczne repo = darmowe minuty. Jeden przebieg skanuje 1/2 sklepow
 # (batch 0 albo 1, naprzemiennie), zeby nie dostawac 429 i zmiescic sie w czasie.
-# Wyniki: data/deals_cloud.json + site/. Telegram WYLACZONY, dopoki
-# workflow nie dostanie TELEGRAM_* w env (na sam koniec prac).
+# Wyniki: data/deals_cloud.json + site/ + strona na GitHub Pages
+# + alerty na Telegram (sekrety TELEGRAM_BOT_TOKEN i TELEGRAM_CHAT_ID).
 # Baza stanu (dedup 7 dni, cooldowny sklepow) jest w cache GitHuba,
 # nie w repo - repo nie puchnie od binarnego pliku co godzine.
 name: Perelki v3 - skan
@@ -11,6 +11,11 @@ on:
   schedule:
     - cron: "0 * * * *"  # co godzine
   workflow_dispatch:
+    inputs:
+      test_telegram:
+        description: "Wyslij tylko wiadomosc testowa na Telegram (bez skanu)"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -21,7 +26,23 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  telegram-test:
+    if: ${{ inputs.test_telegram }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Test Telegrama
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: python -m scanner --test-telegram
+
   scan:
+    if: ${{ !inputs.test_telegram }}
     runs-on: ubuntu-latest
     timeout-minutes: 50
     steps:
@@ -39,13 +60,22 @@ jobs:
           restore-keys: state-cloud-
       - name: Testy
         run: python -m unittest discover -s tests
-      - name: Skan (partia naprzemienna)
+      - name: Skan (partia naprzemienna) + Telegram
+        id: skan
         env:
           PERELKI_CONTACT_EMAIL: ${{ vars.PERELKI_CONTACT_EMAIL }}
+          PERELKI_TELEGRAM_URL: ${{ vars.PERELKI_TELEGRAM_URL }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
         run: |
           HOUR=$(date +%H)
           BATCH=$((10#$HOUR % 2))
-          python -m scanner --mode cloud --batch $BATCH --batches 2 --out data --site site
+          rc=0
+          python -m scanner --mode cloud --batch $BATCH --batches 2 --out data --site site || rc=$?
+          # 3 = skan OK, ale Telegram nie wyslal czesci alertow -> wyniki i tak
+          # zapisujemy, a przebieg konczy sie na czerwono w ostatnim kroku.
+          if [ "$rc" != "0" ] && [ "$rc" != "3" ]; then exit "$rc"; fi
+          echo "telegram_rc=$rc" >> "$GITHUB_OUTPUT"
       - name: Zapisz baze stanu
         if: always()
         uses: actions/cache/save@v5
@@ -65,3 +95,28 @@ jobs:
           done
           echo "::error::Nie udalo sie zapisac wynikow do repo po 3 probach"
           exit 1
+      - name: Wyslij strone do GitHub Pages
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: site
+      - name: Status Telegrama
+        if: ${{ steps.skan.outputs.telegram_rc == '3' }}
+        run: |
+          echo "::error::Czesc alertow nie doszla na Telegram (szczegoly w kroku skanu). Ponowna proba za godzine."
+          exit 1
+
+  pages:
+    needs: scan
+    if: ${{ !cancelled() && needs.scan.result != 'skipped' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - name: Publikacja strony
+        id: deploy
+        uses: actions/deploy-pages@v4

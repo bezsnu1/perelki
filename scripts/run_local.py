@@ -11,8 +11,32 @@ import sys
 BASE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
+def load_env_file(path: str) -> list[str]:
+    """Wczytaj KEY=VALUE z pliku .env (np. TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID).
+    Plik jest w .gitignore - token nigdy nie trafia do repo."""
+    loaded = []
+    if not os.path.exists(path):
+        return loaded
+    with open(path, encoding="utf-8-sig") as f:
+        for line in f:
+            line = line.strip()
+            if not line or line.startswith("#") or "=" not in line:
+                continue
+            k, v = line.split("=", 1)
+            k, v = k.strip(), v.strip().strip('"').strip("'")
+            if k and v and k not in os.environ:
+                os.environ[k] = v
+                loaded.append(k)
+    return loaded
+
+
 def main():
-    args = ["--mode", "local", "--out", os.path.join(BASE, "data"),
+    load_env_file(os.path.join(BASE, ".env"))
+    if "TELEGRAM_BOT_TOKEN" in os.environ and "TELEGRAM_CHAT_ID" in os.environ:
+        print("Telegram: wlaczony (alerty pojda do grupy).", flush=True)
+    else:
+        print("Telegram: wylaczony lokalnie - brak TELEGRAM_BOT_TOKEN / TELEGRAM_CHAT_ID w pliku .env.", flush=True)
+    args =["--mode", "local", "--out", os.path.join(BASE, "data"),
             "--site", os.path.join(BASE, "site")]
     if "--dry-run" in sys.argv:
         args.append("--dry-run")
