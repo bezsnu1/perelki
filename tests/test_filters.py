@@ -73,8 +73,11 @@ class TestClassify(unittest.TestCase):
         tier, _, _, _, _ = classify(o, None, 0, 180.0, 2, "", RULES, "cloud")
         self.assertEqual(tier, "PRICE_ERROR")
 
-    def test_market_tier_cloud_without_vinted(self):
-        tier, profit, _, ver, _ = classify(offer(), None, 0, 220.0, 4, "", RULES, "cloud")
+    def test_market_tier_only_local_without_vinted(self):
+        # Chmura wysyla tylko bledy cenowe i mega okazje (zasada wlasciciela).
+        tier, _, _, _, _ = classify(offer(), None, 0, 220.0, 4, "", RULES, "cloud")
+        self.assertEqual(tier, "")
+        tier, profit, _, ver, _ = classify(offer(), None, 0, 220.0, 4, "", RULES, "local")
         self.assertEqual(tier, "MARKET")
         self.assertFalse(ver)
 

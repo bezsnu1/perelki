@@ -20,12 +20,13 @@ dedup_days: 7
 request_timeout_seconds: 20.0
 min_interval_seconds: 1.0
 cooldown_hours_after_403_429: 12.0
-# Vinted: lokalnie wiecej zapytan (polskie IP), w chmurze mniej i tylko proba.
+# Vinted: TYLKO lokalnie (polskie IP). W chmurze skaner w ogole nie pyta Vinted
+# (pipeline.py), max_queries_per_run_cloud zostawione tylko dla zgodnosci.
 vinted:
   cache_ttl_hours: 24
   min_interval_seconds: 2.0
   max_queries_per_run_local: 50
-  max_queries_per_run_cloud: 20
+  max_queries_per_run_cloud: 0
   min_offers: 3
 # Kursy zapasowe (gdy API NBP nie odpowie). NBP probowane najpierw.
 # Wartosci z NBP tabela A, 9.12.2026. TWD nie publikuje NBP - tylko fallback

@@ -179,7 +179,8 @@ def load_shops() -> tuple[list[dict], int, int]:
         if not os.path.exists(path):
             continue
         try:
-            data = yaml.safe_load(open(path, encoding="utf-8")) or {}
+            with open(path, encoding="utf-8") as fh:
+                data = yaml.safe_load(fh) or {}
         except Exception:
             continue
         entries = [s for s in (data.get("stores") or [])

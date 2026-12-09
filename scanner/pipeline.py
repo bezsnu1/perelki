@@ -6,8 +6,8 @@ Kolejnosc:
 2. Dla kazdego sklepu: Shopify / HTML, tylko marki z whitelisty.
 3. Watchlista: oferty pasujace do popularnych modeli dostaja priorytet.
 4. Mediana rynkowa (ten sam produkt w innych sklepach).
-5. Vinted TYLKO w trybie local (w chmurze: proba dla top kandydatow, przy
-   pierwszej blokadzie wylaczenie na przebieg). Bez Vinted skan nie pada.
+5. Vinted TYLKO w trybie local (chmura w ogole nie pyta Vinted; lokalnie
+   przy pierwszej blokadzie wylaczenie na przebieg). Bez Vinted skan nie pada.
 6. Klasyfikacja filtrami (filters.classify), cap butow 30%, dedup 7 dni.
 7. Wynik: deals.json + wygenerowana strona + (opcjonalnie) Telegram.
 """
@@ -114,7 +114,10 @@ def run(base: str, mode: str = "cloud", batch: int = 0, batches: int = 1,
     os.makedirs(out_dir, exist_ok=True)
     db = StateDB(os.path.join(out_dir, f"state_{mode}.db"))
     vinted = None
-    if not offline:
+    # Vinted TYLKO lokalnie (zasada wlasciciela). Pierwsza wersja z paczki
+    # probowala Vinted tez w chmurze; test 9.12.2026 w Actions: 20 zapytan,
+    # 1 alert "VERIFIED" z chmury. Teraz chmura w ogole nie pyta Vinted.
+    if not offline and mode == "local":
         q = rules["vinted"]["max_queries_per_run_local" if mode == "local" else "max_queries_per_run_cloud"]
         vinted = VintedChecker(os.path.join(out_dir, f"state_{mode}.db"),
                                mode=mode, max_queries=q,

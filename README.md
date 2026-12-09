@@ -128,6 +128,12 @@ którego „Vinted w chmurze nie działał”). IP GitHub Actions może
 nadal blokować — tego nie da się zweryfikować stąd, tylko żywym
 przebiegiem w Actions.
 
+**Aktualizacja 9.12.2026 wieczorem:** zgodnie z zasadą „Vinted TYLKO
+lokalnie” chmura w ogóle nie pyta już Vinted (wcześniej robiła do 20
+zapytań i raz wysłała alert „zweryfikowany” z chmury). Chmura wysyła
+tylko błędy cenowe ≥80% i mega okazje ≥60% — reguła „mediana z ≥3
+sklepów” (MARKET) działa już tylko lokalnie, gdy Vinted nie odpowie.
+
 **Testy jednostkowe:** 20/20 przechodzi (`python -m unittest discover
 -s tests`), w tym nowe testy: filtr popytu dla błędu cenowego i
 pokrycie walut FX (każda waluta w configu musi mieć kurs zapasowy).

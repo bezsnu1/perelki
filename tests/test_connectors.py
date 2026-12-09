@@ -151,6 +151,11 @@ class ClassifyOrderTest(unittest.TestCase):
         self.assertEqual(F.classify(self._offer(136, 400), None, 0, None, 0, "adidas Samba",
                                     self.RULES, "cloud")[0], "MEGA_DEAL")
 
+    def test_cloud_never_sends_market_tier(self):
+        o = self._offer(100, 150)  # -33%, mediana z 4 sklepow 300 zl
+        self.assertEqual(F.classify(o, None, 0, 300.0, 4, "", self.RULES, "cloud")[0], "")
+        self.assertEqual(F.classify(o, None, 0, 300.0, 4, "", self.RULES, "local")[0], "MARKET")
+
 
 class StoreCounterTest(unittest.TestCase):
     """Sklep, ktory nic nie dal, nie moze sie liczyc jako OK."""
@@ -178,10 +183,11 @@ class StoreCounterTest(unittest.TestCase):
                 mock.patch.object(pipeline.html_conn, "fetch_store", fake_fetch_store), \
                 mock.patch.object(pipeline, "VintedChecker",
                                   **{"return_value.enrich.return_value": 0,
-                                     "return_value.stats": {}}), \
+                                     "return_value.stats": {}}) as vc, \
                 mock.patch.object(pipeline.time, "sleep"):
             res = pipeline.run(BASE, mode="cloud", dry_run=True,
                                out_dir=os.path.join(tmp, "data"), site_dir=os.path.join(tmp, "site"))
+            vc.assert_not_called()  # Vinted TYLKO lokalnie
         s = res["summary"]
         self.assertEqual((s["stores_ok"], s["stores_empty"], s["stores_error"], s["stores_blocked"]),
                          (1, 1, 2, 1))

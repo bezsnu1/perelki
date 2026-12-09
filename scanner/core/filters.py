@@ -81,12 +81,17 @@ def classify(offer: Offer, vinted_median: float | None, vinted_offers: int,
             if mult >= rules["min_resale_multiplier"]:
                 return "MEGA_DEAL", 0.0, mult, False, "mega deal: znizka %.0f%%, mediana rynkowa %.0f zl" % (disc, market_median)
 
-    # 3. Bez Vinted (chmura): tylko gdy ten sam produkt jest drozszy w >=3 innych sklepach.
+    # Chmura wysyla TYLKO bledy cenowe (>=80%) i mega okazje (>=60%).
+    if mode == "cloud":
+        return "", 0.0, 0.0, False, "chmura: tylko bledy cenowe >=80% i mega okazje >=60%"
+
+    # 3. Lokalnie bez danych Vinted (blokada/limit): tylko gdy ten sam produkt
+    # jest drozszy w >=3 innych sklepach.
     if market_median and market_stores >= 3:
         mult = round(market_median / offer.total_cost_pln, 2) if offer.total_cost_pln else 0.0
         p = round(market_median * RESALE_HAIRCUT - offer.total_cost_pln, 2)
         if p >= rules["min_profit_pln"] and mult >= rules["min_resale_multiplier"]:
-            return "MARKET", p, mult, False, "bez Vinted (chmura): mediana z %d sklepow %.0f zl - sprawdz Vinted przed kupnem" % (market_stores, market_median)
+            return "MARKET", p, mult, False, "bez Vinted: mediana z %d sklepow %.0f zl - sprawdz Vinted przed kupnem" % (market_stores, market_median)
     return "", 0.0, 0.0, False, "brak weryfikacji (brak Vinted i brak mediany rynkowej)"
 
 
