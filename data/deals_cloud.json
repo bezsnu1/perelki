@@ -5,14 +5,14 @@
     "stores_ok": 22,
     "stores_empty": 17,
     "stores_error": 0,
-    "stores_blocked": 1,
-    "stores_cooldown": 0,
+    "stores_blocked": 0,
+    "stores_cooldown": 1,
     "offers": 823,
     "candidates": 198,
     "vinted_enriched": 0,
     "deals": 0,
     "alerts_skipped_unverified": 9,
-    "generated_at": "2026-12-09T20:02:08.886823+00:00"
+    "generated_at": "2026-12-09T20:10:36.336518+00:00"
   },
   "deals": [],
   "stores": [
@@ -53,9 +53,8 @@
     },
     {
       "id": "rgol_buty_lifestyle",
-      "status": "blocked",
-      "offers": 0,
-      "detail": "403"
+      "status": "cooldown",
+      "offers": 0
     },
     {
       "id": "miniramp_outlet",
