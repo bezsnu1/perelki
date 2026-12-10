@@ -3,16 +3,16 @@
     "mode": "cloud",
     "stores_total": 40,
     "stores_ok": 22,
-    "stores_empty": 18,
-    "stores_error": 0,
-    "stores_blocked": 0,
+    "stores_empty": 16,
+    "stores_error": 1,
+    "stores_blocked": 1,
     "stores_cooldown": 0,
-    "offers": 817,
+    "offers": 816,
     "candidates": 202,
     "vinted_enriched": 0,
     "deals": 0,
     "alerts_skipped_unverified": 10,
-    "generated_at": "2026-12-10T19:01:39.335573+00:00"
+    "generated_at": "2026-12-10T20:24:44.172700+00:00"
   },
   "deals": [],
   "stores": [
@@ -68,8 +68,9 @@
     },
     {
       "id": "basketzone_wyprzedaz",
-      "status": "empty",
-      "offers": 0
+      "status": "blocked",
+      "offers": 0,
+      "detail": "403"
     },
     {
       "id": "skateshop_outlet",
@@ -94,7 +95,7 @@
     {
       "id": "noirfonce_sale",
       "status": "ok",
-      "offers": 274
+      "offers": 257
     },
     {
       "id": "slamjam_sale",
@@ -183,8 +184,9 @@
     },
     {
       "id": "sportroom_bluzy_damskie",
-      "status": "empty",
-      "offers": 0
+      "status": "error",
+      "offers": 0,
+      "detail": "HTTP ERR: <urlopen error timed out> (strona 1)"
     },
     {
       "id": "sneakersnstuff_sale",
