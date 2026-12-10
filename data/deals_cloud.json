@@ -3,16 +3,16 @@
     "mode": "cloud",
     "stores_total": 40,
     "stores_ok": 22,
-    "stores_empty": 16,
-    "stores_error": 1,
-    "stores_blocked": 1,
-    "stores_cooldown": 0,
+    "stores_empty": 17,
+    "stores_error": 0,
+    "stores_blocked": 0,
+    "stores_cooldown": 1,
     "offers": 816,
-    "candidates": 202,
+    "candidates": 201,
     "vinted_enriched": 0,
     "deals": 0,
     "alerts_skipped_unverified": 10,
-    "generated_at": "2026-12-10T20:24:44.172700+00:00"
+    "generated_at": "2026-12-10T22:05:07.944730+00:00"
   },
   "deals": [],
   "stores": [
@@ -68,9 +68,8 @@
     },
     {
       "id": "basketzone_wyprzedaz",
-      "status": "blocked",
-      "offers": 0,
-      "detail": "403"
+      "status": "cooldown",
+      "offers": 0
     },
     {
       "id": "skateshop_outlet",
@@ -130,7 +129,7 @@
     {
       "id": "rezetstore_sale",
       "status": "ok",
-      "offers": 58
+      "offers": 57
     },
     {
       "id": "stormfashion_sale",
@@ -184,14 +183,13 @@
     },
     {
       "id": "sportroom_bluzy_damskie",
-      "status": "error",
-      "offers": 0,
-      "detail": "HTTP ERR: <urlopen error timed out> (strona 1)"
+      "status": "empty",
+      "offers": 0
     },
     {
       "id": "sneakersnstuff_sale",
       "status": "ok",
-      "offers": 4997
+      "offers": 5000
     },
     {
       "id": "beng_sale",
