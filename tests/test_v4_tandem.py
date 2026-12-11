@@ -113,6 +113,29 @@ class VintedNewAndP25Test(unittest.TestCase):
                 cld.close()
 
 
+
+    def test_mega_deal_in_budget_checked_before_expensive_watchlist(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            vc = VintedChecker(os.path.join(tmp, "q.db"), mode="local", max_queries=5)
+            seen = []
+            vc.get_prices = lambda q, kind="": seen.append(q) or (260.0, 8)
+            try:
+                expensive_wl = Deal(
+                    offer=Offer("s1", "EU", "Air Jordan 1 Retro High OG", "Jordan",
+                                "https://x/1", 338.0, 846.0, shipping_pln=67.0, category="footwear"),
+                    watchlist_match="Nike Air Jordan 1",
+                )
+                main_mega = Deal(
+                    offer=Offer("s2", "DE", "Salomon RX Marie-Jeanne", "Salomon",
+                                "https://x/2", 193.0, 578.0, shipping_pln=22.0, category="footwear"),
+                    watchlist_match="", market_stores=3, market_median_pln=325.0,
+                )
+                vc.enrich([expensive_wl, main_mega])
+                self.assertTrue(seen[0].startswith("Salomon RX Marie-Jeanne"))
+            finally:
+                vc.close()
+
+
 class SizeLiquidityAndHtmlEnrichTest(unittest.TestCase):
     def test_size_liquidity(self):
         self.assertEqual(M.size_liquidity(["41", "42", "43"], "footwear"), "good")

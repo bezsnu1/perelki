@@ -807,9 +807,21 @@ class VintedChecker:
         albo z cennika vinted_prices.json w chmurze)."""
         if not candidates:
             return 0
+        def _queue_tier(c) -> int:
+            o = c.offer
+            cap = 200.0 if o.category == "footwear" else 150.0
+            in_main_budget = (o.price_pln <= cap and o.total_cost_pln <= 250.0)
+            if in_main_budget and c.watchlist_match:
+                return 0  # Watchlista w glownym budzecie (tylko kilkanascie sztuk)
+            if in_main_budget and ((o.discount_pct >= 60.0 and c.market_stores >= 2) or o.discount_pct >= 80.0):
+                return 1  # Potencjalny MEGA_DEAL / PRICE_ERROR na stronie glownej - zawsze sprawdz na Vinted!
+            if in_main_budget:
+                return 2  # Pozostali kandydaci w glownym budzecie
+            return 3      # Drozsze oferty (>250 zl) z zakladek pobocznych dopiero na koncu
+
         ordered = sorted(
             candidates,
-            key=lambda c: (0 if c.watchlist_match else 1, -self._priority(c, min_profit, min_mult)),
+            key=lambda c: (_queue_tier(c), 0 if c.watchlist_match else 1, -self._priority(c, min_profit, min_mult)),
         )
         enriched = 0
         for cand in ordered:
