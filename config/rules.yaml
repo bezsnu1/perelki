@@ -10,7 +10,10 @@ max_total_cost_pln: 250.0
 # Alert "mega deal" / blad cenowy bez Vinted: tylko przy takiej znizce i oznaczony.
 mega_deal_discount_pct: 60.0
 price_error_discount_pct: 80.0
-# Buty max 30% alertow (poza bledami cenowymi).
+# Buty max 30% alertow (poza bledami cenowymi). Liczone od odziezy z alertem:
+# wysylanej teraz i wyslanej wczesniej, ktora sklep nadal pokazuje
+# (7 ciuchow -> max 3 buty). Gdy w przebiegu nie ma zadnej odziezy, buty
+# ida bez limitu (jak w oryginale v3) - inaczej dobry but nigdy by nie wyszedl.
 max_footwear_alert_share: 0.30
 # Filtr popytu: alert resale tylko przy min. tylu ofertach na Vinted.
 min_vinted_offers: 3
@@ -20,14 +23,32 @@ dedup_days: 7
 request_timeout_seconds: 20.0
 min_interval_seconds: 1.0
 cooldown_hours_after_403_429: 12.0
+# Kandydat = oferta z co najmniej taka znizka (wczesniej przechodzila kazda
+# oferta ze stara cena, nawet -3%). Progi alertow nizej sie nie zmieniaja.
+min_candidate_discount_pct: 20.0
+# Ile sklepow pobierac naraz (rozne domeny; ta sama domena zawsze po kolei,
+# z odstepem min_interval_seconds).
+fetch_workers: 8
+# Oferta znika ze strony, gdy sklep jej juz nie pokazuje albo po tylu godzinach
+# bez potwierdzenia (np. sklep chwilowo nie odpowiada).
+active_max_age_hours: 48
 # Vinted: TYLKO lokalnie (polskie IP). W chmurze skaner w ogole nie pyta Vinted
 # (pipeline.py), max_queries_per_run_cloud zostawione tylko dla zgodnosci.
 vinted:
   cache_ttl_hours: 24
   min_interval_seconds: 2.0
-  max_queries_per_run_local: 50
+  max_queries_per_run_local: 80
   max_queries_per_run_cloud: 0
   min_offers: 3
+  new_only: true
+  price_quantile: 0.25
+  price_book_ttl_days: 7
+# Dociaganie podstron produktow HTML (rozmiary + SKU + Omnibus) tylko dla top kandydatow.
+html_enrich_limit: 20
+# Paczki 2-sztukowe dla drogich wysylek z UE (>25 zl) i zakladka "Prawie okazje" na stronie.
+bundle_min_shipping_pln: 25.0
+near_miss_min_profit_pln: 25.0
+near_miss_watchlist_max_price_pln: 360.0
 # Kursy zapasowe (gdy API NBP nie odpowie). NBP probowane najpierw.
 # Wartosci z NBP tabela A, 9.12.2026. TWD nie publikuje NBP - tylko fallback
 # (1 USD ~32 TWD, USD ~4,05 PLN -> ~0,13 PLN).
@@ -50,6 +71,8 @@ fallback_rates:
   TWD: 0.13
 
 # Blacklista tytulow - odrzucane przed kandydatami (dzieci, akcesoria, bielizna).
+# Podciagi: "dziec" lapie "dziecieca", "dzieci" itd. Porownanie po normalizacji
+# (bez ogonkow), wiec "rekawicz" lapie tez "Rękawiczki".
 blacklist_substrings:
   - "dziec"
   - "kids"
@@ -58,7 +81,6 @@ blacklist_substrings:
   - "baby"
   - "niemowl"
   - "chlopi"
-  - "chłopi"
   - "dziewcz"
   - "skarpet"
   - "socks"
@@ -66,15 +88,168 @@ blacklist_substrings:
   - "beanie"
   - "klapk"
   - "sandal"
-  - "sandał"
   - "plecak"
   - "torba"
   - "toreb"
   - "rekawicz"
-  - "rękawicz"
   - "szalik"
   - "visor"
   - "daszek"
   - "bielizn"
   - "bokser"
   - "boxer"
+  - "bramkarsk"
+
+# Cale slowa/frazy (po normalizacji: male litery, bez ogonkow, "Mütze" -> "mutze").
+# Dopasowanie tylko calych slow, wiec "cap" nie lapie "capri", a "bag" nie lapie
+# "baggy". Celowo NIE ma tu: tiro, trucker, barn (dobre modele do resellu),
+# youth i bambino (kolaboracja "Free The Youth", kolor Jordan 4 "Toro Bambino"),
+# ball i pilka (kolor "Tennis Ball", korki z "pilka nozna" w nazwie),
+# trunks i singlet (szorty kapielowe i koszulki biegowe to normalna odziez).
+blacklist_words:
+  # dzieciece
+  - "gs"
+  - "ps"
+  - "td"
+  - "grade school"
+  - "preschool"
+  - "infant"
+  - "infants"
+  - "toddler"
+  - "little kids"
+  - "big kids"
+  - "kid"
+  - "teen"
+  - "teens"
+  - "boys"
+  - "girls"
+  - "kleinkind"
+  - "enfant"
+  - "enfants"
+  - "jr"
+  - "jnr"
+  - "jugend"
+  - "chlopiec"
+  - "dziewczynka"
+  # stroje druzynowe, bramkarskie, sedziowskie
+  - "goalkeeper"
+  - "torwart"
+  - "gk"
+  - "referee"
+  - "schiedsrichter"
+  - "sedzia"
+  - "wrestling"
+  - "ringeranzug"
+  - "teamgoal"
+  - "teamliga"
+  - "teamrise"
+  - "teamfinal"
+  - "teamcup"
+  - "teamflash"
+  - "teamultimate"
+  - "teampacer"
+  - "individualrise"
+  - "individualliga"
+  - "individualfinal"
+  - "individualcup"
+  - "individualblaze"
+  - "squadra"
+  - "condivo"
+  - "entrada"
+  - "tabela"
+  - "campeon"
+  # opaski, ochraniacze, pilki
+  - "wristband"
+  - "schweissband"
+  - "frotka"
+  - "frotki"
+  - "headband"
+  - "stirnband"
+  - "shin guard"
+  - "shin guards"
+  - "shinguard"
+  - "shinguards"
+  - "ochraniacz"
+  - "ochraniacze"
+  - "nagolennik"
+  - "nagolenniki"
+  - "schienbeinschoner"
+  - "balls"
+  - "futsal ball"
+  - "soccer ball"
+  - "match ball"
+  - "training ball"
+  - "mini ball"
+  - "basket ball"
+  - "sports equipment"
+  - "nike accessories"
+  # czapki, rekawiczki
+  - "cap"
+  - "caps"
+  - "hat"
+  - "hats"
+  - "mutze"
+  - "muetze"
+  - "kappe"
+  - "snapback"
+  - "glove"
+  - "gloves"
+  - "handschuhe"
+  - "mittens"
+  # torby i plecaki
+  - "bag"
+  - "bags"
+  - "backpack"
+  - "backpacks"
+  - "rucksack"
+  - "gymsack"
+  - "gym sack"
+  - "duffel"
+  - "duffle"
+  - "tote"
+  - "pouch"
+  - "crossbody"
+  - "nerka"
+  - "worek"
+  - "saszetka"
+  # bidony, reczniki, akcesoria do butow
+  - "bidon"
+  - "bottle"
+  - "flasche"
+  - "butelka"
+  - "towel"
+  - "recznik"
+  - "handtuch"
+  - "insoles"
+  - "wkladki"
+  - "laces"
+  - "sznurowki"
+  # bielizna, skarpety
+  - "socken"
+  - "briefs"
+  - "slipy"
+  - "majtki"
+  # drobne akcesoria
+  - "keychain"
+  - "keyring"
+  - "brelok"
+  - "lanyard"
+  - "sticker"
+  - "naklejka"
+  - "face mask"
+  - "scarf"
+  - "schal"
+  - "komin"
+  - "umbrella"
+  - "parasol"
+  - "wallet"
+  - "portfel"
+  - "belt"
+  - "sunglasses"
+  - "okulary"
+
+# Wyjatki: frazy wycinane z tytulu PRZED sprawdzeniem obu list wyzej, bo
+# zawieraja "zakazane" slowo, a to normalny towar dla doroslych. Gdy filtr
+# odrzuca dobra rzecz, dopisz tu fraze zamiast kasowac slowo z listy.
+blacklist_exceptions:
+  - "baby milo"  # postac BAPE na koszulkach dla doroslych, nie rozmiar dzieciecy

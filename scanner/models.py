@@ -1,11 +1,17 @@
-"""Modele danych v3. Zero zaleznosci - zwykle dataclasses."""
+"""Modele danych v3/v4. Zero zaleznosci - zwykle dataclasses."""
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from urllib.parse import quote_plus
 
-BRANDS = ["Nike", "Jordan", "adidas", "New Balance", "The North Face",
-          "Carhartt WIP", "Asics", "Salomon", "Puma", "Ralph Lauren",
-          "Stüssy", "Patagonia"]
+BRANDS = [
+    "Nike", "Jordan", "adidas", "New Balance", "The North Face",
+    "Carhartt WIP", "Asics", "Salomon", "Puma", "Ralph Lauren",
+    "Stüssy", "Patagonia",
+    "Birkenstock", "Dickies", "Timberland", "Hoka", "On Running",
+    "Levi's", "Columbia", "Helly Hansen", "Vans", "Converse",
+    "Lacoste", "Oakley",
+]
 
 
 @dataclass
@@ -24,6 +30,10 @@ class Offer:
     sizes: list[str] = field(default_factory=list)
     category: str = "apparel"  # apparel | footwear
     sku: str = ""
+    # Najnizsza cena z 30 dni przed obnizka (dyrektywa Omnibus), jesli sklep ja
+    # podaje. "Bylo 400 zl" przy najnizszej cenie z 30 dni 150 zl to nie -70%.
+    omnibus_pln: float | None = None
+    ptype: str = ""  # typ produktu ze sklepu (np. Shopify product_type)
 
     @property
     def discount_pct(self) -> float:
@@ -32,14 +42,39 @@ class Offer:
         return round(100.0 * (1 - self.price_pln / self.original_price_pln), 1)
 
     @property
+    def real_discount_pct(self) -> float:
+        """Znizka liczona od najnizszej ceny z 30 dni (Omnibus), gdy sklep ja
+        podaje i jest nizsza od ceny "bylo". Inaczej zwykla znizka."""
+        base = self.original_price_pln
+        if self.omnibus_pln and base and 0 < self.omnibus_pln < base:
+            base = self.omnibus_pln
+        if not base or base <= self.price_pln:
+            return 0.0
+        return round(100.0 * (1 - self.price_pln / base), 1)
+
+    @property
     def total_cost_pln(self) -> float:
         return round(self.price_pln + self.shipping_pln, 2)
+
+    @property
+    def bundle_2x_cost_pln(self) -> float:
+        """Koszt 1 sztuki przy zamowieniu 2 sztuk w tym samym sklepie (wysylka na pol)."""
+        return round(self.price_pln + (self.shipping_pln / 2.0), 2)
+
+
+def vinted_search_url(query: str, new_only: bool = True) -> str:
+    if not query:
+        return ""
+    base = "https://www.vinted.pl/catalog?search_text=" + quote_plus(query)
+    if new_only:
+        return base + "&status_ids[]=6&status_ids[]=1"
+    return base
 
 
 @dataclass
 class Deal:
     offer: Offer
-    tier: str = ""  # VERIFIED | PRICE_ERROR | MEGA_DEAL | MARKET
+    tier: str = ""  # VERIFIED | PRICE_ERROR | MEGA_DEAL | MARKET | BUNDLE_2X | NEAR_MISS
     vinted_median_pln: float | None = None
     vinted_offers: int = 0
     market_median_pln: float | None = None
@@ -49,6 +84,15 @@ class Deal:
     watchlist_match: str = ""
     verified: bool = False
     note: str = ""
+    vinted_query: str = ""  # zapytanie, ktore dalo wycene (albo proponowane)
+    vinted_source: str = ""  # live_sku | live_model | cache | price_book | ""
+    size_status: str = "unknown"  # good | single | extreme | unknown
+    return_risk: str = ""  # niskie (PL) | srednie (DE/CZ) | wysokie (UE)
+    fresh_drop: bool = False
+    prev_price_pln: float | None = None
+    bundle_cost_pln: float | None = None
+    bundle_profit_pln: float | None = None
+    bundle_multiplier: float | None = None
 
     def to_dict(self) -> dict:
         o = self.offer
@@ -56,15 +100,26 @@ class Deal:
             "tier": self.tier, "verified": self.verified,
             "store": o.store_name, "store_id": o.store_id,
             "title": o.title, "brand": o.brand, "category": o.category,
-            "url": o.url, "image": o.image, "sizes": o.sizes,
+            "url": o.url, "image": o.image, "sizes": o.sizes, "sku": o.sku,
             "price_pln": o.price_pln, "original_price_pln": o.original_price_pln,
-            "discount_pct": o.discount_pct, "shipping_pln": o.shipping_pln,
+            "discount_pct": o.discount_pct,
+            "omnibus_pln": o.omnibus_pln, "real_discount_pct": o.real_discount_pct,
+            "shipping_pln": o.shipping_pln,
             "total_cost_pln": o.total_cost_pln,
             "vinted_median_pln": self.vinted_median_pln,
             "vinted_offers": self.vinted_offers,
+            "vinted_url": vinted_search_url(self.vinted_query, new_only=True),
+            "vinted_source": self.vinted_source,
             "market_median_pln": self.market_median_pln,
             "market_stores": self.market_stores,
             "profit_pln": self.estimated_profit_pln,
             "multiplier": self.multiplier,
             "watchlist_match": self.watchlist_match, "note": self.note,
+            "size_status": self.size_status,
+            "return_risk": self.return_risk,
+            "fresh_drop": self.fresh_drop,
+            "prev_price_pln": self.prev_price_pln,
+            "bundle_cost_pln": self.bundle_cost_pln,
+            "bundle_profit_pln": self.bundle_profit_pln,
+            "bundle_multiplier": self.bundle_multiplier,
         }

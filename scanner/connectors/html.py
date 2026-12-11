@@ -1,12 +1,13 @@
 """Generyczny connector HTML - bez selektorow per sklep.
 
-Dwa tryby, w tej kolejnosci:
-1. JSON-LD Product (sklepy, ktore go maja) - najpewniejszy.
-2. Bloki produktowe Shopware (PickSport / SportSpar / Outlet46 i podobne):
-   kotwica z klasa product-name / product--title, a w jej sasiedztwie cena
-   i przekreslona stara cena. Bez selektorow per sklep - wzorce klas sa
-   wspolne dla Shopware.
-Zadnych zgadywanych cen: jesli nie ma ceny w bloku, oferta nie powstaje.
+Kolejnosc:
+1. Parsery kart platform (connectors/cards.py): IdoSell, Magento 2, Shoper,
+   PrestaShop, plentymarkets, Sportano, basketzone, selectshop, r-gol.
+   Platforme rozpoznajemy po klasach w HTML, nie po nazwie sklepu.
+   Wygrywa parser, ktory dal najwiecej ofert z cena przed obnizka.
+2. Gdy zaden nie zadzialal: JSON-LD (Product, takze w @graph / ItemList)
+   albo bloki produktowe Shopware (product-name / product--title).
+Zadnych zgadywanych cen: jesli nie ma ceny w karcie, oferta nie powstaje.
 """
 from __future__ import annotations
 
@@ -17,7 +18,9 @@ import time
 from urllib.parse import urljoin
 
 from ..http import fetch, is_blocked
-from ..models import BRANDS, Offer
+from ..models import Offer
+from . import cards
+from .cards import make_offer, num as _num, omnibus_from_text
 
 JSONLD_RE = re.compile(r'<script[^>]*application/ld\+json[^>]*>(.*?)</script>', re.S | re.I)
 # Kotwica produktu: klasa product-name (Shopware 6) albo product--title (Shopware 5).
@@ -27,82 +30,88 @@ ANCHOR_A_RE = re.compile(
 ANCHOR_B_RE = re.compile(
     r'<a[^>]*class="[^"]*(?:product-name|product--title)[^"]*"[^>]*href="([^"]+)"[^>]*>\s*([^<]{3,150})',
     re.I)
-PRICE_RE = re.compile(r"(\d{1,3}(?:[\.\s]\d{3})*[.,]\d{2}|\d+)\s*(€|EUR|zł|PLN|£|GBP)", re.I)
 # Liczba dziesietna bez wymaganej waluty obok: w Shopware cena wyglada jak
 # "39. 99 * statt 1 130,00 €" - waluta jest dopiero przy starej cenie.
 PRICE_NUM_RE = re.compile(r"\d{1,3}(?:\.\d{3})*[.,]\d{2}")
-BRAND_SPAN_RE = re.compile(
-    r'product-manufacturer-text[^>]*>\s*([^<]{2,40})<', re.I)
-FOOTWEAR_WORDS = ["buty", "sneakers", "shoe", "sneaker", "obuwie", "schuhe", "botki",
-                  "schuh", "chaussure"]
-CUR_RATE_HINT = {"€": "EUR", "EUR": "EUR", "zł": "PLN", "PLN": "PLN", "£": "GBP", "GBP": "GBP"}
+BRAND_SPAN_RE = re.compile(r'product-manufacturer-text[^>]*>\s*([^<]{2,40})<', re.I)
+CUR_RATE_HINT = {"€": "EUR", "EUR": "EUR", "zł": "PLN", "PLN": "PLN", "£": "GBP", "GBP": "GBP",
+                 "kr": None, "DKK": "DKK", "SEK": "SEK", "NOK": "NOK"}
+OUT_OF_STOCK = ("OutOfStock", "SoldOut", "Discontinued")
 
 
-def _brand_of(text: str) -> str:
-    low = text.lower()
-    for b in BRANDS:
-        if b.lower() in low:
-            return b
-    return ""
+def _jsonld_products(data) -> list[dict]:
+    """Obiekty Product z JSON-LD: pojedyncze, w liscie, w @graph i w ItemList."""
+    out: list[dict] = []
+
+    def walk(it, depth=0):
+        if depth > 6:
+            return
+        if isinstance(it, list):
+            for x in it:
+                walk(x, depth + 1)
+            return
+        if not isinstance(it, dict):
+            return
+        types = it.get("@type")
+        types = types if isinstance(types, list) else [types]
+        if "Product" in types:
+            out.append(it)
+            return
+        for key in ("@graph", "itemListElement", "item", "mainEntity"):
+            if it.get(key):
+                walk(it[key], depth + 1)
+
+    walk(data)
+    return out
 
 
-def _num(raw: str) -> float:
-    # "1.130,00" (DE) -> 1130.00 ; "39.99" (kropka dziesietna) -> 39.99 ; "14,99" -> 14.99
-    raw = raw.replace("\u00a0", "").replace(" ", "")
-    if "," in raw:
-        raw = raw.replace(".", "").replace(",", ".")
-    try:
-        return float(raw)
-    except ValueError:
-        return 0.0
-
-
-def _parse_jsonld(body: str, store: dict, fx: dict) -> list[Offer]:
+def _parse_jsonld(body: str, store: dict, fx: dict, base_url: str | None = None) -> list[Offer]:
+    base_url = base_url or store.get("url") or ""
     offers: list[Offer] = []
     for m in JSONLD_RE.finditer(body or ""):
         try:
-            data = json.loads(m.group(1))
+            data = json.loads(m.group(1).strip())
         except ValueError:
             continue
-        items = data if isinstance(data, list) else [data]
-        for it in items:
-            if not isinstance(it, dict) or it.get("@type") != "Product":
-                continue
-            name = htmlmod.unescape(str(it.get("name", "")))
-            brand = _brand_of(name)
-            if not brand:
-                continue
+        for it in _jsonld_products(data):
             off = it.get("offers") or {}
             if isinstance(off, list):
                 off = off[0] if off else {}
-            try:
-                price = float(off.get("price") or 0)
-            except (TypeError, ValueError):
+            if not isinstance(off, dict):
                 continue
-            if price <= 0:
+            if any(s in str(off.get("availability") or "") for s in OUT_OF_STOCK):
                 continue
-            cur = str(off.get("priceCurrency") or store.get("currency", "PLN")).upper()
-            rate = fx.get(cur, 1.0)
-            url = str(off.get("url") or it.get("url") or store["url"])
-            if url.startswith("/"):
-                url = store["url"].rstrip("/") + url
-            offers.append(Offer(
-                store_id=store["id"], store_name=store["name"], title=name, brand=brand,
-                url=url, price_pln=round(price * rate, 2), currency=cur, raw_price=price,
-                shipping_pln=store.get("shipping_to_pl") or 0.0,
-                category="footwear" if any(w in name.lower() for w in FOOTWEAR_WORDS) else "apparel",
-            ))
+            price = _num(off.get("price") if off.get("price") not in (None, "") else off.get("lowPrice"))
+            orig = 0.0
+            specs = off.get("priceSpecification")
+            for sp in specs if isinstance(specs, list) else [specs]:
+                if isinstance(sp, dict) and re.search(r"Strikethrough|ListPrice|SRP",
+                                                      str(sp.get("priceType") or "")):
+                    orig = _num(sp.get("price"))
+            b = it.get("brand")
+            vendor = b.get("name", "") if isinstance(b, dict) else (b if isinstance(b, str) else "")
+            img = it.get("image") or ""
+            if isinstance(img, list):
+                img = img[0] if img else ""
+            if isinstance(img, dict):
+                img = img.get("url") or img.get("contentUrl") or ""
+            o = make_offer(store, fx, base_url, title=htmlmod.unescape(str(it.get("name") or "")),
+                           href=str(off.get("url") or it.get("url") or ""), price=price, orig=orig,
+                           vendor=str(vendor or ""), image=str(img or ""),
+                           currency=str(off.get("priceCurrency") or store.get("currency") or "PLN"))
+            if o:
+                offers.append(o)
     return offers
 
 
-def _parse_blocks(body: str, store: dict, fx: dict) -> list[Offer]:
+def _parse_blocks(body: str, store: dict, fx: dict, base_url: str | None = None) -> list[Offer]:
+    base_url = base_url or store.get("url") or ""
     # Kotwice w obu kolejnosciach atrybutow (href przed class i odwrotnie).
     raw_matches = []
     for rx in (ANCHOR_A_RE, ANCHOR_B_RE):
-        for m in rx.finditer(body):
+        for m in rx.finditer(body or ""):
             raw_matches.append((m.start(), m.group(1), m.group(2)))
     raw_matches.sort(key=lambda t: t[0])
-    # Odduplikuj po URL.
     seen_urls: set[str] = set()
     matches = []
     for start, href, title in raw_matches:
@@ -112,97 +121,63 @@ def _parse_blocks(body: str, store: dict, fx: dict) -> list[Offer]:
         matches.append((start, href, title))
     offers: list[Offer] = []
     for i, (start, href, title_raw) in enumerate(matches):
-        title = htmlmod.unescape(re.sub(r"\s+", " ", title_raw).strip())
-        if len(title) < 4:
-            continue
         end = matches[i + 1][0] if i + 1 < len(matches) else start + 3000
         chunk = body[start:min(end, start + 3000)]
-        # Producent jest w bloku (Shopware) - najpewniejsza marka.
         bm = BRAND_SPAN_RE.search(chunk)
-        brand = _brand_of(bm.group(1)) if bm else _brand_of(title)
-        if not brand:
-            continue
         # Ceny sa rozbite tagami (14,<span>99</span>) - najpierw wyczysc tagi.
         clean = htmlmod.unescape(re.sub(r"<[^>]+>", " ", chunk))
         clean = re.sub(r"\s+", " ", clean)
-        # Ceny rozbite tagami: "39. 99" albo "14, 99" -> "39.99" / "14,99".
         clean = re.sub(r"([.,])\s+(\d{2})(?!\d)", r"\1\2", clean)
-        # Pierwsza liczba dziesietna w bloku to cena, kolejna wieksza to stara cena.
         nums = PRICE_NUM_RE.findall(clean)
         if not nums:
             continue
         price = _num(nums[0])
         cur = store.get("currency", "PLN")
-        m_cur = re.search(r"(€|EUR|zł|PLN|£|GBP)", clean)
-        if m_cur:
-            cur = CUR_RATE_HINT.get(m_cur.group(1), cur)
+        m_cur = re.search(r"(€|EUR|zł|PLN|£|GBP|DKK|SEK|NOK)", clean)
+        if m_cur and CUR_RATE_HINT.get(m_cur.group(1)):
+            cur = CUR_RATE_HINT[m_cur.group(1)]
         orig = None
         for raw in nums[1:]:
             v = _num(raw)
             if v > price:
                 orig = v
                 break
-        if price <= 0:
-            continue
-        url = href if href.startswith("http") else store["url"].rstrip("/") + href
-        offers.append(Offer(
-            store_id=store["id"], store_name=store["name"], title=title, brand=brand,
-            url=url, price_pln=round(price * fx.get(cur, 1.0), 2),
-            original_price_pln=round(orig * fx.get(cur, 1.0), 2) if orig else None,
-            currency=cur, raw_price=price,
-            shipping_pln=store.get("shipping_to_pl") or 0.0,
-            category="footwear" if any(w in title.lower() for w in FOOTWEAR_WORDS) else "apparel",
-        ))
+        o = make_offer(store, fx, base_url, title=title_raw, href=href, price=price, orig=orig,
+                       omnibus=omnibus_from_text(chunk), vendor=bm.group(1) if bm else "", currency=cur)
+        if o:
+            offers.append(o)
     return offers
 
 
-MAGENTO_ITEM_RE = re.compile(r'class="item product product-item')
-MAGENTO_LINK_RE = re.compile(
-    r'<a[^>]*class="product-item-link"[^>]*href="([^"]+)"[^>]*>\s*([^<]{3,200})', re.I)
-MAGENTO_FINAL_RE = re.compile(r'data-price-amount="([\d.]+)"[^>]*data-price-type="finalPrice"')
-MAGENTO_OLD_RE = re.compile(r'data-price-amount="([\d.]+)"[^>]*data-price-type="oldPrice"')
+def _parse_magento(body: str, store: dict, fx: dict, base_url: str | None = None) -> list[Offer]:
+    """Zgodnosc wsteczna - Magento jest teraz w cards.parse_magento."""
+    return cards.parse_magento(body, store, fx, base_url or store.get("url") or "")
 
 
-def _parse_magento(body: str, store: dict, fx: dict) -> list[Offer]:
-    """Magento 2 (np. 8a.pl): blok li.product-item, cena koncowa i cena
-    rekomendowana w data-price-amount. Stara cena tylko jesli jest w bloku."""
-    starts = [m.start() for m in MAGENTO_ITEM_RE.finditer(body)]
-    offers: list[Offer] = []
-    for i, s in enumerate(starts):
-        chunk = body[s:starts[i + 1] if i + 1 < len(starts) else s + 8000]
-        lm = MAGENTO_LINK_RE.search(chunk)
-        pm = MAGENTO_FINAL_RE.search(chunk)
-        if not lm or not pm:
+def _score(offers: list[Offer]) -> tuple[int, int]:
+    return sum(1 for o in offers if o.original_price_pln), len(offers)
+
+
+def parse_page(body: str, store: dict, fx: dict, page_url: str | None = None) -> list[Offer]:
+    """Najpierw parsery platform; wygrywa ten z najwieksza liczba ofert
+    z cena przed obnizka (potem z najwieksza liczba ofert). Gdy zaden nic
+    nie dal - JSON-LD, potem bloki Shopware."""
+    body = body or ""
+    base = page_url or store.get("url") or ""
+    best: list[Offer] = []
+    for parser, detect in cards.PARSERS:
+        if not detect.search(body):
             continue
-        title = htmlmod.unescape(re.sub(r"\s+", " ", lm.group(2)).strip())
-        brand = _brand_of(title)
-        if not brand:
-            continue
-        price = float(pm.group(1))
-        if price <= 0:
-            continue
-        om = MAGENTO_OLD_RE.search(chunk)
-        orig = float(om.group(1)) if om and float(om.group(1)) > price else None
-        cur = store.get("currency", "PLN")
-        rate = fx.get(cur, 1.0)
-        offers.append(Offer(
-            store_id=store["id"], store_name=store["name"], title=title, brand=brand,
-            url=lm.group(1), price_pln=round(price * rate, 2),
-            original_price_pln=round(orig * rate, 2) if orig else None,
-            currency=cur, raw_price=price,
-            shipping_pln=store.get("shipping_to_pl") or 0.0,
-            category="footwear" if any(w in title.lower() for w in FOOTWEAR_WORDS) else "apparel",
-        ))
-    return offers
-
-
-def parse_page(body: str, store: dict, fx: dict) -> list[Offer]:
-    """Kolejno: JSON-LD, bloki Shopware, Magento. Pierwszy, ktory cos da, wygrywa."""
-    for parser in (_parse_jsonld, _parse_blocks, _parse_magento):
-        offers = parser(body, store, fx)
-        if offers:
-            return offers
-    return []
+        offers = parser(body, store, fx, base)
+        if _score(offers) > _score(best):
+            best = offers
+    if best:
+        return best
+    for parser in (_parse_jsonld, _parse_blocks):
+        offers = parser(body, store, fx, base)
+        if _score(offers) > _score(best):
+            best = offers
+    return best
 
 
 NEXT_RE_A = re.compile(r'<link[^>]*rel="next"[^>]*href="([^"]+)"', re.I)
@@ -244,8 +219,10 @@ def fetch_store(store: dict, fx: dict, max_pages: int = 1) -> tuple[list[Offer],
         if is_blocked(status):
             return offers, str(status)
         if status != 200 or not body:
+            if page > 1 and offers:
+                break  # pierwsze strony sa - dalsza strona to nie awaria sklepu
             return offers, f"HTTP {status} (strona {page})"
-        page_offers = parse_page(body, store, fx)
+        page_offers = parse_page(body, store, fx, page_url=url)
         if not page_offers:
             break
         offers.extend(page_offers)
@@ -253,3 +230,88 @@ def fetch_store(store: dict, fx: dict, max_pages: int = 1) -> tuple[list[Offer],
         if url:
             time.sleep(1.0)
     return offers, None
+
+
+_OPT_RE = re.compile(r'<option\b([^>]*)>(.*?)</option>', re.I | re.S)
+_DATA_SIZE_RE = re.compile(
+    r'data-(?:size|variant-size|option-value)=["\']([^"\']{1,24})["\']', re.I
+)
+_UNAVAIL_RE = re.compile(
+    r'disabled|niedost|brak|wyprzed|ausverkauft|vergriffen|sold\s*out|out\s*of\s*stock|unavailable',
+    re.I,
+)
+_PLACEHOLDER_SIZE_RE = re.compile(
+    r'wybierz|select|choose|bitte|rozmiar|size|gr[oö][sß]e|opcj', re.I
+)
+_VALID_SIZE_RE = re.compile(
+    r'^(?:(?:EU|UK|US)\s*)?(?:3[4-9]|4\d|50)(?:[.,]5|\s*[12]/3)?$'
+    r'|^(?:3?X{0,3}[SML]|2XS|2XL|3XL|S/M|M/L|L/XL)$'
+    r'|^W?\d{2}(?:/L?\d{2})?$',
+    re.I,
+)
+_JSON_SKU_RE = re.compile(r'"(?:sku|mpn)"\s*:\s*"([^"]{4,30})"', re.I)
+
+
+def parse_product_page_details(body: str, title: str = "", url: str = "") -> tuple[list[str], str, float | None]:
+    """Wyciaga z podstrony produktu HTML: (dostepne_rozmiary, kod_sku, cena_omnibus)."""
+    from ..core.vinted import extract_style_code
+    body = body or ""
+    sizes: list[str] = []
+    # 1. <option> (np. PickSport, Shopware, IdoSell) - pomijamy niedostepne i listy ilosci 1..15.
+    opt_vals: list[str] = []
+    for attrs, inner in _OPT_RE.findall(body):
+        txt = re.sub(r"\s+", " ", htmlmod.unescape(re.sub(r"<[^>]+>", " ", inner))).strip()
+        if not txt or len(txt) > 32 or _PLACEHOLDER_SIZE_RE.search(txt):
+            continue
+        if _UNAVAIL_RE.search(attrs) or _UNAVAIL_RE.search(txt):
+            continue
+        tok = txt.split("(", 1)[0].split(" - ", 1)[0].strip()
+        if _VALID_SIZE_RE.match(tok):
+            opt_vals.append(tok)
+    # Odrzuc listy typu 1, 2, 3... (wybor ilosci sztuk w koszyku)
+    if opt_vals and not all(v.isdigit() and int(v) <= 20 for v in opt_vals):
+        sizes = list(dict.fromkeys(opt_vals))
+
+    # 2. Atrybuty data-size (np. polskie sklepy z kafelkami rozmiarow)
+    if not sizes:
+        btn_vals = []
+        for val in _DATA_SIZE_RE.findall(body):
+            tok = val.strip()
+            if _VALID_SIZE_RE.match(tok):
+                btn_vals.append(tok)
+        if btn_vals:
+            sizes = list(dict.fromkeys(btn_vals))
+
+    # 3. Kod producenta (SKU/MPN) z JSON-LD / kodu strony / URL / tytulu
+    sku = ""
+    for m in _JSON_SKU_RE.finditer(body):
+        cand = extract_style_code(m.group(1))
+        if cand:
+            sku = cand
+            break
+    if not sku:
+        sku = extract_style_code("", title, url)
+
+    omni = omnibus_from_text(body)
+    return sizes[:20], sku, omni
+
+
+def enrich_product_page(offer: Offer, timeout: float = 12.0) -> bool:
+    """Dociaga rozmiary, kod SKU i Omnibus z podstrony produktu HTML (tylko dla finalistow)."""
+    if not offer.url:
+        return False
+    status, body = fetch(offer.url, timeout=timeout)
+    if status != 200 or not body:
+        return False
+    sizes, sku, omni = parse_product_page_details(body, offer.title, offer.url)
+    changed = False
+    if sizes and not offer.sizes:
+        offer.sizes = sizes
+        changed = True
+    if sku and not offer.sku:
+        offer.sku = sku
+        changed = True
+    if omni and not offer.omnibus_pln:
+        offer.omnibus_pln = omni
+        changed = True
+    return changed

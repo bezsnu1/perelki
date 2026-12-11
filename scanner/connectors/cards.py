@@ -1,0 +1,430 @@
+"""Karty produktow z listingow popularnych platform sklepowych.
+
+Kazdy parser rozpoznaje szablon platformy po klasach w HTML (nie po nazwie
+sklepu), wiec dziala dla wszystkich sklepow na tej platformie:
+- IdoSell (miniramp, runcolors, bludshop, adrenaline, tuttu, sportgrand ...)
+- Magento 2 (8a, skalnik, sklepmartes, desportivo ...)
+- Shoper (ataf ...), PrestaShop (riccardo ...), plentymarkets (outlet46)
+- szablony wlasne: Sportano, basketzone, selectshop, r-gol.
+Zadnych zgadywanych cen: brak ceny w karcie = brak oferty. Cena "z kodem"
+(Sportano, Shoper) jest pomijana - liczy sie cena bez kodu.
+"""
+from __future__ import annotations
+
+import html as htmlmod
+import json
+import re
+from urllib.parse import urljoin
+
+from ..core.matching import BRAND_ALIASES, brand_of, category_of, norm
+from ..models import Offer
+
+TAG_RE = re.compile(r"<[^>]+>")
+WS_RE = re.compile(r"\s+")
+NUM_RE = re.compile(r"\d[\d\s.,']*")
+# "Najnizsza cena z 30 dni przed obnizka: 258,00 zl" (tekst bez tagow).
+OMNIBUS_TEXT_RE = re.compile(
+    r"Najni(?:ż|z)sza cena.{0,110}?(\d{1,3}(?:[\s.]\d{3})*,\d{2})", re.I | re.S)
+
+
+def text(raw: str) -> str:
+    """HTML -> zwykly tekst w jednej linii."""
+    return WS_RE.sub(" ", htmlmod.unescape(TAG_RE.sub(" ", raw or ""))).strip()
+
+
+def num(raw) -> float:
+    """'1 259,90 zl' -> 1259.9 ; '70.99' -> 70.99 ; '1.130,00 EUR' -> 1130.0 ;
+    '3 329,99' -> 3329.99 ; '1,299.00' -> 1299.0. Brak liczby -> 0.0."""
+    m = NUM_RE.search(htmlmod.unescape(str(raw or "")))
+    if not m:
+        return 0.0
+    s = re.sub(r"[\s']", "", m.group(0)).rstrip(".,")
+    if "," in s and "." in s:
+        if s.rfind(",") > s.rfind("."):
+            s = s.replace(".", "").replace(",", ".")
+        else:
+            s = s.replace(",", "")
+    elif "," in s:
+        head, _, tail = s.rpartition(",")
+        s = head.replace(",", "") + ("." + tail if len(tail) != 3 else tail)
+    elif s.count(".") > 1 or (s.count(".") == 1 and len(s.rpartition(".")[2]) == 3):
+        s = s.replace(".", "")  # 1.130 = tysiac sto trzydziesci
+    try:
+        return float(s)
+    except ValueError:
+        return 0.0
+
+
+def attr(tag: str, name: str) -> str:
+    m = re.search(r'\s%s\s*=\s*"([^"]*)"' % re.escape(name), tag or "", re.I) or \
+        re.search(r"\s%s\s*=\s*'([^']*)'" % re.escape(name), tag or "", re.I)
+    return htmlmod.unescape(m.group(1)).strip() if m else ""
+
+
+def cls(token: str) -> str:
+    """Fragment regexu: atrybut class zawierajacy dany token klasy."""
+    return r'class\s*=\s*"[^"]*(?<![\w-])%s(?![\w-])[^"]*"' % re.escape(token)
+
+
+def _first(rx: re.Pattern, chunk: str, group: int = 1) -> str:
+    m = rx.search(chunk)
+    return m.group(group) if m else ""
+
+
+def omnibus_from_text(chunk: str) -> float:
+    m = OMNIBUS_TEXT_RE.search(text(chunk))
+    return num(m.group(1)) if m else 0.0
+
+
+def _rate(fx: dict, cur: str) -> float | None:
+    if cur == "PLN":
+        return fx.get("PLN", 1.0) or 1.0
+    return fx.get(cur) or None
+
+
+def _brand_in_title(brand: str, title: str) -> bool:
+    t = norm(title)
+    return any(f" {norm(a).strip()} " in t for a in BRAND_ALIASES.get(brand, [brand]))
+
+
+def make_offer(store: dict, fx: dict, base_url: str, *, title: str, href: str, price: float,
+               orig: float | None = None, omnibus: float | None = None, vendor: str = "",
+               ptype: str = "", sizes: list[str] | None = None, image: str = "",
+               currency: str | None = None) -> Offer | None:
+    """Wspolne skladanie oferty dla wszystkich parserow HTML. Zwraca None,
+    gdy brakuje ceny/linku, marka jest spoza whitelisty albo nie ma kursu."""
+    title = text(title)
+    vendor = text(vendor)
+    if not title or not href or not price or price <= 0:
+        return None
+    brand = brand_of(title, vendor)
+    if not brand:
+        return None
+    if vendor and not _brand_in_title(brand, title):
+        title = f"{vendor} {title}"  # np. skalnik: marka tylko w polu producenta
+    cur = (currency or store.get("currency") or "PLN").upper()
+    rate = _rate(fx, cur)
+    store_rate = _rate(fx, (store.get("currency") or "PLN").upper())
+    if not rate or not store_rate:
+        return None
+    if not orig or orig <= price * 1.001:
+        orig = None
+    # Omnibus rowny cenie = sklep pokazuje biezaca cene zamiast ceny sprzed
+    # obnizki (czesty blad wdrozenia) - wtedy nic nie mowi.
+    if not omnibus or omnibus <= 0 or abs(omnibus - price) <= max(0.5, price * 0.01):
+        omnibus = None
+    ship = float(store.get("shipping_to_pl") or 0.0) * store_rate
+    clean_sizes = []
+    for s in sizes or []:
+        s = text(s)
+        s = re.sub(r"^(?:EU|EUR)\s*[:\s]\s*", "", s, flags=re.I)
+        if s and s not in clean_sizes and len(s) <= 12:
+            clean_sizes.append(s)
+    return Offer(
+        store_id=store["id"], store_name=store["name"], title=title, brand=brand,
+        url=urljoin(base_url, htmlmod.unescape(href.strip())),
+        price_pln=round(price * rate, 2),
+        original_price_pln=round(orig * rate, 2) if orig else None,
+        currency=cur, raw_price=round(price, 2), shipping_pln=round(ship, 2),
+        image=urljoin(base_url, htmlmod.unescape(image.strip())) if image else "",
+        sizes=clean_sizes[:30], category=category_of(title, ptype),
+        omnibus_pln=round(omnibus * rate, 2) if omnibus else None,
+        ptype=text(ptype)[:120],
+    )
+
+
+def split_cards(body: str, start_rx: re.Pattern, must_rx: re.Pattern, max_len: int = 20000) -> list[str]:
+    """Tnie strone na karty od znacznika poczatku karty do nastepnego.
+    Kawalek bez nazwy produktu (drugi znacznik w tej samej karcie) jest
+    doklejany do poprzedniej karty."""
+    starts = [m.start() for m in start_rx.finditer(body or "")]
+    cards: list[str] = []
+    for i, s in enumerate(starts):
+        e = starts[i + 1] if i + 1 < len(starts) else min(len(body), s + max_len)
+        chunk = body[s:e]
+        if must_rx.search(chunk):
+            cards.append(chunk[:max_len])
+        elif cards:
+            cards[-1] = (cards[-1] + chunk)[:max_len]
+    return cards
+
+
+# --- IdoSell -----------------------------------------------------------------
+IDO_START = re.compile(r'<(?:div|li|article)\b[^>]*\sdata-product_id="\d+"', re.I)
+IDO_NAME = re.compile(r'(<a\b[^>]*%s[^>]*>)(.*?)</a>' % cls("product__name"), re.I | re.S)
+IDO_PRICE = re.compile(
+    r'<strong\b[^>]*class="price(?![^"]*--(?:points|convert))(?:\s[^"]*)?"[^>]*>(.*?)</strong>', re.I | re.S)
+IDO_OLD = re.compile(r'<del\b(?![^>]*omnibus)[^>]*>(.*?)</del>', re.I | re.S)
+IDO_OMNI = re.compile(r'<(?:del|span)\b[^>]*%s[^>]*>(.*?)</(?:del|span)>' % cls("omnibus_price__value"), re.I | re.S)
+IDO_OMNI_RC = re.compile(r'rc-pline--omnibus.{0,400}?%s[^>]*>(.*?)</' % cls("rc-pline__value"), re.I | re.S)
+IDO_BRAND = re.compile(r'%s[^>]*>(.*?)</(?:a|p|div|span)>' % r'class="[^"]*(?<![\w-])(?:firm_name|product__firm)(?![\w-])[^"]*"',
+                       re.I | re.S)
+IDO_SIZE = re.compile(r'<span\b[^>]*class="product__size"[^>]*>([^<]+)</span>', re.I)
+IDO_IMG = re.compile(r'(?:data-src|src)="([^"]*/hpeciai/[^"]+)"', re.I)
+
+
+def parse_idosell(body: str, store: dict, fx: dict, base_url: str) -> list[Offer]:
+    offers = []
+    for card in split_cards(body, IDO_START, IDO_NAME):
+        nm = IDO_NAME.search(card)
+        tag, inner = nm.group(1), nm.group(2)
+        title = text(inner) or attr(tag, "title")
+        rest = card[nm.end():]
+        price = num(text(_first(IDO_PRICE, rest)))
+        old = num(text(_first(IDO_OLD, rest)))
+        omni = num(text(_first(IDO_OMNI, rest) or _first(IDO_OMNI_RC, rest))) or omnibus_from_text(rest)
+        if not old and omni > price:
+            old = omni  # sklep pokazuje tylko najnizsza cene z 30 dni (np. adrenaline)
+        bm = IDO_BRAND.search(card)
+        vendor = text(bm.group(1)) if bm else ""
+        o = make_offer(store, fx, base_url, title=title, href=attr(tag, "href"), price=price,
+                       orig=old, omnibus=omni, vendor=vendor, sizes=IDO_SIZE.findall(rest),
+                       image=_first(IDO_IMG, card))
+        if o:
+            offers.append(o)
+    return offers
+
+
+# --- Sportano ----------------------------------------------------------------
+SPT_START = re.compile(r'<div\b[^>]*\sdata-product="(?:&#x7B;|&#123;|\{)', re.I)
+SPT_NAME = re.compile(r'(<a\b[^>]*%s[^>]*>)(.*?)</a>' % cls("product-card__name"), re.I | re.S)
+SPT_IMG = re.compile(r'<img\b[^>]*%s[^>]*>' % cls("product-card__image"), re.I)
+SPT_CUR = re.compile(r'class="c-price__current"[^>]*>([^<]+)<', re.I)
+SPT_OMNI = re.compile(r'%s[^>]*>([^<]+)<' % cls("c-price__omnibus"), re.I)
+
+
+def parse_sportano(body: str, store: dict, fx: dict, base_url: str) -> list[Offer]:
+    offers = []
+    for card in split_cards(body, SPT_START, SPT_NAME):
+        try:
+            data = json.loads(attr(card[:card.find(">", card.find("data-product=")) + 1], "data-product"))
+        except (ValueError, TypeError):
+            continue
+        if not isinstance(data, dict) or data.get("stockStatus") is False:
+            continue
+        a = data.get("attributes") or {}
+        nm = SPT_NAME.search(card)
+        final = num(_first(SPT_CUR, card)) or num(data.get("finalPrice"))
+        orig = num(data.get("price"))
+        cats = data.get("categories") or {}
+        ptype = " / ".join(str(x) for x in (a.get("kat_1"), a.get("kat_2"), a.get("kat_3"),
+                                            cats.get("default") if isinstance(cats, dict) else "") if x)
+        o = make_offer(store, fx, base_url, title=a.get("name") or text(nm.group(2)),
+                       href=attr(nm.group(1), "href"), price=final, orig=orig,
+                       omnibus=num(_first(SPT_OMNI, card)), vendor=str(a.get("brand") or ""),
+                       ptype=ptype, image=attr(_first(SPT_IMG, card, 0), "src"))
+        if o:
+            offers.append(o)
+    return offers
+
+
+# --- plentymarkets / Outlet46 --------------------------------------------------
+O46_START = re.compile(r'<div\b[^>]*%s[^>]*\sdata-eg-item="' % cls("cat-item"), re.I)
+O46_NAME = re.compile(r'(<a\b[^>]*%s[^>]*>)(.*?)</a>' % cls("cat-item-name"), re.I | re.S)
+O46_LOGO = re.compile(r'<img\b[^>]*%s[^>]*>' % cls("cat-logo"), re.I)
+O46_RRP = re.compile(r'%s[^>]*>([^<]+)<' % cls("cat-rrp-price"), re.I)
+O46_PRICE = re.compile(r'<span\b[^>]*%s[^>]*>([^<]*\d[^<]*)</span>' % cls("outlet-green"), re.I)
+O46_SIZE = re.compile(r'<span\b[^>]*class="availsize"[^>]*>([^<]+)</span>', re.I)
+O46_IMG = re.compile(r'data-src="(https://cdn\d*\.outlet46\.de/[^"]+)"', re.I)
+
+
+def parse_outlet46(body: str, store: dict, fx: dict, base_url: str) -> list[Offer]:
+    offers = []
+    for card in split_cards(body, O46_START, O46_NAME):
+        nm = O46_NAME.search(card)
+        price_raw = _first(O46_PRICE, card[nm.end():])
+        cur = "EUR" if ("€" in price_raw or "EUR" in price_raw) else None
+        o = make_offer(store, fx, base_url, title=text(nm.group(2)) or attr(nm.group(1), "title"),
+                       href=attr(nm.group(1), "href"), price=num(price_raw),
+                       orig=num(_first(O46_RRP, card)), vendor=attr(_first(O46_LOGO, card, 0), "title"),
+                       sizes=O46_SIZE.findall(card), image=_first(O46_IMG, card), currency=cur)
+        if o:
+            offers.append(o)
+    return offers
+
+
+# --- Shoper ---------------------------------------------------------------------
+SHOPER_START = re.compile(r'<div\b[^>]*\sdata-product-id="\d+"[^>]*\sdata-producer=', re.I)
+SHOPER_NAME = re.compile(r'(<a\b[^>]*%s[^>]*>)(.*?)</a>' % cls("prodname"), re.I | re.S)
+SHOPER_PRICE = re.compile(r'<div\b[^>]*class="price\b[^"]*"[^>]*>(.*?)</div>', re.I | re.S)
+SHOPER_EM = re.compile(r'<em>([^<]*\d[^<]*)</em>', re.I)
+SHOPER_DEL = re.compile(r'<del\b[^>]*>(.*?)</del>', re.I | re.S)
+SHOPER_IMG = re.compile(r'<img\b[^>]*\sdata-src="([^"]+)"', re.I)
+
+
+def parse_shoper(body: str, store: dict, fx: dict, base_url: str) -> list[Offer]:
+    offers = []
+    for card in split_cards(body, SHOPER_START, SHOPER_NAME):
+        start_tag = card[:card.find(">") + 1]
+        nm = SHOPER_NAME.search(card)
+        pm = SHOPER_PRICE.search(card, nm.end())
+        if not pm:
+            continue
+        price = num(text(_first(SHOPER_EM, pm.group(1))))
+        o = make_offer(store, fx, base_url, title=text(nm.group(2)) or attr(nm.group(1), "title"),
+                       href=attr(nm.group(1), "href"), price=price,
+                       orig=num(text(_first(SHOPER_DEL, pm.group(1)))),
+                       omnibus=omnibus_from_text(card[nm.end():]),
+                       vendor=attr(start_tag, "data-producer"), ptype=attr(start_tag, "data-category"),
+                       image=_first(SHOPER_IMG, card))
+        if o:
+            offers.append(o)
+    return offers
+
+
+# --- basketzone ------------------------------------------------------------------
+BZ_START = re.compile(r'<div\b[^>]*class="product size-on-product"', re.I)
+BZ_LINK = re.compile(r'<a\b[^>]*%s[^>]*>' % cls("link"), re.I)
+BZ_NAME = re.compile(r'<div class="name">\s*<span>([^<]+)</span>', re.I)
+BZ_KAT = re.compile(r'<div class="kat">\s*<span>([^<]+)</span>', re.I)
+BZ_PRICES = re.compile(r'<div\b[^>]*class="prices\b[^"]*"[^>]*>(.*?)</div>', re.I | re.S)
+BZ_EUR = re.compile(r'data-id="eur"\s+class="sizes-tab[^"]*"[^>]*>(.*?)</ul>', re.I | re.S)
+BZ_A = re.compile(r'<a\b[^>]*>([^<]+)</a>', re.I)
+IMG_SRC = re.compile(r'<img\b[^>]*\ssrc\s*=\s*"([^"]+)"', re.I)
+
+
+def parse_basketzone(body: str, store: dict, fx: dict, base_url: str) -> list[Offer]:
+    offers = []
+    for card in split_cards(body, BZ_START, BZ_NAME):
+        lm = BZ_LINK.search(card)
+        pm = BZ_PRICES.search(card)
+        if not lm or not pm:
+            continue
+        old = num(text(_first(SHOPER_DEL, pm.group(1))))
+        price = num(text(SHOPER_DEL.sub(" ", pm.group(1))))
+        sizes = BZ_A.findall(_first(BZ_EUR, card))
+        o = make_offer(store, fx, base_url, title=_first(BZ_NAME, card), href=attr(lm.group(0), "href"),
+                       price=price, orig=old, ptype=_first(BZ_KAT, card), sizes=sizes,
+                       image=_first(IMG_SRC, card))
+        if o:
+            offers.append(o)
+    return offers
+
+
+# --- selectshop ---------------------------------------------------------------------
+SEL_START = re.compile(r'<li\b[^>]*class="product"', re.I)
+SEL_NAME = re.compile(r'<h2\b[^>]*>\s*(<a\b[^>]*>)(.*?)</a>', re.I | re.S)
+SEL_PROMO = re.compile(r'<span class="price promotion">([^<]+)<', re.I)
+SEL_PRICE = re.compile(r'<span class="price">([^<]+)<', re.I)
+SEL_OLD = re.compile(r'<span class="price old">([^<]+)<', re.I)
+SEL_SIZES = re.compile(r'<div class="product-sizes">([^<]*)</div>', re.I)
+
+
+def parse_selectshop(body: str, store: dict, fx: dict, base_url: str) -> list[Offer]:
+    offers = []
+    for card in split_cards(body, SEL_START, SEL_NAME):
+        nm = SEL_NAME.search(card)
+        price = num(_first(SEL_PROMO, card) or _first(SEL_PRICE, card))
+        o = make_offer(store, fx, base_url, title=text(nm.group(2)), href=attr(nm.group(1), "href"),
+                       price=price, orig=num(_first(SEL_OLD, card)),
+                       sizes=text(_first(SEL_SIZES, card)).split(), image=_first(IMG_SRC, card))
+        if o:
+            offers.append(o)
+    return offers
+
+
+# --- PrestaShop -------------------------------------------------------------------
+PS_START = re.compile(r'<article\b[^>]*%s' % cls("product-miniature"), re.I)
+PS_NAME = re.compile(r'<(h[1-6]|div|p)\b[^>]*%s[^>]*>(.*?)</\1>' % cls("product-title"), re.I | re.S)
+PS_PRICE_CONTENT = re.compile(r'<span\b[^>]*class="price"[^>]*\scontent="([\d.]+)"', re.I)
+PS_PRICE = re.compile(r'<span\b[^>]*class="price"[^>]*>([^<]+)<', re.I)
+PS_OLD = re.compile(r'<span\b[^>]*%s[^>]*>([^<]+)<' % cls("regular-price"), re.I)
+A_HREF = re.compile(r'<a\b[^>]*\shref\s*=\s*"([^"]+)"', re.I)
+IMG_TAG = re.compile(r'<img\b[^>]*>', re.I)
+
+
+def parse_prestashop(body: str, store: dict, fx: dict, base_url: str) -> list[Offer]:
+    offers = []
+    for card in split_cards(body, PS_START, PS_NAME):
+        nm = PS_NAME.search(card)
+        title = text(nm.group(2))
+        img = _first(IMG_TAG, card, 0)
+        alt = attr(img, "alt")
+        if title.endswith(("...", "…")) and alt.startswith(title.rstrip(".… ")):
+            title = alt  # PrestaShop skraca dlugie nazwy na listingu
+        price = float(_first(PS_PRICE_CONTENT, card) or 0) or num(_first(PS_PRICE, card))
+        o = make_offer(store, fx, base_url, title=title, href=_first(A_HREF, nm.group(0)) or _first(A_HREF, card),
+                       price=price, orig=num(_first(PS_OLD, card)), omnibus=omnibus_from_text(card),
+                       image=attr(img, "data-full-size-image-url") or attr(img, "src") or attr(img, "data-src"))
+        if o:
+            offers.append(o)
+    return offers
+
+
+# --- r-gol --------------------------------------------------------------------------
+RGOL_START = re.compile(r'<a\b[^>]*%s' % cls("category-grid__item"), re.I)
+RGOL_NAME = re.compile(r'%s[^>]*>([^<]+)<' % cls("product-item__product-name"), re.I)
+RGOL_PRICE = re.compile(r'%s.*?%s[^>]*>([^<]+)<' % (cls("current-price"), cls("price-number")), re.I | re.S)
+RGOL_OLD = re.compile(r'%s[^>]*>([^<]+)<' % cls("catalog-price__number"), re.I)
+
+
+def parse_rgol(body: str, store: dict, fx: dict, base_url: str) -> list[Offer]:
+    offers = []
+    for card in split_cards(body, RGOL_START, RGOL_NAME):
+        o = make_offer(store, fx, base_url, title=_first(RGOL_NAME, card),
+                       href=attr(card[:card.find(">") + 1], "href"),
+                       price=num(_first(RGOL_PRICE, card)), orig=num(_first(RGOL_OLD, card)),
+                       omnibus=omnibus_from_text(card), image=_first(IMG_SRC, card))
+        if o:
+            offers.append(o)
+    return offers
+
+
+# --- Magento 2 (Luma / Hyva) ----------------------------------------------------------
+MAG_START = re.compile(r'<(?:li|div|form|article)\b[^>]*class="\s*item product product-item', re.I)
+MAG_LINK = re.compile(r'(<a\b[^>]*%s[^>]*>)(.*?)</a>' % cls("product-item-link"), re.I | re.S)
+MAG_NAME = re.compile(r'<(strong|h[1-6]|div)\b[^>]*%s[^>]*>(.*?)</\1>' % cls("product-item-name"), re.I | re.S)
+MAG_PRICE_TAG = re.compile(r'<[a-z]+\b[^>]*\sdata-price-amount="([\d.]+)"[^>]*>', re.I)
+MAG_BRAND = re.compile(
+    r'class="[^"]*(?<![\w-])(?:product-detail-manufacturer|product-manufacturer|product-brand)(?![\w-])[^"]*"[^>]*>(.*?)</(?:div|span|a|p)>',
+    re.I | re.S)
+MAG_OMNI_CROSSED = re.compile(r'omnibus-price final-price"[^>]*>\s*<span[^>]*>([^<]+)<', re.I)
+MAG_SIZE = re.compile(r'<span\b[^>]*%s[^>]*>([^<]+)</span>' % cls("attribute-size"), re.I)
+MAG_IMG = re.compile(r'<img\b[^>]*%s[^>]*>' % cls("product-image-photo"), re.I)
+
+
+def parse_magento(body: str, store: dict, fx: dict, base_url: str) -> list[Offer]:
+    offers = []
+    for card in split_cards(body, MAG_START, re.compile(r"product-item-link|product-item-name", re.I)):
+        lm = MAG_LINK.search(card)
+        if lm and text(lm.group(2)):
+            href, title, after = attr(lm.group(1), "href"), text(lm.group(2)), lm.end()
+        else:
+            nm = MAG_NAME.search(card)
+            if not nm:
+                continue
+            href, title, after = _first(A_HREF, nm.group(0)), text(nm.group(2)), nm.end()
+        price = orig = omni = 0.0
+        for pm in MAG_PRICE_TAG.finditer(card):
+            kind = attr(pm.group(0), "data-price-type")
+            val = float(pm.group(1))
+            if kind == "finalPrice" and not price:
+                price = val
+            elif kind == "oldPrice" and not orig:
+                orig = val
+            elif (kind == "omnibusPrice" or attr(pm.group(0), "id").startswith("omnibus-price")) and not omni:
+                omni = val
+        if not omni:
+            omni = num(_first(MAG_OMNI_CROSSED, card)) or omnibus_from_text(card[after:])
+        bm = MAG_BRAND.search(card)
+        img = _first(MAG_IMG, card, 0)
+        o = make_offer(store, fx, base_url, title=title, href=href, price=price, orig=orig, omnibus=omni,
+                       vendor=text(bm.group(1)) if bm else "", sizes=MAG_SIZE.findall(card),
+                       image=attr(img, "src") or attr(img, "data-src"))
+        if o:
+            offers.append(o)
+    return offers
+
+
+# Parser -> wzorzec, po ktorym go uruchamiamy (szybki test, czy to ta platforma).
+PARSERS = [
+    (parse_idosell, re.compile(r'data-product_id="\d+"', re.I)),
+    (parse_sportano, re.compile(r'product-card__name', re.I)),
+    (parse_outlet46, re.compile(r'data-eg-item="', re.I)),
+    (parse_shoper, re.compile(r'class="[^"]*\bprodname\b', re.I)),
+    (parse_basketzone, re.compile(r'class="product size-on-product"', re.I)),
+    (parse_selectshop, re.compile(r'<li\b[^>]*class="product"', re.I)),
+    (parse_prestashop, re.compile(r'product-miniature', re.I)),
+    (parse_rgol, re.compile(r'category-grid__item', re.I)),
+    (parse_magento, re.compile(r'product-item', re.I)),
+]

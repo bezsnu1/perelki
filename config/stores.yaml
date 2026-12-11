@@ -241,7 +241,7 @@ stores:
   max_pages: 1
 - id: noirfonce_sale
   name: Noirfonce — Sale (ES/UE)
-  url: https://www.noirfonce.eu
+  url: https://www.noirfonce.eu/collections/sale
   connector: shopify
   currency: EUR
   shipping_to_pl: 14.0
@@ -249,7 +249,7 @@ stores:
   max_pages: 1
 - id: maha_amsterdam_sale
   name: Maha Amsterdam — Sale (NL/UE)
-  url: https://www.maha-amsterdam.com
+  url: https://www.maha-amsterdam.com/collections/sale
   connector: shopify
   currency: EUR
   shipping_to_pl: 25.0
@@ -257,7 +257,7 @@ stores:
   max_pages: 1
 - id: slamjam_sale
   name: Slam Jam — Sale (IT/UE)
-  url: https://slamjam.com
+  url: https://slamjam.com/collections/for-promos-only-sale-items-with-drop-exclusions
   connector: shopify
   currency: EUR
   shipping_to_pl: 13.0
@@ -265,15 +265,15 @@ stores:
   max_pages: 2
 - id: asphaltgold_sale
   name: Asphaltgold — Sale (DE/UE)
-  url: https://www.asphaltgold.com
+  url: https://www.asphaltgold.com/collections/sale
   connector: shopify
   currency: EUR
   shipping_to_pl: 4.95
   enabled: true
-  max_pages: 2
+  max_pages: 3
 - id: afew_store_sale
   name: AFEW Store — Sale (DE/UE)
-  url: https://en.afew-store.com
+  url: https://en.afew-store.com/collections/mens-sale
   connector: shopify
   currency: EUR
   shipping_to_pl: 22.99
@@ -281,15 +281,15 @@ stores:
   max_pages: 1
 - id: overkill_sale
   name: Overkill — Sale (DE/UE)
-  url: https://www.overkillshop.com
+  url: https://www.overkillshop.com/collections/sale
   connector: shopify
   currency: EUR
   shipping_to_pl: 14.0
   enabled: true
-  max_pages: 2
+  max_pages: 4
 - id: baskets_store_sale
   name: Baskets — Sale (NL/UE)
-  url: https://www.baskets-store.com
+  url: https://www.baskets-store.com/collections/sale-footwear
   connector: shopify
   currency: EUR
   shipping_to_pl: 15.0
@@ -297,7 +297,7 @@ stores:
   max_pages: 1
 - id: nakedcph_sale
   name: Naked Copenhagen — Sale (DK/UE)
-  url: https://www.nakedcph.com
+  url: https://www.nakedcph.com/collections/sale-apparel
   connector: shopify
   currency: EUR
   shipping_to_pl: 15.0
@@ -305,7 +305,7 @@ stores:
   max_pages: 1
 - id: lockwood_avenue_sale
   name: Lockwood / Avenue — Sale (BE/UE)
-  url: https://www.lockwood-avenue.com
+  url: https://www.lockwood-avenue.com/collections/sale
   connector: shopify
   currency: EUR
   shipping_to_pl: 15.0
@@ -318,7 +318,7 @@ stores:
   currency: EUR
   shipping_to_pl: 15.0
   enabled: true
-  max_pages: 2
+  max_pages: 4
 - id: oneblockdown_sale
   name: One Block Down — Sale (IT/UE)
   url: https://www.oneblockdown.it
@@ -329,7 +329,7 @@ stores:
   max_pages: 1
 - id: starcowparis_sale
   name: Starcow Paris — Sale (FR/UE)
-  url: https://www.starcowparis.com
+  url: https://www.starcowparis.com/collections/outlet
   connector: shopify
   currency: EUR
   shipping_to_pl: 15.0
@@ -337,7 +337,7 @@ stores:
   max_pages: 1
 - id: bonkers_sale
   name: Bonkers — Sale (DE/UE)
-  url: https://bonkers-shop.com
+  url: https://bonkers-shop.com/collections/sale
   connector: shopify
   currency: EUR
   shipping_to_pl: 12.0
@@ -345,7 +345,7 @@ stores:
   max_pages: 1
 - id: beamhill_sale
   name: Beamhill — Sale (FI/UE)
-  url: https://beamhill.fi
+  url: https://beamhill.fi/collections/on-sale
   connector: shopify
   currency: EUR
   shipping_to_pl: 15.0
@@ -361,7 +361,7 @@ stores:
   max_pages: 1
 - id: bijsmaak_sale
   name: Bijsmaak — Sale (NL/UE)
-  url: https://www.bijsmaak.com
+  url: https://www.bijsmaak.com/collections/sale
   connector: shopify
   currency: EUR
   shipping_to_pl: 12.0
@@ -377,7 +377,7 @@ stores:
   max_pages: 1
 - id: tres_bien_sale
   name: Très Bien — Sale (SE/UE)
-  url: https://www.tres-bien.com
+  url: https://www.tres-bien.com/collections/sales
   connector: shopify
   currency: SEK
   shipping_to_pl: 160.0
@@ -441,7 +441,7 @@ stores:
   max_pages: 1
 - id: milk_store_sale
   name: Milk Store — Sale (FR/UE)
-  url: https://www.milk-store.com
+  url: https://www.milk-store.com/collections/soldes
   connector: shopify
   currency: EUR
   shipping_to_pl: 15.0
@@ -449,7 +449,7 @@ stores:
   max_pages: 1
 - id: distance_store_sale
   name: Distance — Sale (FR/UE)
-  url: https://distance-store.com
+  url: https://distance-store.com/collections/sales
   connector: shopify
   currency: EUR
   shipping_to_pl: 15.0
@@ -457,7 +457,7 @@ stores:
   max_pages: 1
 - id: specialmilano_sale
   name: Special Milano — Sale (IT/UE)
-  url: https://specialmilano.com
+  url: https://specialmilano.com/collections/sales
   connector: shopify
   currency: EUR
   shipping_to_pl: 15.0
@@ -473,7 +473,7 @@ stores:
   max_pages: 1
 - id: stilladen_sale
   name: Stil-Laden — Sale (AT/UE)
-  url: https://stil-laden.com
+  url: https://stil-laden.com/collections/sale
   connector: shopify
   currency: EUR
   shipping_to_pl: 12.0
@@ -505,7 +505,7 @@ stores:
   max_pages: 1
 - id: stress95_sale
   name: Stress95 — Sale (NO/UE)
-  url: https://stress95.com
+  url: https://stress95.com/collections/sale
   connector: shopify
   currency: NOK
   shipping_to_pl: 160.0
@@ -577,7 +577,7 @@ stores:
   max_pages: 2
 - id: caliroots_sale
   name: Caliroots — Sale (SE/UE)
-  url: https://caliroots.com
+  url: https://caliroots.com/collections/sale
   connector: shopify
   currency: SEK
   shipping_to_pl: 150.0
@@ -670,7 +670,7 @@ stores:
   currency: EUR
   shipping_to_pl: 15.0
   enabled: true
-  max_pages: 2
+  max_pages: 4
 - id: footdistrict_sale
   name: Foot District — Sale (ES/UE)
   url: https://footdistrict.com
@@ -678,7 +678,7 @@ stores:
   currency: EUR
   shipping_to_pl: 15.0
   enabled: true
-  max_pages: 2
+  max_pages: 4
 - id: braindead_sale
   name: Brain Dead — Sale (US)
   url: https://wearebraindead.com/collections/sale
@@ -793,7 +793,7 @@ stores:
   max_pages: 2
 - id: beng_sale
   name: Ben-G — Sale (NL/UE)
-  url: https://ben-g.nl
+  url: https://ben-g.nl/collections/streetwear-sale-1
   connector: shopify
   currency: EUR
   shipping_to_pl: 15.0
@@ -833,7 +833,7 @@ stores:
   max_pages: 2
 - id: corsocomo_sale
   name: 10 Corso Como — Sale (IT/UE)
-  url: https://10corsocomo.com
+  url: https://10corsocomo.com/collections/mens-sale
   connector: shopify
   currency: EUR
   shipping_to_pl: 15.0
@@ -993,7 +993,7 @@ stores:
   max_pages: 2
 - id: freshcotton_sale
   name: Freshcotton — Sale (NL/UE)
-  url: https://freshcotton.com
+  url: https://freshcotton.com/collections/sale-clothing
   connector: shopify
   currency: EUR
   shipping_to_pl: 15.0
@@ -1041,15 +1041,15 @@ stores:
   max_pages: 2
 - id: urbanjungle_sale
   name: Urban Jungle — Sale (IT/UE)
-  url: https://urbanjunglestore.com
+  url: https://urbanjunglestore.com/collections/outlet
   connector: shopify
   currency: EUR
   shipping_to_pl: 15.0
   enabled: true
-  max_pages: 2
+  max_pages: 4
 - id: londonstore_sale
   name: London Store — Sale (IT/UE)
-  url: https://eu.londonstore.it
+  url: https://eu.londonstore.it/collections/outlet-saldi
   connector: shopify
   currency: EUR
   shipping_to_pl: 15.0

@@ -3,80 +3,174 @@
 # Model spoza listy moze wyjsc tylko jako blad cenowy / mega deal albo gdy ma
 # udowodniony popyt na Vinted (min. 3 oferty). Obscure modele bez ofert na Vinted
 # sa odrzucane, nawet jesli cena jest swietna.
+#
+# Slowa kluczowe (sprawdzane w tytule po normalizacji: male litery, bez ogonkow,
+# myslniki i znaki -> spacje, wiec "P-6000" = "p 6000", "Piqué" = "pique"):
+# - zwykla fraza: cale slowa ("jordan 1" nie lapie "jordan 11"),
+# - "a+b": wszystkie czesci musza byc w tytule (w dowolnej kolejnosci),
+# - "re:...": wyrazenie regularne na znormalizowanym tekscie (male litery),
+#   np. 550 tez w kodzie modelu "BB550WWG", ale nie w "5500".
 footwear:
   - brand: Nike
     model: Air Force 1
-    keywords: ["air force 1", "af1"]
+    keywords: ["air force 1", "air force one", "af1", "af 1"]
   - brand: Nike
     model: Dunk Low
     keywords: ["dunk low"]
   - brand: Nike
     model: Air Jordan 1
-    keywords: ["air jordan 1", "jordan 1"]
+    keywords: ["air jordan 1", "jordan 1", "aj1"]
   - brand: Nike
     model: P-6000
-    keywords: ["p-6000", "p6000"]
+    keywords: ["p 6000", "p6000"]
+  - brand: Nike
+    model: Air Max 90
+    keywords: ["air max 90"]
+  - brand: Nike
+    model: Air Max Plus (TN)
+    keywords: ["air max plus", "air max tn"]
+  - brand: Nike
+    model: Vomero 5
+    keywords: ["vomero 5"]
   - brand: adidas
     model: Samba OG
-    keywords: ["samba"]
+    keywords: ["samba", "sambae"]
   - brand: adidas
     model: Campus
     keywords: ["campus"]
   - brand: adidas
     model: Gazelle
     keywords: ["gazelle"]
-  - brand: New Balance
-    model: "550"
-    keywords: ["550"]
-  - brand: New Balance
-    model: "530"
-    keywords: ["530"]
-  - brand: Puma
-    model: Suede Classic
-    keywords: ["suede"]
-  - brand: Asics
-    model: Gel-1130
-    keywords: ["gel-1130", "gel 1130"]
-  - brand: Nike
-    model: Air Max 90
-    keywords: ["air max 90"]
   - brand: adidas
     model: Superstar
     keywords: ["superstar"]
+  - brand: adidas
+    model: Handball Spezial
+    keywords: ["spezial"]
+  - brand: adidas
+    model: SL 72
+    keywords: ["sl 72", "sl72"]
+  - brand: New Balance
+    model: "550"
+    keywords: ["re:(?<![0-9])550(?![0-9])"]
+  - brand: New Balance
+    model: "530"
+    keywords: ["re:(?<![0-9])530(?![0-9])"]
   - brand: New Balance
     model: 2002R
-    keywords: ["2002r", "2002 r"]
+    keywords: ["re:(?<![0-9])2002r", "2002 r"]
+  - brand: New Balance
+    model: "9060"
+    keywords: ["re:(?<![0-9])9060(?![0-9])"]
+  - brand: New Balance
+    model: 1906R
+    keywords: ["re:(?<![0-9])1906r", "1906 r"]
+  - brand: Puma
+    model: Suede Classic
+    keywords: ["suede classic", "suede xl", "suede vtg"]
+  - brand: Puma
+    model: Speedcat
+    keywords: ["speedcat"]
+  - brand: Puma
+    model: Palermo
+    keywords: ["palermo"]
+  - brand: Asics
+    model: Gel-1130
+    keywords: ["gel 1130", "gel1130"]
+  - brand: Asics
+    model: Gel-Kayano 14
+    keywords: ["gel kayano 14", "kayano 14"]
+  - brand: Asics
+    model: Gel-NYC
+    keywords: ["gel nyc"]
   - brand: Salomon
     model: XT-6
-    keywords: ["xt-6", "xt6"]
+    keywords: ["xt 6", "xt6"]
+  - brand: Salomon
+    model: ACS Pro
+    keywords: ["acs pro"]
+  - brand: Birkenstock
+    model: Boston
+    keywords: ["boston"]
+  - brand: Birkenstock
+    model: Arizona
+    keywords: ["arizona"]
+  - brand: Timberland
+    model: 6 Inch Boot
+    keywords: ["6 inch", "6in", "6 in"]
+  - brand: Hoka
+    model: Clifton
+    keywords: ["clifton"]
+  - brand: Hoka
+    model: Bondi
+    keywords: ["bondi"]
+  - brand: Vans
+    model: Knu Skool
+    keywords: ["knu skool"]
+  - brand: Vans
+    model: Old Skool
+    keywords: ["old skool"]
+  - brand: Converse
+    model: Chuck 70
+    keywords: ["chuck 70"]
 apparel:
   - brand: Nike
     model: Sportswear Club Hoodie
-    keywords: ["club hoodie", "sportswear club"]
+    keywords: ["club+fleece", "club+hoodie", "club+bluza"]
   - brand: Nike
     model: Sportswear Club T-shirt
-    keywords: ["club t-shirt", "club tshirt"]
+    keywords: ["club+t shirt", "club+tshirt", "club+tee", "club+koszulka"]
+  - brand: Nike
+    model: Tech Fleece
+    keywords: ["tech fleece"]
   - brand: adidas
     model: Essentials Hoodie
-    keywords: ["essentials hoodie", "essentials bluza"]
+    keywords: ["essentials+hoodie", "essentials+hoody", "essentials+bluza"]
   - brand: adidas
     model: Essentials T-shirt
-    keywords: ["essentials t-shirt", "essentials tshirt"]
+    keywords: ["essentials+t shirt", "essentials+tshirt", "essentials+tee", "essentials+koszulka"]
+  - brand: adidas
+    model: Firebird
+    keywords: ["firebird"]
   - brand: The North Face
     model: Nuptse Jacket
     keywords: ["nuptse"]
   - brand: The North Face
     model: Drew Peak Hoodie
     keywords: ["drew peak"]
+  - brand: The North Face
+    model: Himalayan
+    keywords: ["himalayan"]
   - brand: Carhartt WIP
     model: Detroit Jacket
-    keywords: ["detroit jacket"]
+    keywords: ["detroit+jacket", "detroit+kurtka"]
   - brand: Carhartt WIP
     model: Chase Hoodie
-    keywords: ["chase hoodie"]
+    keywords: ["chase+hoodie", "chase+hooded", "chase+sweatshirt", "chase+bluza"]
   - brand: Patagonia
     model: Better Sweater
     keywords: ["better sweater"]
+  - brand: Patagonia
+    model: Synchilla / Retro-X
+    keywords: ["synchilla", "retro x"]
   - brand: Ralph Lauren
     model: Polo Pique Shirt
-    keywords: ["polo pique", "pique polo"]
+    keywords: ["pique", "mesh polo"]
+  - brand: Ralph Lauren
+    model: Cable Knit Sweater
+    keywords: ["cable knit", "cable+sweater", "cable+sweter"]
+  - brand: Dickies
+    model: 874 Work Pant
+    keywords: ["re:(?<![0-9])874(?![0-9])"]
+  - brand: Dickies
+    model: Eisenhower Jacket
+    keywords: ["eisenhower"]
+  - brand: "Levi's"
+    model: "501"
+    keywords: ["re:(?<![0-9])501(?![0-9])"]
+  - brand: "Levi's"
+    model: "550"
+    keywords: ["re:(?<![0-9])550(?![0-9])"]
+  - brand: Columbia
+    model: Fleece / Half Zip
+    keywords: ["fleece", "polar", "helvetia"]

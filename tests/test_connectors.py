@@ -97,6 +97,60 @@ class VintedQueryTest(unittest.TestCase):
         self.assertEqual(build_query("Asics", "Asics Wrestling Singlet Ringeranzug 157518-0043"),
                          "Asics Wrestling Singlet")
 
+    def test_drops_german_descriptions_and_release_tags(self):
+        # test 9.12.2026: takie slowa dawaly na Vinted 0 ofert (3 zmarnowane zapytania)
+        self.assertEqual(build_query("adidas", "adidas sportliche NMD_V3 Sneaker nachhaltige Lauf-Schuhe"),
+                         "adidas NMD_V3 Sneaker")
+        self.assertEqual(build_query("Nike", "Nike Wmns Total 90 Shox Magia QS"),
+                         "Nike Total 90 Shox Magia")
+        self.assertEqual(build_query("adidas", "Bluza rozpinana adidas Firebird"),
+                         "adidas Bluza Firebird")
+        # tytul caly z malych liter zostaje bez zmian
+        self.assertEqual(build_query("nike", "nike air max 90 essential"),
+                         "nike air max 90 essential")
+
+    def test_german_colors_compounds_and_names(self):
+        # test 9.12.2026: kazde z tych zapytan dalo na Vinted 0 ofert
+        cases = {
+            ("adidas", "adidas Mc80 Schwarz Weiß/Braun"): "adidas Mc80",
+            ("adidas", "adidas ZG23 Cleats Schwarz/Grün"): "adidas ZG23 Cleats",
+            ("adidas", "adidas NMD_V3 Sneaker und BOOST Dämpfung"): "adidas NMD_V3 Sneaker BOOST",
+            ("adidas", "adidas D.O.N Issue 4 Basketballschuhe ab Schuh-Größe"): "adidas D.O.N Issue 4",
+            ("Puma", "Puma AC Mailand TECH Winter-Trainingshose"): "Puma AC Milan TECH",
+            ("adidas", "adidas Frankreich Rugby Z.N.E Quarter-Zip"): "adidas Francja Rugby Z.N.E Quarter-Zip",
+            ("Nike", "Nike SZORTY Dri-FIT SZORTY"): "Nike SZORTY Dri-FIT",
+            ("Puma", "Puma Speedcat *Mixed Feel*"): "Puma Speedcat Mixed Feel",
+            ("Nike", "Nike Air Max 90 White/Black"): "Nike Air Max 90",
+        }
+        for (brand, title), query in cases.items():
+            with self.subTest(title=title):
+                self.assertEqual(build_query(brand, title), query)
+        # sam opis bez modelu -> nie pytamy Vinted (wczesniej 3 puste zapytania)
+        self.assertEqual(query_variants("Nike", "Nike Cargo-Hose Alltags-Hose Baumwoll-Hose in Hellgrau"), [])
+        # angielskie kolory w tytule zostaja (polscy sprzedajacy tez je pisza)
+        self.assertEqual(build_query("Nike", "Air Force 1 Low White"), "Nike Air Force 1 Low White")
+
+    def test_vague_queries_are_not_sent(self):
+        # test 9.12.2026: "adidas Mc" (buty golfowe) = mediana 450 zl z kolaboracji
+        # Stella McCartney -> falszywy alert. Sama marka + kolor/rodzaj to nie model.
+        golf = ("adidas Mc Damen Golf-Schuhe Echtleder-Schuhe mit Boost-Zwischensohle "
+                "Sport-Schuhe ID0226 Schwarz oder IG0910 Weiß/Braun")
+        self.assertEqual(query_variants("adidas", golf), [])
+        self.assertEqual(query_variants("Nike", "Nike Woven Cargo-Hose Taschen Freizeit-Hose in Beige"), [])
+        # technologia (Dri-FIT) to nie model
+        self.assertEqual(query_variants("Nike", "Nike SZORTY Dri-FIT SZORTY"), [])
+        self.assertEqual(query_variants("Nike", "Nike SZORTY Challenger Dri-FIT SZORTY"),
+                         ["Nike SZORTY Challenger Dri-FIT", "Nike Challenger Dri-FIT"])
+        self.assertEqual(query_variants("adidas", "adidas Mc80 Schwarz"), ["adidas Mc80"])
+        self.assertEqual(query_variants("adidas", "adidas Firebird"), ["adidas Firebird"])
+        with tempfile.TemporaryDirectory() as tmp:
+            vc = VintedChecker(os.path.join(tmp, "v.db"), min_interval=0)
+            with mock.patch.object(vc, "get_prices") as gp:
+                self.assertIsNone(vc.lookup("adidas", golf, "shoes"))
+                gp.assert_not_called()
+            self.assertEqual(vc.stats["skipped_vague"], 1)
+            vc.close()
+
     def test_variants_get_shorter_but_keep_model(self):
         v = query_variants("Nike", "Buty męskie Nike Air Force 1 07 LV8 Premium - białe (CW2288-111)")
         self.assertEqual(v, ["Nike Buty Air Force 1 07",
@@ -107,7 +161,8 @@ class VintedQueryTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             vc = VintedChecker(os.path.join(tmp, "v.db"), min_interval=0)
             answers = {"Nike Buty Air Force 1 07": (None, 0),"Nike Air Force 1 07": (180.0, 40)}
-            with mock.patch.object(vc, "get_prices", side_effect=lambda q: answers.get(q, (None, 0))) as gp:
+            with mock.patch.object(vc, "get_prices",
+                                   side_effect=lambda q, kind="": answers.get(q, (None, 0))) as gp:
                 self.assertEqual(vc.lookup("Nike", "Buty Nike Air Force 1 07 LV8"), (180.0, 40))
                 self.assertEqual(gp.call_count, 2)
             # blokada / limit = brak danych, bez skracania zapytania

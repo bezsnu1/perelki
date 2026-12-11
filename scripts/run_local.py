@@ -41,7 +41,7 @@ def main():
     if "--dry-run" in sys.argv:
         args.append("--dry-run")
     print("v3 local: wszystkie sklepy PL + Europa (jak chmura) + sklepy tylko z polskiego IP"
-          " + weryfikacja Vinted. To potrwa ok. 10-20 minut.", flush=True)
+          " + weryfikacja Vinted. Odswieza cennik Vinted (Nowe P25 -> data/vinted_prices.json) i buduje Kokpit. Czas: ok. 2-4 min.", flush=True)
     r = subprocess.run([sys.executable, "-m", "scanner"] + args, cwd=BASE)
     print("Koniec. Wyniki: data/deals_local.json, strona: site/index.html")
     return r.returncode

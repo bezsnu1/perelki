@@ -1,19 +1,28 @@
 """Realne ceny Vinted PL - TYLKO lokalnie (polskie IP).
 
-Uczciwie: w chmurze (GitHub Actions / serwerownia) pelne API Vinted czesto
-pada na 403/429 (Cloudflare/DataDome). Prosty katalog HTML czasem odpowiada
-(200), ale nie mozna na tym polegac. Dlatego:
-- mode=local: pelne sprawdzanie, max 50 zapytan na przebieg, cache 24h.
-- mode=cloud: proba tylko dla najlepszych kandydatow (max 20), a przy
-  pierwszym 401/403/429 caly modul sie wylacza na ten przebieg i skaner
-  przechodzi na wycene rynkowa - skan NIGDY nie pada przez Vinted.
+Uczciwie: w chmurze (GitHub Actions / serwerownia) Vinted czesto odpowiada
+403/429 (Cloudflare/DataDome), wiec chmura w ogole go nie pyta (pipeline.py).
+Lokalnie: max 50 zapytan na przebieg, cache 24 h, przy pierwszej blokadzie
+modul wylacza sie na ten przebieg - skan NIGDY nie pada przez Vinted.
 
 Zrodlo: publiczny katalog https://www.vinted.pl/catalog?search_text=...
-Ceny w PLN wyciagane z HTML (data-testid ...--price-text). Bez logowania.
-Przy blokadzie nie probujemy dalej. Cache w SQLite (24h), takze pustych wynikow.
+Bez logowania. Kazde ogloszenie w HTML ma opis w atrybucie alt zdjecia:
+"<tytul>, marka: <marka>, stan: <stan>, rozmiar: <rozmiar>, 58.60 zł, 64.43 zł"
+(druga cena = z ochrona kupujacego, sprzedajacy dostaje pierwsza).
+
+Poprawki 12.2026: mediana tylko z ogloszen, ktore pasuja do szukanego
+produktu - ta sama marka (Vinted podsuwa tez inne marki), bez dzieciecych,
+kompletow i podrobek, tytul z numerem modelu (Air Max 90 to nie Air Max 95).
+Wczesniej mediana szla ze wszystkich 96 wynikow strony, czyli tez
+z przypadkowych rzeczy. Gdy opisow nie da sie odczytac (zmiana strony
+Vinted), zostaje stara metoda: same ceny.
 """
 from __future__ import annotations
 
+import html as htmllib
+import json
+import os
+import math
 import re
 import sqlite3
 import statistics
@@ -21,18 +30,21 @@ import time
 from urllib.parse import quote_plus
 
 from ..http import fetch, is_blocked
+from . import matching as M
 
 PRICE_RE = re.compile(
-    r"product-item-id-\d+--price-text[^>]*>\s*([\d\s  ]+[.,]\d{2})(?:\s|&nbsp;|&#160;)*(?:PLN|zł)",
+    r"product-item-id-\d+--price-text[^>]*>\s*(\d(?:[\d\s]|&nbsp;|&#160;)*[.,]\d{2})(?:\s|&nbsp;|&#160;)*(?:PLN|zł)",
     re.IGNORECASE,
 )
 # Stary regex z v2 lapal tez ceny w JSON (duplikaty). Ten jest scislejszy.
+# \s we wzorcach tekstowych obejmuje tez twarde spacje (U+00A0, U+202F), ktorymi
+# Vinted rozdziela tysiace ("1 234,00 zł"), wiec nie wpisujemy ich do kodu.
 
 
 def parse_catalog_pln_prices(html: str) -> list[float]:
     prices: list[float] = []
     for raw in PRICE_RE.findall(html or ""):
-        cleaned = raw.replace(" ", "").replace(" ", "").replace(" ", "").replace(",", ".")
+        cleaned = re.sub(r"\s|&nbsp;|&#160;", "", raw).replace(",", ".")
         try:
             v = float(cleaned)
         except ValueError:
@@ -42,6 +54,50 @@ def parse_catalog_pln_prices(html: str) -> list[float]:
     # UWAGA: nie odduplikowujemy cen - ta sama cena wystepuje w wielu
     # roznych ogloszeniach. Kazde ogloszenie ma swoj product-item-id.
     return prices
+
+
+_IMG_RE = re.compile(r'<img\b[^>]*?product-item-id-(\d+)--image--img[^>]*>', re.I | re.S)
+_ALT_RE = re.compile(r'\salt="([^"]*)"', re.I)
+_ITEM_RE = re.compile(
+    r"^(?P<title>.*), marka: (?P<brand>.*?), stan: (?P<cond>.*?)"
+    r"(?:, rozmiar: (?P<size>.*?))?, (?P<price>\d[\d\s.,]*) zł(?:, [\d\s.,]+ zł)?\s*$",
+    re.S)
+
+
+def _num(raw: str) -> float | None:
+    s = re.sub(r"\s", "", raw or "")
+    if "," in s and "." in s:
+        s = s.replace(",", "")
+    else:
+        s = s.replace(",", ".")
+    try:
+        return float(s)
+    except ValueError:
+        return None
+
+
+def parse_catalog_items(html: str) -> list[dict]:
+    """Ogloszenia z katalogu: id, title, brand, condition, size, price.
+    Pusta lista, gdy Vinted zmieni format opisu."""
+    items, seen = [], set()
+    for m in _IMG_RE.finditer(html or ""):
+        item_id = m.group(1)
+        if item_id in seen:
+            continue
+        alt = _ALT_RE.search(m.group(0))
+        if not alt:
+            continue
+        im = _ITEM_RE.match(htmllib.unescape(alt.group(1)).strip())
+        if not im:
+            continue
+        price = _num(im.group("price"))
+        if price is None or not 1.0 <= price <= 100_000.0:
+            continue
+        seen.add(item_id)
+        items.append({"id": item_id, "title": im.group("title").strip(),
+                      "brand": im.group("brand").strip(), "condition": im.group("cond").strip(),
+                      "size": (im.group("size") or "").strip(), "price": round(price, 2)})
+    return items
 
 
 _FILLER = {
@@ -58,6 +114,58 @@ _FILLER = {
     "jacke", "hose", "jogginghose", "freizeit", "auswärts", "auswarts", "heim",
     "schweißbänder", "schweissbaender", "ringeranzug", "kinder", "trainingsjacke",
     "kapuzenpullover", "laufschuh", "laufschuhe", "sportschuh", "sportschuhe",
+    "nachhaltige", "nachhaltiger", "nachhaltiges", "sportliche", "sportlicher", "ikonischem",
+    "ikonische", "design",
+    # Skroty wydan Nike i rekawa - sprzedajacy na Vinted ich nie pisza
+    # (test 9.12.2026: "... Shox Magia QS" = 0 ofert, bez "QS" = 4 oferty).
+    "qs", "sp", "nrg", "prm", "ss",
+    # Niemieckie spojniki, kolory i opisy (sportspar, Outlet46, asphaltgold).
+    # Test 9.12.2026: "adidas Mc80 Schwarz", "NMD_V3 Sneaker und BOOST Dämpfung",
+    # "D.O.N Issue 4 ab Schuh-Größe" = 0 ofert (8 z 50 zapytan zmarnowanych).
+    "und", "oder", "ab", "in", "im", "der", "die", "das", "den", "dem", "zum", "zur",
+    "aus", "auf", "ohne", "vom", "ein", "eine",
+    "schwarz", "weiß", "weiss", "grün", "gruen", "braun", "blau", "rot", "grau", "gelb",
+    "hellgrau", "dunkelgrau", "hellblau", "dunkelblau", "dunkelgrün", "silber", "türkis",
+    "bunt", "oliv", "anthrazit", "mehrfarbig", "weinrot", "marineblau",
+    "dämpfung", "taschen", "alltags", "baumwolle", "baumwoll", "größe", "schuh", "schuhe",
+}
+# Porownanie takze po normalizacji: "Weiß" = "weiss", "Grün" = "grun".
+_FILLER_N = {M.norm(w).strip() for w in _FILLER} - {""}
+# "x" miedzy marka a partnerem kolaboracji ("Speedcat OG x SNS"). Samo "x"
+# w zapytaniu Vinted traktuje jak slowo i zwraca same kolaboracje (test
+# 9.12.2026: "Puma Speedcat OG x" = Fenty, Sparco, atmos, ROSÉ - mediana 368 zl).
+_COLLAB_X = {"x", "×"}
+# Niemieckie zlozenia z opisu: "Golf-Schuhe", "Lightstrike-Dämpfung", "Cargo-Hose",
+# "Winter-Trainingshose", "Schuh-Größe", "Basketballschuhe", "Laufjacke".
+_DE_COMPOUND_RE = re.compile(
+    r"^[a-zäöüß]{3,}-?[a-zäöüß]*(?:schuhe?|hose|jacke|weste|dämpfung|dampfung|sohle|größe|grösse)$",
+    re.I)
+# Kolory w zapisie "Schwarz/Grün", "White/Sail/Volt" - to opis wariantu, nie model.
+_COLORS = set("""
+white black grey gray blue red green yellow orange pink purple brown beige navy cream olive
+silver gold sail volt bone khaki multi multicolor
+weiss schwarz grau blau rot grun gruen gelb rosa braun hellgrau dunkelgrau hellblau dunkelblau
+silber oliv anthrazit bialy biale biala czarny czarne czarna szary szare szara niebieski
+niebieskie czerwony czerwone zielony zielone granatowy granatowe brazowy bezowy
+niebieska czerwona zielona granatowa brazowa brazowe bezowa bezowe rozowy rozowa rozowe
+zolty zolta zolte fioletowy fioletowa fioletowe pomaranczowy pomaranczowa pomaranczowe
+kremowy kremowa kremowe oliwkowy oliwkowa oliwkowe bordowy bordowa bordowe bordo burgundy
+srebrny srebrna srebrne zloty zlota zlote
+blanc noir gris bleu rouge vert bianco nero grigio blu rosso verde
+""".split())
+# Niemieckie nazwy krajow i miast (stroje pilkarskie z sklepow DE). Polscy
+# sprzedajacy pisza "Milan", "Francja"; "Puma AC Mailand TECH ..." = 0 ofert.
+_DE_NAMES = {
+    "mailand": "Milan", "neapel": "Napoli",
+    "frankreich": "Francja", "deutschland": "Niemcy", "spanien": "Hiszpania",
+    "italien": "Włochy", "belgien": "Belgia", "niederlande": "Holandia",
+    "osterreich": "Austria", "oesterreich": "Austria", "schweiz": "Szwajcaria",
+    "kroatien": "Chorwacja", "polen": "Polska", "schweden": "Szwecja",
+    "danemark": "Dania", "daenemark": "Dania", "norwegen": "Norwegia",
+    "turkei": "Turcja", "tuerkei": "Turcja", "tschechien": "Czechy",
+    "schottland": "Szkocja", "irland": "Irlandia", "ungarn": "Węgry",
+    "brasilien": "Brazylia", "argentinien": "Argentyna", "kolumbien": "Kolumbia",
+    "mexiko": "Meksyk", "marokko": "Maroko",
 }
 _SKU_RE = re.compile(
     r"^(?=.*\d)(?=.*[a-z])[a-z0-9]{2,}[-/][a-z0-9-]{2,}$"   # CW2288-111, NF0A3C8D-LE4
@@ -70,12 +178,27 @@ def _query_words(brand: str, title: str) -> list[str]:
     t = re.split(r"\s[-–|]\s|\s\(", title or "")[0]
     if brand:
         t = re.sub(re.escape(brand), " ", t, flags=re.I)
-    words = []
-    for w in t.split():
-        wl = w.lower().strip(",.;:")
-        if not wl or wl in _FILLER or _SKU_RE.match(wl):
+    raw = [w.strip(",.;:*\"'„”“‘’") for w in t.split()]
+    # Gdy model jest pisany wielka litera, slowa z malej to opis, nie model:
+    # "adidas sportliche NMD_V3 Sneaker nachhaltige Lauf-Schuhe",
+    # "Bluza rozpinana adidas Firebird". Tytul caly z malych liter zostaje bez zmian.
+    mixed = sum(1 for w in raw if w[:1].isupper()) >= 2
+    words, seen = [], set()
+    for w in raw:
+        wl = w.lower()
+        wn = M.norm(w).strip()
+        w = _DE_NAMES.get(wn, w)
+        if (not wl or wl in seen or wl in _FILLER or wn in _FILLER_N or wl in _COLLAB_X
+                or _SKU_RE.match(wl) or _DE_COMPOUND_RE.match(wl)):
             continue
-        words.append(w.strip(",.;:"))
+        parts = [p for p in w.split("/") if p]
+        if (len(parts) >= 2 and all(p.isalpha() for p in parts)
+                and any(M.norm(p).strip() in _COLORS for p in parts)):
+            continue  # "Schwarz/Grün", "White/Sail" - kolor
+        if mixed and len(w) >= 4 and w.isalpha() and w.islower():
+            continue
+        seen.add(wl)  # "Nike SZORTY ... SZORTY" -> jedno "SZORTY"
+        words.append(w)
     return words
 
 
@@ -111,56 +234,488 @@ def query_variants(brand: str, title: str) -> list[str]:
               " ".join(head + model[:4]),
               " ".join(head + model[:3])):
         q = q.strip()
-        if q and q not in out and len(q.split()) >= 2:
+        if q and q not in out and len(q.split()) >= 2 and _specific(q):
             out.append(q)
     return out
 
 
+def watchlist_query(label: str) -> str:
+    """Nazwa modelu z watchlisty jako ostatnie zapytanie, gdy tytul ze sklepu
+    nic nie dal (np. niemiecki opis "adidas Superstar Damen Sneaker mit
+    ikonischem Shell Toe ..." = 0 ofert). Modele z watchlisty sa konkretne,
+    wiec "adidas Superstar" to nie przypadkowa rodzina butow.
+    "Nike Air Max Plus (TN)" -> "Nike Air Max Plus",
+    "Patagonia Synchilla / Retro-X" -> "Patagonia Synchilla"."""
+    q = re.sub(r"\s*\([^)]*\)", "", label or "").split(" / ")[0]
+    return " ".join(q.split())
+
+
+# --- ktore ogloszenia licza sie do mediany ---------------------------------------
+# Slowa, ktore nie opisuja modelu (kategorie PL/EN/DE, kolory, plec, marki).
+_GENERIC = set(M.norm(" ".join(_CATEGORY | _FILLER)).split()) | set("""
+men mens women womens wmns herren damen damski damska damskie meski meska meskie unisex
+buty obuwie sneakersy trampki shoe shoes sneaker sneakers schuh schuhe bluza bluzy kurtka
+hoodie hooded sweatshirt koszulka tshirt tee t shirt top spodnie pants shorts spodenki
+white black grey gray blue red green yellow orange pink purple brown beige navy cream olive
+weiss schwarz grau blau rot gruen gelb rosa braun bialy biale biala czarny czarne czarna szary
+szare szara niebieski niebieskie czerwony czerwone zielony zielone granatowy granatowe brazowy
+blanc noir gris bleu rouge vert bianco nero grigio blu rosso verde multi low mid high
+originals sportswear premium og woven cargo
+dri fit drifit therma thermafit aeroready climalite climacool climaproof drycell
+""".split()) | _COLORS
+_BRAND_TOKENS = {t for aliases in M.BRAND_ALIASES.values() for a in aliases for t in M.norm(a).split()}
+_KIDS = M.compile_blacklist(
+    ["dziec", "chlopi", "dziewcz", "niemowl", "kinder"],
+    ["kids", "kid", "junior", "jr", "gs", "ps", "td", "baby", "youth", "toddler", "infant",
+     "teen", "teens", "enfant", "bambino", "bambina", "lata", "lat"])
+# Komplety i paczki zawyzaja cene, podrobki ja zanizaja - zadne nie jest
+# porownaniem dla jednej oryginalnej rzeczy ze sklepu.
+_NOT_COMPARABLE = M.compile_blacklist(
+    ["podrob"],
+    ["komplet", "zestaw", "paczka", "bundle", "lot", "replika", "replica", "fake", "kopia",
+     "box only", "same pudelko", "puste pudelko"])
+_KIDS_SIZE_RE = re.compile(r"\bcm\b|\blat[a]?\b|\bmies|\bmonths?\b|\byears?\b", re.I)
+
+# Rodzaj rzeczy. Zapytanie bez slowa "koszulka" ("Nike NFL Baltimore Ravens")
+# zwraca koszulki, bluzy, czapki i drogie koszulki meczowe, a mediana z takiej
+# mieszanki zawyza cene zwyklego T-shirtu (test 9.12.2026: 180 zl, podczas gdy
+# "Nike Koszulka NFL Kansas City Chiefs" = 55 zl). Kolejnosc = pierwszenstwo:
+# "Low Top Sneaker" to buty, "Jersey Shorts" to szorty, "Hooded Jacket" to kurtka.
+# Vinted.pl pokazuje tez ogloszenia z CZ/SK/RO/HU/LT/IT/FR/ES ("Sportovní boty",
+# "Lyžařská bunda", "Cizme"), wiec sa tez najczestsze slowa z tych jezykow.
+_KIND_WORDS = (
+    ("shoes", "buty but obuwie sneakersy sneakers sneaker trampki tenisowki shoes shoe schuhe schuh "
+              "klapki sandaly sandals slides kozaki botki boots trzewiki korki mokasyny loafers "
+              "laufschuh laufschuhe sportschuh sportschuhe "
+              "boty tenisky topanky botasky cizme adidasi pantofi cipo cipok batai scarpe "
+              "chaussures baskets zapatillas zapatos schoenen"),
+    ("socks", "skarpety skarpetki socks ponozky"),
+    ("headwear", "czapka czapki cap beanie kapelusz hat ksiltovka cepice"),
+    ("bag", "plecak backpack torba torebka bag nerka saszetka batoh taska"),
+    ("shorts", "szorty spodenki shorts sweatshorts kratasy scurti pantaloncini sortai"),
+    ("pants", "spodnie pants joggers jogger trousers hose jogginghose sweatpants legginsy leggings "
+              "tights jeansy jeans kalhoty teplaky nohavice pantaloni pantalon pantalones broek kelnes"),
+    # "adidas FIGC SUKIENKA" bez rodzaju bralaby ceny koszulek meczowych FIGC.
+    ("dress", "sukienka sukienki dress kleid saty rochie vestito vestido"),
+    ("skirt", "spodnica spodniczka skirt sukne"),
+    ("jacket", "kurtka kurtki jacket jacke trainingsjacke parka plaszcz coat kamizelka vest "
+               "bezrekawnik windbreaker wiatrowka anorak puffer softshell "
+               "bunda jacka geaca dzseki striuke giacca giubbotto veste blouson doudoune chaqueta"),
+    ("sweat", "bluza bluzy hoodie hoody hooded sweatshirt sweater sweter crewneck pullover "
+              "kapuzenpullover zip halfzip quarterzip mikina hanorac felpa sudadera trui dzemperis"),
+    ("top", "koszulka koszulki tshirt shirt tee tees polo polowka longsleeve koszula jersey trikot "
+            "tricko triko tricou maglietta maglia maillot camiseta marskineliai"),
+)
+_KIND_OF = {w: k for k, ws in _KIND_WORDS for w in ws.split()}
+_KIND_RANK = {k: i for i, (k, _) in enumerate(_KIND_WORDS)}
+# Niemieckie zlozenia: "Trainingshose", "Laufjacke", "Fußballschuhe", "Laufshorts",
+# "Funktionsshirt", "Heimtrikot". "sweatshirt" przed "shirt" (Kapuzensweatshirt = bluza).
+_KIND_SUFFIX = (("schuhe", "shoes"), ("schuh", "shoes"), ("hose", "pants"), ("jacke", "jacket"),
+                ("weste", "jacket"), ("pullover", "sweat"), ("sweatshirt", "sweat"),
+                ("shorts", "shorts"), ("tights", "pants"), ("kleid", "dress"),
+                ("shirt", "top"), ("trikot", "top"))
+
+
+def _word_kind(w: str) -> str:
+    kind = _KIND_OF.get(w, "")
+    if not kind and len(w) > 6:
+        kind = next((k for suf, k in _KIND_SUFFIX if w.endswith(suf)), "")
+    return kind
+# Koszulka meczowa kosztuje kilka razy wiecej niz T-shirt z tym samym herbem.
+_JERSEY = set("jersey trikot meczowa meczowy domowa wyjazdowa game limited elite vapor stitched "
+              "maillot maglia".split())
+_LETTER_SIZE_RE = re.compile(r"^\s*(?:\d?x{0,4}[sml]|uniwersalny|one size)\b", re.I)
+
+
+def product_kind(title: str) -> str:
+    """'shoes', 'sweat', 'top', 'jersey' (koszulka meczowa), ... albo '' (nie wiadomo)."""
+    t = M.norm(title).replace(" polo ralph ", " ralph ").replace(" track top ", " track jacket ")
+    words = t.split()
+    kinds = {k for k in map(_word_kind, words) if k}
+    if not kinds:
+        return ""
+    kind = min(kinds, key=_KIND_RANK.__getitem__)
+    if kind == "top" and any(w in _JERSEY or (len(w) > 6 and w.endswith("trikot")) for w in words):
+        return "jersey"
+    return kind
+
+
+def store_kind(title: str, category: str = "") -> str:
+    """Rodzaj oferty ze sklepu; buty bez slowa "buty" w tytule poznajemy po kategorii."""
+    return product_kind(title) or ("shoes" if category == "footwear" else "")
+
+
+def _same_kind(kind: str, item_kind: str) -> bool:
+    if not kind or not item_kind:
+        return True  # nie wiadomo - nie odrzucamy
+    if kind == "top" and item_kind == "jersey":
+        return False
+    fam = {"jersey": "top"}
+    return fam.get(kind, kind) == fam.get(item_kind, item_kind)
+
+
+def _model_tokens(query: str) -> list[str]:
+    """Slowa, ktore opisuja model: bez marki, kolorow, plci i rodzaju rzeczy."""
+    return [w for w in M.norm(query).split()
+            if w not in _GENERIC and w not in _KIND_OF and w not in _BRAND_TOKENS]
+
+
+def _specific(query: str) -> bool:
+    """Czy zapytanie wskazuje model, a nie cala marke albo kolor: min. 2 slowa
+    modelu albo jedno dluzsze (min. 4 znaki) lub z cyfra. Test 9.12.2026:
+    "adidas Mc" (damskie buty golfowe) zebralo mediane 450 zl z kolaboracji
+    Stella McCartney - falszywy alert z zyskiem 240 zl. "Nike Beige" = mediana
+    wszystkich spodni Nike."""
+    toks = _model_tokens(query)
+    return len(toks) >= 2 or any(len(t) >= 4 or any(c.isdigit() for c in t) for t in toks)
+
+
+def _token_in(tok: str, text_n: str) -> bool:
+    if any(c.isdigit() for c in tok):
+        # "550" pasuje do "bb550", ale nie do "5500"; "90" nie pasuje do "95".
+        return re.search(r"(?<![0-9])" + re.escape(tok) + r"(?![0-9])", text_n) is not None
+    return f" {tok} " in text_n
+
+
+def _bad_words(title: str, query: str) -> bool:
+    """Slowo dzieciece / komplet / podrobka w ogloszeniu, ktorego NIE ma
+    w szukanym produkcie (np. kolor "Toro Bambino" w Jordan 4 to nie dzieciece)."""
+    t_n, q_n = M.norm(title), M.norm(query)
+    for subs, words, _exc in (_KIDS, _NOT_COMPARABLE):
+        if any(s in t_n and s not in q_n for s in subs):
+            return True
+        if any(f" {w} " in t_n and f" {w} " not in q_n for w in words):
+            return True
+    return False
+
+
+_SIZE_NUM_RE = re.compile(r"^[wl]?\d+(?:[.,]\d+)?$", re.I)
+
+
+def _foreign_collab(title: str, query: str, toks: list[str]) -> bool:
+    """Ogloszenie z kolaboracja, ktorej nie ma w szukanym produkcie. Kolaboracje
+    kosztuja 2-3 razy wiecej i zawyzaja mediane zwyklego modelu (test 9.12.2026:
+    "PUMA x sparco Speedcat", "Puma speedcat x Fenty", "atmos pink x Puma
+    Speedcat" przy zwyklej Pumie Speedcat). Obok "x" szukamy najblizszego slowa
+    po obu stronach (kolory i "buty" pomijamy): slowo z zapytania (model, marka)
+    jest OK, kazde inne to partner kolaboracji. Dlatego "adidas X Crazyfast"
+    (linia butow X) przy zapytaniu o Crazyfast zostaje, "Puma x SNS Speedcat"
+    zostaje przy zapytaniu o kolaboracje z SNS, a "32 x 34" (rozmiar) to nie
+    kolaboracja."""
+    words = (title or "").lower().split()
+    q_words = set(M.norm(query).split())
+    tok_set = set(toks)
+    for i, w in enumerate(words):
+        if w not in _COLLAB_X or i == 0 or i == len(words) - 1:
+            continue
+        if _SIZE_NUM_RE.match(words[i - 1]) and _SIZE_NUM_RE.match(words[i + 1]):
+            continue
+        for side in (reversed(words[:i]), words[i + 1:]):
+            for nb in side:
+                parts = M.norm(nb).split()
+                if not parts:
+                    continue
+                if any(p in tok_set for p in parts) or all(p in q_words for p in parts):
+                    break  # nasz model albo marka
+                if all(p in _GENERIC or p in _KIND_OF for p in parts):
+                    continue  # kolor, "buty", "og" - patrz dalej
+                return True
+    return False
+
+
+
+_NEW_COND_TOKENS = (
+    "nowy z metk", "nowy bez metk", "nowa z metk", "nowa bez metk",
+    "nowe z metk", "nowe bez metk", "new with tag", "new without tag",
+    "neu mit etikett", "neu ohne etikett", "brand new",
+)
+
+
+def is_new_condition(cond: str) -> bool:
+    """Czy ogloszenie na Vinted to towar NOWY (z metka albo bez metki)."""
+    c = M.norm(cond).strip()
+    if not c:
+        return True  # brak pola stanu (np. uproszczone testy) - nie odrzucamy
+    return any(tok in c for tok in _NEW_COND_TOKENS)
+
+
+# Prawdziwe kody stylowe producentow (nie wewnetrzne SKU sklepu typu XYZ-123-INTERNAL):
+# Nike/Jordan: CW2288-111, IO9300-201, FZ5808-001
+# adidas: JP7998, EG4957, IH1519, HN5500, B75806
+# Puma: 403475-02, 398846-01
+# The North Face: NF0A7ZIN, NF0A3C8D
+# New Balance: U9060ECA, M2002RDA, BB550WWG
+_STYLE_CODE_PATTERNS = (
+    re.compile(r"(?<![A-Za-z0-9])([A-Z]{2}\d{4}-\d{3})(?![A-Za-z0-9])"),
+    re.compile(r"(?<![A-Za-z0-9])(\d{6}-\d{2})(?![A-Za-z0-9])"),
+    re.compile(r"(?<![A-Za-z0-9])(NF0A[A-Z0-9]{4})(?![A-Za-z0-9])"),
+    re.compile(r"(?<![A-Za-z0-9])([A-Z]{1,2}\d{4}[A-Z]{2,3})(?![A-Za-z0-9])"),
+    re.compile(r"(?<![A-Za-z0-9])([A-Z]{2}\d{4})(?![A-Za-z0-9])"),
+)
+
+
+def extract_style_code(sku: str = "", title: str = "", url: str = "") -> str:
+    """Wyciaga prawdziwy kod modelu producenta (np. CW2288-111, JP7998, 403475-02).
+    Odrzuca wewnetrzne kody sklepow typu XYZ-123-INTERNAL i czyste ciagi cyfr."""
+    for source in (sku or "", title or "", url or ""):
+        if not source:
+            continue
+        up = source.upper()
+        for rx in _STYLE_CODE_PATTERNS:
+            m = rx.search(up)
+            if m:
+                code = m.group(1)
+                if "INTERNAL" not in up and not code.isdigit():
+                    return code
+    return ""
+
+
+def _quantile_price(prices: list[float], q: float = 0.5) -> float:
+    """Kwantyl cen (0.5 = mediana, 0.25 = dolny prog szybkiej sprzedazy P25)."""
+    s = sorted(prices)
+    if len(s) == 1:
+        return round(s[0], 2)
+    if q >= 0.499 and q <= 0.501:
+        return round(statistics.median(s), 2)
+    pos = max(0.0, min(1.0, q)) * (len(s) - 1)
+    lo = int(math.floor(pos))
+    hi = int(math.ceil(pos))
+    val = s[lo] if lo == hi else s[lo] + (s[hi] - s[lo]) * (pos - lo)
+    return round(val, 2)
+
+
+def match_score(item: dict, query: str, kind: str = "", only_new: bool = False) -> float | None:
+    """Jak dobrze ogloszenie z Vinted pasuje do szukanego produktu.
+    None = inny produkt (inna marka, dzieciece, komplet, inna kolaboracja,
+    inny rodzaj, inny numer modelu, mniej niz polowa slow modelu, albo uzywany
+    gdy only_new=True); inaczej czesc slow modelu z zapytania (1.0 = wszystkie)."""
+    if only_new and item.get("condition") and not is_new_condition(item.get("condition", "")):
+        return None
+    q_brand = M.brand_of(query)
+    if q_brand:
+        it_brand = M.brand_of(item.get("brand", "")) or M.brand_of(item.get("title", ""))
+        if not it_brand or M.brand_family(it_brand) != M.brand_family(q_brand):
+            return None
+    title = item.get("title", "")
+    if _bad_words(title, query):
+        return None
+    if _foreign_collab(title, query, _model_tokens(query)):
+        return None
+    size = item.get("size", "")
+    if size and (_KIDS_SIZE_RE.search(size) or M.only_kids_sizes([size])):
+        return None
+    if not _same_kind(kind, product_kind(title)):
+        return None
+    if kind == "shoes" and size and _LETTER_SIZE_RE.match(size):
+        return None  # rozmiar M / XL / uniwersalny to nie buty
+    toks = _model_tokens(query)
+    if not toks:
+        return 1.0
+    text_n = M.norm(title)
+    numeric = [t for t in toks if any(c.isdigit() for c in t)]
+    if numeric and not _token_in(numeric[0], text_n):
+        return None  # glowny numer modelu musi sie zgadzac
+    hits = sum(1 for t in toks if _token_in(t, text_n))
+    if hits < max(1, math.ceil(0.5 * len(toks))):
+        return None
+    return hits / len(toks)
+
+
+def comparable(item: dict, query: str, kind: str = "", only_new: bool = False) -> bool:
+    """Czy ogloszenie z Vinted to ten sam produkt, ktorego szukamy."""
+    return match_score(item, query, kind, only_new=only_new) is not None
+
+
+def median_of_listings(items: list[dict], query: str, kind: str = "",
+                       min_offers: int = 3, only_new: bool = False,
+                       quantile: float = 0.5) -> tuple[float | None, int]:
+    """(cena_ref, liczba ogloszen) z najlepiej pasujacych ogloszen.
+    quantile=0.5 -> mediana; quantile=0.25 -> dolny prog szybkiej sprzedazy (P25).
+    only_new=True -> odrzuca rzeczy uzywane (porownujemy nowy towar ze sklepu
+    wylacznie z nowymi ogloszeniami na Vinted)."""
+    scored, seen = [], set()
+    for it in items:
+        if it["price"] < 5:
+            continue
+        score = match_score(it, query, kind, only_new=only_new)
+        if score is None:
+            continue
+        key = (M.norm(it.get("title", "")), it["price"], it.get("size", "").strip().lower())
+        if key in seen:
+            continue
+        seen.add(key)
+        scored.append((score, it["price"]))
+    prices: list[float] = []
+    for level in (1.0, 0.75, 0.0):
+        prices = [p for s, p in scored if s >= level - 1e-9]
+        if len(prices) >= min_offers:
+            break
+    if not prices:
+        return None, 0
+    return _quantile_price(prices, quantile), len(prices)
+
+
 class VintedChecker:
-    def __init__(self, db_path: str, mode: str = "local", max_queries: int = 50,
-                 cache_ttl_hours: int = 24, min_interval: float = 2.0):
+    """Wycena na Vinted PL + wspolny cennik 24/7 (data/vinted_prices.json).
+
+    - Lokalnie (polskie IP): odpytuje Vinted z filtrem TYLKO nowych rzeczy
+      (status_ids[]=6&status_ids[]=1), liczy dolny prog szybkiej sprzedazy (P25)
+      zamiast mediany uzywek i zapisuje wyniki do vinted_prices.json.
+    - W chmurze (GitHub Actions): max_queries=0 (zero zapytan sieciowych do
+      Vinted), ale czyta vinted_prices.json z repo, wiec 24/7 zna realne ceny!
+    """
+
+    def __init__(self, db_path: str, mode: str = "local", max_queries: int = 80,
+                 cache_ttl_hours: int = 24, min_interval: float = 2.0, min_offers: int = 3,
+                 new_only: bool = True, price_quantile: float = 0.25,
+                 price_book_path: str | None = None, price_book_ttl_days: float = 7.0,
+                 persist_price_book: bool = True):
         self.mode = mode
         self.max_queries = max_queries
+        self.min_offers = min_offers
+        self.new_only = new_only
+        self.price_quantile = price_quantile
         self.ttl = cache_ttl_hours * 3600
         self.min_interval = min_interval
+        self.price_book_path = price_book_path
+        self.price_book_ttl = price_book_ttl_days * 86400
+        self.persist_price_book = persist_price_book
+        self.price_book: dict[str, dict] = {}
+        self._price_book_dirty = False
         self.queries_used = 0
-        self.stats = {"queries": 0, "cache_hits": 0, "no_results": 0, "http_errors": 0, "blocked": 0}
+        self.stats = {"queries": 0, "cache_hits": 0, "price_book_hits": 0,
+                      "sku_hits": 0, "no_results": 0, "http_errors": 0,
+                      "blocked": 0, "listings_seen": 0, "listings_used": 0,
+                      "skipped_hopeless": 0, "skipped_vague": 0}
         self.blocked_for_run = False
+        self.last_query = ""
+        self.last_source = ""
+        self._last_hit_source = ""
         self._last = 0.0
         self.db = sqlite3.connect(db_path)
+        # v6: tylko nowe rzeczy (Nowy z metka / bez metki) + prog P25 szybkiej sprzedazy.
+        for old in ("vinted_cache", "vinted_cache_v2", "vinted_cache_v3",
+                    "vinted_cache_v4", "vinted_cache_v5"):
+            self.db.execute(f"DROP TABLE IF EXISTS {old}")
         self.db.execute(
-            "CREATE TABLE IF NOT EXISTS vinted_cache "
-            "(query TEXT PRIMARY KEY, median REAL, offers INTEGER, ts REAL)")
+            "CREATE TABLE IF NOT EXISTS vinted_cache_v6 "
+            "(query TEXT PRIMARY KEY, median REAL, offers INTEGER, ts REAL)"
+        )
         self.db.commit()
+        if price_book_path:
+            self._load_price_book()
+
+    def _load_price_book(self):
+        if not self.price_book_path or not os.path.exists(self.price_book_path):
+            return
+        try:
+            with open(self.price_book_path, encoding="utf-8") as f:
+                data = json.load(f)
+            entries = data.get("entries", data) if isinstance(data, dict) else {}
+            now = time.time()
+            for k, v in (entries or {}).items():
+                if not isinstance(v, dict):
+                    continue
+                ts = float(v.get("ts") or 0)
+                if now - ts <= self.price_book_ttl and v.get("price") is not None:
+                    self.price_book[k] = {
+                        "price": float(v["price"]),
+                        "offers": int(v.get("offers") or 0),
+                        "ts": ts,
+                    }
+        except Exception:
+            self.price_book = {}
+
+    def save_price_book(self):
+        if not (self.price_book_path and self.persist_price_book and self._price_book_dirty):
+            return
+        now = time.time()
+        fresh = {k: v for k, v in self.price_book.items()
+                 if now - float(v.get("ts") or 0) <= self.price_book_ttl and v.get("price") is not None}
+        # Maksymalnie 1500 najnowszych wpisow (lekki plik ~150 KB w repo).
+        if len(fresh) > 1500:
+            items = sorted(fresh.items(), key=lambda kv: -float(kv[1].get("ts") or 0))[:1500]
+            fresh = dict(items)
+        os.makedirs(os.path.dirname(os.path.abspath(self.price_book_path)), exist_ok=True)
+        payload = {
+            "version": 6,
+            "new_only": self.new_only,
+            "quantile": self.price_quantile,
+            "updated_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(now)),
+            "count": len(fresh),
+            "entries": fresh,
+        }
+        tmp = self.price_book_path + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(payload, f, ensure_ascii=False, indent=2)
+        os.replace(tmp, self.price_book_path)
+        self._price_book_dirty = False
 
     def close(self):
-        self.db.close()
+        try:
+            self.save_price_book()
+        finally:
+            self.db.close()
 
-    def _cached(self, query: str):
+    @staticmethod
+    def _key(query: str, kind: str = "") -> str:
+        return f"{query} [{kind}]" if kind else query
+
+    def _cached(self, key: str):
         row = self.db.execute(
-            "SELECT median, offers, ts FROM vinted_cache WHERE query=?", (query,)).fetchone()
-        if row and time.time() - row[2] < self.ttl:
-            return row[0], row[1]
-        return None
+            "SELECT median, offers, ts FROM vinted_cache_v6 WHERE query=?", (key,)
+        ).fetchone()
+        if not row or time.time() - row[2] > self.ttl:
+            return None
+        return row[0], row[1]
 
-    def _store(self, query: str, median: float | None, offers: int):
-        self.db.execute("INSERT OR REPLACE INTO vinted_cache VALUES (?,?,?,?)",
-                        (query, median, offers, time.time()))
+    def _store(self, key: str, median: float | None, offers: int):
+        now = time.time()
+        self.db.execute(
+            "INSERT OR REPLACE INTO vinted_cache_v6 VALUES (?,?,?,?)",
+            (key, median, offers, now),
+        )
         self.db.commit()
+        if self.price_book_path and median is not None and offers >= 1:
+            self.price_book[key] = {"price": round(float(median), 2), "offers": int(offers), "ts": now}
+            self._price_book_dirty = True
 
-    def get_prices(self, query: str) -> tuple[float, int] | tuple[None, int] | None:
-        """Zwraca (mediana PLN, liczba ofert), (None, 0) gdy Vinted nie ma
-        zadnej oferty, albo None (brak danych: blokada, limit, blad HTTP)."""
-        cached = self._cached(query)
+    @staticmethod
+    def summarize(body: str, query: str, kind: str = "", min_offers: int = 3,
+                  only_new: bool = False, quantile: float = 0.5) -> tuple[float | None, int, int]:
+        """(cena_ref, uzyte_ogloszenia, wszystkie_ogloszenia) z HTML katalogu Vinted."""
+        items = parse_catalog_items(body)
+        if items:
+            ref, n = median_of_listings(items, query, kind, min_offers,
+                                        only_new=only_new, quantile=quantile)
+            return ref, n, len(items)
+        prices = parse_catalog_pln_prices(body)
+        if not prices:
+            return None, 0, 0
+        return _quantile_price(prices, quantile), len(prices), len(prices)
+
+    def get_prices(self, query: str, kind: str = "") -> tuple[float | None, int] | None:
+        """Zwraca (cena_ref_pln, liczba_ofert), (None, 0) gdy brak pasujacych ofert,
+        albo None (brak danych: blokada, limit zapytan, tryb cloud bez wpisu w cenniku)."""
+        key = self._key(query, kind)
+        cached = self._cached(key)
         if cached:
             self.stats["cache_hits"] += 1
+            self._last_hit_source = "cache"
             return cached
+        pb = self.price_book.get(key)
+        if pb is not None:
+            self.stats["price_book_hits"] += 1
+            self._last_hit_source = "price_book"
+            return pb["price"], pb["offers"]
         if self.blocked_for_run or self.queries_used >= self.max_queries:
             return None
         wait = self.min_interval - (time.time() - self._last)
         if wait > 0:
             time.sleep(wait)
         url = "https://www.vinted.pl/catalog?search_text=" + quote_plus(query)
+        if self.new_only:
+            url += "&status_ids[]=6&status_ids[]=1"
         status, body = fetch(url, timeout=20.0)
         self._last = time.time()
         self.queries_used += 1
@@ -172,48 +727,107 @@ class VintedChecker:
         if status != 200:
             self.stats["http_errors"] += 1
             return None
-        prices = parse_catalog_pln_prices(body)
-        if not prices:
+        ref, n, seen = self.summarize(body, query, kind, self.min_offers,
+                                      only_new=self.new_only, quantile=self.price_quantile)
+        self.stats["listings_seen"] += seen
+        self.stats["listings_used"] += n
+        if ref is None:
             self.stats["no_results"] += 1
-            self._store(query, None, 0)
+            self._store(key, None, 0)
             return None, 0
-        ids = set(re.findall(r"product-item-id-(\d+)", body))
-        offers = len(ids) if ids else len(prices)
-        median = round(statistics.median(prices), 2)
-        self._store(query, median, offers)
-        return median, offers
+        self._store(key, ref, n)
+        self._last_hit_source = "live"
+        return ref, n
 
-    def lookup(self, brand: str, title: str) -> tuple[float, int] | None:
-        """Najdluzsze zapytanie, ktore cos znajdzie. None = brak danych."""
+    def lookup(self, brand: str, title: str, kind: str = "",
+               extra: tuple[str, ...] = (), style_code: str = "") -> tuple[float, int] | None:
+        """Szuka wyceny na Vinted:
+        1) jesli jest prawdziwy kod producenta (style_code, np. CW2288-111), najpierw
+           sprawdza dokladna kolorystyke (brand + style_code),
+        2) inaczej schodzi po wariantach modelu (query_variants),
+        3) na koncu nazwa z watchlisty (extra)."""
+        self.last_query = ""
+        self.last_source = ""
+        queries: list[str] = []
+        sku_query = ""
+        if style_code:
+            sku_query = f"{brand} {style_code}".strip() if brand else style_code
+            if sku_query:
+                queries.append(sku_query)
         for q in query_variants(brand, title):
-            res = self.get_prices(q)
+            if q not in queries:
+                queries.append(q)
+        queries += [q for q in extra if q and q not in queries and _specific(q)]
+        if not queries:
+            self.stats["skipped_vague"] += 1
+            return None
+        best, best_q, best_src = None, "", ""
+        for q in queries:
+            self._last_hit_source = ""
+            res = self.get_prices(q, kind)
             if res is None:
-                return None  # blokada / limit / blad - nie skracamy dalej
-            if res[0] is not None:
-                return res
-        return None
+                # W trybie cloud (max_queries=0) albo po wyczerpaniu limitu sieciowego
+                # nadal sprawdzamy kolejne warianty, bo krotszy wariant lub watchlista
+                # moga byc w cache albo w vinted_prices.json!
+                if self.blocked_for_run or not self.price_book:
+                    break
+                continue
+            if res[0] is None:
+                continue
+            src = self._last_hit_source or "live"
+            if q == sku_query and src == "live":
+                src = "live_sku"
+            elif src == "live":
+                src = "live_model"
+            if best is None or res[1] > best[1]:
+                best, best_q, best_src = res, q, src
+            if res[1] >= self.min_offers:
+                if q == sku_query:
+                    self.stats["sku_hits"] += 1
+                break
+        self.last_query = best_q
+        self.last_source = best_src
+        return best
 
-    def enrich(self, candidates: list) -> int:
-        """Dopisz mediane Vinted do najlepszych kandydatow.
-        Kolejnosc: watchlista i najwieksza znizka pierwsze - to sa oferty
-        z najwieksza szansa na realny zysk.
-        Zapytanie to marka + model (query_variants), NIE wewnetrzny SKU sklepu.
-        Zwraca liczbe wzbogaconych."""
+    @staticmethod
+    def _priority(cand, min_profit: float, min_mult: float) -> float:
+        """Jak blisko jest oferta do progu zysku przy sprzedazy NOWEJ rzeczy
+        za ok. 65% ceny katalogowej (z premia dla odziezy i niskiej wysylki)."""
+        o = cand.offer
+        cost = min(o.total_cost_pln, o.bundle_2x_cost_pln if o.shipping_pln > 25 else o.total_cost_pln)
+        need = max(min_mult * cost, (cost + min_profit) / 0.9)
+        guess = 0.65 * (o.original_price_pln or o.price_pln)
+        bonus = 15.0 if o.category != "footwear" else 0.0
+        if o.currency == "PLN":
+            bonus += 10.0  # polskie sklepy: tani zwrot, mniejsze ryzyko
+        return guess - need + bonus
+
+    def enrich(self, candidates: list, min_profit: float = 50.0, min_mult: float = 1.5) -> int:
+        """Dopisz wycene Vinted do najlepszych kandydatow (z sieci lokalnie
+        albo z cennika vinted_prices.json w chmurze)."""
         if not candidates:
             return 0
         ordered = sorted(
             candidates,
-            key=lambda c: (0 if c.watchlist_match else 1, -c.offer.discount_pct, c.offer.price_pln),
+            key=lambda c: (0 if c.watchlist_match else 1, -self._priority(c, min_profit, min_mult)),
         )
         enriched = 0
         for cand in ordered:
-            # Po wyczerpaniu limitu dalej idziemy po liscie: wyniki z cache (24 h)
-            # z poprzednich przebiegow nic nie kosztuja.
             if self.blocked_for_run:
                 break
-            res = self.lookup(cand.offer.brand, cand.offer.title)
+            o = cand.offer
+            best_cost = o.bundle_2x_cost_pln if o.shipping_pln > 25 else o.total_cost_pln
+            if o.original_price_pln and o.original_price_pln * 0.9 - best_cost < min_profit:
+                self.stats["skipped_hopeless"] += 1
+                continue
+            extra = (watchlist_query(cand.watchlist_match),) if cand.watchlist_match else ()
+            res = self.lookup(o.brand, o.title, store_kind(o.title, o.category), extra)
             if res is None:
                 continue
             cand.vinted_median_pln, cand.vinted_offers = res
+            if self.last_query:
+                cand.vinted_query = self.last_query
+            if self.last_source:
+                cand.vinted_source = self.last_source
             enriched += 1
         return enriched

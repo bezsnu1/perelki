@@ -16,7 +16,7 @@ kodem. Dlatego są dwa tryby, które się uzupełniają.
 
 | Tryb | Gdzie | Co skanuje | Vinted |
 |---|---|---|---|
-| **cloud** (GitHub Actions) | chmura, co godzinę, partiami | 80 sklepów PL + Europa (włączone) z 149 w configu | **NIE** — w chmurze Vinted nie działa pewnie (403/429). Chmura wysyła tylko możliwe błędy cenowe (zniżka ≥80% + sygnał popytu) i mega okazje (≥60% + popularny model albo mediana rynkowa). |
+| **cloud** (GitHub Actions) | chmura, co godzinę, wszystkie sklepy w jednym przebiegu (ok. 1 min) | 80 sklepów PL + Europa (włączone) z 149 w configu | **NIE** — w chmurze Vinted nie działa pewnie (403/429). Chmura wysyła tylko możliwe błędy cenowe (zniżka ≥80% + sygnał popytu) i mega okazje (≥60% + popularny model albo mediana rynkowa). |
 | **local** (Twój komputer, kilkanaście minut dziennie) | polskie IP | **te same 80 sklepów co chmura** + sklepy tylko z polskiego IP z `stores_local.yaml` | **TAK** — lokalnie Vinted działa. Tylko lokalny przebieg daje zweryfikowane alerty z realną medianą Vinted. |
 
 **Zmiana po wdrożeniu (9.12.2026):** wcześniej tryb local skanował tylko
@@ -27,8 +27,18 @@ Zapytanie do Vinted to krótkie „marka + model” (`build_query`), bez koloru,
 kodu produktu i słów typu „męskie”. Gdy pełne zapytanie nic nie znajdzie,
 skaner próbuje krótszego (marka + 4, potem marka + 3 słowa modelu), ale
 nigdy krótszego niż 3 słowa modelu, bo „Nike Air Max” to cała rodzina
-butów i mediana byłaby przypadkowa. Wynik „0 ofert” też trafia do cache
-(24 h), więc kolejny przebieg nie pyta drugi raz.
+butów i mediana byłaby przypadkowa. Dla modelu z watchlisty ostatnią próbą
+jest sama nazwa modelu (np. „adidas Superstar”), bo niemieckie opisy z
+Outlet46 („… mit ikonischem Shell Toe Design …”) dawały 0 ofert. Wynik
+„0 ofert” też trafia do cache (24 h), więc kolejny przebieg nie pyta drugi raz.
+
+**Mediana tylko z tego samego rodzaju rzeczy.** Do mediany liczą się
+ogłoszenia tej samej marki, z numerem modelu, bez dziecięcych, kompletów i
+podróbek, i tego samego rodzaju co oferta ze sklepu (buty, koszulka, bluza,
+kurtka, spodnie, szorty, czapka, torba). Koszulka nie bierze ceny z koszulek
+meczowych (jersey). Test 9.12.2026: T-shirt Nike NFL Ravens za 84 zł dostał
+medianę 180 zł z mieszanki koszulek meczowych, bluz i czapek, a zwykłe
+koszulki NFL idą na Vinted po ok. 55 zł. To byłby fałszywy alert.
 
 **Vinted ma ostatnie słowo (lokalnie):** jeśli dla oferty jest mediana z
 Vinted, to ona decyduje, także przy zniżce 60–80%+. Test 9.12.2026: „mega
@@ -66,20 +76,35 @@ Tak samo 8a bluzy (same marki outdoorowe spoza listy), Spectrum Store
    martwego towaru. To poprawiono po teście na żywo 9.12.2026 (patrz niżej).
 3. **Za mało stron.** V3 używa uniwersalnego connectora Shopify
    (`/products.json` — ten sam format w setkach sklepów) zamiast ręcznych
-   scraperów HTML do każdego sklepu. Do tego generyczny parser Shopware dla
-   outletów (PickSport, SportSpar, Outlet46) i feedy w przyszłości.
-4. **Dzieci i akcesoria.** Blacklista tytułów (dziecięce, skarpety, czapki itd.).
-5. **Watchlista popularnych modeli** (`config/models.yaml`, 25 modeli):
-   Air Force 1, Dunk Low, Jordan 1, Samba, Campus, Gazelle, New Balance
-   550/530/2002R, Air Max 90, Superstar, Suede, Gel-1130, XT-6, bluzy Nike
-   Club, Essentials, kurtka TNF Nuptse, Carhartt Detroit i inne. Skaner
-   najpierw szuka tych modeli, potem ogólny skan wyprzedaży.
+   scraperów HTML do każdego sklepu. 25 sklepów Shopify czyta od razu
+   kolekcję wyprzedażową (`/collections/<sale>/products.json`), a nie cały
+   katalog. Sklepy HTML: JSON-LD, Shopware, Magento 2 i parsery kart
+   produktów dla platform IdoSell, Shoper i PrestaShop oraz własnych
+   szablonów Sportano, R-GOL, Selectshop, Basketzone i Outlet46
+   (`scanner/connectors/cards.py`, testy na wycinkach prawdziwych stron
+   w `tests/fixtures/`).
+4. **Dzieci, akcesoria, stroje drużynowe.** Blacklista tytułów w
+   `config/rules.yaml`, porównywana bez ogonków i wielkości liter:
+   podciągi (`blacklist_substrings`, np. „dziec”), całe słowa
+   (`blacklist_words`, np. „cap” nie łapie „capri”) i wyjątki
+   (`blacklist_exceptions`, np. „Baby Milo” to postać BAPE, nie rozmiar
+   dziecięcy). Oferta z samymi rozmiarami dziecięcymi też odpada.
+5. **Watchlista popularnych modeli** (`config/models.yaml`, 41 modeli:
+   26 butów i 15 ubrań): Air Force 1, Dunk Low, Jordan 1, Samba, Campus,
+   Gazelle, New Balance 550/530/2002R/9060, Air Max 90, Superstar, Suede,
+   Gel-1130, XT-6, bluzy Nike Club, Essentials, kurtka TNF Nuptse,
+   Carhartt Detroit i inne. Słowo kluczowe `a+b` = tytuł musi mieć oba
+   słowa, `re:` = wyrażenie regularne. But z watchlisty zawsze liczy się
+   jako buty (limit 200 zł), nawet gdy sklep wpisał inną kategorię.
 
 ## Skanowanie setek stron
 
-Nie wszystko naraz: GitHub Actions skanuje partiami co godzinę
-(`--batch 0/1 --batches 2`), z przerwami i cooldownem 12 h po 403/429.
-Jeden przebieg ma max 50 minut.
+Co godzinę wszystkie 80 sklepów w jednym przebiegu: 8 sklepów naraz
+(`fetch_workers`), ale sklepy z tej samej domeny zawsze po kolei,
+z odstępem `min_interval_seconds`. Po 401/403/429 sklep ma cooldown 12 h.
+Test 9.12.2026: 80 sklepów w 33 s (73 z ofertami, 7 pustych, 0 błędów,
+0 blokad). Wcześniej skan szedł partiami (`--batch 0/1 --batches 2`)
+i jeden sklep był sprawdzany co 2 godziny; opcja `--batches` nadal działa.
 
 Lista sklepów rosła w dwóch krokach 9.12.2026: baza v2 to 83 sklepy,
 rozbudowa o zweryfikowane na żywo sklepy Shopify (520 przetestowanych
@@ -134,9 +159,14 @@ zapytań i raz wysłała alert „zweryfikowany” z chmury). Chmura wysyła
 tylko błędy cenowe ≥80% i mega okazje ≥60% — reguła „mediana z ≥3
 sklepów” (MARKET) działa już tylko lokalnie, gdy Vinted nie odpowie.
 
-**Testy jednostkowe:** 20/20 przechodzi (`python -m unittest discover
--s tests`), w tym nowe testy: filtr popytu dla błędu cenowego i
-pokrycie walut FX (każda waluta w configu musi mieć kurs zapasowy).
+**Testy jednostkowe:** 92/92 przechodzi (`python -m unittest discover
+-s tests`, stan 9.12.2026). Sprawdzają m.in.: filtr popytu dla błędu
+cenowego, kursy walut, blacklistę i watchlistę na prawdziwym configu,
+parsery kart produktów na wycinkach 10 prawdziwych stron sklepów
+(`tests/fixtures/`), zapytania i medianę Vinted (rodzaj rzeczy, ceny
+z twardą spacją jak „1 234,00 zł”), limit butów 30% i limit na sklep, dedup 7 dni,
+listę aktywnych ofert na stronie, czas polski (także bez bazy stref
+czasowych na Windows) i to, że strona nie wpuści HTML-a z tytułu oferty.
 
 ## Jak odpalić
 
@@ -170,17 +200,23 @@ stopce, ani w meta. W kodzie i repo nazwa v3 może zostać.
 
 Co jest na stronie (od 9.12.2026, wersja wizytówka dla firm):
 - Nagłówek z nawigacją: Oferty, Sklepy, Jak to działa, O nas,
-  Dla sklepów, Kontakt. Pod nim tylko 1–2 zdania, co to jest — bez sloganu.
-  Tagline: „Perełki — Radar Okazji to skaner przecen markowych ubrań
-  i butów do odsprzedaży na Vinted. Pokazujemy tylko oferty z zyskiem
-  min. 50 zł po kosztach.”
+  Dla sklepów, Kontakt. Pod nim tylko krótki opis, co to jest — bez sloganu:
+  skaner przecen do odsprzedaży na Vinted, co godzinę N sklepów z Polski
+  i Europy (liczba z configu), błędy cenowe od 80% i mega okazje od 60%
+  do sprawdzenia na Vinted, a oferty zweryfikowane na Vinted z zyskiem
+  min. 50 zł po wysyłce i opłatach.
 - Statystyki liczone z danych, nie wymyślone: liczba aktywnych sklepów
   na liście, liczba ofert, średnia zniżka, najlepszy zysk.
 - Wyróżnione oferty: top 3 wg zysku po kosztach, większe karty ze
   zdjęciem, zyskiem i medianą Vinted.
 - Wszystkie oferty z filtrami: szukaj po nazwie/modelu, marka,
   kategoria, min. zysk, tylko zweryfikowane Vinted, sortowanie
-  (zysk / zniżka / cena). Licznik „Pokazano X z Y ofert”.
+  (zysk / zniżka / cena / najnowsze). Licznik „Pokazano X z Y ofert”.
+  To lista **aktywnych** ofert, a nie tylko nowych alertów z ostatniej
+  godziny: oferta zostaje, dopóki sklep ją pokazuje w tej cenie (z datą
+  „od kiedy”), znika od razu, gdy sklep sprawdzony w przebiegu już jej nie
+  ma, a gdy sklep chwilowo nie odpowiada — najpóźniej po 48 h
+  (`active_max_age_hours`). Czas na stronie jest polski.
 - Jak weryfikujemy oferty: 3 kroki prostymi słowami (cena w sklepie,
   porównanie z innymi sklepami, mediana Vinted lokalnie + filtr
   popytu min. 3 oferty). Plus uczciwa notka, że Vinted w chmurze
@@ -200,7 +236,8 @@ Co jest na stronie (od 9.12.2026, wersja wizytówka dla firm):
   przypadkowe kliknięcia), informacja o linkach afiliacyjnych,
   możliwość zgłoszenia sklepu do listy (bezpłatnie) i kontakt
   z zmiennej `PERELKI_CONTACT_EMAIL` (bez niej: „adres kontaktowy wkrótce”).
-- Kontakt: ten sam adres mailowy + informacja, że Telegram wkrótce.
+- Kontakt: ten sam adres mailowy + informacja, że alerty idą do grupy na
+  Telegramie (z linkiem, gdy jest ustawiona zmienna `PERELKI_TELEGRAM_URL`).
 - Prywatność i afiliacja: krótkie, uczciwe sekcje po polsku —
   strona statyczna, praktycznie żadnych danych nie zbieramy
   (bez kont, formularzy, ciasteczek i analityki), linki afiliacyjne
@@ -226,9 +263,9 @@ ofert jako prawdziwych.
   trzeba ją dopisać w README i w linkach (np. GitHub Pages).
 - **Afiliacja** — dopiero po podpisaniu umów: `AFFILIATE_ENABLED = True`
   i podmiana w `affiliate_url()` w `sitegen.py`. Bez tego linki są zwykłe.
-- **Telegram** — kanał z alertami jest w przygotowaniu; na stronie jest
-  tylko informacja „wkrótce”. Po uruchomieniu trzeba podmienić tekst
-  w sekcji Kontakt i w nagłówku.
+- **Link do grupy Telegram** — alerty już idą do grupy. Żeby strona
+  pokazała link do niej, ustaw zmienną `PERELKI_TELEGRAM_URL`
+  (`https://t.me/...`) tak samo jak mail kontaktowy.
 - **Dane demo** — przed publikacją strona ma być wygenerowana z
   prawdziwego przebiegu skanera, nie z `data/demo_deals.json`.
 
@@ -256,15 +293,29 @@ ofert jako prawdziwych.
 Workflow po każdym skanie publikuje katalog `site/` na GitHub Pages
 (źródło: „GitHub Actions”, bo Pages z gałęzi umie tylko `/` albo `/docs`).
 
+## Konfiguracja (`config/`)
+
+- `rules.yaml` — progi (zatwierdzone przez Oskara, nie zmieniać bez jego
+  zgody) i ustawienia skanu: `min_candidate_discount_pct` (kandydat od
+  -20%), `fetch_workers` (ile sklepów naraz), `active_max_age_hours`
+  (jak długo oferta bez potwierdzenia zostaje na stronie), blacklista
+  (`blacklist_substrings`, `blacklist_words`, `blacklist_exceptions`).
+  Gdy filtr odrzuca dobrą rzecz, dopisz frazę do `blacklist_exceptions`
+  zamiast kasować słowo z listy.
+- `models.yaml` — watchlista: `name`, `category` (`footwear`/`apparel`),
+  `brands`, `keywords` (`a+b` = oba słowa, `re:` = regex).
+- `stores.yaml` — sklepy chmury i lokalne (80 włączonych, tylko PLN/EUR/DKK/SEK/NOK).
+  `stores_local.yaml` — dodatkowe sklepy tylko z polskiego IP.
+
 ## Co jeszcze do zrobienia
 
 - **Test lokalny u Oskara (najważniejszy):** `scripts/run_local.bat --once`
-  na polskim IP — 6 sklepów lokalnych + Vinted z realną medianą. Bez tego
-  nie wiadomo, czy alerty VERIFIED w ogóle będą wpadać.
+  na polskim IP — te same 80 sklepów + Vinted z realną medianą. Tylko ten
+  przebieg daje alerty VERIFIED. Bez pliku `.env` z tokenem lokalny skan
+  nic nie wysyła na Telegram.
 - **Tydzień ciągłych przebiegów** (GitHub co godzinę + lokalnie raz
   dziennie) i policzenie, ile NOWYCH deali wpada dziennie po dedupie.
   Dopiero to pokaże, czy cel „1 realna oferta na kilka dni” jest spełniony.
-- Telegram (token + chat ID, test jednego alertu) — na samym końcu.
 - Feedy Google Merchant / Awin (szablon w v2, wymaga kluczy afiliacyjnych).
 - Supersklep i Warsaw Sneaker Store — ponowny test, jak zmienią blokady.
 - Zablokowane butiki UE (Footshop, BSTN, Solebox itd.) — kandydaci do
@@ -278,10 +329,17 @@ Workflow po każdym skanie publikuje katalog `site/` na GitHub Pages
 - Zniżki w outletach są liczone od zawyżonych cen „statt” — alert
   PRICE_ERROR to sygnał „sprawdź”, nie gwarancja błędu. Od 9.12.2026
   wymaga też sygnału popytu.
-- HTML parser obsługuje JSON-LD, Shopware i Magento 2 (np. 8a.pl) i czyta
+- HTML parser obsługuje JSON-LD, Shopware, Magento 2 (np. 8a.pl), karty
+  IdoSell, Shoper, PrestaShop i kilka własnych szablonów (patrz wyżej) i czyta
   kolejne strony (do `max_pages`) po `rel="next"` albo przycisku „Następne”.
   Sklepy bez żadnego z tych formatów dadzą 0 ofert zamiast zgadywanych cen
-  i pokażą się jako `empty` w raporcie sklepów.
+  i pokażą się jako `empty` w raporcie sklepów. Ceny „z kodem rabatowym”
+  są pomijane — liczy się cena, którą widać bez kodu.
+- Część sklepów nie pokazuje starej ceny na liście (Desportivo, ATAF,
+  Sportroom, Sporttiw) — ich oferty nie mają zniżki, więc nie będą alertem.
+- Outlet46 liczy zniżki od UVP (cena katalogowa producenta), więc -80%
+  tam bywa zwykłą ceną outletową. Takie alerty z chmury mają dopisek
+  „sprawdź Vinted przed kupnem” i link do wyszukiwania na Vinted.
 - Strona pokazuje tylko sklepy z Polski i Europy; wyłączone sklepy z USA/UK/Azji
   są pominięte.
 - Baza stanu chmury (dedup 7 dni, cooldowny) jest w cache GitHub Actions,

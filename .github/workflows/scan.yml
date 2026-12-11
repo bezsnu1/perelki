@@ -1,6 +1,7 @@
-# v3 - GitHub Actions (darmowy silnik). Co godzine, partiami.
-# Publiczne repo = darmowe minuty. Jeden przebieg skanuje 1/2 sklepow
-# (batch 0 albo 1, naprzemiennie), zeby nie dostawac 429 i zmiescic sie w czasie.
+# v3 - GitHub Actions (darmowy silnik). Co godzine WSZYSTKIE sklepy.
+# Publiczne repo = darmowe minuty. Sklepy z roznych domen sa pobierane
+# rownolegle, ta sama domena po kolei z przerwa (min_interval_seconds),
+# wiec pelny skan 80 sklepow trwa ok. 1 minuty i nie dostaje 429.
 # Wyniki: data/deals_cloud.json + site/ + strona na GitHub Pages
 # + alerty na Telegram (sekrety TELEGRAM_BOT_TOKEN i TELEGRAM_CHAT_ID).
 # Baza stanu (dedup 7 dni, cooldowny sklepow) jest w cache GitHuba,
@@ -44,7 +45,9 @@ jobs:
   scan:
     if: ${{ !inputs.test_telegram }}
     runs-on: ubuntu-latest
-    timeout-minutes: 50
+    timeout-minutes: 30
+    outputs:
+      site: ${{ steps.upload.outcome }}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
@@ -60,7 +63,7 @@ jobs:
           restore-keys: state-cloud-
       - name: Testy
         run: python -m unittest discover -s tests
-      - name: Skan (partia naprzemienna) + Telegram
+      - name: Skan (wszystkie sklepy) + Telegram
         id: skan
         env:
           PERELKI_CONTACT_EMAIL: ${{ vars.PERELKI_CONTACT_EMAIL }}
@@ -68,10 +71,8 @@ jobs:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
         run: |
-          HOUR=$(date +%H)
-          BATCH=$((10#$HOUR % 2))
           rc=0
-          python -m scanner --mode cloud --batch $BATCH --batches 2 --out data --site site || rc=$?
+          python -m scanner --mode cloud --out data --site site || rc=$?
           # 3 = skan OK, ale Telegram nie wyslal czesci alertow -> wyniki i tak
           # zapisujemy, a przebieg konczy sie na czerwono w ostatnim kroku.
           if [ "$rc" != "0" ] && [ "$rc" != "3" ]; then exit "$rc"; fi
@@ -86,9 +87,9 @@ jobs:
         run: |
           git config user.name "perelki-v3-bot"
           git config user.email "bot@perelki-v3.local"
-          git add data/deals_cloud.json site
+          git add data/deals_cloud.json site; [ -f data/sent_alerts.json ] && git add data/sent_alerts.json || true
           if git diff --cached --quiet; then echo "Brak zmian w wynikach."; exit 0; fi
-          git commit -m "v3: wyniki skanu $(date -u +%Y-%m-%dT%H:%M)"
+          git commit -m "v3: wyniki skanu $(date -u +%Y-%m-%dT%H:%M) [skip ci]"
           for i in 1 2 3; do
             git pull --rebase -X theirs origin main && git push origin HEAD:main && exit 0
             echo "Push nieudany, proba $i/3"; sleep 5
@@ -96,6 +97,7 @@ jobs:
           echo "::error::Nie udalo sie zapisac wynikow do repo po 3 probach"
           exit 1
       - name: Wyslij strone do GitHub Pages
+        id: upload
         uses: actions/upload-pages-artifact@v4
         with:
           path: site
@@ -105,9 +107,11 @@ jobs:
           echo "::error::Czesc alertow nie doszla na Telegram (szczegoly w kroku skanu). Ponowna proba za godzine."
           exit 1
 
+  # Publikacja takze wtedy, gdy skan skonczyl sie na czerwono tylko przez
+  # Telegram (strona jest gotowa), ale nie wtedy, gdy strony nie zbudowano.
   pages:
     needs: scan
-    if: ${{ !cancelled() && needs.scan.result != 'skipped' }}
+    if: ${{ !cancelled() && needs.scan.outputs.site == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
