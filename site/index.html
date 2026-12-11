@@ -5,12 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Perełki — Kokpit Resellera: okazje do odsprzedaży na Vinted</title>
 <meta name="description" content="Kokpit Resellera Perełki: okazje z polskich i europejskich sklepów wyceniane według nowych rzeczy na Vinted PL (P25) z kalkulatorem paczek i kodów rabatowych.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%231a7a3a'/%3E%3Ctext x='16' y='22' font-family='Arial,sans-serif' font-size='18' font-weight='700' fill='%23fff' text-anchor='middle'%3EP%3C/text%3E%3C/svg%3E">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <header class="top"><div class="wrap">
-<a class="brand" href="#top">Perełki <span>— Kokpit Resellera</span></a>
-<nav>
+<a class="brand" href="#top">Perełki <span>· Kokpit Resellera</span></a>
+<nav aria-label="Nawigacja główna">
 <a href="#oferty">Kokpit ofert</a>
 <a href="#sklepy">Sklepy</a>
 <a href="#jak-to-dziala">Jak to działa</a>
@@ -22,17 +23,17 @@
 <div class="wrap" id="top">
 <section class="intro">
 <h1>Kokpit resellera: kup taniej, sprzedaj szybciej na Vinted</h1>
-<p>Co godzinę sprawdzamy wyprzedaże w 68 sklepach w Polsce i Europie. Porównujemy ceny wyłącznie do <b>nowych rzeczy na Vinted (dolny próg szybkiej sprzedaży P25)</b>, oceniamy rozmiary i ryzyko zwrotu oraz składamy paczki po 2 sztuki ze sklepów UE. Stan na 11.12.2026, 23:10 (czas polski).</p>
+<p>Co godzinę sprawdzamy wyprzedaże w 66 aktywnych sklepach w Polsce i Europie (83 działy wyprzedaży). Porównujemy ceny wyłącznie do <b>nowych rzeczy na Vinted (dolny próg szybkiej sprzedaży P25)</b>, oceniamy rozmiary i ryzyko zwrotu oraz składamy paczki po 2 sztuki ze sklepów UE. Stan na 11.12.2026, 23:29 (czas polski).</p>
 </section>
 
 <section class="stats" aria-label="Statystyki">
-<div class="stat"><b>68</b><span>sklepów na liście<br>(80 źródeł chmura + 3 lokalnie)</span></div>
+<div class="stat"><b>66 / 68</b><span>aktywnych sklepów<br>(80 działów chmura + 3 lokalnie)</span></div>
 <div class="stat"><b>0</b><span>okazji 1 szt.<br>zweryfikowane Vinted: 0</span></div>
 <div class="stat"><b>3 / 11</b><span>paczki UE / prawie okazje<br>gotowe pod kod -10%</span></div>
-<div class="stat"><b>+0 zł</b><span>najlepszy zysk<br>cennik Vinted 24/7: 89 modeli</span></div>
+<div class="stat accent"><b>+118 zł</b><span>najlepszy zysk (paczki / prawie)<br>cennik Vinted 24/7: 89 modeli</span></div>
 </section>
 
-<section class="cockpit-bar" aria-label="Kalkulator koszyka">
+<section class="cockpit-bar" id="cockpit-calc" aria-label="Kalkulator koszyka">
   <strong>Kalkulator koszyka na żywo:</strong>
   <label>Sztuk w paczce:
     <select id="calc-qty">
@@ -50,301 +51,332 @@
     </select>
   </label>
   <label><input id="calc-freeship" type="checkbox"> darmowa wysyłka</label>
+  <span class="sim-pill">Symulacja aktywna</span>
+  <button type="button" class="reset-btn" id="calc-reset">Resetuj</button>
 </section>
 
 <section class="tracker-bar" aria-label="Pamięć Twoich Flipów">
   <span>Aktywne zakupy: <b id="tr-active">0</b></span>
   <span>Zamrożony kapitał: <b id="tr-frozen">0 zł</b></span>
-  <span>Zrealizowany zysk: <b id="tr-profit">0 zł</b></span>
+  <span>Zrealizowany zysk: <b id="tr-profit">+0 zł</b></span>
   <span>Ukryte: <b id="tr-hidden">0</b></span>
-  <button type="button" id="tr-unhide">Pokaż ukryte</button>
-  <button type="button" id="tr-export">Eksportuj flipy (JSON)</button>
+  <div class="tracker-actions">
+    <button type="button" id="tr-drawer-btn">Moje flipy (0)</button>
+    <button type="button" id="tr-unhide" disabled>Pokaż ukryte</button>
+    <button type="button" id="tr-export">Eksportuj (JSON)</button>
+  </div>
 </section>
+<div class="flips-drawer" id="flips-drawer" aria-label="Lista zapisanych zakupów">
+  <h3>Zapisane zakupy i sprzedaże (przeglądarka)</h3>
+  <div id="flips-list"></div>
+</div>
 
+<section class="featured-sec is-empty" aria-label="Wyróżnione oferty">
 <h2>Wyróżnione oferty</h2>
 <p class="section-note">Top 3 wg zysku po kosztach. To nie są reklamy, tylko oferty, które przeszły filtry skanera.</p>
 <div class="featured"><p>Brak wyróżnionych ofert.</p></div>
+</section>
 
 <h2 id="oferty">Kokpit ofert</h2>
-<div class="tabs" role="tablist">
-  <button type="button" class="tab active" data-tab="main">Okazje 1 szt. (0)</button>
-  <button type="button" class="tab" data-tab="bundles">Paczki UE 2 szt. (3)</button>
-  <button type="button" class="tab" data-tab="near">Prawie okazje / kod -10% (11)</button>
+<div class="notice-bar"><b>Brak pojedynczych okazji 1 szt. w tym przebiegu</b> (próg: min. +50 zł na czysto i mnożnik x1.50 bez kuponów). Otworzyliśmy poniżej gotowe <b>Paczki UE 2 szt.</b> oraz <b>Prawie okazje</b> pod kod rabatowy.</div>
+<div class="tabs" role="tablist" aria-label="Kategorie okazji">
+  <button type="button" role="tab" id="tab-btn-main" aria-controls="tab-main" aria-selected="false" class="tab" data-tab="main">Okazje 1 szt. (0)</button>
+  <button type="button" role="tab" id="tab-btn-bundles" aria-controls="tab-bundles" aria-selected="true" class="tab active" data-tab="bundles">Paczki UE 2 szt. (3)</button>
+  <button type="button" role="tab" id="tab-btn-near" aria-controls="tab-near" aria-selected="false" class="tab" data-tab="near">Prawie okazje / kod -10% (11)</button>
 </div>
 
-<div id="tab-main" class="tab-panel active">
-  <div class="filters">
-  <label>Szukaj: <input id="f-search" type="search" placeholder="np. Air Force 1, bluza, Nike" style="width:210px"></label>
+<div class="filters" aria-label="Filtry ofert">
+  <label>Szukaj: <input id="f-search" type="search" placeholder="np. Air Force 1, Samba, sklep, SKU" style="width:225px"></label>
   <label>Marka: <select id="f-brand"><option value="">wszystkie</option></select></label>
   <label>Kategoria: <select id="f-cat"><option value="">wszystkie</option><option value="apparel">odzież</option><option value="footwear">buty</option></select></label>
-  <label>Min. zysk (zł): <input id="f-profit" type="number" value="0" min="0" style="width:76px"></label>
+  <label>Min. zysk (zł): <input id="f-profit" type="number" value="0" min="0" style="width:74px"></label>
   <label><input id="f-verified" type="checkbox"> tylko zweryfikowane Vinted</label>
   <label><input id="f-goodsizes" type="checkbox"> tylko dobre rozmiary (2+)</label>
   <label><input id="f-plonly" type="checkbox"> tylko Polska (tani zwrot)</label>
   <label>Sortuj: <select id="f-sort"><option value="profit">zysk: malejąco</option><option value="discount">zniżka: malejąco</option><option value="price">cena: rosnąco</option><option value="new">najnowsze</option></select></label>
-  </div>
+  <button type="button" class="filter-clear" id="f-clear">Wyczyść filtry</button>
+</div>
+<div class="count-row">
   <p class="count" id="f-count">Pokazano 0 z 0 ofert.</p>
+</div>
+<div class="empty-filter-msg" id="f-empty-msg">Żadna oferta w tej zakładce nie pasuje do ustawionych filtrów. Przełącz zakładkę powyżej lub kliknij „Wyczyść filtry”.</div>
+
+<div id="tab-main" role="tabpanel" aria-labelledby="tab-btn-main" class="tab-panel">
   <div id="deals-list"><p class="meta">Teraz nie ma ofert spełniających progi. Sprawdź zakładkę Paczki UE albo Prawie okazje.</p></div>
 </div>
 
-<div id="tab-bundles" class="tab-panel">
-  <p class="section-note" style="margin-top:12px">Oferty ze sklepów z drogą wysyłką UE, gdzie w tym samym sklepie są min. 2 opłacalne rzeczy. Przy zakupie 2 sztuk wysyłka dzieli się na pół.</p>
-  <div id="bundles-list"><article class="extra-deal" data-key="overkill_sale|Samba LT W|151" data-brand="adidas" data-cat="footwear" data-profit="83" data-discount="69.0" data-price="150.53" data-ship="62.70" data-ref="294.72" data-verified="1" data-size-status="good" data-pl="0" data-seen="" data-title="samba lt w">
-  <div class="thumb"><img src="https://cdn.shopify.com/s/files/1/0631/5514/2847/files/JS3938_1.jpg?v=1748413209&amp;width=300" alt="" loading="lazy"></div>
+<div id="tab-bundles" role="tabpanel" aria-labelledby="tab-btn-bundles" class="tab-panel active">
+  <p class="section-note" style="margin-top:10px">Oferty ze sklepów z droższą wysyłką UE, gdzie w tym samym sklepie są min. 2 opłacalne rzeczy. Koszt i zysk uwzględniają już podział wysyłki na 2 sztuki.</p>
+  <div id="bundles-list"><article class="extra-deal" data-key="overkill_sale|Samba LT W|151" data-brand="adidas" data-cat="footwear" data-profit="83" data-discount="69.0" data-price="150.53" data-ship="62.70" data-ref="294.72" data-min-qty="2" data-verified="1" data-size-status="good" data-pl="0" data-store="Overkill" data-url="https://www.overkillshop.com/products/adidas-samba-lt-w-js3938-better-scarlet-silver-metallic-gum-4" data-label="Samba LT W" data-seen="" data-title="samba lt w adidas overkill — sale (de/ue) js3938">
+  <div class="thumb"><a href="https://www.overkillshop.com/products/adidas-samba-lt-w-js3938-better-scarlet-silver-metallic-gum-4" target="_blank" rel="noopener" tabindex="-1"><img src="https://cdn.shopify.com/s/files/1/0631/5514/2847/files/JS3938_1.jpg?v=1748413209&amp;width=300" alt="Samba LT W" loading="lazy" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'"><span class="noimg" style="display:none">brak zdjęcia</span></a></div>
   <div class="main">
-    <h3>Samba LT W</h3>
-    <div class="meta"><span class="tier">paczka 2 szt. (UE)</span> · adidas · Overkill — Sale (DE/UE)</div>
-    <div class="badges"><span class="badge drop">FRESH DROP (z 207 zł)</span><span class="badge ok">Rozmiary OK (2+)</span><span class="badge warn">Zwrot: srednie (DE/CZ)</span><span class="badge muted">Cennik Vinted 24/7</span><span class="badge muted">SKU: JS3938</span></div>
-    <div class="sizes">Rozmiary: 37 1/3, 38, 38 2/3</div>
-    <div class="meta">paczka 2 szt. (wysylka na pol -&gt; koszt 182 zl): Vinted Nowe P25 295 zl (84 ofert); popularny model: adidas Samba OG</div>
-    <div class="actions"><button type="button" class="act-btn js-buy" data-key="overkill_sale|Samba LT W|151">Kupiłem</button><button type="button" class="act-btn js-sell" data-key="overkill_sale|Samba LT W|151">Sprzedane</button><button type="button" class="act-btn js-hide" data-key="overkill_sale|Samba LT W|151">Ukryj</button></div>
+    <h3><a class="title-link" href="https://www.overkillshop.com/products/adidas-samba-lt-w-js3938-better-scarlet-silver-metallic-gum-4" target="_blank" rel="noopener">Samba LT W</a></h3>
+    <div class="meta"><span class="tier">paczka 2 szt. (UE)</span> · adidas · Overkill</div>
+    <div class="badges"><span class="badge drop">FRESH DROP (z 207 zł)</span><span class="badge model">adidas Samba OG</span><span class="badge ok">Rozmiary OK (2+)</span><span class="badge warn">Zwrot: średnie (DE/CZ)</span><span class="badge muted">Cennik Vinted 24/7</span><button type="button" class="badge muted sku-copy" data-sku="JS3938" title="Kliknij, aby skopiować kod producenta">SKU: JS3938</button></div>
+    <div class="sizes"><b>Rozmiary:</b> 37 1/3, 38, 38 2/3</div>
+    <div class="meta">W tym sklepie są min. 2 okazje · wysyłka rozkłada się na zamówienie</div>
+    <div class="flip-note js-flip-note" style="display:none"></div><div class="actions"><button type="button" class="act-btn js-buy" data-key="overkill_sale|Samba LT W|151">Kupiłem</button><button type="button" class="act-btn js-sell" data-key="overkill_sale|Samba LT W|151">Sprzedane</button><button type="button" class="act-btn undo js-undo" data-key="overkill_sale|Samba LT W|151" style="display:none">Cofnij</button><button type="button" class="act-btn js-hide" data-key="overkill_sale|Samba LT W|151">Ukryj</button></div>
   </div>
   <div class="prices">
     <div class="price">151 zł <s>486 zł</s> <span class="disc">-69%</span></div>
-    <div class="meta">Koszt całkowity: <span class="js-cost">213</span> zł (w tym wysyłka 63 zł)</div>
-    <div class="meta">Vinted (Nowe P25): 295 zł (84 ofert)</div>
-    <div class="meta">Szacowany zysk: <span class="profit js-profit">+83 zł</span> <span class="meta js-mult">(x1.62)</span></div>
-    <a class="buy" href="https://www.overkillshop.com/products/adidas-samba-lt-w-js3938-better-scarlet-silver-metallic-gum-4" target="_blank" rel="noopener">Kup w sklepie →</a><br><a class="vinted" href="https://www.vinted.pl/catalog?search_text=adidas+Samba+OG&amp;status_ids[]=6&amp;status_ids[]=1" target="_blank" rel="noopener">Oferty na Vinted (Nowe) →</a>
+    <div class="meta">Koszt 1 szt. (<span class="js-qty-lbl">w paczce 2 szt.</span>): <b class="js-cost">182</b> zł (wysyłka <span class="js-ship">31</span> zł/szt.)</div>
+    <div class="meta">Vinted (Nowe P25): <b>295 zł</b> (84 oferty)</div>
+    <div class="profit-line">Szacowany zysk: <span class="profit js-profit">+83 zł</span> <span class="mult js-mult">(x1.62)</span></div>
+    
+    <div class="cta-row"><a class="buy" href="https://www.overkillshop.com/products/adidas-samba-lt-w-js3938-better-scarlet-silver-metallic-gum-4" target="_blank" rel="noopener">Kup w sklepie →</a><a class="vinted" href="https://www.vinted.pl/catalog?search_text=adidas+Samba+OG&amp;status_ids[]=6&amp;status_ids[]=1" target="_blank" rel="noopener">Oferty na Vinted (Nowe) →</a></div>
   </div>
 </article>
-<article class="extra-deal" data-key="overkill_sale|Taekwondo Mei W|132" data-brand="adidas" data-cat="footwear" data-profit="79" data-discount="70.8" data-price="131.72" data-ship="62.70" data-ref="268.73" data-verified="0" data-size-status="single" data-pl="0" data-seen="" data-title="taekwondo mei w">
-  <div class="thumb"><img src="https://cdn.shopify.com/s/files/1/0631/5514/2847/files/JQ3012_1.jpg?v=1745846842&amp;width=300" alt="" loading="lazy"></div>
+<article class="extra-deal" data-key="overkill_sale|Taekwondo Mei W|132" data-brand="adidas" data-cat="footwear" data-profit="79" data-discount="70.8" data-price="131.72" data-ship="62.70" data-ref="268.73" data-min-qty="2" data-verified="0" data-size-status="single" data-pl="0" data-store="Overkill" data-url="https://www.overkillshop.com/products/adidas-taekwondo-mei-w-jq3012-core-black-footwear-white-gum2" data-label="Taekwondo Mei W" data-seen="" data-title="taekwondo mei w adidas overkill — sale (de/ue) 113534-38">
+  <div class="thumb"><a href="https://www.overkillshop.com/products/adidas-taekwondo-mei-w-jq3012-core-black-footwear-white-gum2" target="_blank" rel="noopener" tabindex="-1"><img src="https://cdn.shopify.com/s/files/1/0631/5514/2847/files/JQ3012_1.jpg?v=1745846842&amp;width=300" alt="Taekwondo Mei W" loading="lazy" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'"><span class="noimg" style="display:none">brak zdjęcia</span></a></div>
   <div class="main">
-    <h3>Taekwondo Mei W</h3>
-    <div class="meta"><span class="tier">paczka 2 szt. (UE)</span> · adidas · Overkill — Sale (DE/UE)</div>
-    <div class="badges"><span class="badge warn">UWAGA: 1 rozmiar</span><span class="badge warn">Zwrot: srednie (DE/CZ)</span><span class="badge muted">SKU: 113534-38</span></div>
-    <div class="sizes">Rozmiary: 38</div>
-    <div class="meta">paczka 2 szt.: znizka 71%, mediana 3 sklepow 269 zl</div>
-    <div class="actions"><button type="button" class="act-btn js-buy" data-key="overkill_sale|Taekwondo Mei W|132">Kupiłem</button><button type="button" class="act-btn js-sell" data-key="overkill_sale|Taekwondo Mei W|132">Sprzedane</button><button type="button" class="act-btn js-hide" data-key="overkill_sale|Taekwondo Mei W|132">Ukryj</button></div>
+    <h3><a class="title-link" href="https://www.overkillshop.com/products/adidas-taekwondo-mei-w-jq3012-core-black-footwear-white-gum2" target="_blank" rel="noopener">Taekwondo Mei W</a></h3>
+    <div class="meta"><span class="tier">paczka 2 szt. (UE)</span> · adidas · Overkill</div>
+    <div class="badges"><span class="badge warn">UWAGA: 1 rozmiar</span><span class="badge warn">Zwrot: średnie (DE/CZ)</span><button type="button" class="badge muted sku-copy" data-sku="113534-38" title="Kliknij, aby skopiować kod producenta">SKU: 113534-38</button></div>
+    <div class="sizes"><b>Rozmiary:</b> 38</div>
+    <div class="meta">Mediana ceny w 3 innych sklepach: <b>269 zł</b></div>
+    <div class="flip-note js-flip-note" style="display:none"></div><div class="actions"><button type="button" class="act-btn js-buy" data-key="overkill_sale|Taekwondo Mei W|132">Kupiłem</button><button type="button" class="act-btn js-sell" data-key="overkill_sale|Taekwondo Mei W|132">Sprzedane</button><button type="button" class="act-btn undo js-undo" data-key="overkill_sale|Taekwondo Mei W|132" style="display:none">Cofnij</button><button type="button" class="act-btn js-hide" data-key="overkill_sale|Taekwondo Mei W|132">Ukryj</button></div>
   </div>
   <div class="prices">
     <div class="price">132 zł <s>452 zł</s> <span class="disc">-71%</span></div>
-    <div class="meta">Koszt całkowity: <span class="js-cost">194</span> zł (w tym wysyłka 63 zł)</div>
-    <div class="meta">Vinted: niesprawdzone — sprawdź przed kupnem</div>
-    <div class="meta">Szacowany zysk: <span class="profit js-profit">+79 zł</span> <span class="meta js-mult">(x1.65)</span></div>
-    <a class="buy" href="https://www.overkillshop.com/products/adidas-taekwondo-mei-w-jq3012-core-black-footwear-white-gum2" target="_blank" rel="noopener">Kup w sklepie →</a><br><a class="vinted" href="https://www.vinted.pl/catalog?search_text=adidas+Taekwondo+Mei&amp;status_ids[]=6&amp;status_ids[]=1" target="_blank" rel="noopener">Sprawdź na Vinted (Nowe) →</a>
+    <div class="meta">Koszt 1 szt. (<span class="js-qty-lbl">w paczce 2 szt.</span>): <b class="js-cost">163</b> zł (wysyłka <span class="js-ship">31</span> zł/szt.)</div>
+    <div class="meta">Vinted: niesprawdzone · sprawdź przed kupnem</div>
+    <div class="profit-line">Szacowany zysk: <span class="profit js-profit">+79 zł</span> <span class="mult js-mult">(x1.65)</span></div>
+    
+    <div class="cta-row"><a class="buy" href="https://www.overkillshop.com/products/adidas-taekwondo-mei-w-jq3012-core-black-footwear-white-gum2" target="_blank" rel="noopener">Kup w sklepie →</a><a class="vinted" href="https://www.vinted.pl/catalog?search_text=adidas+Taekwondo+Mei&amp;status_ids[]=6&amp;status_ids[]=1" target="_blank" rel="noopener">Sprawdź na Vinted (Nowe) →</a></div>
   </div>
 </article>
-<article class="extra-deal" data-key="overkill_sale|Samba JP|169" data-brand="adidas" data-cat="footwear" data-profit="65" data-discount="65.1" data-price="169.39" data-ship="62.70" data-ref="294.72" data-verified="1" data-size-status="single" data-pl="0" data-seen="" data-title="samba jp">
-  <div class="thumb"><img src="https://cdn.shopify.com/s/files/1/0631/5514/2847/files/JR0965_1.jpg?v=1749137075&amp;width=300" alt="" loading="lazy"></div>
+<article class="extra-deal" data-key="overkill_sale|Samba JP|169" data-brand="adidas" data-cat="footwear" data-profit="65" data-discount="65.1" data-price="169.39" data-ship="62.70" data-ref="294.72" data-min-qty="2" data-verified="1" data-size-status="single" data-pl="0" data-store="Overkill" data-url="https://www.overkillshop.com/products/adidas-samba-jp-jr0965-grey-one-core-black-carbon" data-label="Samba JP" data-seen="" data-title="samba jp adidas overkill — sale (de/ue) jr0965">
+  <div class="thumb"><a href="https://www.overkillshop.com/products/adidas-samba-jp-jr0965-grey-one-core-black-carbon" target="_blank" rel="noopener" tabindex="-1"><img src="https://cdn.shopify.com/s/files/1/0631/5514/2847/files/JR0965_1.jpg?v=1749137075&amp;width=300" alt="Samba JP" loading="lazy" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'"><span class="noimg" style="display:none">brak zdjęcia</span></a></div>
   <div class="main">
-    <h3>Samba JP</h3>
-    <div class="meta"><span class="tier">paczka 2 szt. (UE)</span> · adidas · Overkill — Sale (DE/UE)</div>
-    <div class="badges"><span class="badge warn">UWAGA: 1 rozmiar</span><span class="badge warn">Zwrot: srednie (DE/CZ)</span><span class="badge muted">Cennik Vinted 24/7</span><span class="badge muted">SKU: JR0965</span></div>
-    <div class="sizes">Rozmiary: 38 2/3</div>
-    <div class="meta">paczka 2 szt. (wysylka na pol -&gt; koszt 201 zl): Vinted Nowe P25 295 zl (84 ofert); popularny model: adidas Samba OG</div>
-    <div class="actions"><button type="button" class="act-btn js-buy" data-key="overkill_sale|Samba JP|169">Kupiłem</button><button type="button" class="act-btn js-sell" data-key="overkill_sale|Samba JP|169">Sprzedane</button><button type="button" class="act-btn js-hide" data-key="overkill_sale|Samba JP|169">Ukryj</button></div>
+    <h3><a class="title-link" href="https://www.overkillshop.com/products/adidas-samba-jp-jr0965-grey-one-core-black-carbon" target="_blank" rel="noopener">Samba JP</a></h3>
+    <div class="meta"><span class="tier">paczka 2 szt. (UE)</span> · adidas · Overkill</div>
+    <div class="badges"><span class="badge model">adidas Samba OG</span><span class="badge warn">UWAGA: 1 rozmiar</span><span class="badge warn">Zwrot: średnie (DE/CZ)</span><span class="badge muted">Cennik Vinted 24/7</span><button type="button" class="badge muted sku-copy" data-sku="JR0965" title="Kliknij, aby skopiować kod producenta">SKU: JR0965</button></div>
+    <div class="sizes"><b>Rozmiary:</b> 38 2/3</div>
+    <div class="meta">W tym sklepie są min. 2 okazje · wysyłka rozkłada się na zamówienie</div>
+    <div class="flip-note js-flip-note" style="display:none"></div><div class="actions"><button type="button" class="act-btn js-buy" data-key="overkill_sale|Samba JP|169">Kupiłem</button><button type="button" class="act-btn js-sell" data-key="overkill_sale|Samba JP|169">Sprzedane</button><button type="button" class="act-btn undo js-undo" data-key="overkill_sale|Samba JP|169" style="display:none">Cofnij</button><button type="button" class="act-btn js-hide" data-key="overkill_sale|Samba JP|169">Ukryj</button></div>
   </div>
   <div class="prices">
     <div class="price">169 zł <s>486 zł</s> <span class="disc">-65%</span></div>
-    <div class="meta">Koszt całkowity: <span class="js-cost">232</span> zł (w tym wysyłka 63 zł)</div>
-    <div class="meta">Vinted (Nowe P25): 295 zł (84 ofert)</div>
-    <div class="meta">Szacowany zysk: <span class="profit js-profit">+65 zł</span> <span class="meta js-mult">(x1.47)</span></div>
-    <a class="buy" href="https://www.overkillshop.com/products/adidas-samba-jp-jr0965-grey-one-core-black-carbon" target="_blank" rel="noopener">Kup w sklepie →</a><br><a class="vinted" href="https://www.vinted.pl/catalog?search_text=adidas+Samba+OG&amp;status_ids[]=6&amp;status_ids[]=1" target="_blank" rel="noopener">Oferty na Vinted (Nowe) →</a>
+    <div class="meta">Koszt 1 szt. (<span class="js-qty-lbl">w paczce 2 szt.</span>): <b class="js-cost">201</b> zł (wysyłka <span class="js-ship">31</span> zł/szt.)</div>
+    <div class="meta">Vinted (Nowe P25): <b>295 zł</b> (84 oferty)</div>
+    <div class="profit-line">Szacowany zysk: <span class="profit js-profit">+65 zł</span> <span class="mult js-mult">(x1.47)</span></div>
+    
+    <div class="cta-row"><a class="buy" href="https://www.overkillshop.com/products/adidas-samba-jp-jr0965-grey-one-core-black-carbon" target="_blank" rel="noopener">Kup w sklepie →</a><a class="vinted" href="https://www.vinted.pl/catalog?search_text=adidas+Samba+OG&amp;status_ids[]=6&amp;status_ids[]=1" target="_blank" rel="noopener">Oferty na Vinted (Nowe) →</a></div>
   </div>
 </article></div>
 </div>
 
-<div id="tab-near" class="tab-panel">
-  <p class="section-note" style="margin-top:12px">Oferty blisko progu (zysk 25-49 zł) oraz droższe hity z Watchlisty. Włącz powyżej w Kalkulatorze kod -10% albo 2 sztuki, żeby sprawdzić realny zarobek.</p>
-  <div id="near-list"><article class="extra-deal" data-key="asphaltgold_sale|Nike Wmns Moon Shoe OG SP|161" data-brand="Nike" data-cat="footwear" data-profit="60" data-discount="63.6" data-price="161.24" data-ship="22.17" data-ref="270.00" data-verified="1" data-size-status="good" data-pl="0" data-seen="" data-title="nike wmns moon shoe og sp">
-  <div class="thumb"><img src="https://cdn.shopify.com/s/files/1/0473/6965/0340/files/2wws34nh3pa-II0407-100_Nike_Wmns-Moon-Racer-OG-SP_Summit-White-Team-Crimson-Gum-Light-Brown_os-1.jpg?v=1774958439&amp;width=300" alt="" loading="lazy"></div>
+<div id="tab-near" role="tabpanel" aria-labelledby="tab-btn-near" class="tab-panel">
+  <p class="section-note" style="margin-top:10px">Oferty blisko progu (+25 do +49 zł zysku na 1 szt.) oraz droższe hity z Watchlisty. Włącz powyżej w Kalkulatorze kod -10% albo 2 sztuki, aby przeliczyć realny zarobek.</p>
+  <div id="near-list"><article class="extra-deal" data-key="asphaltgold_sale|Nike Wmns Moon Shoe OG SP|161" data-brand="Nike" data-cat="footwear" data-profit="60" data-discount="63.6" data-price="161.24" data-ship="22.17" data-ref="270.00" data-min-qty="1" data-verified="1" data-size-status="good" data-pl="0" data-store="Asphaltgold" data-url="https://www.asphaltgold.com/products/nike-wmns-moon-shoe-og-sp-summit-white-team-crimson-gum-light-brown" data-label="Nike Wmns Moon Shoe OG SP" data-seen="" data-title="nike wmns moon shoe og sp nike asphaltgold — sale (de/ue) ">
+  <div class="thumb"><a href="https://www.asphaltgold.com/products/nike-wmns-moon-shoe-og-sp-summit-white-team-crimson-gum-light-brown" target="_blank" rel="noopener" tabindex="-1"><img src="https://cdn.shopify.com/s/files/1/0473/6965/0340/files/2wws34nh3pa-II0407-100_Nike_Wmns-Moon-Racer-OG-SP_Summit-White-Team-Crimson-Gum-Light-Brown_os-1.jpg?v=1774958439&amp;width=300" alt="Nike Wmns Moon Shoe OG SP" loading="lazy" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'"><span class="noimg" style="display:none">brak zdjęcia</span></a></div>
   <div class="main">
-    <h3>Nike Wmns Moon Shoe OG SP</h3>
-    <div class="meta"><span class="tier">blisko progu / pod kod -10%</span> · Nike · Asphaltgold — Sale (DE/UE)</div>
-    <div class="badges"><span class="badge drop">FRESH DROP (z 193 zł)</span><span class="badge ok">Rozmiary OK (2+)</span><span class="badge warn">Zwrot: srednie (DE/CZ)</span><span class="badge muted">Cennik Vinted 24/7</span><span class="badge muted">SKU: nike260185-36</span></div>
-    <div class="sizes">Rozmiary: 36 / Summit White / Team Crimson / Gum Light Brown, 36.5 / Summit Whit</div>
-    <div class="meta">blisko progu: Vinted Nowe P25 270 zl (10 ofert)</div>
-    <div class="actions"><button type="button" class="act-btn js-buy" data-key="asphaltgold_sale|Nike Wmns Moon Shoe OG SP|161">Kupiłem</button><button type="button" class="act-btn js-sell" data-key="asphaltgold_sale|Nike Wmns Moon Shoe OG SP|161">Sprzedane</button><button type="button" class="act-btn js-hide" data-key="asphaltgold_sale|Nike Wmns Moon Shoe OG SP|161">Ukryj</button></div>
+    <h3><a class="title-link" href="https://www.asphaltgold.com/products/nike-wmns-moon-shoe-og-sp-summit-white-team-crimson-gum-light-brown" target="_blank" rel="noopener">Nike Wmns Moon Shoe OG SP</a></h3>
+    <div class="meta"><span class="tier">blisko progu / pod kod -10%</span> · Nike · Asphaltgold</div>
+    <div class="badges"><span class="badge drop">FRESH DROP (z 193 zł)</span><span class="badge ok">Rozmiary OK (2+)</span><span class="badge warn">Zwrot: średnie (DE/CZ)</span><span class="badge muted">Cennik Vinted 24/7</span></div>
+    <div class="sizes"><b>Rozmiary:</b> 36, 36.5, 37.5, 38, 38.5, 39, 40, 40.5, 41, 42, 42.5, 43</div>
+    <div class="meta">Blisko progu +50 zł · sprawdź z kodem rabatowym lub w paczce</div>
+    <div class="flip-note js-flip-note" style="display:none"></div><div class="actions"><button type="button" class="act-btn js-buy" data-key="asphaltgold_sale|Nike Wmns Moon Shoe OG SP|161">Kupiłem</button><button type="button" class="act-btn js-sell" data-key="asphaltgold_sale|Nike Wmns Moon Shoe OG SP|161">Sprzedane</button><button type="button" class="act-btn undo js-undo" data-key="asphaltgold_sale|Nike Wmns Moon Shoe OG SP|161" style="display:none">Cofnij</button><button type="button" class="act-btn js-hide" data-key="asphaltgold_sale|Nike Wmns Moon Shoe OG SP|161">Ukryj</button></div>
   </div>
   <div class="prices">
     <div class="price">161 zł <s>443 zł</s> <span class="disc">-64%</span></div>
-    <div class="meta">Koszt całkowity: <span class="js-cost">183</span> zł (w tym wysyłka 22 zł)</div>
-    <div class="meta">Vinted (Nowe P25): 270 zł (10 ofert)</div>
-    <div class="meta">Szacowany zysk: <span class="profit js-profit">+60 zł</span> <span class="meta js-mult">(x1.47)</span></div>
-    <a class="buy" href="https://www.asphaltgold.com/products/nike-wmns-moon-shoe-og-sp-summit-white-team-crimson-gum-light-brown" target="_blank" rel="noopener">Kup w sklepie →</a><br><a class="vinted" href="https://www.vinted.pl/catalog?search_text=Nike+Moon+Shoe+OG&amp;status_ids[]=6&amp;status_ids[]=1" target="_blank" rel="noopener">Oferty na Vinted (Nowe) →</a>
+    <div class="meta">Koszt całkowity<span class="js-qty-lbl"></span>: <b class="js-cost">183</b> zł (w tym wysyłka <span class="js-ship">22</span> zł)</div>
+    <div class="meta">Vinted (Nowe P25): <b>270 zł</b> (10 ofert)</div>
+    <div class="profit-line">Szacowany zysk: <span class="profit js-profit">+60 zł</span> <span class="mult js-mult">(x1.47)</span></div>
+    
+    <div class="cta-row"><a class="buy" href="https://www.asphaltgold.com/products/nike-wmns-moon-shoe-og-sp-summit-white-team-crimson-gum-light-brown" target="_blank" rel="noopener">Kup w sklepie →</a><a class="vinted" href="https://www.vinted.pl/catalog?search_text=Nike+Moon+Shoe+OG&amp;status_ids[]=6&amp;status_ids[]=1" target="_blank" rel="noopener">Oferty na Vinted (Nowe) →</a></div>
   </div>
 </article>
-<article class="extra-deal" data-key="asphaltgold_sale|Salomon RX Marie-Jeanne|193" data-brand="Salomon" data-cat="footwear" data-profit="42" data-discount="66.7" data-price="192.59" data-ship="22.17" data-ref="285.00" data-verified="1" data-size-status="good" data-pl="0" data-seen="" data-title="salomon rx marie-jeanne">
-  <div class="thumb"><img src="https://cdn.shopify.com/s/files/1/0473/6965/0340/files/vp12v0cfuu-L49206700_Salomon_RX-Marie-Jeanne_Icy-Pink-Black-Alloy_os-1.jpg?v=1775031825&amp;width=300" alt="" loading="lazy"></div>
+<article class="extra-deal" data-key="asphaltgold_sale|Salomon RX Marie-Jeanne|193" data-brand="Salomon" data-cat="footwear" data-profit="42" data-discount="66.7" data-price="192.59" data-ship="22.17" data-ref="285.00" data-min-qty="1" data-verified="1" data-size-status="good" data-pl="0" data-store="Asphaltgold" data-url="https://www.asphaltgold.com/products/salomon-rx-mariejeanne-icy-pink-black-alloy" data-label="Salomon RX Marie-Jeanne" data-seen="" data-title="salomon rx marie-jeanne salomon asphaltgold — sale (de/ue) ">
+  <div class="thumb"><a href="https://www.asphaltgold.com/products/salomon-rx-mariejeanne-icy-pink-black-alloy" target="_blank" rel="noopener" tabindex="-1"><img src="https://cdn.shopify.com/s/files/1/0473/6965/0340/files/vp12v0cfuu-L49206700_Salomon_RX-Marie-Jeanne_Icy-Pink-Black-Alloy_os-1.jpg?v=1775031825&amp;width=300" alt="Salomon RX Marie-Jeanne" loading="lazy" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'"><span class="noimg" style="display:none">brak zdjęcia</span></a></div>
   <div class="main">
-    <h3>Salomon RX Marie-Jeanne</h3>
-    <div class="meta"><span class="tier">blisko progu / pod kod -10%</span> · Salomon · Asphaltgold — Sale (DE/UE)</div>
-    <div class="badges"><span class="badge ok">Rozmiary OK (2+)</span><span class="badge warn">Zwrot: srednie (DE/CZ)</span><span class="badge muted">Cennik Vinted 24/7</span><span class="badge muted">SKU: salomon260034-36-2</span></div>
-    <div class="sizes">Rozmiary: 36 2/3 / Icy Pink / Black / Alloy, 37 1/3 / Icy Pink / Black / Alloy, </div>
-    <div class="meta">blisko progu: Vinted Nowe P25 285 zl (9 ofert)</div>
-    <div class="actions"><button type="button" class="act-btn js-buy" data-key="asphaltgold_sale|Salomon RX Marie-Jeanne|193">Kupiłem</button><button type="button" class="act-btn js-sell" data-key="asphaltgold_sale|Salomon RX Marie-Jeanne|193">Sprzedane</button><button type="button" class="act-btn js-hide" data-key="asphaltgold_sale|Salomon RX Marie-Jeanne|193">Ukryj</button></div>
+    <h3><a class="title-link" href="https://www.asphaltgold.com/products/salomon-rx-mariejeanne-icy-pink-black-alloy" target="_blank" rel="noopener">Salomon RX Marie-Jeanne</a></h3>
+    <div class="meta"><span class="tier">blisko progu / pod kod -10%</span> · Salomon · Asphaltgold</div>
+    <div class="badges"><span class="badge ok">Rozmiary OK (2+)</span><span class="badge warn">Zwrot: średnie (DE/CZ)</span><span class="badge muted">Cennik Vinted 24/7</span></div>
+    <div class="sizes"><b>Rozmiary:</b> 36 2/3, 37 1/3, 38, 38 2/3, 39 1/3, 40, 40 2/3, 41 1/3, 42</div>
+    <div class="meta">Blisko progu +50 zł · sprawdź z kodem rabatowym lub w paczce</div>
+    <div class="flip-note js-flip-note" style="display:none"></div><div class="actions"><button type="button" class="act-btn js-buy" data-key="asphaltgold_sale|Salomon RX Marie-Jeanne|193">Kupiłem</button><button type="button" class="act-btn js-sell" data-key="asphaltgold_sale|Salomon RX Marie-Jeanne|193">Sprzedane</button><button type="button" class="act-btn undo js-undo" data-key="asphaltgold_sale|Salomon RX Marie-Jeanne|193" style="display:none">Cofnij</button><button type="button" class="act-btn js-hide" data-key="asphaltgold_sale|Salomon RX Marie-Jeanne|193">Ukryj</button></div>
   </div>
   <div class="prices">
     <div class="price">193 zł <s>578 zł</s> <span class="disc">-67%</span></div>
-    <div class="meta">Koszt całkowity: <span class="js-cost">215</span> zł (w tym wysyłka 22 zł)</div>
-    <div class="meta">Vinted (Nowe P25): 285 zł (9 ofert)</div>
-    <div class="meta">Szacowany zysk: <span class="profit js-profit">+42 zł</span> <span class="meta js-mult">(x1.33)</span></div>
-    <a class="buy" href="https://www.asphaltgold.com/products/salomon-rx-mariejeanne-icy-pink-black-alloy" target="_blank" rel="noopener">Kup w sklepie →</a><br><a class="vinted" href="https://www.vinted.pl/catalog?search_text=Salomon+RX+Marie-Jeanne&amp;status_ids[]=6&amp;status_ids[]=1" target="_blank" rel="noopener">Oferty na Vinted (Nowe) →</a>
+    <div class="meta">Koszt całkowity<span class="js-qty-lbl"></span>: <b class="js-cost">215</b> zł (w tym wysyłka <span class="js-ship">22</span> zł)</div>
+    <div class="meta">Vinted (Nowe P25): <b>285 zł</b> (9 ofert)</div>
+    <div class="profit-line">Szacowany zysk: <span class="profit js-profit">+42 zł</span> <span class="mult js-mult">(x1.33)</span></div>
+    
+    <div class="cta-row"><a class="buy" href="https://www.asphaltgold.com/products/salomon-rx-mariejeanne-icy-pink-black-alloy" target="_blank" rel="noopener">Kup w sklepie →</a><a class="vinted" href="https://www.vinted.pl/catalog?search_text=Salomon+RX+Marie-Jeanne&amp;status_ids[]=6&amp;status_ids[]=1" target="_blank" rel="noopener">Oferty na Vinted (Nowe) →</a></div>
   </div>
 </article>
-<article class="extra-deal" data-key="asphaltgold_sale|Nike Wmns Moon Shoe OG SP|193" data-brand="Nike" data-cat="footwear" data-profit="28" data-discount="56.6" data-price="192.59" data-ship="22.17" data-ref="270.00" data-verified="1" data-size-status="good" data-pl="0" data-seen="" data-title="nike wmns moon shoe og sp">
-  <div class="thumb"><img src="https://cdn.shopify.com/s/files/1/0473/6965/0340/files/8f4ynxf97n2-II0407-001_Nike_Wmns-Moon-Racer-OG-SP-Soft-Pearl-Black-Black_os-1.jpg?v=1775122079&amp;width=300" alt="" loading="lazy"></div>
+<article class="extra-deal" data-key="asphaltgold_sale|Nike Wmns Moon Shoe OG SP|193" data-brand="Nike" data-cat="footwear" data-profit="28" data-discount="56.6" data-price="192.59" data-ship="22.17" data-ref="270.00" data-min-qty="1" data-verified="1" data-size-status="good" data-pl="0" data-store="Asphaltgold" data-url="https://www.asphaltgold.com/products/nike-wmns-moon-shoe-og-sp-soft-pearl-black-black" data-label="Nike Wmns Moon Shoe OG SP" data-seen="" data-title="nike wmns moon shoe og sp nike asphaltgold — sale (de/ue) ">
+  <div class="thumb"><a href="https://www.asphaltgold.com/products/nike-wmns-moon-shoe-og-sp-soft-pearl-black-black" target="_blank" rel="noopener" tabindex="-1"><img src="https://cdn.shopify.com/s/files/1/0473/6965/0340/files/8f4ynxf97n2-II0407-001_Nike_Wmns-Moon-Racer-OG-SP-Soft-Pearl-Black-Black_os-1.jpg?v=1775122079&amp;width=300" alt="Nike Wmns Moon Shoe OG SP" loading="lazy" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'"><span class="noimg" style="display:none">brak zdjęcia</span></a></div>
   <div class="main">
-    <h3>Nike Wmns Moon Shoe OG SP</h3>
-    <div class="meta"><span class="tier">blisko progu / pod kod -10%</span> · Nike · Asphaltgold — Sale (DE/UE)</div>
-    <div class="badges"><span class="badge ok">Rozmiary OK (2+)</span><span class="badge warn">Zwrot: srednie (DE/CZ)</span><span class="badge muted">Cennik Vinted 24/7</span><span class="badge muted">SKU: nike260186-36</span></div>
-    <div class="sizes">Rozmiary: 36 / Soft Pearl / Black / Black, 36.5 / Soft Pearl / Black / Black, 37</div>
-    <div class="meta">blisko progu: Vinted Nowe P25 270 zl (10 ofert)</div>
-    <div class="actions"><button type="button" class="act-btn js-buy" data-key="asphaltgold_sale|Nike Wmns Moon Shoe OG SP|193">Kupiłem</button><button type="button" class="act-btn js-sell" data-key="asphaltgold_sale|Nike Wmns Moon Shoe OG SP|193">Sprzedane</button><button type="button" class="act-btn js-hide" data-key="asphaltgold_sale|Nike Wmns Moon Shoe OG SP|193">Ukryj</button></div>
+    <h3><a class="title-link" href="https://www.asphaltgold.com/products/nike-wmns-moon-shoe-og-sp-soft-pearl-black-black" target="_blank" rel="noopener">Nike Wmns Moon Shoe OG SP</a></h3>
+    <div class="meta"><span class="tier">blisko progu / pod kod -10%</span> · Nike · Asphaltgold</div>
+    <div class="badges"><span class="badge ok">Rozmiary OK (2+)</span><span class="badge warn">Zwrot: średnie (DE/CZ)</span><span class="badge muted">Cennik Vinted 24/7</span></div>
+    <div class="sizes"><b>Rozmiary:</b> 36, 36.5, 37.5, 38, 39, 40, 40.5, 41, 42, 43, 44, 44.5</div>
+    <div class="meta">Blisko progu +50 zł · sprawdź z kodem rabatowym lub w paczce</div>
+    <div class="flip-note js-flip-note" style="display:none"></div><div class="actions"><button type="button" class="act-btn js-buy" data-key="asphaltgold_sale|Nike Wmns Moon Shoe OG SP|193">Kupiłem</button><button type="button" class="act-btn js-sell" data-key="asphaltgold_sale|Nike Wmns Moon Shoe OG SP|193">Sprzedane</button><button type="button" class="act-btn undo js-undo" data-key="asphaltgold_sale|Nike Wmns Moon Shoe OG SP|193" style="display:none">Cofnij</button><button type="button" class="act-btn js-hide" data-key="asphaltgold_sale|Nike Wmns Moon Shoe OG SP|193">Ukryj</button></div>
   </div>
   <div class="prices">
     <div class="price">193 zł <s>443 zł</s> <span class="disc">-57%</span></div>
-    <div class="meta">Koszt całkowity: <span class="js-cost">215</span> zł (w tym wysyłka 22 zł)</div>
-    <div class="meta">Vinted (Nowe P25): 270 zł (10 ofert)</div>
-    <div class="meta">Szacowany zysk: <span class="profit js-profit">+28 zł</span> <span class="meta js-mult">(x1.26)</span></div>
-    <a class="buy" href="https://www.asphaltgold.com/products/nike-wmns-moon-shoe-og-sp-soft-pearl-black-black" target="_blank" rel="noopener">Kup w sklepie →</a><br><a class="vinted" href="https://www.vinted.pl/catalog?search_text=Nike+Moon+Shoe+OG&amp;status_ids[]=6&amp;status_ids[]=1" target="_blank" rel="noopener">Oferty na Vinted (Nowe) →</a>
+    <div class="meta">Koszt całkowity<span class="js-qty-lbl"></span>: <b class="js-cost">215</b> zł (w tym wysyłka <span class="js-ship">22</span> zł)</div>
+    <div class="meta">Vinted (Nowe P25): <b>270 zł</b> (10 ofert)</div>
+    <div class="profit-line">Szacowany zysk: <span class="profit js-profit">+28 zł</span> <span class="mult js-mult">(x1.26)</span></div>
+    
+    <div class="cta-row"><a class="buy" href="https://www.asphaltgold.com/products/nike-wmns-moon-shoe-og-sp-soft-pearl-black-black" target="_blank" rel="noopener">Kup w sklepie →</a><a class="vinted" href="https://www.vinted.pl/catalog?search_text=Nike+Moon+Shoe+OG&amp;status_ids[]=6&amp;status_ids[]=1" target="_blank" rel="noopener">Oferty na Vinted (Nowe) →</a></div>
   </div>
 </article>
-<article class="extra-deal" data-key="rgol_buty_lifestyle|Buty Sneakers adidas Gazelle Messi - Fioletowy|165" data-brand="adidas" data-cat="footwear" data-profit="33" data-discount="69.9" data-price="164.99" data-ship="12.99" data-ref="234.24" data-verified="1" data-size-status="unknown" data-pl="1" data-seen="" data-title="buty sneakers adidas gazelle messi - fioletowy">
-  <div class="thumb"><img src="https://gfx.r-gol.com/media/res/products/300/192300/465x605/ih8164_1.webp" alt="" loading="lazy"></div>
+<article class="extra-deal" data-key="rgol_buty_lifestyle|Buty Sneakers adidas Gazelle Messi - Fioletowy|165" data-brand="adidas" data-cat="footwear" data-profit="33" data-discount="69.9" data-price="164.99" data-ship="12.99" data-ref="234.24" data-min-qty="1" data-verified="1" data-size-status="unknown" data-pl="1" data-store="R-GOL" data-url="https://www.r-gol.com/buty-sneakers-adidas-gazelle-messi-fioletowy,p-192300" data-label="Buty Sneakers adidas Gazelle Messi - Fioletowy" data-seen="" data-title="buty sneakers adidas gazelle messi - fioletowy adidas r-gol — wyprzedaż buty lifestyle ih8164">
+  <div class="thumb"><a href="https://www.r-gol.com/buty-sneakers-adidas-gazelle-messi-fioletowy,p-192300" target="_blank" rel="noopener" tabindex="-1"><img src="https://gfx.r-gol.com/media/res/products/300/192300/465x605/ih8164_1.webp" alt="Buty Sneakers adidas Gazelle Messi - Fioletowy" loading="lazy" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'"><span class="noimg" style="display:none">brak zdjęcia</span></a></div>
   <div class="main">
-    <h3>Buty Sneakers adidas Gazelle Messi - Fioletowy</h3>
-    <div class="meta"><span class="tier">blisko progu / pod kod -10%</span> · adidas · R-GOL — Wyprzedaż Buty Lifestyle</div>
-    <div class="badges"><span class="badge muted">Rozmiary: sprawdź w sklepie</span><span class="badge ok">Zwrot: niskie (PL)</span><span class="badge muted">Cennik Vinted 24/7</span><span class="badge muted">SKU: IH8164</span></div>
+    <h3><a class="title-link" href="https://www.r-gol.com/buty-sneakers-adidas-gazelle-messi-fioletowy,p-192300" target="_blank" rel="noopener">Buty Sneakers adidas Gazelle Messi - Fioletowy</a></h3>
+    <div class="meta"><span class="tier">blisko progu / pod kod -10%</span> · adidas · R-GOL</div>
+    <div class="badges"><span class="badge model">adidas Gazelle</span><span class="badge muted">Rozmiary: sprawdź w sklepie</span><span class="badge ok">Zwrot: niskie (PL)</span><span class="badge muted">Cennik Vinted 24/7</span><button type="button" class="badge muted sku-copy" data-sku="IH8164" title="Kliknij, aby skopiować kod producenta">SKU: IH8164</button></div>
     <div class="meta">Najniższa cena z 30 dni: 220 zł (realnie -25%)</div>
     
-    <div class="meta">blisko progu: Vinted Nowe P25 234 zl (7 ofert)</div>
-    <div class="actions"><button type="button" class="act-btn js-buy" data-key="rgol_buty_lifestyle|Buty Sneakers adidas Gazelle Messi - Fioletowy|165">Kupiłem</button><button type="button" class="act-btn js-sell" data-key="rgol_buty_lifestyle|Buty Sneakers adidas Gazelle Messi - Fioletowy|165">Sprzedane</button><button type="button" class="act-btn js-hide" data-key="rgol_buty_lifestyle|Buty Sneakers adidas Gazelle Messi - Fioletowy|165">Ukryj</button></div>
+    <div class="meta">Blisko progu +50 zł · sprawdź z kodem rabatowym lub w paczce</div>
+    <div class="flip-note js-flip-note" style="display:none"></div><div class="actions"><button type="button" class="act-btn js-buy" data-key="rgol_buty_lifestyle|Buty Sneakers adidas Gazelle Messi - Fioletowy|165">Kupiłem</button><button type="button" class="act-btn js-sell" data-key="rgol_buty_lifestyle|Buty Sneakers adidas Gazelle Messi - Fioletowy|165">Sprzedane</button><button type="button" class="act-btn undo js-undo" data-key="rgol_buty_lifestyle|Buty Sneakers adidas Gazelle Messi - Fioletowy|165" style="display:none">Cofnij</button><button type="button" class="act-btn js-hide" data-key="rgol_buty_lifestyle|Buty Sneakers adidas Gazelle Messi - Fioletowy|165">Ukryj</button></div>
   </div>
   <div class="prices">
     <div class="price">165 zł <s>549 zł</s> <span class="disc">-70%</span></div>
-    <div class="meta">Koszt całkowity: <span class="js-cost">178</span> zł (w tym wysyłka 13 zł)</div>
-    <div class="meta">Vinted (Nowe P25): 234 zł (7 ofert)</div>
-    <div class="meta">Szacowany zysk: <span class="profit js-profit">+33 zł</span> <span class="meta js-mult">(x1.32)</span></div>
-    <a class="buy" href="https://www.r-gol.com/buty-sneakers-adidas-gazelle-messi-fioletowy,p-192300" target="_blank" rel="noopener">Kup w sklepie →</a><br><a class="vinted" href="https://www.vinted.pl/catalog?search_text=adidas+Gazelle+Messi&amp;status_ids[]=6&amp;status_ids[]=1" target="_blank" rel="noopener">Oferty na Vinted (Nowe) →</a>
+    <div class="meta">Koszt całkowity<span class="js-qty-lbl"></span>: <b class="js-cost">178</b> zł (w tym wysyłka <span class="js-ship">13</span> zł)</div>
+    <div class="meta">Vinted (Nowe P25): <b>234 zł</b> (7 ofert)</div>
+    <div class="profit-line">Szacowany zysk: <span class="profit js-profit">+33 zł</span> <span class="mult js-mult">(x1.32)</span></div>
+    
+    <div class="cta-row"><a class="buy" href="https://www.r-gol.com/buty-sneakers-adidas-gazelle-messi-fioletowy,p-192300" target="_blank" rel="noopener">Kup w sklepie →</a><a class="vinted" href="https://www.vinted.pl/catalog?search_text=adidas+Gazelle+Messi&amp;status_ids[]=6&amp;status_ids[]=1" target="_blank" rel="noopener">Oferty na Vinted (Nowe) →</a></div>
   </div>
 </article>
-<article class="extra-deal" data-key="patta_sale|adidas x Sporty &amp; Rich Handball Spezial &#x27;Dark Green&#x27;|260" data-brand="adidas" data-cat="footwear" data-profit="133" data-discount="55.4" data-price="259.77" data-ship="67.18" data-ref="473.39" data-verified="1" data-size-status="single" data-pl="0" data-seen="" data-title="adidas x sporty &amp; rich handball spezial &#x27;dark green&#x27;">
-  <div class="thumb"><img src="https://cdn.shopify.com/s/files/1/0018/7793/4115/files/adidas-x-sporty-rich-handball-spezial-dark-greenadidas-x-sporty-rich-handball-spezial-dark-greenfootwearadidaspatta-4326553.png?v=1757687390&amp;width=300" alt="" loading="lazy"></div>
+<article class="extra-deal" data-key="miniramp_outlet|Buty Nike SB Dunk Low Pro Premium|275" data-brand="Nike" data-cat="footwear" data-profit="118" data-discount="49.9" data-price="275.00" data-ship="12.00" data-ref="450.00" data-min-qty="1" data-verified="1" data-size-status="single" data-pl="1" data-store="Miniramp" data-url="https://miniramp.pl/product-pol-31418-Buty-Nike-SB-Dunk-Low-Pro-Premium.html?query_id=1" data-label="Buty Nike SB Dunk Low Pro Premium" data-seen="" data-title="buty nike sb dunk low pro premium nike miniramp — outlet 50-70% ">
+  <div class="thumb"><a href="https://miniramp.pl/product-pol-31418-Buty-Nike-SB-Dunk-Low-Pro-Premium.html?query_id=1" target="_blank" rel="noopener" tabindex="-1"><img src="https://miniramp.pl/hpeciai/e28e4e627497a9f9be0b8d24c1c3f019/pol_ps_Buty-Nike-SB-Dunk-Low-Pro-Premium-31418_6.jpg" alt="Buty Nike SB Dunk Low Pro Premium" loading="lazy" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'"><span class="noimg" style="display:none">brak zdjęcia</span></a></div>
   <div class="main">
-    <h3>adidas x Sporty &amp; Rich Handball Spezial &#x27;Dark Green&#x27;</h3>
-    <div class="meta"><span class="tier">blisko progu / pod kod -10%</span> · adidas · Patta — Sale (NL/UE)</div>
-    <div class="badges"><span class="badge warn">UWAGA: 1 rozmiar</span><span class="badge muted">Zwrot: wysokie (UE)</span><span class="badge muted">Cennik Vinted 24/7</span><span class="badge muted">SKU: JP7067</span></div>
-    <div class="sizes">Rozmiary: US4.0,EU36.0,UK3.5</div>
-    <div class="meta">hit z Watchlisty powyzej limitu 250 zl (przy 2 szt. +133 zl): Vinted Nowe P25 473 zl (27 ofert)</div>
-    <div class="actions"><button type="button" class="act-btn js-buy" data-key="patta_sale|adidas x Sporty &amp; Rich Handball Spezial &#x27;Dark Green&#x27;|260">Kupiłem</button><button type="button" class="act-btn js-sell" data-key="patta_sale|adidas x Sporty &amp; Rich Handball Spezial &#x27;Dark Green&#x27;|260">Sprzedane</button><button type="button" class="act-btn js-hide" data-key="patta_sale|adidas x Sporty &amp; Rich Handball Spezial &#x27;Dark Green&#x27;|260">Ukryj</button></div>
-  </div>
-  <div class="prices">
-    <div class="price">260 zł <s>582 zł</s> <span class="disc">-55%</span></div>
-    <div class="meta">Koszt całkowity: <span class="js-cost">327</span> zł (w tym wysyłka 67 zł)</div>
-    <div class="meta">Vinted (Nowe P25): 473 zł (27 ofert)</div>
-    <div class="meta">Szacowany zysk: <span class="profit js-profit">+133 zł</span> <span class="meta js-mult">(x1.61)</span></div>
-    <a class="buy" href="https://www.patta.nl/products/adidas-handball-spezial-green-dark-green-footware-white" target="_blank" rel="noopener">Kup w sklepie →</a><br><a class="vinted" href="https://www.vinted.pl/catalog?search_text=adidas+Sporty+%26+Rich+Handball+Spezial&amp;status_ids[]=6&amp;status_ids[]=1" target="_blank" rel="noopener">Oferty na Vinted (Nowe) →</a>
-  </div>
-</article>
-<article class="extra-deal" data-key="miniramp_outlet|Buty Nike SB Dunk Low Pro Premium|275" data-brand="Nike" data-cat="footwear" data-profit="118" data-discount="49.9" data-price="275.00" data-ship="12.00" data-ref="450.00" data-verified="1" data-size-status="single" data-pl="1" data-seen="" data-title="buty nike sb dunk low pro premium">
-  <div class="thumb"><img src="https://miniramp.pl/hpeciai/e28e4e627497a9f9be0b8d24c1c3f019/pol_ps_Buty-Nike-SB-Dunk-Low-Pro-Premium-31418_6.jpg" alt="" loading="lazy"></div>
-  <div class="main">
-    <h3>Buty Nike SB Dunk Low Pro Premium</h3>
-    <div class="meta"><span class="tier">blisko progu / pod kod -10%</span> · Nike · Miniramp — Outlet 50-70%</div>
-    <div class="badges"><span class="badge warn">UWAGA: 1 rozmiar</span><span class="badge ok">Zwrot: niskie (PL)</span><span class="badge muted">Cennik Vinted 24/7</span></div>
+    <h3><a class="title-link" href="https://miniramp.pl/product-pol-31418-Buty-Nike-SB-Dunk-Low-Pro-Premium.html?query_id=1" target="_blank" rel="noopener">Buty Nike SB Dunk Low Pro Premium</a></h3>
+    <div class="meta"><span class="tier">blisko progu / pod kod -10%</span> · Nike · Miniramp</div>
+    <div class="badges"><span class="badge model">Nike Dunk Low</span><span class="badge warn">UWAGA: 1 rozmiar</span><span class="badge ok">Zwrot: niskie (PL)</span><span class="badge muted">Cennik Vinted 24/7</span></div>
     <div class="meta">Najniższa cena z 30 dni: 357 zł (realnie -23%)</div>
-    <div class="sizes">Rozmiary: 45.5</div>
-    <div class="meta">hit z Watchlisty powyzej limitu 250 zl: Vinted Nowe P25 450 zl (78 ofert)</div>
-    <div class="actions"><button type="button" class="act-btn js-buy" data-key="miniramp_outlet|Buty Nike SB Dunk Low Pro Premium|275">Kupiłem</button><button type="button" class="act-btn js-sell" data-key="miniramp_outlet|Buty Nike SB Dunk Low Pro Premium|275">Sprzedane</button><button type="button" class="act-btn js-hide" data-key="miniramp_outlet|Buty Nike SB Dunk Low Pro Premium|275">Ukryj</button></div>
+    <div class="sizes"><b>Rozmiary:</b> 45.5</div>
+    <div class="meta">Droższy model powyżej limitu 250 zł · wysoki zysk kwotowy</div>
+    <div class="flip-note js-flip-note" style="display:none"></div><div class="actions"><button type="button" class="act-btn js-buy" data-key="miniramp_outlet|Buty Nike SB Dunk Low Pro Premium|275">Kupiłem</button><button type="button" class="act-btn js-sell" data-key="miniramp_outlet|Buty Nike SB Dunk Low Pro Premium|275">Sprzedane</button><button type="button" class="act-btn undo js-undo" data-key="miniramp_outlet|Buty Nike SB Dunk Low Pro Premium|275" style="display:none">Cofnij</button><button type="button" class="act-btn js-hide" data-key="miniramp_outlet|Buty Nike SB Dunk Low Pro Premium|275">Ukryj</button></div>
   </div>
   <div class="prices">
     <div class="price">275 zł <s>549 zł</s> <span class="disc">-50%</span></div>
-    <div class="meta">Koszt całkowity: <span class="js-cost">287</span> zł (w tym wysyłka 12 zł)</div>
-    <div class="meta">Vinted (Nowe P25): 450 zł (78 ofert)</div>
-    <div class="meta">Szacowany zysk: <span class="profit js-profit">+118 zł</span> <span class="meta js-mult">(x1.57)</span></div>
-    <a class="buy" href="https://miniramp.pl/product-pol-31418-Buty-Nike-SB-Dunk-Low-Pro-Premium.html?query_id=1" target="_blank" rel="noopener">Kup w sklepie →</a><br><a class="vinted" href="https://www.vinted.pl/catalog?search_text=Nike+Buty+SB+Dunk+Low+Pro&amp;status_ids[]=6&amp;status_ids[]=1" target="_blank" rel="noopener">Oferty na Vinted (Nowe) →</a>
+    <div class="meta">Koszt całkowity<span class="js-qty-lbl"></span>: <b class="js-cost">287</b> zł (w tym wysyłka <span class="js-ship">12</span> zł)</div>
+    <div class="meta">Vinted (Nowe P25): <b>450 zł</b> (78 ofert)</div>
+    <div class="profit-line">Szacowany zysk: <span class="profit js-profit">+118 zł</span> <span class="mult js-mult">(x1.57)</span></div>
+    
+    <div class="cta-row"><a class="buy" href="https://miniramp.pl/product-pol-31418-Buty-Nike-SB-Dunk-Low-Pro-Premium.html?query_id=1" target="_blank" rel="noopener">Kup w sklepie →</a><a class="vinted" href="https://www.vinted.pl/catalog?search_text=Nike+Buty+SB+Dunk+Low+Pro&amp;status_ids[]=6&amp;status_ids[]=1" target="_blank" rel="noopener">Oferty na Vinted (Nowe) →</a></div>
   </div>
 </article>
-<article class="extra-deal" data-key="noirfonce_sale|Nike Air Force 1 &#x27;07 LV8|269" data-brand="Nike" data-cat="footwear" data-profit="55" data-discount="60.0" data-price="268.68" data-ship="62.70" data-ref="394.81" data-verified="1" data-size-status="single" data-pl="0" data-seen="" data-title="nike air force 1 &#x27;07 lv8">
-  <div class="thumb"><img src="https://cdn.shopify.com/s/files/1/0933/1060/products/nike-air-force-1-07-lv8-sail-malachitte-white-metallic-gold-dq7658-101.jpg?v=1720793819&amp;width=300" alt="" loading="lazy"></div>
+<article class="extra-deal" data-key="noirfonce_sale|Nike Air Force 1 &#x27;07 LV8|269" data-brand="Nike" data-cat="footwear" data-profit="24" data-discount="60.0" data-price="268.68" data-ship="62.70" data-ref="394.81" data-min-qty="1" data-verified="1" data-size-status="single" data-pl="0" data-store="Noirfonce" data-url="https://www.noirfonce.eu/products/nike-air-force-1-07-lv8-dq7658-101" data-label="Nike Air Force 1 &#x27;07 LV8" data-seen="" data-title="nike air force 1 &#x27;07 lv8 nike noirfonce — sale (es/ue) dq7658-101">
+  <div class="thumb"><a href="https://www.noirfonce.eu/products/nike-air-force-1-07-lv8-dq7658-101" target="_blank" rel="noopener" tabindex="-1"><img src="https://cdn.shopify.com/s/files/1/0933/1060/products/nike-air-force-1-07-lv8-sail-malachitte-white-metallic-gold-dq7658-101.jpg?v=1720793819&amp;width=300" alt="Nike Air Force 1 &#x27;07 LV8" loading="lazy" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'"><span class="noimg" style="display:none">brak zdjęcia</span></a></div>
   <div class="main">
-    <h3>Nike Air Force 1 &#x27;07 LV8</h3>
-    <div class="meta"><span class="tier">blisko progu / pod kod -10%</span> · Nike · Noirfonce — Sale (ES/UE)</div>
-    <div class="badges"><span class="badge warn">UWAGA: 1 rozmiar</span><span class="badge muted">Zwrot: wysokie (UE)</span><span class="badge muted">Cennik Vinted 24/7</span><span class="badge muted">SKU: DQ7658-101</span></div>
-    <div class="sizes">Rozmiary: 38.5</div>
-    <div class="meta">hit z Watchlisty powyzej limitu 250 zl (przy 2 szt. +55 zl): Vinted Nowe P25 395 zl (83 ofert)</div>
-    <div class="actions"><button type="button" class="act-btn js-buy" data-key="noirfonce_sale|Nike Air Force 1 &#x27;07 LV8|269">Kupiłem</button><button type="button" class="act-btn js-sell" data-key="noirfonce_sale|Nike Air Force 1 &#x27;07 LV8|269">Sprzedane</button><button type="button" class="act-btn js-hide" data-key="noirfonce_sale|Nike Air Force 1 &#x27;07 LV8|269">Ukryj</button></div>
+    <h3><a class="title-link" href="https://www.noirfonce.eu/products/nike-air-force-1-07-lv8-dq7658-101" target="_blank" rel="noopener">Nike Air Force 1 &#x27;07 LV8</a></h3>
+    <div class="meta"><span class="tier">blisko progu / pod kod -10%</span> · Nike · Noirfonce</div>
+    <div class="badges"><span class="badge model">Nike Air Force 1</span><span class="badge warn">UWAGA: 1 rozmiar</span><span class="badge muted">Zwrot: wysokie (UE)</span><span class="badge muted">Cennik Vinted 24/7</span><button type="button" class="badge muted sku-copy" data-sku="DQ7658-101" title="Kliknij, aby skopiować kod producenta">SKU: DQ7658-101</button></div>
+    <div class="sizes"><b>Rozmiary:</b> 38.5</div>
+    <div class="meta">Droższy model powyżej limitu 250 zł · wysoki zysk kwotowy</div>
+    <div class="flip-note js-flip-note" style="display:none"></div><div class="actions"><button type="button" class="act-btn js-buy" data-key="noirfonce_sale|Nike Air Force 1 &#x27;07 LV8|269">Kupiłem</button><button type="button" class="act-btn js-sell" data-key="noirfonce_sale|Nike Air Force 1 &#x27;07 LV8|269">Sprzedane</button><button type="button" class="act-btn undo js-undo" data-key="noirfonce_sale|Nike Air Force 1 &#x27;07 LV8|269" style="display:none">Cofnij</button><button type="button" class="act-btn js-hide" data-key="noirfonce_sale|Nike Air Force 1 &#x27;07 LV8|269">Ukryj</button></div>
   </div>
   <div class="prices">
     <div class="price">269 zł <s>672 zł</s> <span class="disc">-60%</span></div>
-    <div class="meta">Koszt całkowity: <span class="js-cost">331</span> zł (w tym wysyłka 63 zł)</div>
-    <div class="meta">Vinted (Nowe P25): 395 zł (83 ofert)</div>
-    <div class="meta">Szacowany zysk: <span class="profit js-profit">+55 zł</span> <span class="meta js-mult">(x1.32)</span></div>
-    <a class="buy" href="https://www.noirfonce.eu/products/nike-air-force-1-07-lv8-dq7658-101" target="_blank" rel="noopener">Kup w sklepie →</a><br><a class="vinted" href="https://www.vinted.pl/catalog?search_text=Nike+Air+Force+1+07+LV8&amp;status_ids[]=6&amp;status_ids[]=1" target="_blank" rel="noopener">Oferty na Vinted (Nowe) →</a>
+    <div class="meta">Koszt całkowity<span class="js-qty-lbl"></span>: <b class="js-cost">331</b> zł (w tym wysyłka <span class="js-ship">63</span> zł)</div>
+    <div class="meta">Vinted (Nowe P25): <b>395 zł</b> (83 oferty)</div>
+    <div class="profit-line">Szacowany zysk: <span class="profit js-profit">+24 zł</span> <span class="mult js-mult">(x1.19)</span></div>
+    <div class="meta bundle-hint js-bundle-hint">W paczce 2 szt.: <b>+55 zł/szt.</b> (wysyłka na pół)</div>
+    <div class="cta-row"><a class="buy" href="https://www.noirfonce.eu/products/nike-air-force-1-07-lv8-dq7658-101" target="_blank" rel="noopener">Kup w sklepie →</a><a class="vinted" href="https://www.vinted.pl/catalog?search_text=Nike+Air+Force+1+07+LV8&amp;status_ids[]=6&amp;status_ids[]=1" target="_blank" rel="noopener">Oferty na Vinted (Nowe) →</a></div>
   </div>
 </article>
-<article class="extra-deal" data-key="outlet46_adidas|adidas Superstar Damen Sneaker mit ikonischem Shell Toe Design Echtleder-Schuhe Low Top Sneaker EG4957 Schwarz|157" data-brand="adidas" data-cat="footwear" data-profit="46" data-discount="70.8" data-price="156.71" data-ship="76.09" data-ref="267.05" data-verified="1" data-size-status="single" data-pl="0" data-seen="" data-title="adidas superstar damen sneaker mit ikonischem shell toe design echtleder-schuhe low top sneaker eg4957 schwarz">
-  <div class="thumb"><img src="https://cdn02.outlet46.de/item/images/2325739/preview/EG4957_1.jpg" alt="" loading="lazy"></div>
+<article class="extra-deal" data-key="outlet46_adidas|adidas Superstar Damen Sneaker mit ikonischem Shell Toe Design Echtleder-Schuhe Low Top Sneaker EG4957 Schwarz|157" data-brand="adidas" data-cat="footwear" data-profit="8" data-discount="70.8" data-price="156.71" data-ship="76.09" data-ref="267.05" data-min-qty="1" data-verified="1" data-size-status="single" data-pl="0" data-store="Outlet46" data-url="https://www.outlet46.de/adidas-superstar-damen-sneaker-mit-ikonischem-shell-toe-design-echtleder-schuhe-low-top-sneaker-eg4957-schwarz/a-2325739/" data-label="adidas Superstar Damen Sneaker mit ikonischem Shell Toe Design Echtleder-Schuhe Low Top Sneaker EG4957 Schwarz" data-seen="" data-title="adidas superstar damen sneaker mit ikonischem shell toe design echtleder-schuhe low top sneaker eg4957 schwarz adidas outlet46 — adidas (de/ue) eg4957">
+  <div class="thumb"><a href="https://www.outlet46.de/adidas-superstar-damen-sneaker-mit-ikonischem-shell-toe-design-echtleder-schuhe-low-top-sneaker-eg4957-schwarz/a-2325739/" target="_blank" rel="noopener" tabindex="-1"><img src="https://cdn02.outlet46.de/item/images/2325739/preview/EG4957_1.jpg" alt="adidas Superstar Damen Sneaker mit ikonischem Shell Toe Design Echtleder-Schuhe Low Top Sneaker EG4957 Schwarz" loading="lazy" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'"><span class="noimg" style="display:none">brak zdjęcia</span></a></div>
   <div class="main">
-    <h3>adidas Superstar Damen Sneaker mit ikonischem Shell Toe Design Echtleder-Schuhe Low Top Sneaker EG4957 Schwarz</h3>
-    <div class="meta"><span class="tier">blisko progu / pod kod -10%</span> · adidas · Outlet46 — adidas (DE/UE)</div>
-    <div class="badges"><span class="badge warn">UWAGA: 1 rozmiar</span><span class="badge warn">Zwrot: srednie (DE/CZ)</span><span class="badge muted">Cennik Vinted 24/7</span><span class="badge muted">SKU: EG4957</span></div>
-    <div class="sizes">Rozmiary: 38</div>
-    <div class="meta">blisko progu (przy 2 szt. +46 zl): Vinted Nowe P25 267 zl (3 ofert)</div>
-    <div class="actions"><button type="button" class="act-btn js-buy" data-key="outlet46_adidas|adidas Superstar Damen Sneaker mit ikonischem Shell Toe Design Echtleder-Schuhe Low Top Sneaker EG4957 Schwarz|157">Kupiłem</button><button type="button" class="act-btn js-sell" data-key="outlet46_adidas|adidas Superstar Damen Sneaker mit ikonischem Shell Toe Design Echtleder-Schuhe Low Top Sneaker EG4957 Schwarz|157">Sprzedane</button><button type="button" class="act-btn js-hide" data-key="outlet46_adidas|adidas Superstar Damen Sneaker mit ikonischem Shell Toe Design Echtleder-Schuhe Low Top Sneaker EG4957 Schwarz|157">Ukryj</button></div>
+    <h3><a class="title-link" href="https://www.outlet46.de/adidas-superstar-damen-sneaker-mit-ikonischem-shell-toe-design-echtleder-schuhe-low-top-sneaker-eg4957-schwarz/a-2325739/" target="_blank" rel="noopener">adidas Superstar Damen Sneaker mit ikonischem Shell Toe Design Echtleder-Schuhe Low Top Sneaker EG4957 Schwarz</a></h3>
+    <div class="meta"><span class="tier">blisko progu / pod kod -10%</span> · adidas · Outlet46</div>
+    <div class="badges"><span class="badge model">adidas Superstar</span><span class="badge warn">UWAGA: 1 rozmiar</span><span class="badge warn">Zwrot: średnie (DE/CZ)</span><span class="badge muted">Cennik Vinted 24/7</span><button type="button" class="badge muted sku-copy" data-sku="EG4957" title="Kliknij, aby skopiować kod producenta">SKU: EG4957</button></div>
+    <div class="sizes"><b>Rozmiary:</b> 38</div>
+    <div class="meta">Blisko progu +50 zł · sprawdź z kodem rabatowym lub w paczce</div>
+    <div class="flip-note js-flip-note" style="display:none"></div><div class="actions"><button type="button" class="act-btn js-buy" data-key="outlet46_adidas|adidas Superstar Damen Sneaker mit ikonischem Shell Toe Design Echtleder-Schuhe Low Top Sneaker EG4957 Schwarz|157">Kupiłem</button><button type="button" class="act-btn js-sell" data-key="outlet46_adidas|adidas Superstar Damen Sneaker mit ikonischem Shell Toe Design Echtleder-Schuhe Low Top Sneaker EG4957 Schwarz|157">Sprzedane</button><button type="button" class="act-btn undo js-undo" data-key="outlet46_adidas|adidas Superstar Damen Sneaker mit ikonischem Shell Toe Design Echtleder-Schuhe Low Top Sneaker EG4957 Schwarz|157" style="display:none">Cofnij</button><button type="button" class="act-btn js-hide" data-key="outlet46_adidas|adidas Superstar Damen Sneaker mit ikonischem Shell Toe Design Echtleder-Schuhe Low Top Sneaker EG4957 Schwarz|157">Ukryj</button></div>
   </div>
   <div class="prices">
     <div class="price">157 zł <s>537 zł</s> <span class="disc">-71%</span></div>
-    <div class="meta">Koszt całkowity: <span class="js-cost">233</span> zł (w tym wysyłka 76 zł)</div>
-    <div class="meta">Vinted (Nowe P25): 267 zł (3 ofert)</div>
-    <div class="meta">Szacowany zysk: <span class="profit js-profit">+46 zł</span> <span class="meta js-mult">(x1.37)</span></div>
-    <a class="buy" href="https://www.outlet46.de/adidas-superstar-damen-sneaker-mit-ikonischem-shell-toe-design-echtleder-schuhe-low-top-sneaker-eg4957-schwarz/a-2325739/" target="_blank" rel="noopener">Kup w sklepie →</a><br><a class="vinted" href="https://www.vinted.pl/catalog?search_text=adidas+Superstar+Shell+Toe&amp;status_ids[]=6&amp;status_ids[]=1" target="_blank" rel="noopener">Oferty na Vinted (Nowe) →</a>
+    <div class="meta">Koszt całkowity<span class="js-qty-lbl"></span>: <b class="js-cost">233</b> zł (w tym wysyłka <span class="js-ship">76</span> zł)</div>
+    <div class="meta">Vinted (Nowe P25): <b>267 zł</b> (3 oferty)</div>
+    <div class="profit-line">Szacowany zysk: <span class="profit js-profit">+8 zł</span> <span class="mult js-mult">(x1.15)</span></div>
+    <div class="meta bundle-hint js-bundle-hint">W paczce 2 szt.: <b>+46 zł/szt.</b> (wysyłka na pół)</div>
+    <div class="cta-row"><a class="buy" href="https://www.outlet46.de/adidas-superstar-damen-sneaker-mit-ikonischem-shell-toe-design-echtleder-schuhe-low-top-sneaker-eg4957-schwarz/a-2325739/" target="_blank" rel="noopener">Kup w sklepie →</a><a class="vinted" href="https://www.vinted.pl/catalog?search_text=adidas+Superstar+Shell+Toe&amp;status_ids[]=6&amp;status_ids[]=1" target="_blank" rel="noopener">Oferty na Vinted (Nowe) →</a></div>
   </div>
 </article>
-<article class="extra-deal" data-key="sneakersnstuff_sale|Speedcat Faded|148" data-brand="Puma" data-cat="footwear" data-profit="44" data-discount="70.0" data-price="147.80" data-ship="67.18" data-ref="250.00" data-verified="1" data-size-status="single" data-pl="0" data-seen="" data-title="speedcat faded">
-  <div class="thumb"><img src="https://cdn.shopify.com/s/files/1/0939/9055/1893/files/403688-04-01.jpg?v=1751363748&amp;width=300" alt="" loading="lazy"></div>
+<article class="extra-deal" data-key="sneakersnstuff_sale|Speedcat Faded|148" data-brand="Puma" data-cat="footwear" data-profit="10" data-discount="70.0" data-price="147.80" data-ship="67.18" data-ref="250.00" data-min-qty="1" data-verified="1" data-size-status="single" data-pl="0" data-store="Sneakersnstuff" data-url="https://sneakersnstuff.com/products/puma-speedcat-faded-403688-04" data-label="Speedcat Faded" data-seen="" data-title="speedcat faded puma sneakersnstuff — sale (se/ue) 403688-04">
+  <div class="thumb"><a href="https://sneakersnstuff.com/products/puma-speedcat-faded-403688-04" target="_blank" rel="noopener" tabindex="-1"><img src="https://cdn.shopify.com/s/files/1/0939/9055/1893/files/403688-04-01.jpg?v=1751363748&amp;width=300" alt="Speedcat Faded" loading="lazy" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'"><span class="noimg" style="display:none">brak zdjęcia</span></a></div>
   <div class="main">
-    <h3>Speedcat Faded</h3>
-    <div class="meta"><span class="tier">blisko progu / pod kod -10%</span> · Puma · Sneakersnstuff — Sale (SE/UE)</div>
-    <div class="badges"><span class="badge warn">UWAGA: 1 rozmiar</span><span class="badge muted">Zwrot: wysokie (UE)</span><span class="badge muted">Cennik Vinted 24/7</span><span class="badge muted">SKU: 403688-04</span></div>
-    <div class="sizes">Rozmiary: 9.5</div>
-    <div class="meta">blisko progu (przy 2 szt. +44 zl): Vinted Nowe P25 250 zl (5 ofert)</div>
-    <div class="actions"><button type="button" class="act-btn js-buy" data-key="sneakersnstuff_sale|Speedcat Faded|148">Kupiłem</button><button type="button" class="act-btn js-sell" data-key="sneakersnstuff_sale|Speedcat Faded|148">Sprzedane</button><button type="button" class="act-btn js-hide" data-key="sneakersnstuff_sale|Speedcat Faded|148">Ukryj</button></div>
+    <h3><a class="title-link" href="https://sneakersnstuff.com/products/puma-speedcat-faded-403688-04" target="_blank" rel="noopener">Speedcat Faded</a></h3>
+    <div class="meta"><span class="tier">blisko progu / pod kod -10%</span> · Puma · Sneakersnstuff</div>
+    <div class="badges"><span class="badge model">Puma Speedcat</span><span class="badge warn">UWAGA: 1 rozmiar</span><span class="badge muted">Zwrot: wysokie (UE)</span><span class="badge muted">Cennik Vinted 24/7</span><button type="button" class="badge muted sku-copy" data-sku="403688-04" title="Kliknij, aby skopiować kod producenta">SKU: 403688-04</button></div>
+    <div class="sizes"><b>Rozmiary:</b> 9.5</div>
+    <div class="meta">Blisko progu +50 zł · sprawdź z kodem rabatowym lub w paczce</div>
+    <div class="flip-note js-flip-note" style="display:none"></div><div class="actions"><button type="button" class="act-btn js-buy" data-key="sneakersnstuff_sale|Speedcat Faded|148">Kupiłem</button><button type="button" class="act-btn js-sell" data-key="sneakersnstuff_sale|Speedcat Faded|148">Sprzedane</button><button type="button" class="act-btn undo js-undo" data-key="sneakersnstuff_sale|Speedcat Faded|148" style="display:none">Cofnij</button><button type="button" class="act-btn js-hide" data-key="sneakersnstuff_sale|Speedcat Faded|148">Ukryj</button></div>
   </div>
   <div class="prices">
     <div class="price">148 zł <s>493 zł</s> <span class="disc">-70%</span></div>
-    <div class="meta">Koszt całkowity: <span class="js-cost">215</span> zł (w tym wysyłka 67 zł)</div>
-    <div class="meta">Vinted (Nowe P25): 250 zł (5 ofert)</div>
-    <div class="meta">Szacowany zysk: <span class="profit js-profit">+44 zł</span> <span class="meta js-mult">(x1.38)</span></div>
-    <a class="buy" href="https://sneakersnstuff.com/products/puma-speedcat-faded-403688-04" target="_blank" rel="noopener">Kup w sklepie →</a><br><a class="vinted" href="https://www.vinted.pl/catalog?search_text=Puma+Speedcat+Faded&amp;status_ids[]=6&amp;status_ids[]=1" target="_blank" rel="noopener">Oferty na Vinted (Nowe) →</a>
+    <div class="meta">Koszt całkowity<span class="js-qty-lbl"></span>: <b class="js-cost">215</b> zł (w tym wysyłka <span class="js-ship">67</span> zł)</div>
+    <div class="meta">Vinted (Nowe P25): <b>250 zł</b> (5 ofert)</div>
+    <div class="profit-line">Szacowany zysk: <span class="profit js-profit">+10 zł</span> <span class="mult js-mult">(x1.16)</span></div>
+    <div class="meta bundle-hint js-bundle-hint">W paczce 2 szt.: <b>+44 zł/szt.</b> (wysyłka na pół)</div>
+    <div class="cta-row"><a class="buy" href="https://sneakersnstuff.com/products/puma-speedcat-faded-403688-04" target="_blank" rel="noopener">Kup w sklepie →</a><a class="vinted" href="https://www.vinted.pl/catalog?search_text=Puma+Speedcat+Faded&amp;status_ids[]=6&amp;status_ids[]=1" target="_blank" rel="noopener">Oferty na Vinted (Nowe) →</a></div>
   </div>
 </article>
-<article class="extra-deal" data-key="sneakersnstuff_sale|Firebird Adicolor Woven Track Pant|94" data-brand="adidas" data-cat="apparel" data-profit="30" data-discount="70.0" data-price="94.05" data-ship="67.18" data-ref="175.25" data-verified="1" data-size-status="single" data-pl="0" data-seen="" data-title="firebird adicolor woven track pant">
-  <div class="thumb"><img src="https://cdn.shopify.com/s/files/1/0939/9055/1893/files/JY1337_01.jpg?v=1765532403&amp;width=300" alt="" loading="lazy"></div>
+<article class="extra-deal" data-key="sneakersnstuff_sale|Firebird Adicolor Woven Track Pant|94" data-brand="adidas" data-cat="apparel" data-profit="-4" data-discount="70.0" data-price="94.05" data-ship="67.18" data-ref="175.25" data-min-qty="1" data-verified="1" data-size-status="single" data-pl="0" data-store="Sneakersnstuff" data-url="https://sneakersnstuff.com/products/adidas-firebird-adicolor-woven-track-pant-jy1337" data-label="Firebird Adicolor Woven Track Pant" data-seen="" data-title="firebird adicolor woven track pant adidas sneakersnstuff — sale (se/ue) jy1337">
+  <div class="thumb"><a href="https://sneakersnstuff.com/products/adidas-firebird-adicolor-woven-track-pant-jy1337" target="_blank" rel="noopener" tabindex="-1"><img src="https://cdn.shopify.com/s/files/1/0939/9055/1893/files/JY1337_01.jpg?v=1765532403&amp;width=300" alt="Firebird Adicolor Woven Track Pant" loading="lazy" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'"><span class="noimg" style="display:none">brak zdjęcia</span></a></div>
   <div class="main">
-    <h3>Firebird Adicolor Woven Track Pant</h3>
-    <div class="meta"><span class="tier">blisko progu / pod kod -10%</span> · adidas · Sneakersnstuff — Sale (SE/UE)</div>
-    <div class="badges"><span class="badge warn">UWAGA: 1 rozmiar</span><span class="badge muted">Zwrot: wysokie (UE)</span><span class="badge muted">Cennik Vinted 24/7</span><span class="badge muted">SKU: JY1337</span></div>
-    <div class="sizes">Rozmiary: S</div>
-    <div class="meta">blisko progu (przy 2 szt. +30 zl): Vinted Nowe P25 175 zl (82 ofert)</div>
-    <div class="actions"><button type="button" class="act-btn js-buy" data-key="sneakersnstuff_sale|Firebird Adicolor Woven Track Pant|94">Kupiłem</button><button type="button" class="act-btn js-sell" data-key="sneakersnstuff_sale|Firebird Adicolor Woven Track Pant|94">Sprzedane</button><button type="button" class="act-btn js-hide" data-key="sneakersnstuff_sale|Firebird Adicolor Woven Track Pant|94">Ukryj</button></div>
+    <h3><a class="title-link" href="https://sneakersnstuff.com/products/adidas-firebird-adicolor-woven-track-pant-jy1337" target="_blank" rel="noopener">Firebird Adicolor Woven Track Pant</a></h3>
+    <div class="meta"><span class="tier">blisko progu / pod kod -10%</span> · adidas · Sneakersnstuff</div>
+    <div class="badges"><span class="badge model">adidas Firebird</span><span class="badge warn">UWAGA: 1 rozmiar</span><span class="badge muted">Zwrot: wysokie (UE)</span><span class="badge muted">Cennik Vinted 24/7</span><button type="button" class="badge muted sku-copy" data-sku="JY1337" title="Kliknij, aby skopiować kod producenta">SKU: JY1337</button></div>
+    <div class="sizes"><b>Rozmiary:</b> S</div>
+    <div class="meta">Blisko progu +50 zł · sprawdź z kodem rabatowym lub w paczce</div>
+    <div class="flip-note js-flip-note" style="display:none"></div><div class="actions"><button type="button" class="act-btn js-buy" data-key="sneakersnstuff_sale|Firebird Adicolor Woven Track Pant|94">Kupiłem</button><button type="button" class="act-btn js-sell" data-key="sneakersnstuff_sale|Firebird Adicolor Woven Track Pant|94">Sprzedane</button><button type="button" class="act-btn undo js-undo" data-key="sneakersnstuff_sale|Firebird Adicolor Woven Track Pant|94" style="display:none">Cofnij</button><button type="button" class="act-btn js-hide" data-key="sneakersnstuff_sale|Firebird Adicolor Woven Track Pant|94">Ukryj</button></div>
   </div>
   <div class="prices">
     <div class="price">94 zł <s>314 zł</s> <span class="disc">-70%</span></div>
-    <div class="meta">Koszt całkowity: <span class="js-cost">161</span> zł (w tym wysyłka 67 zł)</div>
-    <div class="meta">Vinted (Nowe P25): 175 zł (82 ofert)</div>
-    <div class="meta">Szacowany zysk: <span class="profit js-profit">+30 zł</span> <span class="meta js-mult">(x1.37)</span></div>
-    <a class="buy" href="https://sneakersnstuff.com/products/adidas-firebird-adicolor-woven-track-pant-jy1337" target="_blank" rel="noopener">Kup w sklepie →</a><br><a class="vinted" href="https://www.vinted.pl/catalog?search_text=adidas+Firebird&amp;status_ids[]=6&amp;status_ids[]=1" target="_blank" rel="noopener">Oferty na Vinted (Nowe) →</a>
+    <div class="meta">Koszt całkowity<span class="js-qty-lbl"></span>: <b class="js-cost">161</b> zł (w tym wysyłka <span class="js-ship">67</span> zł)</div>
+    <div class="meta">Vinted (Nowe P25): <b>175 zł</b> (82 oferty)</div>
+    <div class="profit-line">Szacowany zysk: <span class="profit neg js-profit">-4 zł</span> <span class="mult js-mult">(x1.09)</span></div>
+    <div class="meta bundle-hint js-bundle-hint">W paczce 2 szt.: <b>+30 zł/szt.</b> (wysyłka na pół)</div>
+    <div class="cta-row"><a class="buy" href="https://sneakersnstuff.com/products/adidas-firebird-adicolor-woven-track-pant-jy1337" target="_blank" rel="noopener">Kup w sklepie →</a><a class="vinted" href="https://www.vinted.pl/catalog?search_text=adidas+Firebird&amp;status_ids[]=6&amp;status_ids[]=1" target="_blank" rel="noopener">Oferty na Vinted (Nowe) →</a></div>
   </div>
 </article>
-<article class="extra-deal" data-key="footdistrict_sale|Air Jordan 1 Retro High OG &quot;Black Toe&quot;|340" data-brand="Jordan" data-cat="footwear" data-profit="76" data-discount="60.0" data-price="340.39" data-ship="67.18" data-ref="500.00" data-verified="1" data-size-status="extreme" data-pl="0" data-seen="" data-title="air jordan 1 retro high og &quot;black toe&quot;">
-  <div class="thumb"><img src="https://cdn.shopify.com/s/files/1/0929/8116/6458/files/sneakers-air-jordan-1-retro-high-og-black-toe-dz5485-106-0.jpg?v=1774612281&amp;width=300" alt="" loading="lazy"></div>
+<article class="extra-deal" data-key="patta_sale|adidas x Sporty &amp; Rich Handball Spezial &#x27;Dark Green&#x27;|260" data-brand="adidas" data-cat="footwear" data-profit="99" data-discount="55.4" data-price="259.77" data-ship="67.18" data-ref="473.39" data-min-qty="1" data-verified="1" data-size-status="extreme" data-pl="0" data-store="Patta" data-url="https://www.patta.nl/products/adidas-handball-spezial-green-dark-green-footware-white" data-label="adidas x Sporty &amp; Rich Handball Spezial &#x27;Dark Green&#x27;" data-seen="" data-title="adidas x sporty &amp; rich handball spezial &#x27;dark green&#x27; adidas patta — sale (nl/ue) jp7067">
+  <div class="thumb"><a href="https://www.patta.nl/products/adidas-handball-spezial-green-dark-green-footware-white" target="_blank" rel="noopener" tabindex="-1"><img src="https://cdn.shopify.com/s/files/1/0018/7793/4115/files/adidas-x-sporty-rich-handball-spezial-dark-greenadidas-x-sporty-rich-handball-spezial-dark-greenfootwearadidaspatta-4326553.png?v=1757687390&amp;width=300" alt="adidas x Sporty &amp; Rich Handball Spezial &#x27;Dark Green&#x27;" loading="lazy" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'"><span class="noimg" style="display:none">brak zdjęcia</span></a></div>
   <div class="main">
-    <h3>Air Jordan 1 Retro High OG &quot;Black Toe&quot;</h3>
-    <div class="meta"><span class="tier">blisko progu / pod kod -10%</span> · Jordan · Foot District — Sale (ES/UE)</div>
-    <div class="badges"><span class="badge bad">Rozmiary skrajne</span><span class="badge muted">Zwrot: wysokie (UE)</span><span class="badge muted">Cennik Vinted 24/7</span><span class="badge muted">SKU: DZ5485-106</span></div>
-    <div class="sizes">Rozmiary: 35.5</div>
-    <div class="meta">hit z Watchlisty powyzej limitu 250 zl (przy 2 szt. +76 zl): Vinted Nowe P25 500 zl (85 ofert)</div>
-    <div class="actions"><button type="button" class="act-btn js-buy" data-key="footdistrict_sale|Air Jordan 1 Retro High OG &quot;Black Toe&quot;|340">Kupiłem</button><button type="button" class="act-btn js-sell" data-key="footdistrict_sale|Air Jordan 1 Retro High OG &quot;Black Toe&quot;|340">Sprzedane</button><button type="button" class="act-btn js-hide" data-key="footdistrict_sale|Air Jordan 1 Retro High OG &quot;Black Toe&quot;|340">Ukryj</button></div>
+    <h3><a class="title-link" href="https://www.patta.nl/products/adidas-handball-spezial-green-dark-green-footware-white" target="_blank" rel="noopener">adidas x Sporty &amp; Rich Handball Spezial &#x27;Dark Green&#x27;</a></h3>
+    <div class="meta"><span class="tier">blisko progu / pod kod -10%</span> · adidas · Patta</div>
+    <div class="badges"><span class="badge model">adidas Handball Spezial</span><span class="badge bad">Rozmiary skrajne</span><span class="badge muted">Zwrot: wysokie (UE)</span><span class="badge muted">Cennik Vinted 24/7</span><button type="button" class="badge muted sku-copy" data-sku="JP7067" title="Kliknij, aby skopiować kod producenta">SKU: JP7067</button></div>
+    <div class="sizes"><b>Rozmiary:</b> EU 36</div>
+    <div class="meta">Droższy model powyżej limitu 250 zł · wysoki zysk kwotowy</div>
+    <div class="flip-note js-flip-note" style="display:none"></div><div class="actions"><button type="button" class="act-btn js-buy" data-key="patta_sale|adidas x Sporty &amp; Rich Handball Spezial &#x27;Dark Green&#x27;|260">Kupiłem</button><button type="button" class="act-btn js-sell" data-key="patta_sale|adidas x Sporty &amp; Rich Handball Spezial &#x27;Dark Green&#x27;|260">Sprzedane</button><button type="button" class="act-btn undo js-undo" data-key="patta_sale|adidas x Sporty &amp; Rich Handball Spezial &#x27;Dark Green&#x27;|260" style="display:none">Cofnij</button><button type="button" class="act-btn js-hide" data-key="patta_sale|adidas x Sporty &amp; Rich Handball Spezial &#x27;Dark Green&#x27;|260">Ukryj</button></div>
+  </div>
+  <div class="prices">
+    <div class="price">260 zł <s>582 zł</s> <span class="disc">-55%</span></div>
+    <div class="meta">Koszt całkowity<span class="js-qty-lbl"></span>: <b class="js-cost">327</b> zł (w tym wysyłka <span class="js-ship">67</span> zł)</div>
+    <div class="meta">Vinted (Nowe P25): <b>473 zł</b> (27 ofert)</div>
+    <div class="profit-line">Szacowany zysk: <span class="profit js-profit">+99 zł</span> <span class="mult js-mult">(x1.45)</span></div>
+    <div class="meta bundle-hint js-bundle-hint">W paczce 2 szt.: <b>+133 zł/szt.</b> (wysyłka na pół)</div>
+    <div class="cta-row"><a class="buy" href="https://www.patta.nl/products/adidas-handball-spezial-green-dark-green-footware-white" target="_blank" rel="noopener">Kup w sklepie →</a><a class="vinted" href="https://www.vinted.pl/catalog?search_text=adidas+Sporty+%26+Rich+Handball+Spezial&amp;status_ids[]=6&amp;status_ids[]=1" target="_blank" rel="noopener">Oferty na Vinted (Nowe) →</a></div>
+  </div>
+</article>
+<article class="extra-deal" data-key="footdistrict_sale|Air Jordan 1 Retro High OG &quot;Black Toe&quot;|340" data-brand="Jordan" data-cat="footwear" data-profit="42" data-discount="60.0" data-price="340.39" data-ship="67.18" data-ref="500.00" data-min-qty="1" data-verified="1" data-size-status="extreme" data-pl="0" data-store="Foot District" data-url="https://footdistrict.com/products/air-jordan-1-retro-high-og-dz5485-106" data-label="Air Jordan 1 Retro High OG &quot;Black Toe&quot;" data-seen="" data-title="air jordan 1 retro high og &quot;black toe&quot; jordan foot district — sale (es/ue) dz5485-106">
+  <div class="thumb"><a href="https://footdistrict.com/products/air-jordan-1-retro-high-og-dz5485-106" target="_blank" rel="noopener" tabindex="-1"><img src="https://cdn.shopify.com/s/files/1/0929/8116/6458/files/sneakers-air-jordan-1-retro-high-og-black-toe-dz5485-106-0.jpg?v=1774612281&amp;width=300" alt="Air Jordan 1 Retro High OG &quot;Black Toe&quot;" loading="lazy" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'"><span class="noimg" style="display:none">brak zdjęcia</span></a></div>
+  <div class="main">
+    <h3><a class="title-link" href="https://footdistrict.com/products/air-jordan-1-retro-high-og-dz5485-106" target="_blank" rel="noopener">Air Jordan 1 Retro High OG &quot;Black Toe&quot;</a></h3>
+    <div class="meta"><span class="tier">blisko progu / pod kod -10%</span> · Jordan · Foot District</div>
+    <div class="badges"><span class="badge model">Nike Air Jordan 1</span><span class="badge bad">Rozmiary skrajne</span><span class="badge muted">Zwrot: wysokie (UE)</span><span class="badge muted">Cennik Vinted 24/7</span><button type="button" class="badge muted sku-copy" data-sku="DZ5485-106" title="Kliknij, aby skopiować kod producenta">SKU: DZ5485-106</button></div>
+    <div class="sizes"><b>Rozmiary:</b> 35.5</div>
+    <div class="meta">Droższy model powyżej limitu 250 zł · wysoki zysk kwotowy</div>
+    <div class="flip-note js-flip-note" style="display:none"></div><div class="actions"><button type="button" class="act-btn js-buy" data-key="footdistrict_sale|Air Jordan 1 Retro High OG &quot;Black Toe&quot;|340">Kupiłem</button><button type="button" class="act-btn js-sell" data-key="footdistrict_sale|Air Jordan 1 Retro High OG &quot;Black Toe&quot;|340">Sprzedane</button><button type="button" class="act-btn undo js-undo" data-key="footdistrict_sale|Air Jordan 1 Retro High OG &quot;Black Toe&quot;|340" style="display:none">Cofnij</button><button type="button" class="act-btn js-hide" data-key="footdistrict_sale|Air Jordan 1 Retro High OG &quot;Black Toe&quot;|340">Ukryj</button></div>
   </div>
   <div class="prices">
     <div class="price">340 zł <s>851 zł</s> <span class="disc">-60%</span></div>
-    <div class="meta">Koszt całkowity: <span class="js-cost">408</span> zł (w tym wysyłka 67 zł)</div>
-    <div class="meta">Vinted (Nowe P25): 500 zł (85 ofert)</div>
-    <div class="meta">Szacowany zysk: <span class="profit js-profit">+76 zł</span> <span class="meta js-mult">(x1.34)</span></div>
-    <a class="buy" href="https://footdistrict.com/products/air-jordan-1-retro-high-og-dz5485-106" target="_blank" rel="noopener">Kup w sklepie →</a><br><a class="vinted" href="https://www.vinted.pl/catalog?search_text=Jordan+Air+1+Retro+High+OG&amp;status_ids[]=6&amp;status_ids[]=1" target="_blank" rel="noopener">Oferty na Vinted (Nowe) →</a>
+    <div class="meta">Koszt całkowity<span class="js-qty-lbl"></span>: <b class="js-cost">408</b> zł (w tym wysyłka <span class="js-ship">67</span> zł)</div>
+    <div class="meta">Vinted (Nowe P25): <b>500 zł</b> (85 ofert)</div>
+    <div class="profit-line">Szacowany zysk: <span class="profit js-profit">+42 zł</span> <span class="mult js-mult">(x1.23)</span></div>
+    <div class="meta bundle-hint js-bundle-hint">W paczce 2 szt.: <b>+76 zł/szt.</b> (wysyłka na pół)</div>
+    <div class="cta-row"><a class="buy" href="https://footdistrict.com/products/air-jordan-1-retro-high-og-dz5485-106" target="_blank" rel="noopener">Kup w sklepie →</a><a class="vinted" href="https://www.vinted.pl/catalog?search_text=Jordan+Air+1+Retro+High+OG&amp;status_ids[]=6&amp;status_ids[]=1" target="_blank" rel="noopener">Oferty na Vinted (Nowe) →</a></div>
   </div>
 </article></div>
 </div>
@@ -352,354 +384,362 @@
 <h2 id="jak-to-dziala">Jak działa Darmowy Tandem (0 zł)</h2>
 <div class="steps">
 <div class="step"><b>1. Cennik Vinted Nowe (P25)</b><p>Lokalny skan pobiera z Vinted PL wyłącznie oferty nowe (z metką i bez metki), liczy dolny próg szybkiej sprzedaży (P25) i zapisuje cennik 24/7 (aktualizacja: 11.12.2026, 23:08).</p></div>
-<div class="step"><b>2. Skan 80+ sklepów co godzinę</b><p>Chmura skanuje sklepy PL i UE przez całą dobę, korzystając z cennika Vinted nawet przy wyłączonym komputerze, a dla sklepów HTML dociąga rozmiary i kod producenta (SKU).</p></div>
+<div class="step"><b>2. Skan 83 działów co godzinę</b><p>Chmura skanuje 66 sklepów PL i UE przez całą dobę, korzystając z cennika Vinted nawet przy wyłączonym komputerze, a dla sklepów HTML dociąga rozmiary i kod producenta (SKU).</p></div>
 <div class="step"><b>3. Filtry Anty-Wtopa</b><p>Oznaczamy świeże spadki cen (FRESH DROP), pojedyncze ryzykowne rozmiary, koszt zwrotu do kraju sklepu oraz paczki 2-sztukowe w drogich sklepach UE.</p></div>
 </div>
 
 <h2 id="sklepy">Sklepy (68)</h2>
-<input class="shops-search" id="f-shops" type="search" placeholder="Szukaj sklepu po nazwie albo domenie...">
-<div class="shops" id="shops-list">
-<div class="shop" data-name="10 corso como 10corsocomo.com">
+<div class="shops-toolbar">
+  <input class="shops-search" id="f-shops" type="search" placeholder="Szukaj po nazwie, domenie lub kraju (np. Polska, Niemcy)...">
+  <div class="shop-pills" role="group" aria-label="Filtr kraju sklepów">
+    <button type="button" class="shop-pill active" data-shop-filter="all">Wszystkie (68)</button>
+    <button type="button" class="shop-pill" data-shop-filter="pl">Polska (24)</button>
+    <button type="button" class="shop-pill" data-shop-filter="foreign">Zagraniczne (44)</button>
+  </div>
+</div>
+<div class="shops is-collapsed" id="shops-list">
+<div class="shop" data-pl="0" data-enabled="1" data-name="10 corso como 10corsocomo.com włochy outlet / wyprzedaż">
   <h3><a href="https://10corsocomo.com/collections/mens-sale" target="_blank" rel="noopener">10 Corso Como</a></h3>
-  <p>Outlet / wyprzedaż · UE</p>
+  <p>Outlet / wyprzedaż · Włochy</p>
   <span class="tag">Aktywny</span>
 </div>
-<div class="shop" data-name="8a.pl 8a.pl">
+<div class="shop" data-pl="1" data-enabled="1" data-name="8a.pl 8a.pl polska outlet / wyprzedaż">
   <h3><a href="https://8a.pl/kurtki/outlet" target="_blank" rel="noopener">8a.pl</a></h3>
   <p>Outlet / wyprzedaż · Polska</p>
   <span class="tag local">Lokalny skan (PL IP)</span>
 </div>
-<div class="shop" data-name="adrenaline.pl adrenaline.pl">
+<div class="shop" data-pl="1" data-enabled="1" data-name="adrenaline.pl adrenaline.pl polska outlet / wyprzedaż">
   <h3><a href="https://adrenaline.pl/Przecena-sdiscount-pol.html" target="_blank" rel="noopener">Adrenaline.pl</a></h3>
   <p>Outlet / wyprzedaż · Polska</p>
   <span class="tag">Aktywny</span>
 </div>
-<div class="shop" data-name="afew store en.afew-store.com">
+<div class="shop" data-pl="0" data-enabled="1" data-name="afew store en.afew-store.com niemcy outlet / wyprzedaż">
   <h3><a href="https://en.afew-store.com/collections/mens-sale" target="_blank" rel="noopener">AFEW Store</a></h3>
-  <p>Outlet / wyprzedaż · UE</p>
+  <p>Outlet / wyprzedaż · Niemcy</p>
   <span class="tag">Aktywny</span>
 </div>
-<div class="shop" data-name="antonioli antonioli.eu">
+<div class="shop" data-pl="0" data-enabled="1" data-name="antonioli antonioli.eu włochy outlet / wyprzedaż">
   <h3><a href="https://antonioli.eu/collections/sale" target="_blank" rel="noopener">Antonioli</a></h3>
-  <p>Outlet / wyprzedaż · UE</p>
+  <p>Outlet / wyprzedaż · Włochy</p>
   <span class="tag">Aktywny</span>
 </div>
-<div class="shop" data-name="aplug aplug.pl">
+<div class="shop" data-pl="1" data-enabled="1" data-name="aplug aplug.pl polska sklep">
   <h3><a href="https://www.aplug.pl" target="_blank" rel="noopener">APLUG</a></h3>
-  <p>Sklep · Shopify · Polska</p>
+  <p>Sklep · Polska</p>
   <span class="tag">Aktywny</span>
 </div>
-<div class="shop" data-name="asphaltgold asphaltgold.com">
+<div class="shop" data-pl="0" data-enabled="1" data-name="asphaltgold asphaltgold.com niemcy outlet / wyprzedaż">
   <h3><a href="https://www.asphaltgold.com/collections/sale" target="_blank" rel="noopener">Asphaltgold</a></h3>
-  <p>Outlet / wyprzedaż · UE</p>
+  <p>Outlet / wyprzedaż · Niemcy</p>
   <span class="tag">Aktywny</span>
 </div>
-<div class="shop" data-name="ataf ataf.pl">
+<div class="shop" data-pl="1" data-enabled="1" data-name="ataf ataf.pl polska sklep">
   <h3><a href="https://www.ataf.pl/pl/c/Odziez/82" target="_blank" rel="noopener">ATAF</a></h3>
   <p>Sklep · Polska</p>
   <span class="tag">Aktywny</span>
 </div>
-<div class="shop" data-name="baskets baskets-store.com">
+<div class="shop" data-pl="0" data-enabled="1" data-name="baskets baskets-store.com holandia outlet / wyprzedaż">
   <h3><a href="https://www.baskets-store.com/collections/sale-footwear" target="_blank" rel="noopener">Baskets</a></h3>
-  <p>Outlet / wyprzedaż · UE</p>
+  <p>Outlet / wyprzedaż · Holandia</p>
   <span class="tag">Aktywny</span>
 </div>
-<div class="shop" data-name="basketzone basketzone.pl">
+<div class="shop" data-pl="1" data-enabled="1" data-name="basketzone basketzone.pl polska outlet / wyprzedaż">
   <h3><a href="https://basketzone.pl/wyprzedaz" target="_blank" rel="noopener">Basketzone</a></h3>
   <p>Outlet / wyprzedaż · Polska</p>
   <span class="tag">Aktywny</span>
 </div>
-<div class="shop" data-name="beamhill beamhill.fi">
+<div class="shop" data-pl="0" data-enabled="1" data-name="beamhill beamhill.fi finlandia outlet / wyprzedaż">
   <h3><a href="https://beamhill.fi/collections/on-sale" target="_blank" rel="noopener">Beamhill</a></h3>
   <p>Outlet / wyprzedaż · Finlandia</p>
   <span class="tag">Aktywny</span>
 </div>
-<div class="shop" data-name="ben-g ben-g.nl">
+<div class="shop" data-pl="0" data-enabled="1" data-name="ben-g ben-g.nl holandia outlet / wyprzedaż">
   <h3><a href="https://ben-g.nl/collections/streetwear-sale-1" target="_blank" rel="noopener">Ben-G</a></h3>
   <p>Outlet / wyprzedaż · Holandia</p>
   <span class="tag">Aktywny</span>
 </div>
-<div class="shop" data-name="bijsmaak bijsmaak.com">
+<div class="shop" data-pl="0" data-enabled="1" data-name="bijsmaak bijsmaak.com holandia outlet / wyprzedaż">
   <h3><a href="https://www.bijsmaak.com/collections/sale" target="_blank" rel="noopener">Bijsmaak</a></h3>
-  <p>Outlet / wyprzedaż · UE</p>
+  <p>Outlet / wyprzedaż · Holandia</p>
   <span class="tag">Aktywny</span>
 </div>
-<div class="shop" data-name="bludshop bludshop.com">
+<div class="shop" data-pl="1" data-enabled="1" data-name="bludshop bludshop.com polska outlet / wyprzedaż">
   <h3><a href="https://bludshop.com/Outlet-sdiscount-pol.html" target="_blank" rel="noopener">Bludshop</a></h3>
-  <p>Outlet / wyprzedaż · UE</p>
+  <p>Outlet / wyprzedaż · Polska</p>
   <span class="tag">Aktywny</span>
 </div>
-<div class="shop" data-name="bonkers bonkers-shop.com">
+<div class="shop" data-pl="0" data-enabled="1" data-name="bonkers bonkers-shop.com niemcy outlet / wyprzedaż">
   <h3><a href="https://bonkers-shop.com/collections/sale" target="_blank" rel="noopener">Bonkers</a></h3>
-  <p>Outlet / wyprzedaż · UE</p>
+  <p>Outlet / wyprzedaż · Niemcy</p>
   <span class="tag">Aktywny</span>
 </div>
-<div class="shop" data-name="boss shop thebossshop.dk">
+<div class="shop" data-pl="0" data-enabled="1" data-name="boss shop thebossshop.dk dania outlet / wyprzedaż">
   <h3><a href="https://thebossshop.dk" target="_blank" rel="noopener">Boss Shop</a></h3>
   <p>Outlet / wyprzedaż · Dania</p>
   <span class="tag">Aktywny</span>
 </div>
-<div class="shop" data-name="butomania butomania.pl">
+<div class="shop" data-pl="1" data-enabled="1" data-name="butomania butomania.pl polska outlet / wyprzedaż">
   <h3><a href="https://www.butomania.pl/pol_m_Okazja_Promocja-Facebook-742.html" target="_blank" rel="noopener">Butomania</a></h3>
   <p>Outlet / wyprzedaż · Polska</p>
   <span class="tag">Aktywny</span>
 </div>
-<div class="shop" data-name="butyjana butyjana.pl">
+<div class="shop" data-pl="1" data-enabled="1" data-name="butyjana butyjana.pl polska outlet / wyprzedaż">
   <h3><a href="https://www.butyjana.pl/przeznaczenie/filter=outlet-2+meskie" target="_blank" rel="noopener">Butyjana</a></h3>
   <p>Outlet / wyprzedaż · Polska</p>
   <span class="tag local">Lokalny skan (PL IP)</span>
 </div>
-<div class="shop" data-name="caliroots caliroots.com">
+<div class="shop fold-extra" data-pl="0" data-enabled="1" data-name="caliroots caliroots.com szwecja outlet / wyprzedaż">
   <h3><a href="https://caliroots.com/collections/sale" target="_blank" rel="noopener">Caliroots</a></h3>
-  <p>Outlet / wyprzedaż · UE</p>
+  <p>Outlet / wyprzedaż · Szwecja</p>
   <span class="tag">Aktywny</span>
 </div>
-<div class="shop" data-name="concrete amsterdam concrete.nl">
+<div class="shop fold-extra" data-pl="0" data-enabled="1" data-name="concrete amsterdam concrete.nl holandia outlet / wyprzedaż">
   <h3><a href="https://concrete.nl" target="_blank" rel="noopener">Concrete Amsterdam</a></h3>
   <p>Outlet / wyprzedaż · Holandia</p>
   <span class="tag">Aktywny</span>
 </div>
-<div class="shop" data-name="desportivo desportivo.pl">
+<div class="shop fold-extra" data-pl="1" data-enabled="1" data-name="desportivo desportivo.pl polska sklep">
   <h3><a href="https://desportivo.pl/mezczyzni/odziez-meska/bluzy-meskie" target="_blank" rel="noopener">Desportivo</a></h3>
   <p>Sklep · Polska</p>
   <span class="tag">Aktywny</span>
 </div>
-<div class="shop" data-name="distance distance-store.com">
+<div class="shop fold-extra" data-pl="0" data-enabled="1" data-name="distance distance-store.com francja outlet / wyprzedaż">
   <h3><a href="https://distance-store.com/collections/sales" target="_blank" rel="noopener">Distance</a></h3>
-  <p>Outlet / wyprzedaż · UE</p>
+  <p>Outlet / wyprzedaż · Francja</p>
   <span class="tag">Aktywny</span>
 </div>
-<div class="shop" data-name="foot district footdistrict.com">
+<div class="shop fold-extra" data-pl="0" data-enabled="1" data-name="foot district footdistrict.com hiszpania outlet / wyprzedaż">
   <h3><a href="https://footdistrict.com" target="_blank" rel="noopener">Foot District</a></h3>
-  <p>Outlet / wyprzedaż · UE</p>
+  <p>Outlet / wyprzedaż · Hiszpania</p>
   <span class="tag">Aktywny</span>
 </div>
-<div class="shop" data-name="four amsterdam fouramsterdam.com">
+<div class="shop fold-extra" data-pl="0" data-enabled="1" data-name="four amsterdam fouramsterdam.com holandia outlet / wyprzedaż">
   <h3><a href="https://www.fouramsterdam.com" target="_blank" rel="noopener">FOUR Amsterdam</a></h3>
-  <p>Outlet / wyprzedaż · UE</p>
+  <p>Outlet / wyprzedaż · Holandia</p>
   <span class="tag">Aktywny</span>
 </div>
-<div class="shop" data-name="freshcotton freshcotton.com">
+<div class="shop fold-extra" data-pl="0" data-enabled="1" data-name="freshcotton freshcotton.com holandia outlet / wyprzedaż">
   <h3><a href="https://freshcotton.com/collections/sale-clothing" target="_blank" rel="noopener">Freshcotton</a></h3>
-  <p>Outlet / wyprzedaż · UE</p>
+  <p>Outlet / wyprzedaż · Holandia</p>
   <span class="tag">Aktywny</span>
 </div>
-<div class="shop" data-name="lockwood / avenue lockwood-avenue.com">
+<div class="shop fold-extra" data-pl="0" data-enabled="1" data-name="lockwood / avenue lockwood-avenue.com belgia outlet / wyprzedaż">
   <h3><a href="https://www.lockwood-avenue.com/collections/sale" target="_blank" rel="noopener">Lockwood / Avenue</a></h3>
-  <p>Outlet / wyprzedaż · UE</p>
+  <p>Outlet / wyprzedaż · Belgia</p>
   <span class="tag">Aktywny</span>
 </div>
-<div class="shop" data-name="london store eu.londonstore.it">
+<div class="shop fold-extra" data-pl="0" data-enabled="1" data-name="london store eu.londonstore.it włochy outlet / wyprzedaż">
   <h3><a href="https://eu.londonstore.it/collections/outlet-saldi" target="_blank" rel="noopener">London Store</a></h3>
   <p>Outlet / wyprzedaż · Włochy</p>
   <span class="tag">Aktywny</span>
 </div>
-<div class="shop" data-name="maha amsterdam maha-amsterdam.com">
+<div class="shop fold-extra" data-pl="0" data-enabled="1" data-name="maha amsterdam maha-amsterdam.com holandia outlet / wyprzedaż">
   <h3><a href="https://www.maha-amsterdam.com/collections/sale" target="_blank" rel="noopener">Maha Amsterdam</a></h3>
-  <p>Outlet / wyprzedaż · UE</p>
+  <p>Outlet / wyprzedaż · Holandia</p>
   <span class="tag">Aktywny</span>
 </div>
-<div class="shop" data-name="martes sport sklepmartes.pl">
+<div class="shop fold-extra" data-pl="1" data-enabled="1" data-name="martes sport sklepmartes.pl polska outlet / wyprzedaż">
   <h3><a href="https://sklepmartes.pl/wyprzedaz/odziez" target="_blank" rel="noopener">Martes Sport</a></h3>
   <p>Outlet / wyprzedaż · Polska</p>
   <span class="tag">Aktywny</span>
 </div>
-<div class="shop" data-name="milk store milk-store.com">
+<div class="shop fold-extra" data-pl="0" data-enabled="1" data-name="milk store milk-store.com francja outlet / wyprzedaż">
   <h3><a href="https://www.milk-store.com/collections/soldes" target="_blank" rel="noopener">Milk Store</a></h3>
-  <p>Outlet / wyprzedaż · UE</p>
+  <p>Outlet / wyprzedaż · Francja</p>
   <span class="tag">Aktywny</span>
 </div>
-<div class="shop" data-name="miniramp miniramp.pl">
+<div class="shop fold-extra" data-pl="1" data-enabled="1" data-name="miniramp miniramp.pl polska outlet / wyprzedaż">
   <h3><a href="https://miniramp.pl/pol_m_Sale_Outlet-50-70-1227.html" target="_blank" rel="noopener">Miniramp</a></h3>
   <p>Outlet / wyprzedaż · Polska</p>
   <span class="tag">Aktywny</span>
 </div>
-<div class="shop" data-name="naked copenhagen nakedcph.com">
+<div class="shop fold-extra" data-pl="0" data-enabled="1" data-name="naked copenhagen nakedcph.com dania outlet / wyprzedaż">
   <h3><a href="https://www.nakedcph.com/collections/sale-apparel" target="_blank" rel="noopener">Naked Copenhagen</a></h3>
-  <p>Outlet / wyprzedaż · UE</p>
+  <p>Outlet / wyprzedaż · Dania</p>
   <span class="tag">Aktywny</span>
 </div>
-<div class="shop" data-name="noirfonce noirfonce.eu">
+<div class="shop fold-extra" data-pl="0" data-enabled="1" data-name="noirfonce noirfonce.eu hiszpania outlet / wyprzedaż">
   <h3><a href="https://www.noirfonce.eu/collections/sale" target="_blank" rel="noopener">Noirfonce</a></h3>
-  <p>Outlet / wyprzedaż · UE</p>
+  <p>Outlet / wyprzedaż · Hiszpania</p>
   <span class="tag">Aktywny</span>
 </div>
-<div class="shop" data-name="nugnes 1920 nugnes1920.com">
+<div class="shop fold-extra" data-pl="0" data-enabled="1" data-name="nugnes 1920 nugnes1920.com włochy outlet / wyprzedaż">
   <h3><a href="https://nugnes1920.com" target="_blank" rel="noopener">Nugnes 1920</a></h3>
-  <p>Outlet / wyprzedaż · UE</p>
+  <p>Outlet / wyprzedaż · Włochy</p>
   <span class="tag">Aktywny</span>
 </div>
-<div class="shop" data-name="one block down oneblockdown.it">
+<div class="shop fold-extra" data-pl="0" data-enabled="1" data-name="one block down oneblockdown.it włochy outlet / wyprzedaż">
   <h3><a href="https://www.oneblockdown.it" target="_blank" rel="noopener">One Block Down</a></h3>
   <p>Outlet / wyprzedaż · Włochy</p>
   <span class="tag">Aktywny</span>
 </div>
-<div class="shop" data-name="outlet46 outlet46.de">
+<div class="shop fold-extra" data-pl="0" data-enabled="1" data-name="outlet46 outlet46.de niemcy outlet / wyprzedaż">
   <h3><a href="https://www.outlet46.de/marken-online-outlet/adidas-im-outlet/" target="_blank" rel="noopener">Outlet46</a></h3>
   <p>Outlet / wyprzedaż · Niemcy</p>
   <span class="tag">Aktywny</span>
 </div>
-<div class="shop" data-name="overkill overkillshop.com">
+<div class="shop fold-extra" data-pl="0" data-enabled="1" data-name="overkill overkillshop.com niemcy outlet / wyprzedaż">
   <h3><a href="https://www.overkillshop.com/collections/sale" target="_blank" rel="noopener">Overkill</a></h3>
-  <p>Outlet / wyprzedaż · UE</p>
+  <p>Outlet / wyprzedaż · Niemcy</p>
   <span class="tag">Aktywny</span>
 </div>
-<div class="shop" data-name="patta patta.nl">
+<div class="shop fold-extra" data-pl="0" data-enabled="1" data-name="patta patta.nl holandia outlet / wyprzedaż">
   <h3><a href="https://www.patta.nl" target="_blank" rel="noopener">Patta</a></h3>
   <p>Outlet / wyprzedaż · Holandia</p>
   <span class="tag">Aktywny</span>
 </div>
-<div class="shop" data-name="picksport picksport.de">
+<div class="shop fold-extra" data-pl="0" data-enabled="1" data-name="picksport picksport.de niemcy outlet / wyprzedaż">
   <h3><a href="https://www.picksport.de/pl/70-90" target="_blank" rel="noopener">PickSport</a></h3>
   <p>Outlet / wyprzedaż · Niemcy</p>
   <span class="tag">Aktywny</span>
 </div>
-<div class="shop" data-name="r-gol r-gol.com">
+<div class="shop fold-extra" data-pl="1" data-enabled="1" data-name="r-gol r-gol.com polska outlet / wyprzedaż">
   <h3><a href="https://www.r-gol.com/wyprzedaz-odziezy-lifestyle" target="_blank" rel="noopener">R-GOL</a></h3>
-  <p>Outlet / wyprzedaż · UE</p>
+  <p>Outlet / wyprzedaż · Polska</p>
   <span class="tag">Aktywny</span>
 </div>
-<div class="shop" data-name="rezet store rezetstore.com">
+<div class="shop fold-extra" data-pl="0" data-enabled="1" data-name="rezet store rezetstore.com dania outlet / wyprzedaż">
   <h3><a href="https://www.rezetstore.com" target="_blank" rel="noopener">Rezet Store</a></h3>
-  <p>Outlet / wyprzedaż · UE</p>
+  <p>Outlet / wyprzedaż · Dania</p>
   <span class="tag">Aktywny</span>
 </div>
-<div class="shop" data-name="riccardo riccardo.pl">
+<div class="shop fold-extra" data-pl="1" data-enabled="1" data-name="riccardo riccardo.pl polska outlet / wyprzedaż">
   <h3><a href="https://riccardo.pl/promocje" target="_blank" rel="noopener">Riccardo</a></h3>
   <p>Outlet / wyprzedaż · Polska</p>
   <span class="tag">Aktywny</span>
 </div>
-<div class="shop" data-name="runcolors runcolors.pl">
+<div class="shop fold-extra" data-pl="1" data-enabled="1" data-name="runcolors runcolors.pl polska outlet / wyprzedaż">
   <h3><a href="https://runcolors.pl/wyprzedaz" target="_blank" rel="noopener">RunColors</a></h3>
   <p>Outlet / wyprzedaż · Polska</p>
   <span class="tag">Aktywny</span>
 </div>
-<div class="shop" data-name="selectshop selectshop.pl">
+<div class="shop fold-extra" data-pl="1" data-enabled="1" data-name="selectshop selectshop.pl polska outlet / wyprzedaż">
   <h3><a href="https://selectshop.pl/products/promoted" target="_blank" rel="noopener">Selectshop</a></h3>
   <p>Outlet / wyprzedaż · Polska</p>
   <span class="tag">Aktywny</span>
 </div>
-<div class="shop" data-name="skalnik skalnik.pl">
+<div class="shop fold-extra" data-pl="1" data-enabled="1" data-name="skalnik skalnik.pl polska outlet / wyprzedaż">
   <h3><a href="https://www.skalnik.pl/outlet" target="_blank" rel="noopener">Skalnik</a></h3>
   <p>Outlet / wyprzedaż · Polska</p>
   <span class="tag">Aktywny</span>
 </div>
-<div class="shop" data-name="skateshop.pl skateshop.pl">
+<div class="shop fold-extra" data-pl="1" data-enabled="1" data-name="skateshop.pl skateshop.pl polska outlet / wyprzedaż">
   <h3><a href="https://www.skateshop.pl/pol_m_Outlet-1633.html" target="_blank" rel="noopener">Skateshop.pl</a></h3>
   <p>Outlet / wyprzedaż · Polska</p>
   <span class="tag">Aktywny</span>
 </div>
-<div class="shop" data-name="slam jam slamjam.com">
+<div class="shop fold-extra" data-pl="0" data-enabled="1" data-name="slam jam slamjam.com włochy outlet / wyprzedaż">
   <h3><a href="https://slamjam.com/collections/for-promos-only-sale-items-with-drop-exclusions" target="_blank" rel="noopener">Slam Jam</a></h3>
-  <p>Outlet / wyprzedaż · UE</p>
+  <p>Outlet / wyprzedaż · Włochy</p>
   <span class="tag">Aktywny</span>
 </div>
-<div class="shop" data-name="sneakersnstuff sneakersnstuff.com">
+<div class="shop fold-extra" data-pl="0" data-enabled="1" data-name="sneakersnstuff sneakersnstuff.com szwecja outlet / wyprzedaż">
   <h3><a href="https://sneakersnstuff.com/collections/sale" target="_blank" rel="noopener">Sneakersnstuff</a></h3>
-  <p>Outlet / wyprzedaż · UE</p>
+  <p>Outlet / wyprzedaż · Szwecja</p>
   <span class="tag">Aktywny</span>
 </div>
-<div class="shop" data-name="special milano specialmilano.com">
+<div class="shop fold-extra" data-pl="0" data-enabled="1" data-name="special milano specialmilano.com włochy outlet / wyprzedaż">
   <h3><a href="https://specialmilano.com/collections/sales" target="_blank" rel="noopener">Special Milano</a></h3>
-  <p>Outlet / wyprzedaż · UE</p>
+  <p>Outlet / wyprzedaż · Włochy</p>
   <span class="tag">Aktywny</span>
 </div>
-<div class="shop" data-name="sportano sportano.pl">
+<div class="shop fold-extra" data-pl="1" data-enabled="1" data-name="sportano sportano.pl polska outlet / wyprzedaż">
   <h3><a href="https://sportano.pl/sport" target="_blank" rel="noopener">Sportano</a></h3>
   <p>Outlet / wyprzedaż · Polska</p>
   <span class="tag">Aktywny</span>
 </div>
-<div class="shop" data-name="sportgrand sportgrand.pl">
+<div class="shop fold-extra" data-pl="1" data-enabled="1" data-name="sportgrand sportgrand.pl polska outlet / wyprzedaż">
   <h3><a href="https://www.sportgrand.pl/pol_m_OUTLET_Wyprzedaz-806.html" target="_blank" rel="noopener">Sportgrand</a></h3>
   <p>Outlet / wyprzedaż · Polska</p>
   <span class="tag">Aktywny</span>
 </div>
-<div class="shop" data-name="sportroom sportroom.pl">
+<div class="shop fold-extra" data-pl="1" data-enabled="1" data-name="sportroom sportroom.pl polska sklep">
   <h3><a href="https://sportroom.pl/pl/menu/kobiety/odziez-damska/bluzy-265.html" target="_blank" rel="noopener">Sportroom</a></h3>
   <p>Sklep · Polska</p>
   <span class="tag">Aktywny</span>
 </div>
-<div class="shop" data-name="sportspar sportspar.de">
+<div class="shop fold-extra" data-pl="0" data-enabled="1" data-name="sportspar sportspar.de niemcy outlet / wyprzedaż">
   <h3><a href="https://www.sportspar.de/outlet" target="_blank" rel="noopener">SportSpar</a></h3>
   <p>Outlet / wyprzedaż · Niemcy</p>
   <span class="tag">Aktywny</span>
 </div>
-<div class="shop" data-name="sporttiw sporttiw.pl">
+<div class="shop fold-extra" data-pl="1" data-enabled="1" data-name="sporttiw sporttiw.pl polska sklep">
   <h3><a href="https://sporttiw.pl/pol_m_Odziez-pilkarska_Senior-1029.html" target="_blank" rel="noopener">Sporttiw</a></h3>
   <p>Sklep · Polska</p>
   <span class="tag">Aktywny</span>
 </div>
-<div class="shop" data-name="starcow paris starcowparis.com">
+<div class="shop fold-extra" data-pl="0" data-enabled="1" data-name="starcow paris starcowparis.com francja outlet / wyprzedaż">
   <h3><a href="https://www.starcowparis.com/collections/outlet" target="_blank" rel="noopener">Starcow Paris</a></h3>
-  <p>Outlet / wyprzedaż · UE</p>
+  <p>Outlet / wyprzedaż · Francja</p>
   <span class="tag">Aktywny</span>
 </div>
-<div class="shop" data-name="stickabush stickabush.com">
+<div class="shop fold-extra" data-pl="0" data-enabled="1" data-name="stickabush stickabush.com niemcy outlet / wyprzedaż">
   <h3><a href="https://stickabush.com/collections/streetwear-sale" target="_blank" rel="noopener">Stickabush</a></h3>
-  <p>Outlet / wyprzedaż · UE</p>
+  <p>Outlet / wyprzedaż · Niemcy</p>
   <span class="tag">Aktywny</span>
 </div>
-<div class="shop" data-name="stil-laden stil-laden.com">
+<div class="shop fold-extra" data-pl="0" data-enabled="1" data-name="stil-laden stil-laden.com austria outlet / wyprzedaż">
   <h3><a href="https://stil-laden.com/collections/sale" target="_blank" rel="noopener">Stil-Laden</a></h3>
-  <p>Outlet / wyprzedaż · UE</p>
+  <p>Outlet / wyprzedaż · Austria</p>
   <span class="tag">Aktywny</span>
 </div>
-<div class="shop" data-name="storm copenhagen stormfashion.dk">
+<div class="shop fold-extra" data-pl="0" data-enabled="1" data-name="storm copenhagen stormfashion.dk dania outlet / wyprzedaż">
   <h3><a href="https://www.stormfashion.dk" target="_blank" rel="noopener">Storm Copenhagen</a></h3>
   <p>Outlet / wyprzedaż · Dania</p>
   <span class="tag">Aktywny</span>
 </div>
-<div class="shop" data-name="stress95 stress95.com">
+<div class="shop fold-extra" data-pl="0" data-enabled="1" data-name="stress95 stress95.com norwegia outlet / wyprzedaż">
   <h3><a href="https://stress95.com/collections/sale" target="_blank" rel="noopener">Stress95</a></h3>
-  <p>Outlet / wyprzedaż · UE</p>
+  <p>Outlet / wyprzedaż · Norwegia</p>
   <span class="tag">Aktywny</span>
 </div>
-<div class="shop" data-name="supersklep supersklep.pl">
+<div class="shop fold-extra" data-pl="1" data-enabled="0" data-name="supersklep supersklep.pl polska outlet / wyprzedaż">
   <h3><a href="https://supersklep.pl/wyprzedaz/sort-5d" target="_blank" rel="noopener">Supersklep</a></h3>
   <p>Outlet / wyprzedaż · Polska</p>
-  <span class="tag off">Chwilowo niedostępny (blokuje skaner (błąd 403, także z polskiego IP))</span>
+  <span class="tag off" title="blokuje skaner (błąd 403, także z polskiego IP)">Chwilowo niedostępny · blokada automatów (403)</span>
 </div>
-<div class="shop" data-name="tenue de nîmes tenuedenimes.com">
+<div class="shop fold-extra" data-pl="0" data-enabled="1" data-name="tenue de nîmes tenuedenimes.com holandia outlet / wyprzedaż">
   <h3><a href="https://tenuedenimes.com" target="_blank" rel="noopener">Tenue de Nîmes</a></h3>
-  <p>Outlet / wyprzedaż · UE</p>
+  <p>Outlet / wyprzedaż · Holandia</p>
   <span class="tag">Aktywny</span>
 </div>
-<div class="shop" data-name="the last step thelaststep.fr">
+<div class="shop fold-extra" data-pl="0" data-enabled="1" data-name="the last step thelaststep.fr francja outlet / wyprzedaż">
   <h3><a href="https://thelaststep.fr" target="_blank" rel="noopener">The Last Step</a></h3>
   <p>Outlet / wyprzedaż · Francja</p>
   <span class="tag">Aktywny</span>
 </div>
-<div class="shop" data-name="the next door thenextdoor.fr">
+<div class="shop fold-extra" data-pl="0" data-enabled="1" data-name="the next door thenextdoor.fr francja outlet / wyprzedaż">
   <h3><a href="https://thenextdoor.fr" target="_blank" rel="noopener">The Next Door</a></h3>
   <p>Outlet / wyprzedaż · Francja</p>
   <span class="tag">Aktywny</span>
 </div>
-<div class="shop" data-name="titus titus.de">
+<div class="shop fold-extra" data-pl="0" data-enabled="1" data-name="titus titus.de niemcy outlet / wyprzedaż">
   <h3><a href="https://titus.de/collections/sale" target="_blank" rel="noopener">Titus</a></h3>
   <p>Outlet / wyprzedaż · Niemcy</p>
   <span class="tag">Aktywny</span>
 </div>
-<div class="shop" data-name="très bien tres-bien.com">
+<div class="shop fold-extra" data-pl="0" data-enabled="1" data-name="très bien tres-bien.com szwecja outlet / wyprzedaż">
   <h3><a href="https://www.tres-bien.com/collections/sales" target="_blank" rel="noopener">Très Bien</a></h3>
-  <p>Outlet / wyprzedaż · UE</p>
+  <p>Outlet / wyprzedaż · Szwecja</p>
   <span class="tag">Aktywny</span>
 </div>
-<div class="shop" data-name="tuttu tuttu.pl">
+<div class="shop fold-extra" data-pl="1" data-enabled="1" data-name="tuttu tuttu.pl polska outlet / wyprzedaż">
   <h3><a href="https://www.tuttu.pl/pol_m_Wyprzedaze-4001.html" target="_blank" rel="noopener">Tuttu</a></h3>
   <p>Outlet / wyprzedaż · Polska</p>
   <span class="tag">Aktywny</span>
 </div>
-<div class="shop" data-name="urban jungle urbanjunglestore.com">
+<div class="shop fold-extra" data-pl="0" data-enabled="1" data-name="urban jungle urbanjunglestore.com włochy outlet / wyprzedaż">
   <h3><a href="https://urbanjunglestore.com/collections/outlet" target="_blank" rel="noopener">Urban Jungle</a></h3>
-  <p>Outlet / wyprzedaż · UE</p>
+  <p>Outlet / wyprzedaż · Włochy</p>
   <span class="tag">Aktywny</span>
 </div>
-<div class="shop" data-name="warsaw sneaker store warsawsneakerstore.com">
+<div class="shop fold-extra" data-pl="1" data-enabled="0" data-name="warsaw sneaker store warsawsneakerstore.com polska sklep">
   <h3><a href="https://warsawsneakerstore.com/menu/obuwie/meskie/wyprzedaz" target="_blank" rel="noopener">Warsaw Sneaker Store</a></h3>
-  <p>Sklep · UE</p>
-  <span class="tag off">Chwilowo niedostępny (blokuje skaner (błąd 403, także z polskiego IP))</span>
+  <p>Sklep · Polska</p>
+  <span class="tag off" title="blokuje skaner (błąd 403, także z polskiego IP)">Chwilowo niedostępny · blokada automatów (403)</span>
 </div>
 </div>
+<div class="shops-more-wrap"><button type="button" class="shops-more" id="shops-toggle">Pokaż wszystkie sklepy (68)</button></div>
 
 <h2 id="o-nas">O nas</h2>
 <div class="textblock">
@@ -707,61 +747,164 @@
 </div>
 
 <h2 id="kontakt">Kontakt</h2>
-<p class="contact">Pytania o oferty i współpracę: adres kontaktowy wkrótce<br>
-Telegram: alerty z tych ofert idą też do grupy na Telegramie.</p>
+<p class="contact">Pytania o oferty i współpracę: <a href="https://github.com/bezsnu1/perelki/issues" target="_blank" rel="noopener">zgłoś pytanie lub sklep na GitHubie</a><br>
+Telegram: alerty o nowych okazjach trafiają automatycznie do grupy na Telegramie.</p>
 
 <footer><div class="wrap">
-<nav>
+<nav aria-label="Nawigacja w stopce">
 <a href="#oferty">Kokpit ofert</a>
 <a href="#jak-to-dziala">Jak to działa</a>
 <a href="#sklepy">Sklepy</a>
 <a href="#o-nas">O nas</a>
 <a href="#kontakt">Kontakt</a>
 </nav>
-<p><b>Ujawnienie afiliacyjne.</b> Linki „Kup w sklepie” prowadzą bezpośrednio do sklepów. Na razie (stan na 11.12.2026, 23:10) afiliacja jest wyłączona.</p>
-<p>Perełki — Kokpit Resellera. Ostatnia aktualizacja strony: 11.12.2026, 23:10 (czas polski).</p>
+<p><b>Ujawnienie afiliacyjne.</b> Linki „Kup w sklepie” prowadzą bezpośrednio do sklepów. Na razie (stan na 11.12.2026, 23:29) afiliacja jest wyłączona.</p>
+<p>Perełki — Kokpit Resellera. Ostatnia aktualizacja strony: 11.12.2026, 23:29 (czas polski).</p>
 </div></footer>
 </div>
 <script>
 const STORAGE_KEY = 'perelki_flips_v1';
 let state = {bought:{}, sold:{}, hidden:{}};
 try { const raw = localStorage.getItem(STORAGE_KEY); if (raw) state = Object.assign(state, JSON.parse(raw)); } catch (e) {}
+function boughtCost(v) { return typeof v === 'number' ? v : (+(v && v.cost) || 0); }
+function boughtMeta(k, v) {
+  if (v && typeof v === 'object') return v;
+  const parts = String(k).split('|');
+  return {cost: +v || 0, store: parts[0] || '', title: parts[1] || k, url: ''};
+}
 function saveState() { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {} updateTracker(); }
+
+function renderDrawer() {
+  const box = document.getElementById('flips-list');
+  const keys = Object.keys(state.bought);
+  document.getElementById('tr-drawer-btn').textContent = 'Moje flipy (' + keys.length + ')';
+  if (!keys.length) {
+    box.innerHTML = '<p class="meta">Brak zapisanych zakupów. Kliknij „Kupiłem” przy dowolnej ofercie, aby śledzić zamrożony kapitał i zysk.</p>';
+    return;
+  }
+  box.innerHTML = '';
+  keys.forEach(k => {
+    const m = boughtMeta(k, state.bought[k]);
+    const soldVal = state.sold[k];
+    const row = document.createElement('div');
+    row.className = 'flip-row';
+    const info = document.createElement('span');
+    const titleTxt = (m.store ? m.store + ' · ' : '') + (m.title || k);
+    if (soldVal != null) {
+      const net = Math.round(soldVal - m.cost);
+      info.textContent = titleTxt + ' — kupione: ' + Math.round(m.cost) + ' zł, sprzedane: ' + Math.round(soldVal) + ' zł (' + (net >= 0 ? '+' : '') + net + ' zł)';
+    } else {
+      info.textContent = titleTxt + ' — kupione za ' + Math.round(m.cost) + ' zł (w trakcie sprzedaży)';
+    }
+    const acts = document.createElement('div');
+    acts.className = 'flip-row-actions';
+    if (soldVal == null) {
+      const sb = document.createElement('button');
+      sb.type = 'button'; sb.className = 'act-btn js-sell'; sb.dataset.key = k; sb.textContent = 'Oznacz sprzedane';
+      acts.appendChild(sb);
+    }
+    const del = document.createElement('button');
+    del.type = 'button'; del.className = 'act-btn undo js-undo'; del.dataset.key = k; del.textContent = 'Usuń';
+    acts.appendChild(del);
+    row.appendChild(info); row.appendChild(acts);
+    box.appendChild(row);
+  });
+}
 
 function updateTracker() {
   let active = 0, frozen = 0, profit = 0;
-  Object.entries(state.bought).forEach(([k, cost]) => {
+  Object.entries(state.bought).forEach(([k, entry]) => {
+    const cost = boughtCost(entry);
     if (state.sold[k] != null) {
       profit += (state.sold[k] - cost);
     } else {
       active++; frozen += cost;
     }
   });
+  const hiddenCount = Object.keys(state.hidden).length;
   document.getElementById('tr-active').textContent = active;
   document.getElementById('tr-frozen').textContent = Math.round(frozen) + ' zł';
   document.getElementById('tr-profit').textContent = (profit >= 0 ? '+' : '') + Math.round(profit) + ' zł';
-  document.getElementById('tr-hidden').textContent = Object.keys(state.hidden).length;
+  document.getElementById('tr-hidden').textContent = hiddenCount;
+  document.getElementById('tr-unhide').disabled = hiddenCount === 0;
   document.querySelectorAll('.deal, .extra-deal').forEach(el => {
     const k = el.dataset.key;
-    el.classList.toggle('is-bought', !!state.bought[k] && state.sold[k] == null);
-    el.classList.toggle('is-sold', state.sold[k] != null);
-    if (el.classList.contains('extra-deal')) el.style.display = state.hidden[k] ? 'none' : '';
+    const hasBought = state.bought[k] != null;
+    const hasSold = state.sold[k] != null;
+    el.classList.toggle('is-bought', hasBought && !hasSold);
+    el.classList.toggle('is-sold', hasSold);
+    const noteEl = el.querySelector('.js-flip-note');
+    const undoEl = el.querySelector('.js-undo');
+    if (noteEl) {
+      if (hasSold) {
+        const net = Math.round(state.sold[k] - boughtCost(state.bought[k]));
+        noteEl.textContent = 'Sprzedane za ' + Math.round(state.sold[k]) + ' zł · Twój zysk: ' + (net >= 0 ? '+' : '') + net + ' zł';
+        noteEl.style.display = '';
+      } else if (hasBought) {
+        noteEl.textContent = 'Kupione za ' + Math.round(boughtCost(state.bought[k])) + ' zł';
+        noteEl.style.display = '';
+      } else {
+        noteEl.style.display = 'none';
+      }
+    }
+    if (undoEl) undoEl.style.display = (hasBought || hasSold) ? '' : 'none';
   });
+  renderDrawer();
+}
+
+const allCards = [...document.querySelectorAll('.deal, .extra-deal')];
+const brands = [...new Set(allCards.map(d => d.dataset.brand))].filter(Boolean).sort((a, b) => a.localeCompare(b, 'pl'));
+const sel = document.getElementById('f-brand');
+brands.forEach(b => { const o = document.createElement('option'); o.value = b; o.textContent = b; sel.appendChild(o); });
+const countNode = document.getElementById('f-count');
+const emptyMsgNode = document.getElementById('f-empty-msg');
+const clearBtn = document.getElementById('f-clear');
+
+function activeListContainer() {
+  const panel = document.querySelector('.tab-panel.active');
+  if (!panel) return document.getElementById('deals-list');
+  return panel.querySelector('#deals-list, #bundles-list, #near-list') || panel;
+}
+
+function hasActiveFilters() {
+  return !!(document.getElementById('f-search').value
+    || sel.value
+    || document.getElementById('f-cat').value
+    || (+document.getElementById('f-profit').value > 0)
+    || document.getElementById('f-verified').checked
+    || document.getElementById('f-goodsizes').checked
+    || document.getElementById('f-plonly').checked);
 }
 
 function recalcAll() {
   const qty = Math.max(1, +document.getElementById('calc-qty').value || 1);
-  const code = (+document.getElementById('calc-code').value || 0) / 100;
+  const codePct = +document.getElementById('calc-code').value || 0;
+  const code = codePct / 100;
   const freeShip = document.getElementById('calc-freeship').checked;
-  document.querySelectorAll('.deal, .extra-deal').forEach(el => {
+  const isSim = qty > 1 || codePct > 0 || freeShip;
+  document.getElementById('cockpit-calc').classList.toggle('is-sim', isSim);
+
+  allCards.forEach(el => {
     const basePrice = +el.dataset.price || 0;
     const baseShip = +el.dataset.ship || 0;
     const ref = +el.dataset.ref || 0;
+    const minQty = Math.max(1, +el.dataset.minQty || 1);
+    const effQty = Math.max(minQty, qty);
     const effPrice = basePrice * (1 - code);
-    const effShip = freeShip ? 0 : (baseShip / qty);
+    const effShip = freeShip ? 0 : (baseShip / effQty);
     const cost = effPrice + effShip;
+    el.dataset.effCost = Math.round(cost);
     const costNode = el.querySelector('.js-cost');
     if (costNode) costNode.textContent = Math.round(cost);
+    const shipNode = el.querySelector('.js-ship');
+    if (shipNode) shipNode.textContent = Math.round(effShip);
+    const qtyLbl = el.querySelector('.js-qty-lbl');
+    if (qtyLbl) {
+      if (minQty >= 2) qtyLbl.textContent = 'w paczce ' + effQty + ' szt.';
+      else qtyLbl.textContent = effQty > 1 ? ' (1 szt. w paczce ' + effQty + ' szt.)' : '';
+    }
+    const hintNode = el.querySelector('.js-bundle-hint');
+    if (hintNode) hintNode.style.display = (effQty >= 2 || freeShip) ? 'none' : '';
     if (ref > 0) {
       const prof = ref * 0.9 - cost;
       const mult = cost > 0 ? ref / cost : 0;
@@ -778,23 +921,21 @@ function recalcAll() {
   apply();
 }
 
-const deals = [...document.querySelectorAll('#deals-list .deal')];
-const brands = [...new Set(deals.map(d => d.dataset.brand))].filter(Boolean).sort();
-const sel = document.getElementById('f-brand');
-brands.forEach(b => { const o = document.createElement('option'); o.value = b; o.textContent = b; sel.appendChild(o); });
-const list = document.getElementById('deals-list');
-const count = document.getElementById('f-count');
-
 function apply() {
-  const q = (document.getElementById('f-search').value || '').toLowerCase();
+  const q = (document.getElementById('f-search').value || '').trim().toLowerCase();
   const b = sel.value, c = document.getElementById('f-cat').value;
   const p = +document.getElementById('f-profit').value || 0;
   const v = document.getElementById('f-verified').checked;
   const gs = document.getElementById('f-goodsizes').checked;
   const pl = document.getElementById('f-plonly').checked;
   const sort = document.getElementById('f-sort').value;
+  const filtersOn = hasActiveFilters();
+  clearBtn.classList.toggle('visible', filtersOn);
+
+  const list = activeListContainer();
+  const cards = [...list.querySelectorAll('.deal, .extra-deal')];
   let shown = 0;
-  const visible = deals.filter(d => {
+  const visible = cards.filter(d => {
     if (state.hidden[d.dataset.key]) { d.style.display = 'none'; return false; }
     const prof = d.dataset.effProfit !== undefined ? +d.dataset.effProfit : +d.dataset.profit;
     const ok = (!b || d.dataset.brand === b)
@@ -803,7 +944,7 @@ function apply() {
       && (!v || d.dataset.verified === '1')
       && (!gs || d.dataset.sizeStatus === 'good')
       && (!pl || d.dataset.pl === '1')
-      && (!q || d.dataset.title.includes(q));
+      && (!q || (d.dataset.title || '').includes(q));
     d.style.display = ok ? '' : 'none';
     if (ok) shown++;
     return ok;
@@ -817,35 +958,92 @@ function apply() {
     return (pb - pa) || ((+b2.dataset.discount) - (+a.dataset.discount));
   });
   visible.forEach(d => list.appendChild(d));
-  count.textContent = 'Pokazano ' + shown + ' z ' + deals.length + ' ofert.';
+  countNode.textContent = 'Pokazano ' + shown + ' z ' + cards.length + ' ofert.';
+  emptyMsgNode.style.display = (cards.length > 0 && shown === 0) ? 'block' : 'none';
 }
 
 document.querySelectorAll('#f-search,#f-profit,#f-verified,#f-goodsizes,#f-plonly').forEach(e => e.addEventListener('input', apply));
 document.querySelectorAll('#f-brand,#f-cat,#f-sort').forEach(e => e.addEventListener('change', apply));
+document.getElementById('f-clear').addEventListener('click', () => {
+  document.getElementById('f-search').value = '';
+  sel.value = '';
+  document.getElementById('f-cat').value = '';
+  document.getElementById('f-profit').value = '0';
+  document.getElementById('f-verified').checked = false;
+  document.getElementById('f-goodsizes').checked = false;
+  document.getElementById('f-plonly').checked = false;
+  apply();
+});
+
 document.querySelectorAll('#calc-qty,#calc-code,#calc-freeship').forEach(e => e.addEventListener('change', recalcAll));
+document.getElementById('calc-reset').addEventListener('click', () => {
+  document.getElementById('calc-qty').value = '1';
+  document.getElementById('calc-code').value = '0';
+  document.getElementById('calc-freeship').checked = false;
+  recalcAll();
+});
 
 document.querySelectorAll('.tab').forEach(btn => btn.addEventListener('click', () => {
-  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t => {
+    t.classList.remove('active');
+    t.setAttribute('aria-selected', 'false');
+  });
   document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
   btn.classList.add('active');
+  btn.setAttribute('aria-selected', 'true');
   document.getElementById('tab-' + btn.dataset.tab).classList.add('active');
+  apply();
 }));
 
+document.getElementById('tr-drawer-btn').addEventListener('click', () => {
+  document.getElementById('flips-drawer').classList.toggle('open');
+});
+
 document.addEventListener('click', e => {
+  const skuBtn = e.target && e.target.closest ? e.target.closest('.sku-copy') : null;
+  if (skuBtn && skuBtn.dataset.sku) {
+    const code = skuBtn.dataset.sku;
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(code).catch(() => {});
+    skuBtn.textContent = 'Skopiowano: ' + code;
+    setTimeout(() => { skuBtn.textContent = 'SKU: ' + code; }, 1600);
+    return;
+  }
   const t = e.target;
   if (!t || !t.dataset || !t.dataset.key) return;
   const k = t.dataset.key;
   const card = t.closest('.deal, .extra-deal');
   if (t.classList.contains('js-buy')) {
-    const defCost = card ? Math.round((+card.dataset.price || 0) + (+card.dataset.ship || 0)) : 0;
-    const val = prompt('Za ile kupiłeś łącznie z wysyłką (zł)?', String(defCost));
-    if (val !== null && !isNaN(+val) && +val > 0) { state.bought[k] = +val; saveState(); }
-  } else if (t.classList.contains('js-sell')) {
-    const val = prompt('Za ile sprzedałeś na Vinted (zł)?', '');
+    const prev = state.bought[k] != null ? boughtCost(state.bought[k]) : null;
+    const calcCost = card ? (+card.dataset.effCost || Math.round((+card.dataset.price || 0) + (+card.dataset.ship || 0))) : 0;
+    const val = prompt('Za ile kupiłeś łącznie z wysyłką (zł)?', String(prev != null ? Math.round(prev) : calcCost));
     if (val !== null && !isNaN(+val) && +val > 0) {
-      if (!state.bought[k] && card) state.bought[k] = Math.round((+card.dataset.price || 0) + (+card.dataset.ship || 0));
+      state.bought[k] = {
+        cost: +val,
+        title: card ? (card.dataset.label || '') : boughtMeta(k, state.bought[k]).title,
+        store: card ? (card.dataset.store || '') : boughtMeta(k, state.bought[k]).store,
+        url: card ? (card.dataset.url || '') : ''
+      };
+      saveState();
+    }
+  } else if (t.classList.contains('js-sell')) {
+    const prevSold = state.sold[k] != null ? String(Math.round(state.sold[k])) : '';
+    const val = prompt('Za ile sprzedałeś na czysto na Vinted (zł)?', prevSold);
+    if (val !== null && !isNaN(+val) && +val > 0) {
+      if (state.bought[k] == null) {
+        const defC = card ? (+card.dataset.effCost || Math.round((+card.dataset.price || 0) + (+card.dataset.ship || 0))) : 0;
+        state.bought[k] = {
+          cost: defC,
+          title: card ? (card.dataset.label || '') : '',
+          store: card ? (card.dataset.store || '') : '',
+          url: card ? (card.dataset.url || '') : ''
+        };
+      }
       state.sold[k] = +val; saveState();
     }
+  } else if (t.classList.contains('js-undo')) {
+    delete state.bought[k];
+    delete state.sold[k];
+    saveState();
   } else if (t.classList.contains('js-hide')) {
     state.hidden[k] = 1; saveState(); apply();
   }
@@ -858,14 +1056,42 @@ document.getElementById('tr-export').addEventListener('click', () => {
 });
 
 const shopInput = document.getElementById('f-shops');
-shopInput.addEventListener('input', () => {
-  const q = shopInput.value.toLowerCase();
+const shopsList = document.getElementById('shops-list');
+const shopsToggle = document.getElementById('shops-toggle');
+let shopCountryFilter = 'all';
+let shopsExpanded = false;
+
+function filterShops() {
+  const q = (shopInput.value || '').trim().toLowerCase();
+  const filtering = !!q || shopCountryFilter !== 'all';
+  shopsList.classList.toggle('is-collapsed', !shopsExpanded && !filtering);
+  if (shopsToggle) shopsToggle.parentElement.style.display = filtering ? 'none' : '';
   document.querySelectorAll('#shops-list .shop').forEach(s => {
-    s.style.display = (!q || s.dataset.name.includes(q)) ? '' : 'none';
+    const countryOk = shopCountryFilter === 'all'
+      || (shopCountryFilter === 'pl' && s.dataset.pl === '1')
+      || (shopCountryFilter === 'foreign' && s.dataset.pl === '0');
+    const textOk = !q || (s.dataset.name || '').includes(q);
+    s.style.display = (countryOk && textOk) ? '' : 'none';
   });
-});
+}
+
+shopInput.addEventListener('input', filterShops);
+document.querySelectorAll('.shop-pill').forEach(pill => pill.addEventListener('click', () => {
+  document.querySelectorAll('.shop-pill').forEach(p => p.classList.remove('active'));
+  pill.classList.add('active');
+  shopCountryFilter = pill.dataset.shopFilter || 'all';
+  filterShops();
+}));
+if (shopsToggle) {
+  shopsToggle.addEventListener('click', () => {
+    shopsExpanded = !shopsExpanded;
+    shopsToggle.textContent = shopsExpanded ? 'Zwiń listę sklepów' : 'Pokaż wszystkie sklepy (68)';
+    filterShops();
+  });
+}
+
 updateTracker();
-apply();
+recalcAll();
 </script>
 </body>
 </html>
