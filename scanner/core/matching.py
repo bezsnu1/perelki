@@ -262,11 +262,30 @@ _EU_SHOE_RE = re.compile(r"^(?:EU\s*)?(3[4-9]|4\d|50)(?:[.,]5|\s*[12]/3)?$", re.
 _LETTER_RE = re.compile(r"^(3?X{0,3}[SML]|2XS|2XL|3XL|4XL|S/M|M/L|L/XL|OS|ONE SIZE)$", re.I)
 
 
+_MULTI_EU_RE = re.compile(r"\bEU\s*(3[4-9]|4\d|50)(?:[.,](5|0)|\s*([12]/3))?\b", re.I)
+
+
 def clean_size_token(raw: str) -> str:
-    """'38 2/3 / Icy Pink / Black' -> '38 2/3', 'L / Black' -> 'L'."""
+    """'38 2/3 / Icy Pink / Black' -> '38 2/3', 'US4.0,EU36.0,UK3.5' -> 'EU 36', 'Black / L' -> 'L'."""
     s = str(raw or "").strip()
+    if not s:
+        return ""
+    m_multi = _MULTI_EU_RE.search(s)
+    if m_multi and ("," in s or "US" in s.upper() or "UK" in s.upper()):
+        base = m_multi.group(1)
+        half = ".5" if m_multi.group(2) == "5" else (f" {m_multi.group(3)}" if m_multi.group(3) else "")
+        return f"EU {base}{half}"
     if " / " in s:
-        s = s.split(" / ", 1)[0].strip()
+        parts = [p.strip() for p in s.split(" / ") if p.strip()]
+        for p in parts:
+            p_dot = p.replace(",", ".")
+            p_up = p.upper().replace(" ", "")
+            if (_EU_SHOE_RE.match(p_dot)
+                    or _US_UK_SHOE_RE.match(p_dot)
+                    or _LETTER_RE.match(p_up)
+                    or re.match(r"^W?\d{2}(?:/L?\d{2})?$", p_up)):
+                return p
+        s = parts[0] if parts else s
     return s
 
 
