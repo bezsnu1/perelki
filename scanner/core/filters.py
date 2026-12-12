@@ -255,3 +255,64 @@ def classify_near_miss(offer: Offer, vinted_ref: float | None, vinted_offers: in
                 note = f"hit z Watchlisty (-{offer.discount_pct:.0f}%): mediana {market_stores} sklepow {market_median:.0f} zl - sprawdz Vinted"
                 return p, m, False, note
     return 0.0, 0.0, False, ""
+
+
+def passes_code_candidate(offer: Offer, watchlist_match: str, rules: dict) -> bool:
+    """Czy oferta posiada aktywny kod/rabat koszykowy wykryty na zywo w sklepie,
+    ktory miesci ja w budzecie resellera."""
+    if not offer.promo_code or not offer.promo_price_pln:
+        return False
+    if not (0 < offer.promo_price_pln < offer.price_pln - 0.5):
+        return False
+    caps = rules["max_price_pln"]
+    cap = caps["footwear"] if offer.category == "footwear" else caps["apparel"]
+    allow_price = cap + (30.0 if (watchlist_match or offer.promo_needs_2x) else 0.0)
+    if offer.promo_price_pln > allow_price:
+        return False
+    return offer.effective_promo_cost_pln <= rules["max_total_cost_pln"]
+
+
+def classify_code_deal(offer: Offer, vinted_ref: float | None, vinted_offers: int,
+                       market_median: float | None, market_stores: int,
+                       watchlist_match: str, rules: dict) -> tuple[float, float, bool, str]:
+    """Ocenia okazje pod automatyczny 'Strzal z kodem' (gdy na karcie sklepu wykryto
+    aktywny kod rabatowy albo automatyczny rabat koszykowy i po jego uzyciu zysk na
+    Vinted przebija pelne +50 zl oraz mnoznik 1.5x / 1.4x przy 2 szt.)."""
+    if not passes_code_candidate(offer, watchlist_match, rules):
+        return 0.0, 0.0, False, ""
+    eff_cost = offer.effective_promo_cost_pln
+    if eff_cost <= 0:
+        return 0.0, 0.0, False, ""
+    min_profit = rules["min_profit_pln"]
+    min_mult = rules["min_resale_multiplier"]
+    req_mult = min(min_mult, 1.40) if offer.promo_needs_2x else min_mult
+    cart_txt = (
+        f" (2 szt. od {offer.promo_min_cart_pln:.0f} zl -> koszt {eff_cost:.0f} zl/szt.)"
+        if offer.promo_needs_2x
+        else f" (koszt {eff_cost:.0f} zl z wysylka)"
+    )
+    if vinted_ref is not None:
+        if vinted_offers < rules["min_vinted_offers"]:
+            return 0.0, 0.0, False, ""
+        p = round(vinted_ref * RESALE_HAIRCUT - eff_cost, 2)
+        m = round(vinted_ref / eff_cost, 2)
+        if p >= min_profit and m >= req_mult:
+            note = (
+                f"strzal z kodem [{offer.promo_code}]: {offer.price_pln:.0f} -> {offer.promo_price_pln:.0f} zl"
+                f"{cart_txt}; Vinted Nowe P25 {vinted_ref:.0f} zl ({vinted_offers} ofert)"
+            )
+            if watchlist_match:
+                note += "; popularny model: " + watchlist_match
+            return p, m, True, note
+        return 0.0, 0.0, False, ""
+    has_market = market_median is not None and market_stores >= 2
+    if watchlist_match and offer.promo_discount_pct >= 50.0 and has_market:
+        p = round(market_median * RESALE_HAIRCUT - eff_cost, 2)
+        m = round(market_median / eff_cost, 2)
+        if p >= min_profit and m >= min_mult:
+            note = (
+                f"strzal z kodem [{offer.promo_code}]: {offer.price_pln:.0f} -> {offer.promo_price_pln:.0f} zl"
+                f" (-{offer.promo_discount_pct:.0f}%), mediana {market_stores} sklepow {market_median:.0f} zl - sprawdz Vinted"
+            )
+            return p, m, False, note
+    return 0.0, 0.0, False, ""

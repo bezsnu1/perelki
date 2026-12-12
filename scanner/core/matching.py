@@ -132,14 +132,14 @@ _FOOTWEAR_MODEL_RE = re.compile(
     r"forum (?:low|mid|high|84)|ozweego|handball|sl 72|gel [a-z0-9]+|gel[0-9]+|kayano|nimbus|"
     r"xt ?6|xt ?4|acs pro|speedcross|9060|2002r|m2002r[a-z0-9]*|1906r|990v[0-9]|"
     r"(?:bb|u|mr|ml|gm|bbw)?(?:550|530|574|327|480|237)[a-z0-9]*|suede (?:classic|xl|vtg)|"
-    r"palermo|speedcat|clyde|rs x|huarache|air presto|vapormax|air max plus|tn|p ?6000|yeezy) ")
+    r"palermo|speedcat|clyde|rs x|huarache|air presto|vapormax|air max plus|tn|p ?6000|yeezy|chuck 70|chuck taylor|one star) ")
 
 
 def category_of(title: str, ptype: str = "") -> str:
     """'footwear' albo 'apparel'. Najpierw typ produktu ze sklepu, potem
     slowa w tytule, na koncu nazwy modeli butow. Domyslnie odziez."""
-    p = norm(ptype).replace(" polo ralph lauren ", " ")
-    t = norm(title).replace(" polo ralph lauren ", " ")
+    p = norm(ptype).replace(" polo ralph lauren ", " ").replace(" golf wang ", " ")
+    t = norm(title).replace(" polo ralph lauren ", " ").replace(" golf wang ", " ")
     for text in (p, t):
         if not text.strip():
             continue
@@ -153,7 +153,7 @@ def category_of(title: str, ptype: str = "") -> str:
 
 
 def is_apparel_text(title: str) -> bool:
-    return bool(_APPAREL_RE.search(norm(title).replace(" polo ralph lauren ", " ")))
+    return bool(_APPAREL_RE.search(norm(title).replace(" polo ralph lauren ", " ").replace(" golf wang ", " ")))
 
 
 # --- smieci: dzieciece, akcesoria, stroje druzynowe ---------------------------

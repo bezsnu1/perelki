@@ -15,3 +15,10 @@
   - Deduplikacja ofert oraz łączenie koszyków *Paczki UE 2 szt.* na poziomie **domeny sklepu** (a nie pojedynczego `store_id`).
   - Na stronie Kokpitu: podpięcie kart *Top 3 Wyróżnione oferty* pod Kalkulator koszyka na żywo i odznaki SKU, filtr *tylko FRESH DROP*, przycisk *Importuj (JSON)* w *Pamięci Twoich Flipów*, pasek *Mózg skanera (uczenie 24/7)* oraz filtr *★ Top źródła* w katalogu sklepów.
 - **Testy automatyczne:** `136/136 OK`.
+
+## Rozbudowa odzieżowa PL i automatyczny moduł „Strzał z kodem” (v6 — 2026-12-12)
+
+- **Nowe polskie źródła odzieżowe (233 aktywne działy w 110 sklepach PL+UE):** Dodano `29` zweryfikowanych działów odzieżowych z Polski: oficjalny outlet **Nike PL** (`8` działów Next.js SSR z dokładnymi kodami SKU i darmową dostawą), **JD Sports PL** (`6` działów z kodami `data-mpn` i wykrywaniem kodów koszykowych), **ButySportowe.pl** (`6` działów odzieży z rabatem koszykowym), **Sportano** (`adidas`, `Lacoste`, `Vans`, `Converse` + odczyt cen z aktywnym kodem) oraz posortowane wyprzedaże ubrań **Sizeer**, **50style** i **Adrenaline**.
+- **Automatyczny „Strzał z kodem” (`CODE_DEAL` + zakładka w Kokpicie):** Skaner co godzinę sam wykrywa na kartach sklepów aktywne kody rabatowe i rabaty koszykowe (np. `XMAS26`, `GIFT15`, `KOSZYK -10%`), liczy czysty zysk względem Vinted Nowe P25 bez mieszania kuponów z główną zakładką *Okazje 1 szt.* i udostępnia kopiowanie kodu jednym kliknięciem.
+- **Most lokalnych okazji PL -> Chmura (`data/local_picks.json`) + tryb co godzinę:** Lokalna rutyna OpenBot działa teraz **co godzinę** (razem z godzinnym skanem GitHub Actions) i przekazuje świeże polskie okazje ze sklepów blokujących IP serwerowni wprost na publiczny Kokpit.
+- **Poprawki silnika:** Kontynuacja dopasowań z pamięci `cache` / `vinted_prices.json` po limicie zapytań Vinted, poprawka klasyfikacji *Converse x Golf Wang Chuck 70*, filtr odzieży młodzieżowej oraz odchudzanie katalogowych nazw ubrań w zapytaniach Vinted (`144/144` testów OK).

@@ -2127,3 +2127,235 @@ stores:
   shipping_to_pl: 12.0
   enabled: true
   max_pages: 2
+- id: nike_pl_m_odziez
+  name: Nike PL — Wyprzedaż Odzież Męska (PL)
+  url: https://www.nike.com/pl/w/mezczyzni-wyprzedaz-odziez-3yaepz6ymx6znik1
+  connector: html
+  currency: PLN
+  shipping_to_pl: 0.0
+  enabled: true
+  max_pages: 1
+- id: nike_pl_k_odziez
+  name: Nike PL — Wyprzedaż Odzież Damska (PL)
+  url: https://www.nike.com/pl/w/kobiety-wyprzedaz-odziez-3yaepz5e1x6z6ymx6
+  connector: html
+  currency: PLN
+  shipping_to_pl: 0.0
+  enabled: true
+  max_pages: 1
+- id: nike_pl_bluzy
+  name: Nike PL — Wyprzedaż Bluzy i Swetry (PL)
+  url: https://www.nike.com/pl/w/wyprzedaz-bluzy-i-swetry-3yaepz6rive
+  connector: html
+  currency: PLN
+  shipping_to_pl: 0.0
+  enabled: true
+  max_pages: 1
+- id: nike_pl_dresy
+  name: Nike PL — Wyprzedaż Dresy (PL)
+  url: https://www.nike.com/pl/w/wyprzedaz-dresy-1ll2wz3yaep
+  connector: html
+  currency: PLN
+  shipping_to_pl: 0.0
+  enabled: true
+  max_pages: 1
+- id: nike_pl_spodnie
+  name: Nike PL — Wyprzedaż Spodnie (PL)
+  url: https://www.nike.com/pl/w/wyprzedaz-spodnie-i-legginsy-2kq19z3yaep
+  connector: html
+  currency: PLN
+  shipping_to_pl: 0.0
+  enabled: true
+  max_pages: 1
+- id: nike_pl_kurtki
+  name: Nike PL — Wyprzedaż Kurtki (PL)
+  url: https://www.nike.com/pl/w/wyprzedaz-kurtki-i-bezrekawniki-3yaepz50r7y
+  connector: html
+  currency: PLN
+  shipping_to_pl: 0.0
+  enabled: true
+  max_pages: 1
+- id: nike_pl_koszulki
+  name: Nike PL — Wyprzedaż Koszulki (PL)
+  url: https://www.nike.com/pl/w/wyprzedaz-koszulki-i-topy-3yaepz9om13
+  connector: html
+  currency: PLN
+  shipping_to_pl: 0.0
+  enabled: true
+  max_pages: 1
+- id: nike_pl_acg
+  name: Nike PL — Wyprzedaż ACG Odzież (PL)
+  url: https://www.nike.com/pl/w/wyprzedaz-acg-odziez-3yaepz6ymx6z93bsd
+  connector: html
+  currency: PLN
+  shipping_to_pl: 0.0
+  enabled: true
+  max_pages: 1
+- id: jdsports_odziez_wyp
+  name: JD Sports — Wyprzedaż Odzież (PL)
+  url: https://jdsports.pl/wyprzedaz/odziez
+  connector: html
+  currency: PLN
+  shipping_to_pl: 14.99
+  enabled: true
+  max_pages: 2
+- id: jdsports_m_odziez
+  name: JD Sports — Odzież Męska Promocja (PL)
+  url: https://jdsports.pl/meskie/odziez?is_promo=1&sort=price_asc
+  connector: html
+  currency: PLN
+  shipping_to_pl: 14.99
+  enabled: true
+  max_pages: 2
+- id: jdsports_k_odziez
+  name: JD Sports — Odzież Damska Promocja (PL)
+  url: https://jdsports.pl/damskie/odziez?is_promo=1&sort=price_asc
+  connector: html
+  currency: PLN
+  shipping_to_pl: 14.99
+  enabled: true
+  max_pages: 2
+- id: jdsports_nike_odziez
+  name: JD Sports — Odzież Nike Promocja (PL)
+  url: https://jdsports.pl/meskie/odziez/marki/nike?is_promo=1
+  connector: html
+  currency: PLN
+  shipping_to_pl: 14.99
+  enabled: true
+  max_pages: 2
+- id: jdsports_adidas_odziez
+  name: JD Sports — Odzież adidas Promocja (PL)
+  url: https://jdsports.pl/wyprzedaz/mezczyzni/odziez
+  connector: html
+  currency: PLN
+  shipping_to_pl: 14.99
+  enabled: true
+  max_pages: 2
+- id: jdsports_tnf_odziez
+  name: JD Sports — Odzież The North Face Promocja (PL)
+  url: https://jdsports.pl/wyprzedaz/kobiety/odziez
+  connector: html
+  currency: PLN
+  shipping_to_pl: 14.99
+  enabled: true
+  max_pages: 1
+- id: butysportowe_m_odziez
+  name: ButySportowe — Outlet Odzież Męska (PL)
+  url: https://butysportowe.pl/meskie/odziez?is_promo=1
+  connector: html
+  currency: PLN
+  shipping_to_pl: 9.99
+  enabled: true
+  max_pages: 2
+- id: butysportowe_k_odziez
+  name: ButySportowe — Outlet Odzież Damska (PL)
+  url: https://butysportowe.pl/damskie/odziez?is_promo=1
+  connector: html
+  currency: PLN
+  shipping_to_pl: 9.99
+  enabled: true
+  max_pages: 2
+- id: butysportowe_m_bluzy
+  name: ButySportowe — Outlet Bluzy Męskie (PL)
+  url: https://butysportowe.pl/meskie/odziez/bluzy?is_promo=1
+  connector: html
+  currency: PLN
+  shipping_to_pl: 9.99
+  enabled: true
+  max_pages: 2
+- id: butysportowe_m_spodnie
+  name: ButySportowe — Outlet Spodnie Męskie (PL)
+  url: https://butysportowe.pl/meskie/odziez/spodnie?is_promo=1
+  connector: html
+  currency: PLN
+  shipping_to_pl: 9.99
+  enabled: true
+  max_pages: 2
+- id: butysportowe_nike
+  name: ButySportowe — Outlet Nike (PL)
+  url: https://butysportowe.pl/meskie/marki/nike?is_promo=1
+  connector: html
+  currency: PLN
+  shipping_to_pl: 9.99
+  enabled: true
+  max_pages: 2
+- id: butysportowe_adidas
+  name: ButySportowe — Outlet adidas (PL)
+  url: https://butysportowe.pl/meskie/marki/adidas?is_promo=1
+  connector: html
+  currency: PLN
+  shipping_to_pl: 9.99
+  enabled: true
+  max_pages: 2
+- id: sportano_adidas_wyp
+  name: Sportano — Wyprzedaż adidas (PL)
+  url: https://sportano.pl/sport?wyprzedaze=1&marka=adidas
+  connector: html
+  currency: PLN
+  shipping_to_pl: 12.99
+  enabled: true
+  max_pages: 2
+- id: sportano_lacoste_wyp
+  name: Sportano — Wyprzedaż Lacoste (PL)
+  url: https://sportano.pl/sport?wyprzedaze=1&marka=lacoste
+  connector: html
+  currency: PLN
+  shipping_to_pl: 12.99
+  enabled: true
+  max_pages: 2
+- id: sportano_vans_wyp
+  name: Sportano — Wyprzedaż Vans (PL)
+  url: https://sportano.pl/sport?wyprzedaze=1&marka=vans
+  connector: html
+  currency: PLN
+  shipping_to_pl: 12.99
+  enabled: true
+  max_pages: 1
+- id: sportano_converse_wyp
+  name: Sportano — Wyprzedaż Converse (PL)
+  url: https://sportano.pl/sport?wyprzedaze=1&marka=converse
+  connector: html
+  currency: PLN
+  shipping_to_pl: 12.99
+  enabled: true
+  max_pages: 1
+- id: sizeer_m_odziez_promo
+  name: Sizeer — Odzież Męska Promocja (PL)
+  url: https://sklep.sizeer.com/meskie/odziez?is_promo=1&sort=price_asc
+  connector: html
+  currency: PLN
+  shipping_to_pl: 0.0
+  enabled: true
+  max_pages: 2
+- id: sizeer_k_odziez_promo
+  name: Sizeer — Odzież Damska Promocja (PL)
+  url: https://sklep.sizeer.com/damskie/odziez?is_promo=1&sort=price_asc
+  connector: html
+  currency: PLN
+  shipping_to_pl: 0.0
+  enabled: true
+  max_pages: 2
+- id: 50style_m_ubrania_promo
+  name: 50style — Ubrania Męskie Promocja (PL)
+  url: https://50style.pl/wyprzedaz/kategoria-ubrania/plec-meskie
+  connector: html
+  currency: PLN
+  shipping_to_pl: 9.99
+  enabled: true
+  max_pages: 2
+- id: 50style_k_ubrania_promo
+  name: 50style — Ubrania Damskie Promocja (PL)
+  url: https://50style.pl/wyprzedaz/kategoria-ubrania/plec-damskie
+  connector: html
+  currency: PLN
+  shipping_to_pl: 9.99
+  enabled: true
+  max_pages: 2
+- id: adrenaline_k_odziez_promo
+  name: Adrenaline — Przecena Odzież Damska (PL)
+  url: https://adrenaline.pl/pol_m_Kobiety_Odziez-11947.html?filter_przecena=y
+  connector: html
+  currency: PLN
+  shipping_to_pl: 12.99
+  enabled: true
+  max_pages: 1

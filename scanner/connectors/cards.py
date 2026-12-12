@@ -90,7 +90,9 @@ def _brand_in_title(brand: str, title: str) -> bool:
 def make_offer(store: dict, fx: dict, base_url: str, *, title: str, href: str, price: float,
                orig: float | None = None, omnibus: float | None = None, vendor: str = "",
                ptype: str = "", sizes: list[str] | None = None, image: str = "",
-               currency: str | None = None) -> Offer | None:
+               currency: str | None = None, sku: str = "",
+               promo_code: str = "", promo_price: float | None = None,
+               promo_min_cart: float = 0.0) -> Offer | None:
     """Wspolne skladanie oferty dla wszystkich parserow HTML. Zwraca None,
     gdy brakuje ceny/linku, marka jest spoza whitelisty albo nie ma kursu."""
     title = text(title)
@@ -120,6 +122,14 @@ def make_offer(store: dict, fx: dict, base_url: str, *, title: str, href: str, p
         s = re.sub(r"^(?:EU|EUR)\s*[:\s]\s*", "", s, flags=re.I)
         if s and s not in clean_sizes and len(s) <= 12:
             clean_sizes.append(s)
+    p_code = text(promo_code)[:40] if promo_code else ""
+    p_price_pln = None
+    p_min_pln = 0.0
+    if p_code and promo_price and 0 < promo_price < price * 0.995:
+        p_price_pln = round(promo_price * rate, 2)
+        p_min_pln = round(max(0.0, float(promo_min_cart or 0.0)) * rate, 2)
+    else:
+        p_code = ""
     return Offer(
         store_id=store["id"], store_name=store["name"], title=title, brand=brand,
         url=urljoin(base_url, htmlmod.unescape(href.strip())),
@@ -128,8 +138,12 @@ def make_offer(store: dict, fx: dict, base_url: str, *, title: str, href: str, p
         currency=cur, raw_price=round(price, 2), shipping_pln=round(ship, 2),
         image=urljoin(base_url, htmlmod.unescape(image.strip())) if image else "",
         sizes=clean_sizes[:30], category=category_of(title, ptype),
+        sku=text(sku)[:60],
         omnibus_pln=round(omnibus * rate, 2) if omnibus else None,
         ptype=text(ptype)[:120],
+        promo_code=p_code,
+        promo_price_pln=p_price_pln,
+        promo_min_cart_pln=p_min_pln,
     )
 
 
@@ -190,6 +204,8 @@ SPT_START = re.compile(r'<div\b[^>]*\sdata-product="(?:&#x7B;|&#123;|\{)', re.I)
 SPT_NAME = re.compile(r'(<a\b[^>]*%s[^>]*>)(.*?)</a>' % cls("product-card__name"), re.I | re.S)
 SPT_IMG = re.compile(r'<img\b[^>]*%s[^>]*>' % cls("product-card__image"), re.I)
 SPT_CUR = re.compile(r'class="c-price__current"[^>]*>([^<]+)<', re.I)
+SPT_PROMO_VAL = re.compile(r'c-price__current--has-discount[^>]*>([^<]+)<', re.I)
+SPT_PROMO_CODE = re.compile(r'(?:Dodatkowe\s*-(\d{1,2})%\s*)?z\s+kodem\s+([A-Z0-9_-]{3,24})', re.I)
 SPT_OMNI = re.compile(r'%s[^>]*>([^<]+)<' % cls("c-price__omnibus"), re.I)
 
 
@@ -206,13 +222,21 @@ def parse_sportano(body: str, store: dict, fx: dict, base_url: str) -> list[Offe
         nm = SPT_NAME.search(card)
         final = num(_first(SPT_CUR, card)) or num(data.get("finalPrice"))
         orig = num(data.get("price"))
+        promo_p = num(_first(SPT_PROMO_VAL, card))
+        cm = SPT_PROMO_CODE.search(card)
+        p_code = cm.group(2).upper() if cm else ""
+        if (not promo_p or promo_p >= final) and cm and cm.group(1) and final > 0:
+            promo_p = round(final * (1.0 - int(cm.group(1)) / 100.0), 2)
+        if 0 < promo_p < final and not p_code:
+            p_code = "KOD SPORTANO"
         cats = data.get("categories") or {}
         ptype = " / ".join(str(x) for x in (a.get("kat_1"), a.get("kat_2"), a.get("kat_3"),
                                             cats.get("default") if isinstance(cats, dict) else "") if x)
         o = make_offer(store, fx, base_url, title=a.get("name") or text(nm.group(2)),
                        href=attr(nm.group(1), "href"), price=final, orig=orig,
                        omnibus=num(_first(SPT_OMNI, card)), vendor=str(a.get("brand") or ""),
-                       ptype=ptype, image=attr(_first(SPT_IMG, card, 0), "src"))
+                       ptype=ptype, image=attr(_first(SPT_IMG, card, 0), "src"),
+                       promo_code=p_code, promo_price=promo_p if (0 < promo_p < final) else None)
         if o:
             offers.append(o)
     return offers
@@ -599,7 +623,180 @@ def parse_shoper_tile(body: str, store: dict, fx: dict, base_url: str) -> list[O
     return offers
 
 
+
+# --- Nike Official Next.js SSR (__NEXT_DATA__ Wall.productGroupings) ----------
+NIKE_NEXT_RE = re.compile(r'<script[^>]*id="__NEXT_DATA__"[^>]*>(.*?)</script>', re.I | re.S)
+NIKE_BANNER_PROMO_RE = re.compile(
+    r'(?:-?\s*(\d{1,2})%\s*[^<".]{0,45}?(?:kod(?:em|u)?|code)\s*[:"]?\s*([A-Z0-9]{4,18})'
+    r'|(?:kod(?:em|u)?|code)\s*[:"]?\s*([A-Z0-9]{4,18})[^<".]{0,45}?-\s*(\d{1,2})%)',
+    re.I,
+)
+
+
+def parse_nike_next(body: str, store: dict, fx: dict, base_url: str) -> list[Offer]:
+    m = NIKE_NEXT_RE.search(body or "")
+    if not m:
+        return []
+    try:
+        nd = json.loads(m.group(1))
+    except (ValueError, TypeError):
+        return []
+    init = ((nd.get("props") or {}).get("pageProps") or {}).get("initialState") or {}
+    groups = (init.get("Wall") or {}).get("productGroupings") or []
+    if not groups:
+        return []
+    banner_blob = json.dumps(init.get("banner") or {}, ensure_ascii=False)
+    bm = NIKE_BANNER_PROMO_RE.search(banner_blob)
+    p_pct = 0
+    p_code = ""
+    if bm:
+        if bm.group(1) and bm.group(2):
+            p_pct, p_code = int(bm.group(1)), bm.group(2).upper()
+        elif bm.group(3) and bm.group(4):
+            p_code, p_pct = bm.group(3).upper(), int(bm.group(4))
+        if not (5 <= p_pct <= 50):
+            p_pct, p_code = 0, ""
+
+    offers: list[Offer] = []
+    for g in groups:
+        for p in (g or {}).get("products") or []:
+            if not isinstance(p, dict):
+                continue
+            copy = p.get("copy") or {}
+            t_main = str(copy.get("title") or "").strip()
+            t_sub = str(copy.get("subTitle") or "").strip()
+            title = f"{t_main} - {t_sub}" if (t_main and t_sub and t_sub.lower() not in t_main.lower()) else (t_main or t_sub)
+            prices = p.get("prices") or {}
+            price = float(prices.get("currentPrice") or 0.0)
+            orig = float(prices.get("initialPrice") or 0.0)
+            cur = str(prices.get("currency") or store.get("currency") or "PLN").upper()
+            href = str((p.get("pdpUrl") or {}).get("url") or "")
+            img = str((p.get("colorwayImages") or {}).get("squarishURL") or "")
+            sku = str(p.get("productCode") or "")
+            pt_raw = str(p.get("productType") or "").upper()
+            ptype = "buty" if pt_raw == "FOOTWEAR" else ("odziez " + t_sub if pt_raw == "APPAREL" else t_sub)
+            vendor = "Jordan" if "jordan" in title.lower() else "Nike"
+            promo_p = round(price * (1.0 - p_pct / 100.0), 2) if (p_code and p_pct and price > 0) else None
+            o = make_offer(
+                store, fx, base_url, title=title, href=href, price=price,
+                orig=orig if orig > price else None, vendor=vendor, ptype=ptype,
+                image=img, currency=cur, sku=sku,
+                promo_code=p_code, promo_price=promo_p,
+            )
+            if o:
+                offers.append(o)
+    return offers
+
+
+# --- JD Sports (Spark Vue SSR z data-mpn i kodem koszykowym) ------------------
+JD_START = re.compile(r'<div\b[^>]*\sdata-offer-id="\d+"[^>]*\sdata-mpn="[^"]*"[^>]*>', re.I)
+JD_TAG = re.compile(r'^<(?:div|li|article)\b[^>]*>', re.I)
+JD_LINK = re.compile(r'<a\b[^>]*\shref="([^"]+)"[^>]*\sclass="[^"]*\btitle\s+spark-link\b[^"]*"', re.I)
+JD_OLD = re.compile(r'class="old-price-span"[^>]*>([^<]+)<', re.I)
+JD_OMNI = re.compile(r'class="omnibus-price[^"]*"[^>]*>\s*<span[^>]*>([^<]+)<', re.I)
+JD_PROMO_BANNER = re.compile(
+    r'Extra\s*-(\d{1,2})%\s*(?:od\s*(\d+)\s*z(?:ł|l))?\s*\|\s*kod:\s*([A-Z0-9_-]{3,20})',
+    re.I,
+)
+
+
+def parse_jdsports(body: str, store: dict, fx: dict, base_url: str) -> list[Offer]:
+    bm = JD_PROMO_BANNER.search(body or "")
+    p_pct = int(bm.group(1)) if bm else 0
+    p_min = float(bm.group(2)) if (bm and bm.group(2)) else 0.0
+    p_code = bm.group(3).upper() if bm else ""
+    if not (5 <= p_pct <= 50):
+        p_pct, p_code, p_min = 0, "", 0.0
+
+    offers: list[Offer] = []
+    for card in split_cards(body, JD_START, re.compile(r'spark-link', re.I), max_len=90000):
+        cbm = JD_PROMO_BANNER.search(card)
+        c_pct = int(cbm.group(1)) if (cbm and 5 <= int(cbm.group(1)) <= 50) else p_pct
+        c_min = float(cbm.group(2)) if (cbm and cbm.group(2)) else (0.0 if cbm else p_min)
+        c_code = cbm.group(3).upper() if (cbm and 5 <= int(cbm.group(1)) <= 50) else p_code
+        tm = JD_TAG.search(card)
+        if not tm:
+            continue
+        open_tag = tm.group(0)
+        title = attr(open_tag, "data-name")
+        vendor = attr(open_tag, "data-brand")
+        sku = attr(open_tag, "data-mpn")
+        ptype = f"{attr(open_tag, 'data-category')} {attr(open_tag, 'data-gender')}".strip()
+        href = _first(JD_LINK, card) or _first(A_HREF, card)
+        price = num(_first(SIZ_MAIN, card)) or num(attr(open_tag, "data-price"))
+        old = num(_first(JD_OLD, card))
+        omni = num(_first(JD_OMNI, card))
+        if not old and omni > price:
+            old = omni
+        imgs = [u for u in SIZ_ORIG_IMG.findall(card) if u and not u.startswith("data:")]
+        promo_p = round(price * (1.0 - c_pct / 100.0), 2) if (c_code and c_pct and price > 0) else None
+        o = make_offer(
+            store, fx, base_url, title=title, href=href, price=price,
+            orig=old, omnibus=omni, vendor=vendor, ptype=ptype,
+            image=imgs[0] if imgs else "", sku=sku,
+            promo_code=c_code, promo_price=promo_p, promo_min_cart=c_min,
+        )
+        if o:
+            offers.append(o)
+    return offers
+
+
+# --- ButySportowe.pl (MIG b-itemList z data-offer-oldprice i rabatem koszyka) -
+BS_START = re.compile(r'<(?:div|li|article)\b[^>]*\sdata-ga-erp-id="\d+"[^>]*>', re.I)
+BS_PHOTO = re.compile(r'(<a\b[^>]*class="[^"]*\bb-itemList_photoLink\b[^"]*"[^>]*>)', re.I)
+BS_OLD = re.compile(r'data-offer-oldprice="([^"]+)"', re.I)
+BS_OMNI = re.compile(r'data-offer-omnibusprice="([^"]+)"', re.I)
+BS_IMG = re.compile(r'data-org="([^"]+)"', re.I)
+BS_EMBLEM_PROMO = re.compile(
+    r'sizeer-emblem-productList[^>]*>\s*<p>\s*-(\d{1,2})%\s*(?:za\s*min\.\s*(\d+)\s*z(?:ł|l))?\s*</p>',
+    re.I,
+)
+BS_URL_SKU = re.compile(r'-([a-z]{2}\d{4}(?:-\d{3})?|\d{6}-\d{2})$', re.I)
+
+
+def parse_butysportowe(body: str, store: dict, fx: dict, base_url: str) -> list[Offer]:
+    offers: list[Offer] = []
+    for card in split_cards(body, BS_START, BS_PHOTO, max_len=65000):
+        tm = JD_TAG.search(card)
+        pm = BS_PHOTO.search(card)
+        if not tm or not pm:
+            continue
+        open_tag = tm.group(0)
+        href = attr(pm.group(1), "href")
+        title = attr(open_tag, "data-name") or attr(pm.group(1), "title")
+        vendor = attr(open_tag, "data-brand")
+        ptype = attr(open_tag, "data-category")
+        cur = attr(open_tag, "data-currency") or store.get("currency", "PLN")
+        price = num(attr(open_tag, "data-price"))
+        old = num(_first(BS_OLD, card))
+        omni = num(_first(BS_OMNI, card))
+        if not old and omni > price:
+            old = omni
+        sm = BS_URL_SKU.search(href.split("?")[0].rstrip("/"))
+        sku = sm.group(1).upper() if sm else ""
+        em = BS_EMBLEM_PROMO.search(card)
+        p_code, promo_p, p_min = "", None, 0.0
+        if em and price > 0:
+            pct = int(em.group(1))
+            if 5 <= pct <= 50:
+                p_min = float(em.group(2) or 0.0)
+                p_code = f"KOSZYK -{pct}%" + (f" (od {int(p_min)} zł)" if p_min else "")
+                promo_p = round(price * (1.0 - pct / 100.0), 2)
+        o = make_offer(
+            store, fx, base_url, title=title, href=href, price=price,
+            orig=old, omnibus=omni, vendor=vendor, ptype=ptype,
+            image=_first(BS_IMG, card), currency=cur, sku=sku,
+            promo_code=p_code, promo_price=promo_p, promo_min_cart=p_min,
+        )
+        if o:
+            offers.append(o)
+    return offers
+
+
 PARSERS = [
+    (parse_nike_next, re.compile(r'"productGroupings"', re.I)),
+    (parse_jdsports, re.compile(r'data-offer-id="\d+"[^>]*\sdata-mpn=', re.I)),
+    (parse_butysportowe, re.compile(r'b-itemList_photoLink', re.I)),
     (parse_data_qa, re.compile(r'data-qa-product_id="\d+"', re.I)),
     (parse_shoper_tile, re.compile(r'<product-tile\b', re.I)),
     (parse_idosell, re.compile(r'data-product_id="\d+"', re.I)),

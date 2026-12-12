@@ -39,6 +39,7 @@ TIER_LABEL = {
     "PRICE_ERROR": "możliwy błąd cenowy",
     "MEGA_DEAL": "mega okazja",
     "MARKET": "okazja (mediana sklepów)",
+    "CODE_DEAL": "strzał z aktywnym kodem",
     "BUNDLE_2X": "paczka 2 szt. (UE)",
     "NEAR_MISS": "blisko progu / pod kod -10%",
 }
@@ -156,6 +157,7 @@ nav a:hover,.tg:hover{color:#1a7a3a;text-decoration:underline}
 .brain-bar{background:#f5f9f6;border:1px solid #cfe2d4;border-radius:6px;padding:9px 14px;margin:-4px 0 14px;display:flex;gap:16px;flex-wrap:wrap;align-items:center;font-size:13px;color:#233}
 .brain-bar b{color:#1a7a3a}
 .tag.gold{border-color:#d4a017;color:#7a5800;background:#fffbeb;font-weight:600;margin-right:4px}
+.badge.code-copy{cursor:pointer;font-weight:700;border-color:#1a7a3a;color:#1a7a3a;background:#eaf7ee}
 .cockpit-bar{background:#f8faf8;border:1px solid #cce0d1;border-radius:6px;padding:11px 14px;margin:14px 0 10px;display:flex;gap:14px;flex-wrap:wrap;align-items:center;font-size:14px;transition:background .15s,border-color .15s}
 .cockpit-bar.is-sim{background:#ecf7ef;border-color:#1a7a3a}
 .cockpit-bar strong{color:#1a7a3a}
@@ -449,6 +451,15 @@ def _num(d: dict, key: str) -> float:
 def _deal_badges(d: dict) -> str:
     esc = html.escape
     parts = []
+    p_code = str(d.get("promo_code") or "").strip()
+    if p_code:
+        if p_code.upper().startswith("KOSZYK "):
+            parts.append(f'<span class="badge ok">{esc(p_code)}</span>')
+        else:
+            parts.append(
+                f'<button type="button" class="badge ok code-copy" data-code="{esc(p_code)}" '
+                f'title="Kliknij, aby skopiować aktywny kod rabatowy">KOD: {esc(p_code)}</button>'
+            )
     if d.get("fresh_drop"):
         prev = _num(d, "prev_price_pln")
         lbl = f"FRESH DROP (z {prev:.0f} zł)" if prev else "FRESH DROP"
@@ -491,6 +502,13 @@ def _card_context_note(d: dict, card_mode: str, single_cost: float, vref: float,
         if single_cost > 250.0:
             return '<div class="meta">Droższy model powyżej limitu 250 zł · wysoki zysk kwotowy</div>'
         return '<div class="meta">Blisko progu +50 zł · sprawdź z kodem rabatowym lub w paczce</div>'
+    if card_mode == "code":
+        p_min = _num(d, "promo_min_cart_pln")
+        base_p = _num(d, "price_pln")
+        p_code = esc(str(d.get("promo_code") or "KOD"))
+        if p_min > base_p + 0.01:
+            return f'<div class="meta">Aktywny rabat <b>{p_code}</b> działa od {p_min:.0f} zł w koszyku (policzono dla 2 szt.)</div>'
+        return f'<div class="meta">Aktywny kod <b>{p_code}</b> wykryty na karcie sklepu (cena bez kodu: {base_p:.0f} zł)</div>'
     if card_mode == "bundle":
         return '<div class="meta">W tym sklepie są min. 2 okazje · wysyłka rozkłada się na zamówienie</div>'
     return ""
@@ -511,9 +529,19 @@ def _deal_html(d: dict, rank: int = 0, card_class: str = "deal", card_mode: str 
         img_inner = '<span class="noimg">brak zdjęcia</span>'
     img = f'<a href="{buy_url}" target="_blank" rel="noopener"{rel} tabindex="-1">{img_inner}</a>'
 
-    price = _num(d, "price_pln")
-    orig = f'<s>{_num(d, "original_price_pln"):.0f} zł</s>' if d.get("original_price_pln") else ""
-    disc = f'<span class="disc">-{_num(d, "discount_pct"):.0f}%</span>' if d.get("discount_pct") else ""
+    base_price = _num(d, "price_pln")
+    promo_price = _num(d, "promo_price_pln")
+    promo_min_cart = _num(d, "promo_min_cart_pln")
+    use_code_price = (card_mode == "code" and promo_price > 0 and promo_price < base_price)
+    price = promo_price if use_code_price else base_price
+    if use_code_price:
+        orig_val = _num(d, "original_price_pln") or base_price
+        orig = f'<s>{orig_val:.0f} zł</s>' if orig_val > price else ""
+        p_disc = _num(d, "promo_discount_pct") or (round(100.0 * (1.0 - price / orig_val), 1) if orig_val > price else 0.0)
+        disc = f'<span class="disc">-{p_disc:.0f}% z kodem</span>' if p_disc else ""
+    else:
+        orig = f'<s>{_num(d, "original_price_pln"):.0f} zł</s>' if d.get("original_price_pln") else ""
+        disc = f'<span class="disc">-{_num(d, "discount_pct"):.0f}%</span>' if d.get("discount_pct") else ""
     omni = ""
     if d.get("omnibus_pln"):
         real = (f' (realnie -{_num(d, "real_discount_pct"):.0f}%)'
@@ -521,10 +549,16 @@ def _deal_html(d: dict, rank: int = 0, card_class: str = "deal", card_mode: str 
         omni = f'<div class="meta">Najniższa cena z 30 dni: {_num(d, "omnibus_pln"):.0f} zł{real}</div>\n    '
 
     ship = _num(d, "shipping_pln")
-    single_cost = _num(d, "total_cost_pln") or round(price + ship, 2)
-    min_qty = 2 if card_mode == "bundle" else 1
-    init_ship = round(ship / min_qty, 2) if ship else 0.0
-    init_cost = round(price + init_ship, 2) if min_qty > 1 else single_cost
+    if use_code_price:
+        min_qty = 2 if promo_min_cart > base_price + 0.01 else 1
+        init_ship = round(ship / min_qty, 2) if ship else 0.0
+        single_cost = round(price + init_ship, 2)
+        init_cost = single_cost
+    else:
+        single_cost = _num(d, "total_cost_pln") or round(price + ship, 2)
+        min_qty = 2 if card_mode == "bundle" else 1
+        init_ship = round(ship / min_qty, 2) if ship else 0.0
+        init_cost = round(price + init_ship, 2) if min_qty > 1 else single_cost
 
     vref = _num(d, "vinted_median_pln")
     mref = _num(d, "market_median_pln") if int(_num(d, "market_stores")) >= 2 else 0.0
@@ -696,10 +730,11 @@ def _effective_card_profit(d: dict, min_qty: int = 1) -> float:
 def render(deals: list[dict], out_dir: str, generated_at: str, demo: bool = False,
            bundles: list[dict] | None = None, near_miss: list[dict] | None = None,
            price_book: dict | None = None, brain_summary: dict | None = None,
-           store_scores: dict | None = None) -> str:
+           store_scores: dict | None = None, code_deals: list[dict] | None = None) -> str:
     os.makedirs(out_dir, exist_ok=True)
     with open(os.path.join(out_dir, "style.css"), "w", encoding="utf-8") as f:
         f.write(CSS)
+    code_deals = list(code_deals or [])
     bundles = list(bundles or [])
     near_miss = list(near_miss or [])
     price_book = dict(price_book or {})
@@ -725,7 +760,8 @@ def render(deals: list[dict], out_dir: str, generated_at: str, demo: bool = Fals
 
     best_main = max((_effective_card_profit(d, 1) for d in deals), default=0.0)
     best_alt = max(
-        [_effective_card_profit(d, 2) for d in bundles]
+        [_num(d, "code_profit_pln") or _num(d, "profit_pln") for d in code_deals]
+        + [_effective_card_profit(d, 2) for d in bundles]
         + [_effective_card_profit(d, 1) for d in near_miss],
         default=0.0,
     )
@@ -750,6 +786,8 @@ def render(deals: list[dict], out_dir: str, generated_at: str, demo: bool = Fals
 
     deals_html = ("\n".join(_deal_html(d, rank=0, card_class="deal", card_mode="main") for d in deals)
                   if deals else '<p class="meta">Teraz nie ma ofert spełniających progi. Sprawdź zakładkę Paczki UE albo Prawie okazje.</p>')
+    code_html = ("\n".join(_deal_html(d, rank=0, card_class="extra-deal", card_mode="code") for d in code_deals)
+                 if code_deals else '<p class="meta">Brak aktywnych okazji z kodem ze sklepów w tym przebiegu.</p>')
     bundles_html = ("\n".join(_deal_html(d, rank=0, card_class="extra-deal", card_mode="bundle") for d in bundles)
                     if bundles else '<p class="meta">Brak par ofert w jednym sklepie UE w tym przebiegu.</p>')
     near_html = ("\n".join(_deal_html(d, rank=0, card_class="extra-deal", card_mode="near") for d in near_miss)
@@ -757,6 +795,8 @@ def render(deals: list[dict], out_dir: str, generated_at: str, demo: bool = Fals
 
     if n_deals > 0:
         init_tab = "main"
+    elif code_deals:
+        init_tab = "code"
     elif bundles:
         init_tab = "bundles"
     elif near_miss:
@@ -817,7 +857,7 @@ def render(deals: list[dict], out_dir: str, generated_at: str, demo: bool = Fals
 <section class="stats" aria-label="Statystyki">
 <div class="stat"><b>{n_active_shops} / {n_shops}</b><span>aktywnych sklepów<br>({n_cloud} działów chmura + {n_local} lokalnie)</span></div>
 <div class="stat"><b>{n_deals}</b><span>okazji 1 szt.<br>zweryfikowane Vinted: {n_verified}</span></div>
-<div class="stat"><b>{len(bundles)} / {len(near_miss)}</b><span>paczki UE / prawie okazje<br>gotowe pod kod -10%</span></div>
+<div class="stat"><b>{len(code_deals)} / {len(bundles)} / {len(near_miss)}</b><span>strzał z kodem / paczki UE<br>/ prawie okazje</span></div>
 <div class="stat accent"><b>+{best_profit:.0f} zł</b><span>{best_label}<br>cennik Vinted 24/7: {pb_count} modeli</span></div>
 </section>
 <section class="brain-bar" aria-label="Mózg skanera — uczenie i rozwój">
@@ -877,8 +917,9 @@ def render(deals: list[dict], out_dir: str, generated_at: str, demo: bool = Fals
 {empty_main_notice}
 <div class="tabs" role="tablist" aria-label="Kategorie okazji">
   <button type="button" role="tab" id="tab-btn-main" aria-controls="tab-main" aria-selected="{_aria_sel('main')}" class="{_tab_cls('main', 'tab')}" data-tab="main">Okazje 1 szt. ({n_deals})</button>
+  <button type="button" role="tab" id="tab-btn-code" aria-controls="tab-code" aria-selected="{_aria_sel('code')}" class="{_tab_cls('code', 'tab')}" data-tab="code">Strzał z kodem ({len(code_deals)})</button>
   <button type="button" role="tab" id="tab-btn-bundles" aria-controls="tab-bundles" aria-selected="{_aria_sel('bundles')}" class="{_tab_cls('bundles', 'tab')}" data-tab="bundles">Paczki UE 2 szt. ({len(bundles)})</button>
-  <button type="button" role="tab" id="tab-btn-near" aria-controls="tab-near" aria-selected="{_aria_sel('near')}" class="{_tab_cls('near', 'tab')}" data-tab="near">Prawie okazje / kod -10% ({len(near_miss)})</button>
+  <button type="button" role="tab" id="tab-btn-near" aria-controls="tab-near" aria-selected="{_aria_sel('near')}" class="{_tab_cls('near', 'tab')}" data-tab="near">Prawie okazje ({len(near_miss)})</button>
 </div>
 
 <div class="filters" aria-label="Filtry ofert">
@@ -900,6 +941,11 @@ def render(deals: list[dict], out_dir: str, generated_at: str, demo: bool = Fals
 
 <div id="tab-main" role="tabpanel" aria-labelledby="tab-btn-main" class="{_tab_cls('main', 'tab-panel')}">
   <div id="deals-list">{deals_html}</div>
+</div>
+
+<div id="tab-code" role="tabpanel" aria-labelledby="tab-btn-code" class="{_tab_cls('code', 'tab-panel')}">
+  <p class="section-note" style="margin-top:10px">Automatyczny radar kodów: oferty, na których skaner wykrył na żywo aktywny kod rabatowy albo automatyczny rabat w koszyku (np. Nike PL, Sportano, JD Sports, ButySportowe) i po jego użyciu czysty zysk na Vinted przebija pełne +50 zł. Kliknij zielony przycisk z kodem, aby go skopiować.</p>
+  <div id="code-list">{code_html}</div>
 </div>
 
 <div id="tab-bundles" role="tabpanel" aria-labelledby="tab-btn-bundles" class="{_tab_cls('bundles', 'tab-panel')}">
@@ -1057,7 +1103,7 @@ const clearBtn = document.getElementById('f-clear');
 function activeListContainer() {{
   const panel = document.querySelector('.tab-panel.active');
   if (!panel) return document.getElementById('deals-list');
-  return panel.querySelector('#deals-list, #bundles-list, #near-list') || panel;
+  return panel.querySelector('#deals-list, #code-list, #bundles-list, #near-list') || panel;
 }}
 
 function hasActiveFilters() {{
@@ -1198,6 +1244,14 @@ document.getElementById('tr-drawer-btn').addEventListener('click', () => {{
 }});
 
 document.addEventListener('click', e => {{
+  const codeBtn = e.target && e.target.closest ? e.target.closest('.code-copy') : null;
+  if (codeBtn && codeBtn.dataset.code) {{
+    const c = codeBtn.dataset.code;
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(c).catch(() => {{}});
+    codeBtn.textContent = 'Skopiowano: ' + c;
+    setTimeout(() => {{ codeBtn.textContent = 'KOD: ' + c; }}, 1600);
+    return;
+  }}
   const skuBtn = e.target && e.target.closest ? e.target.closest('.sku-copy') : null;
   if (skuBtn && skuBtn.dataset.sku) {{
     const code = skuBtn.dataset.sku;
@@ -1319,7 +1373,7 @@ recalcAll();
     with open(os.path.join(out_dir, "deals.json"), "w", encoding="utf-8") as f:
         json.dump(deals, f, ensure_ascii=False, indent=2)
     with open(os.path.join(out_dir, "cockpit.json"), "w", encoding="utf-8") as f:
-        json.dump({"deals": deals, "bundles": bundles, "near_miss": near_miss,
+        json.dump({"deals": deals, "code_deals": code_deals, "bundles": bundles, "near_miss": near_miss,
                    "price_book": price_book, "brain": brain_summary, "generated_at": generated_at},
                   f, ensure_ascii=False, indent=2)
     return path

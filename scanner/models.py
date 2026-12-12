@@ -34,6 +34,9 @@ class Offer:
     # podaje. "Bylo 400 zl" przy najnizszej cenie z 30 dni 150 zl to nie -70%.
     omnibus_pln: float | None = None
     ptype: str = ""  # typ produktu ze sklepu (np. Shopify product_type)
+    promo_code: str = ""  # aktywny kod / rabat koszykowy wykryty na zywo w sklepie
+    promo_price_pln: float | None = None  # cena produktu po zastosowaniu aktywnego kodu
+    promo_min_cart_pln: float = 0.0  # prog koszyka dla kodu (0 = dziala od 1 szt. bez progu)
 
     @property
     def discount_pct(self) -> float:
@@ -60,6 +63,28 @@ class Offer:
     def bundle_2x_cost_pln(self) -> float:
         """Koszt 1 sztuki przy zamowieniu 2 sztuk w tym samym sklepie (wysylka na pol)."""
         return round(self.price_pln + (self.shipping_pln / 2.0), 2)
+
+    @property
+    def promo_discount_pct(self) -> float:
+        """Laczna znizka z aktywnym kodem wzgledem ceny katalogowej (lub biezacej)."""
+        if not self.promo_price_pln or self.promo_price_pln <= 0:
+            return 0.0
+        ref = self.original_price_pln if (self.original_price_pln and self.original_price_pln > self.promo_price_pln) else self.price_pln
+        if not ref or ref <= self.promo_price_pln:
+            return 0.0
+        return round(100.0 * (1 - self.promo_price_pln / ref), 1)
+
+    @property
+    def promo_needs_2x(self) -> bool:
+        return bool(self.promo_price_pln and self.promo_min_cart_pln > self.price_pln + 0.01)
+
+    @property
+    def effective_promo_cost_pln(self) -> float:
+        """Realny koszt 1 sztuki po wpisaniu aktywnego kodu (z podzialem wysylki jesli prog koszyka wymaga 2 szt.)."""
+        if not self.promo_price_pln or self.promo_price_pln <= 0:
+            return self.total_cost_pln
+        ship = (self.shipping_pln / 2.0) if self.promo_needs_2x else self.shipping_pln
+        return round(self.promo_price_pln + ship, 2)
 
 
 def vinted_search_url(query: str, new_only: bool = True) -> str:
@@ -94,6 +119,9 @@ class Deal:
     bundle_cost_pln: float | None = None
     bundle_profit_pln: float | None = None
     bundle_multiplier: float | None = None
+    code_cost_pln: float | None = None
+    code_profit_pln: float | None = None
+    code_multiplier: float | None = None
 
     def to_dict(self) -> dict:
         o = self.offer
@@ -123,4 +151,11 @@ class Deal:
             "bundle_cost_pln": self.bundle_cost_pln,
             "bundle_profit_pln": self.bundle_profit_pln,
             "bundle_multiplier": self.bundle_multiplier,
+            "promo_code": o.promo_code,
+            "promo_price_pln": o.promo_price_pln,
+            "promo_min_cart_pln": o.promo_min_cart_pln,
+            "promo_discount_pct": o.promo_discount_pct,
+            "code_cost_pln": self.code_cost_pln,
+            "code_profit_pln": self.code_profit_pln,
+            "code_multiplier": self.code_multiplier,
         }

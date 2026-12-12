@@ -213,6 +213,7 @@ def build_query(brand: str, title: str, max_words: int = 6) -> str:
     return q.strip()
 
 
+_CLOTHING_FLUFF = {"rozpinana", "rozpinany", "nierozpinana", "kapturem", "dresowa", "dresowe", "dresowy", "treningowa", "treningowe", "treningowy", "sportowa", "sportowe", "adicolor", "sportswear", "nsw", "french", "terry", "woven", "mesh", "graphic", "oversized", "regular", "slim", "fit"}
 _CATEGORY = {"buty", "but", "sneakersy", "trampki", "kurtka", "kurtki", "bluza", "bluzy",
              "koszulka", "t-shirt", "tshirt", "spodnie", "spodenki", "szorty", "kamizelka",
              "polar", "plecak", "czapka", "jacket", "hoodie", "shoes", "sneaker", "sneakers",
@@ -241,6 +242,9 @@ def query_variants(brand: str, title: str) -> list[str]:
         candidates.append(" ".join(head + model[:1]))
     elif len(model) >= 2 and any(c.isdigit() for c in model[1]) and len(model) > 3:
         candidates.append(" ".join(head + model[:2]))
+    core_m = [w for w in model if M.norm(w).strip() not in _CLOTHING_FLUFF]
+    if 2 <= len(core_m) < len(model):
+        candidates.append(" ".join(head + core_m[:3]))
     for q in candidates:
         q = q.strip()
         if q and q not in out and len(q.split()) >= 2 and _specific(q):
@@ -840,7 +844,7 @@ class VintedChecker:
 
         # Jesli cennik lub cache zna juz ten model (i nie ma unikalnego nowego SKU do sprawdzenia
         # albo zuzyto juz polowe limitu sieciowego), korzystamy od razu z pamieci.
-        if not sku_query or self.max_queries <= 0 or self.queries_used >= max(10, self.max_queries // 2):
+        if self.blocked_for_run or not sku_query or self.max_queries <= 0 or self.queries_used >= max(10, self.max_queries // 2):
             mem = self._fast_memory_hit(queries, kind)
             if mem is not None:
                 res_m, q_m, src_m = mem
@@ -884,7 +888,7 @@ class VintedChecker:
         """Jak blisko jest oferta do progu zysku przy sprzedazy NOWEJ rzeczy
         za ok. 65% ceny katalogowej (z premia dla odziezy, polskich sklepow i wyuczonych zrodel)."""
         o = cand.offer
-        cost = min(o.total_cost_pln, o.bundle_2x_cost_pln if o.shipping_pln > 25 else o.total_cost_pln)
+        cost = min(o.total_cost_pln, o.bundle_2x_cost_pln if o.shipping_pln > 25 else o.total_cost_pln, o.effective_promo_cost_pln if o.promo_price_pln else o.total_cost_pln)
         need = max(min_mult * cost, (cost + min_profit) / 0.9)
         guess = 0.65 * (o.original_price_pln or o.price_pln)
         bonus = 15.0 if o.category != "footwear" else 0.0
@@ -906,7 +910,8 @@ class VintedChecker:
         def _queue_tier(c) -> int:
             o = c.offer
             cap = 200.0 if o.category == "footwear" else 150.0
-            in_main_budget = (o.price_pln <= cap and o.total_cost_pln <= 250.0)
+            in_code_budget = bool(o.promo_code and o.promo_price_pln and o.promo_price_pln <= cap + 30.0 and o.effective_promo_cost_pln <= 250.0)
+            in_main_budget = (o.price_pln <= cap and o.total_cost_pln <= 250.0) or in_code_budget
             if in_main_budget and _has_demand_tag(c):
                 return 0  # Watchlista lub wyuczony hit Vinted w glownym budzecie
             if in_main_budget and ((o.discount_pct >= 60.0 and c.market_stores >= 2) or o.discount_pct >= 80.0):
@@ -922,10 +927,8 @@ class VintedChecker:
         enriched = 0
         run_memo: dict[tuple[str, str, str, str], tuple] = {}
         for cand in ordered:
-            if self.blocked_for_run:
-                break
             o = cand.offer
-            best_cost = o.bundle_2x_cost_pln if o.shipping_pln > 25 else o.total_cost_pln
+            best_cost = min(o.bundle_2x_cost_pln if o.shipping_pln > 25 else o.total_cost_pln, o.effective_promo_cost_pln if o.promo_price_pln else o.total_cost_pln)
             if o.original_price_pln and o.original_price_pln * 0.9 - best_cost < min_profit:
                 self.stats["skipped_hopeless"] += 1
                 continue
