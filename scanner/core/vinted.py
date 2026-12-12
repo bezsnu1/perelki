@@ -230,9 +230,18 @@ def query_variants(brand: str, title: str) -> list[str]:
     model = [w for w in words if w.lower() not in _CATEGORY]
     head = [brand] if brand else []
     out = []
-    for q in (" ".join(head + words[:5]),
-              " ".join(head + model[:4]),
-              " ".join(head + model[:3])):
+    candidates = [
+        " ".join(head + words[:5]),
+        " ".join(head + model[:4]),
+        " ".join(head + model[:3]),
+    ]
+    # Dla modeli definiowanych kodem liczbowym (np. "Dickies 874 Original Flex Work Pant",
+    # "New Balance 1906R Utility") dodaj krotki wariant z glownym numerem modelu.
+    if model and any(c.isdigit() for c in model[0]) and len(model[0]) >= 3:
+        candidates.append(" ".join(head + model[:1]))
+    elif len(model) >= 2 and any(c.isdigit() for c in model[1]) and len(model) > 3:
+        candidates.append(" ".join(head + model[:2]))
+    for q in candidates:
         q = q.strip()
         if q and q not in out and len(q.split()) >= 2 and _specific(q):
             out.append(q)
@@ -379,8 +388,11 @@ def _token_in(tok: str, text_n: str) -> bool:
 
 def _bad_words(title: str, query: str) -> bool:
     """Slowo dzieciece / komplet / podrobka w ogloszeniu, ktorego NIE ma
-    w szukanym produkcie (np. kolor "Toro Bambino" w Jordan 4 to nie dzieciece)."""
+    w szukanym produkcie (np. kolor "Toro Bambino" w Jordan 4 to nie dzieciece).
+    Dodatkowo symetryczna blokada pianki EVA (np. Birkenstock Boston EVA vs zamsz)."""
     t_n, q_n = M.norm(title), M.norm(query)
+    if (" eva " in t_n) != (" eva " in q_n):
+        return True
     for subs, words, _exc in (_KIDS, _NOT_COMPARABLE):
         if any(s in t_n and s not in q_n for s in subs):
             return True
@@ -484,22 +496,25 @@ def _quantile_price(prices: list[float], q: float = 0.5) -> float:
     return round(val, 2)
 
 
-def match_score(item: dict, query: str, kind: str = "", only_new: bool = False) -> float | None:
+def match_score(item: dict, query: str, kind: str = "", only_new: bool = False,
+                title_hint: str = "") -> float | None:
     """Jak dobrze ogloszenie z Vinted pasuje do szukanego produktu.
-    None = inny produkt (inna marka, dzieciece, komplet, inna kolaboracja,
-    inny rodzaj, inny numer modelu, mniej niz polowa slow modelu, albo uzywany
-    gdy only_new=True); inaczej czesc slow modelu z zapytania (1.0 = wszystkie)."""
+    Gdy zapytaniem jest kod producenta SKU (np. 'adidas B75806'), Vinted dopasowuje
+    kod w opisie ogloszenia, a w tytule sprzedajacy pisze 'Nowe buty adidas Samba OG'.
+    Wtedy title_hint pozwala potwierdzic zgodnosc modelu po tytule produktu."""
     if only_new and item.get("condition") and not is_new_condition(item.get("condition", "")):
         return None
-    q_brand = M.brand_of(query)
+    q_brand = M.brand_of(query) or (M.brand_of(title_hint) if title_hint else "")
     if q_brand:
         it_brand = M.brand_of(item.get("brand", "")) or M.brand_of(item.get("title", ""))
         if not it_brand or M.brand_family(it_brand) != M.brand_family(q_brand):
             return None
     title = item.get("title", "")
-    if _bad_words(title, query):
+    guard_q = f"{query} {title_hint}".strip() if title_hint else query
+    if _bad_words(title, guard_q):
         return None
-    if _foreign_collab(title, query, _model_tokens(query)):
+    guard_toks = _model_tokens(guard_q)
+    if _foreign_collab(title, guard_q, guard_toks):
         return None
     size = item.get("size", "")
     if size and (_KIDS_SIZE_RE.search(size) or M.only_kids_sizes([size])):
@@ -513,22 +528,31 @@ def match_score(item: dict, query: str, kind: str = "", only_new: bool = False) 
         return 1.0
     text_n = M.norm(title)
     numeric = [t for t in toks if any(c.isdigit() for c in t)]
-    if numeric and not _token_in(numeric[0], text_n):
-        return None  # glowny numer modelu musi sie zgadzac
-    hits = sum(1 for t in toks if _token_in(t, text_n))
-    if hits < max(1, math.ceil(0.5 * len(toks))):
-        return None
-    return hits / len(toks)
+    direct_ok = not (numeric and not _token_in(numeric[0], text_n))
+    if direct_ok:
+        hits = sum(1 for t in toks if _token_in(t, text_n))
+        if hits >= max(1, math.ceil(0.5 * len(toks))):
+            return hits / len(toks)
+    if title_hint:
+        htoks = _model_tokens(title_hint)
+        if htoks:
+            hnum = [t for t in htoks if any(c.isdigit() for c in t)]
+            if not (hnum and not _token_in(hnum[0], text_n)):
+                hhits = sum(1 for t in htoks if _token_in(t, text_n))
+                if hhits >= max(1, math.ceil(0.5 * len(htoks))):
+                    return round(0.95 * (hhits / len(htoks)), 4)
+    return None
 
 
-def comparable(item: dict, query: str, kind: str = "", only_new: bool = False) -> bool:
+def comparable(item: dict, query: str, kind: str = "", only_new: bool = False,
+               title_hint: str = "") -> bool:
     """Czy ogloszenie z Vinted to ten sam produkt, ktorego szukamy."""
-    return match_score(item, query, kind, only_new=only_new) is not None
+    return match_score(item, query, kind, only_new=only_new, title_hint=title_hint) is not None
 
 
 def median_of_listings(items: list[dict], query: str, kind: str = "",
                        min_offers: int = 3, only_new: bool = False,
-                       quantile: float = 0.5) -> tuple[float | None, int]:
+                       quantile: float = 0.5, title_hint: str = "") -> tuple[float | None, int]:
     """(cena_ref, liczba ogloszen) z najlepiej pasujacych ogloszen.
     quantile=0.5 -> mediana; quantile=0.25 -> dolny prog szybkiej sprzedazy (P25).
     only_new=True -> odrzuca rzeczy uzywane (porownujemy nowy towar ze sklepu
@@ -537,7 +561,7 @@ def median_of_listings(items: list[dict], query: str, kind: str = "",
     for it in items:
         if it["price"] < 5:
             continue
-        score = match_score(it, query, kind, only_new=only_new)
+        score = match_score(it, query, kind, only_new=only_new, title_hint=title_hint)
         if score is None:
             continue
         key = (M.norm(it.get("title", "")), it["price"], it.get("size", "").strip().lower())
@@ -569,8 +593,10 @@ class VintedChecker:
                  cache_ttl_hours: int = 24, min_interval: float = 2.0, min_offers: int = 3,
                  new_only: bool = True, price_quantile: float = 0.25,
                  price_book_path: str | None = None, price_book_ttl_days: float = 7.0,
-                 persist_price_book: bool = True):
+                 persist_price_book: bool = True, brain=None):
         self.mode = mode
+        self.brain = brain
+        self._title_hint = "" 
         self.max_queries = max_queries
         self.min_offers = min_offers
         self.new_only = new_only
@@ -682,12 +708,14 @@ class VintedChecker:
 
     @staticmethod
     def summarize(body: str, query: str, kind: str = "", min_offers: int = 3,
-                  only_new: bool = False, quantile: float = 0.5) -> tuple[float | None, int, int]:
+                  only_new: bool = False, quantile: float = 0.5,
+                  title_hint: str = "") -> tuple[float | None, int, int]:
         """(cena_ref, uzyte_ogloszenia, wszystkie_ogloszenia) z HTML katalogu Vinted."""
         items = parse_catalog_items(body)
         if items:
             ref, n = median_of_listings(items, query, kind, min_offers,
-                                        only_new=only_new, quantile=quantile)
+                                        only_new=only_new, quantile=quantile,
+                                        title_hint=title_hint)
             return ref, n, len(items)
         prices = parse_catalog_pln_prices(body)
         if not prices:
@@ -708,6 +736,10 @@ class VintedChecker:
             self.stats["price_book_hits"] += 1
             self._last_hit_source = "price_book"
             return pb["price"], pb["offers"]
+        if self.brain is not None and self.brain.is_dead_query(key):
+            self.stats["cache_hits"] += 1
+            self._last_hit_source = "brain_dead"
+            return None, 0
         if self.blocked_for_run or self.queries_used >= self.max_queries:
             return None
         wait = self.min_interval - (time.time() - self._last)
@@ -716,7 +748,7 @@ class VintedChecker:
         url = "https://www.vinted.pl/catalog?search_text=" + quote_plus(query)
         if self.new_only:
             url += "&status_ids[]=6&status_ids[]=1"
-        status, body = fetch(url, timeout=20.0)
+        status, body = fetch(url, timeout=16.0)
         self._last = time.time()
         self.queries_used += 1
         self.stats["queries"] += 1
@@ -728,47 +760,104 @@ class VintedChecker:
             self.stats["http_errors"] += 1
             return None
         ref, n, seen = self.summarize(body, query, kind, self.min_offers,
-                                      only_new=self.new_only, quantile=self.price_quantile)
+                                      only_new=self.new_only, quantile=self.price_quantile,
+                                      title_hint=self._title_hint)
         self.stats["listings_seen"] += seen
         self.stats["listings_used"] += n
         if ref is None:
             self.stats["no_results"] += 1
             self._store(key, None, 0)
+            if self.brain is not None:
+                self.brain.remember_dead_query(key)
             return None, 0
         self._store(key, ref, n)
+        if self.brain is not None:
+            self.brain.clear_dead_query(key)
         self._last_hit_source = "live"
         return ref, n
+
+    def _fast_memory_hit(self, queries: list[str], kind: str) -> tuple[tuple[float, int], str, str] | None:
+        """Zanim spalimy zapytanie sieciowe na rozbudowany 5-wyrazowy tytul ze sklepu,
+        sprawdza czy w lokalnym cache albo wspolnym cenniku (price_book) mamy juz
+        solidna wycene (>= min_offers) dla ktoregos z wariantow tego modelu."""
+        for q in queries:
+            key = self._key(q, kind)
+            cached = self._cached(key)
+            if cached and cached[0] is not None and cached[1] >= self.min_offers:
+                self.stats["cache_hits"] += 1
+                return cached, q, "cache"
+            pb = self.price_book.get(key)
+            if pb is not None and pb.get("price") is not None and int(pb.get("offers") or 0) >= self.min_offers:
+                self.stats["price_book_hits"] += 1
+                return (pb["price"], pb["offers"]), q, "price_book"
+        return None
 
     def lookup(self, brand: str, title: str, kind: str = "",
                extra: tuple[str, ...] = (), style_code: str = "") -> tuple[float, int] | None:
         """Szuka wyceny na Vinted:
-        1) jesli jest prawdziwy kod producenta (style_code, np. CW2288-111), najpierw
-           sprawdza dokladna kolorystyke (brand + style_code),
-        2) inaczej schodzi po wariantach modelu (query_variants),
-        3) na koncu nazwa z watchlisty (extra)."""
+        1) sprawdza wyuczone aliasy i pamiec cache / price_book (zero marnowania limitu),
+        2) jesli jest prawdziwy kod producenta (style_code, np. CW2288-111), sprawdza
+           dokladna kolorystyke (brand + style_code) z podpowiedzia tytulu dla match_score,
+        3) inaczej schodzi po wariantach modelu (query_variants) i watchliscie (extra)."""
         self.last_query = ""
         self.last_source = ""
+        is_eva = " eva " in M.norm(title)
+        variants = []
+        for q in query_variants(brand, title):
+            if is_eva and " eva " not in M.norm(q):
+                q = f"{q} EVA"
+            if q not in variants:
+                variants.append(q)
+        base_sig = variants[0] if variants else ""
+
         queries: list[str] = []
+        if self.brain is not None and base_sig:
+            learned_q = self.brain.learned_alias(self._key(base_sig, kind))
+            if learned_q and learned_q not in queries:
+                queries.append(learned_q)
+
         sku_query = ""
         if style_code:
             sku_query = f"{brand} {style_code}".strip() if brand else style_code
-            if sku_query:
+            if is_eva and sku_query and " eva " not in M.norm(sku_query):
+                sku_query = f"{sku_query} EVA"
+            if sku_query and sku_query not in queries:
                 queries.append(sku_query)
-        for q in query_variants(brand, title):
+
+        for q in variants:
             if q not in queries:
                 queries.append(q)
-        queries += [q for q in extra if q and q not in queries and _specific(q)]
+        for q in extra:
+            if not q:
+                continue
+            if is_eva and " eva " not in M.norm(q):
+                q = f"{q} EVA"
+            if q not in queries and _specific(q):
+                queries.append(q)
         if not queries:
             self.stats["skipped_vague"] += 1
             return None
+
+        # Jesli cennik lub cache zna juz ten model (i nie ma unikalnego nowego SKU do sprawdzenia
+        # albo zuzyto juz polowe limitu sieciowego), korzystamy od razu z pamieci.
+        if not sku_query or self.max_queries <= 0 or self.queries_used >= max(10, self.max_queries // 2):
+            mem = self._fast_memory_hit(queries, kind)
+            if mem is not None:
+                res_m, q_m, src_m = mem
+                self.last_query = q_m
+                self.last_source = src_m
+                return res_m
+
+        hint_for_sku = variants[-1] if variants else (extra[0] if extra else build_query(brand, title))
         best, best_q, best_src = None, "", ""
         for q in queries:
             self._last_hit_source = ""
-            res = self.get_prices(q, kind)
+            self._title_hint = hint_for_sku if (sku_query and q == sku_query) else ""
+            try:
+                res = self.get_prices(q, kind)
+            finally:
+                self._title_hint = ""
             if res is None:
-                # W trybie cloud (max_queries=0) albo po wyczerpaniu limitu sieciowego
-                # nadal sprawdzamy kolejne warianty, bo krotszy wariant lub watchlista
-                # moga byc w cache albo w vinted_prices.json!
                 if self.blocked_for_run or not self.price_book:
                     break
                 continue
@@ -784,15 +873,16 @@ class VintedChecker:
             if res[1] >= self.min_offers:
                 if q == sku_query:
                     self.stats["sku_hits"] += 1
+                elif self.brain is not None and base_sig and q != base_sig:
+                    self.brain.remember_query_alias(self._key(base_sig, kind), q, res[1])
                 break
         self.last_query = best_q
         self.last_source = best_src
         return best
 
-    @staticmethod
-    def _priority(cand, min_profit: float, min_mult: float) -> float:
+    def _priority(self, cand, min_profit: float, min_mult: float) -> float:
         """Jak blisko jest oferta do progu zysku przy sprzedazy NOWEJ rzeczy
-        za ok. 65% ceny katalogowej (z premia dla odziezy i niskiej wysylki)."""
+        za ok. 65% ceny katalogowej (z premia dla odziezy, polskich sklepow i wyuczonych zrodel)."""
         o = cand.offer
         cost = min(o.total_cost_pln, o.bundle_2x_cost_pln if o.shipping_pln > 25 else o.total_cost_pln)
         need = max(min_mult * cost, (cost + min_profit) / 0.9)
@@ -800,30 +890,37 @@ class VintedChecker:
         bonus = 15.0 if o.category != "footwear" else 0.0
         if o.currency == "PLN":
             bonus += 10.0  # polskie sklepy: tani zwrot, mniejsze ryzyko
+        if self.brain is not None:
+            bonus += self.brain.store_priority_bonus(o.store_id)
         return guess - need + bonus
 
     def enrich(self, candidates: list, min_profit: float = 50.0, min_mult: float = 1.5) -> int:
         """Dopisz wycene Vinted do najlepszych kandydatow (z sieci lokalnie
-        albo z cennika vinted_prices.json w chmurze)."""
+        albo z cennika vinted_prices.json w chmurze) + ucz sie chodliwych modeli."""
         if not candidates:
             return 0
+
+        def _has_demand_tag(c) -> bool:
+            return bool(c.watchlist_match or getattr(c, "rising_match", ""))
+
         def _queue_tier(c) -> int:
             o = c.offer
             cap = 200.0 if o.category == "footwear" else 150.0
             in_main_budget = (o.price_pln <= cap and o.total_cost_pln <= 250.0)
-            if in_main_budget and c.watchlist_match:
-                return 0  # Watchlista w glownym budzecie (tylko kilkanascie sztuk)
+            if in_main_budget and _has_demand_tag(c):
+                return 0  # Watchlista lub wyuczony hit Vinted w glownym budzecie
             if in_main_budget and ((o.discount_pct >= 60.0 and c.market_stores >= 2) or o.discount_pct >= 80.0):
-                return 1  # Potencjalny MEGA_DEAL / PRICE_ERROR na stronie glownej - zawsze sprawdz na Vinted!
+                return 1  # Potencjalny MEGA_DEAL / PRICE_ERROR na stronie glownej
             if in_main_budget:
                 return 2  # Pozostali kandydaci w glownym budzecie
             return 3      # Drozsze oferty (>250 zl) z zakladek pobocznych dopiero na koncu
 
         ordered = sorted(
             candidates,
-            key=lambda c: (_queue_tier(c), 0 if c.watchlist_match else 1, -self._priority(c, min_profit, min_mult)),
+            key=lambda c: (_queue_tier(c), 0 if _has_demand_tag(c) else 1, -self._priority(c, min_profit, min_mult)),
         )
         enriched = 0
+        run_memo: dict[tuple[str, str, str, str], tuple] = {}
         for cand in ordered:
             if self.blocked_for_run:
                 break
@@ -832,14 +929,36 @@ class VintedChecker:
             if o.original_price_pln and o.original_price_pln * 0.9 - best_cost < min_profit:
                 self.stats["skipped_hopeless"] += 1
                 continue
-            extra = (watchlist_query(cand.watchlist_match),) if cand.watchlist_match else ()
-            res = self.lookup(o.brand, o.title, store_kind(o.title, o.category), extra)
+            kind = store_kind(o.title, o.category)
+            sc = extract_style_code(o.sku, o.title, o.url)
+            memo_k = (o.brand, build_query(o.brand, o.title), kind, sc)
+            if memo_k in run_memo:
+                res, lq, lsrc = run_memo[memo_k]
+            else:
+                extra_list = []
+                if cand.watchlist_match:
+                    extra_list.append(watchlist_query(cand.watchlist_match))
+                elif getattr(cand, "rising_match", ""):
+                    extra_list.append(cand.rising_match)
+                res = self.lookup(o.brand, o.title, kind, tuple(extra_list), style_code=sc)
+                lq, lsrc = self.last_query, self.last_source
+                if res is not None or not self.blocked_for_run:
+                    run_memo[memo_k] = (res, lq, lsrc)
             if res is None:
                 continue
             cand.vinted_median_pln, cand.vinted_offers = res
-            if self.last_query:
-                cand.vinted_query = self.last_query
-            if self.last_source:
-                cand.vinted_source = self.last_source
+            if lq:
+                cand.vinted_query = lq
+            if lsrc:
+                cand.vinted_source = lsrc
+            if self.brain is not None and res[0] is not None and res[1] >= 12:
+                self.brain.learn_rising_model(
+                    brand=o.brand,
+                    query=lq or build_query(o.brand, o.title),
+                    category=o.category,
+                    median_pln=res[0],
+                    offers=res[1],
+                    already_on_watchlist=bool(cand.watchlist_match),
+                )
             enriched += 1
         return enriched

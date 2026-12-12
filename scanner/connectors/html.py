@@ -187,12 +187,13 @@ NEXT_RE_D = re.compile(r'<a[^>]*href="([^"]+)"[^>]*rel="next"', re.I)
 # Przycisk "Nastepna" z klasa next (Magento: class="action next", Shopware: pagination-next).
 NEXT_RE_E = re.compile(r'<a[^>]*class="[^"]*\b(?:action next|pagination-next|next-page|page-next)\b[^"]*"[^>]*href="([^"]+)"', re.I)
 NEXT_RE_F = re.compile(r'<a[^>]*href="([^"]+)"[^>]*class="[^"]*\b(?:action next|pagination-next|next-page|page-next)\b[^"]*"', re.I)
+NEXT_RE_G = re.compile(r'<li[^>]*Pagination_arrow[^>]*>\s*<a[^>]*href="([^"]+)"', re.I)
 
 
 def next_page_url(body: str, current: str) -> str | None:
     """Adres nastepnej strony: rel="next" (standard SEO), potem przycisk
     "Nastepna" z klasa next. Bez zgadywania parametrow typu ?page=2."""
-    for rx in (NEXT_RE_A, NEXT_RE_B, NEXT_RE_C, NEXT_RE_D, NEXT_RE_E, NEXT_RE_F):
+    for rx in (NEXT_RE_A, NEXT_RE_B, NEXT_RE_C, NEXT_RE_D, NEXT_RE_E, NEXT_RE_F, NEXT_RE_G):
         m = rx.search(body or "")
         if not m:
             continue
@@ -228,7 +229,7 @@ def fetch_store(store: dict, fx: dict, max_pages: int = 1) -> tuple[list[Offer],
         offers.extend(page_offers)
         url = next_page_url(body, url)
         if url:
-            time.sleep(1.0)
+            time.sleep(0.6)
     return offers, None
 
 

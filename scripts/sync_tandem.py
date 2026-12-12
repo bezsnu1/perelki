@@ -50,7 +50,7 @@ def main() -> int:
             return 2
         os.makedirs(os.path.join(DEPLOY, "data"), exist_ok=True)
         copied = []
-        for fname in ("vinted_prices.json", "sent_alerts.json"):
+        for fname in ("vinted_prices.json", "sent_alerts.json", "scanner_brain.json"):
             sp = os.path.join(SRC, "data", fname)
             dp = os.path.join(DEPLOY, "data", fname)
             if os.path.exists(sp):

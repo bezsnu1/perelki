@@ -1,76 +1,97 @@
-# v3 - sklepy TYLKO lokalne (polskie IP Oskara). Test z 9.12.2026:
-# dziala 6/8. Supersklep i Warsaw Sneaker Store daja 403 NAWET lokalnie -
-# sa tu z enabled: false, zeby skaner nie marnowal czasu i nie dostawal banow.
-# Jak kiedys zaczna dzialac, zmien false na true.
-#
-# Przeglad 9.12.2026 (po dodaniu parsera Magento i stronicowania):
-# - 8a_outlet_bluzy: 52 produkty, ale same marki outdoorowe spoza listy
-#   (Dynafit, Salewa, Houdini, Mammut) -> 0 ofert, wylaczone.
-# - spectrumstore_sale: sklep z farbami w sprayu, zero marek z listy -> wylaczone.
-# - skstore_buty_meskie: 24 pary, najtansza 369,99 zl, limit butow to 200 zl
-#   -> 0 szans na alert, wylaczone. Ceny sa w PLN (nie EUR).
 stores:
-  - id: 8a_outlet_kurtki
-    name: "8a.pl - Outlet Kurtki"
-    url: "https://8a.pl/kurtki/outlet"
-    connector: html
-    currency: PLN
-    shipping_to_pl: 12.0
-    enabled: true
-    max_pages: 2
-  - id: 8a_outlet_bluzy
-    name: "8a.pl - Outlet Bluzy"
-    url: "https://8a.pl/bluzy/outlet"
-    connector: html
-    currency: PLN
-    shipping_to_pl: 12.0
-    enabled: false
-    max_pages: 2
-  - id: 8a_outlet_buty
-    name: "8a.pl - Outlet Buty"
-    url: "https://8a.pl/buty/outlet"
-    connector: html
-    currency: PLN
-    shipping_to_pl: 12.0
-    enabled: true
-    max_pages: 2
-  - id: butyjana_outlet_m
-    name: "Butyjana - Outlet Meskie"
-    url: "https://www.butyjana.pl/przeznaczenie/filter=outlet-2+meskie"
-    connector: html
-    currency: PLN
-    shipping_to_pl: 12.0
-    enabled: true
-    max_pages: 2
-  - id: spectrumstore_sale
-    name: "Spectrum Store - Sale"
-    url: "https://spectrumstore.com"
-    connector: shopify
-    currency: EUR
-    shipping_to_pl: 10.0
-    enabled: false
-    max_pages: 2
-  - id: skstore_buty_meskie
-    name: "SK Store - Buty Sale"
-    url: "https://skstore.eu/menu/meskie/sale/obuwie"
-    connector: html
-    currency: PLN
-    shipping_to_pl: 10.0
-    enabled: false
-    max_pages: 2
-  - id: supersklep_wyprzedaz
-    name: "Supersklep - Wyprzedaz"
-    url: "https://supersklep.pl/wyprzedaz/sort-5d"
-    connector: html
-    currency: PLN
-    shipping_to_pl: 14.9
-    enabled: false
-    off_reason: "blokuje skaner (błąd 403, także z polskiego IP)"
-  - id: wss_buty_meskie
-    name: "Warsaw Sneaker Store - Buty Meskie"
-    url: "https://warsawsneakerstore.com/menu/obuwie/meskie/wyprzedaz"
-    connector: html
-    currency: PLN
-    shipping_to_pl: 14.9
-    enabled: false
-    off_reason: "blokuje skaner (błąd 403, także z polskiego IP)"
+- id: 8a_outlet_kurtki
+  name: 8a.pl - Outlet Kurtki
+  url: https://8a.pl/kurtki/outlet
+  connector: html
+  currency: PLN
+  shipping_to_pl: 12.0
+  enabled: true
+  max_pages: 2
+- id: 8a_outlet_bluzy
+  name: 8a.pl - Outlet Bluzy
+  url: https://8a.pl/bluzy/outlet
+  connector: html
+  currency: PLN
+  shipping_to_pl: 12.0
+  enabled: true
+  max_pages: 2
+- id: 8a_outlet_buty
+  name: 8a.pl - Outlet Buty
+  url: https://8a.pl/buty/outlet
+  connector: html
+  currency: PLN
+  shipping_to_pl: 12.0
+  enabled: true
+  max_pages: 2
+- id: butyjana_outlet_m
+  name: Butyjana - Outlet Meskie
+  url: https://www.butyjana.pl/przeznaczenie/filter=outlet-2+meskie
+  connector: html
+  currency: PLN
+  shipping_to_pl: 12.0
+  enabled: true
+  max_pages: 2
+- id: spectrumstore_sale
+  name: Spectrum Store - Sale
+  url: https://spectrumstore.com
+  connector: shopify
+  currency: EUR
+  shipping_to_pl: 10.0
+  enabled: false
+  max_pages: 2
+- id: skstore_buty_meskie
+  name: SK Store - Buty Sale
+  url: https://skstore.eu/menu/meskie/sale/obuwie
+  connector: html
+  currency: PLN
+  shipping_to_pl: 10.0
+  enabled: false
+  max_pages: 2
+- id: supersklep_wyprzedaz
+  name: Supersklep - Wyprzedaz
+  url: https://supersklep.pl/wyprzedaz/sort-5d
+  connector: html
+  currency: PLN
+  shipping_to_pl: 14.9
+  enabled: false
+  off_reason: blokuje skaner (błąd 403, także z polskiego IP)
+- id: wss_buty_meskie
+  name: Warsaw Sneaker Store - Buty Meskie
+  url: https://warsawsneakerstore.com/menu/obuwie/meskie/wyprzedaz
+  connector: html
+  currency: PLN
+  shipping_to_pl: 14.9
+  enabled: false
+  off_reason: blokuje skaner (błąd 403, także z polskiego IP)
+- id: 8a_outlet_spodnie
+  name: 8a.pl - Outlet Spodnie
+  url: https://8a.pl/spodnie/outlet
+  connector: html
+  currency: PLN
+  shipping_to_pl: 12.0
+  enabled: true
+  max_pages: 2
+- id: urbanstaroma_sale
+  name: Urbanstar Roma - Flash Sale (IT/UE)
+  url: https://urbanstaroma.com/collections/flash-sale-nike
+  connector: shopify
+  currency: PLN
+  shipping_to_pl: 50.0
+  enabled: true
+  max_pages: 2
+- id: dopefactory_sale
+  name: Dope Factory - Sale (IT/UE)
+  url: https://dope-factory.com/collections/sale
+  connector: shopify
+  currency: PLN
+  shipping_to_pl: 55.0
+  enabled: true
+  max_pages: 2
+- id: 8a_outlet_polary
+  name: 8a.pl — Outlet polary (TNF/Patagonia/HH)
+  url: https://8a.pl/polary/outlet
+  connector: html
+  currency: PLN
+  shipping_to_pl: 12.9
+  enabled: true
+  max_pages: 2

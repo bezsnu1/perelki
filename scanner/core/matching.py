@@ -172,10 +172,13 @@ def compile_blacklist(substrings: list[str], words: list[str], exceptions: list[
     return _norm_list(substrings), _norm_list(words), _norm_list(exceptions)
 
 
-def junk_reason(title: str, ptype: str, blacklist) -> str:
+_URL_KIDS_WORDS = ("infant", "infants", "toddler", "preschool", "kleinkind", "enfant", "enfants")
+
+
+def junk_reason(title: str, ptype: str, blacklist, url: str = "") -> str:
     """Zwraca dopasowane haslo z czarnej listy albo ''.
-    Frazy-wyjatki (np. "baby milo" - postac BAPE na koszulkach dla doroslych)
-    sa wycinane z tekstu przed sprawdzeniem."""
+    Sprawdza takze sciezke URL (np. 50style/Sizeer ukrywaja '-dla-malych-dzieci-'
+    oraz '-dla-maluchow-i-niemowlat-' wylacznie w linku produktu, a nie w tytule!)."""
     subs, wds, exc = blacklist
     text = norm(f"{title} {ptype}")
     for e in exc:
@@ -186,6 +189,16 @@ def junk_reason(title: str, ptype: str, blacklist) -> str:
     for w in wds:
         if f" {w} " in text:
             return w
+    if url:
+        u_path = norm(urlparse(url).path)
+        for e in exc:
+            u_path = u_path.replace(f" {e} ", " ")
+        for s in subs:
+            if len(s) >= 4 and s in u_path:
+                return s
+        for kw in _URL_KIDS_WORDS:
+            if f" {kw} " in u_path:
+                return kw
     return ""
 
 
@@ -301,8 +314,9 @@ def _shoe_eu_estimate(token: str) -> float | None:
     if m_uk:
         val = float(m_uk.group(1))
         if 3.0 <= val <= 14.0:
-            # Przyblizenie UK/US -> EU (np. 7 -> ~40.5, 4 -> ~36.5)
-            return round(val + 33.5, 1)
+            # Jawne US jest o ~1.5 rozmiaru mniejsze niz UK (np. US 5 = EU 37.5, UK 7 = EU 40.5)
+            offset = 32.5 if t.startswith("US") else 33.5
+            return round(val + offset, 1)
     return None
 
 
@@ -351,12 +365,18 @@ def size_liquidity(sizes: list[str], category: str = "apparel") -> str:
 
 
 def return_risk_for_store(store_name: str, url: str = "", currency: str = "") -> str:
-    """Ryzyko kosztownego zwrotu, jesli towar nie sprzeda sie w 14-30 dni."""
+    """Ryzyko kosztownego zwrotu, jesli towar nie sprzeda sie w 14-30 dni.
+    Jawny kraj zagraniczny w domenie lub nazwie (np. picksport.de/pl w PLN albo
+    wloski butik z cenami PLN) ma pierwszenstwo przed waluta PLN."""
     dom = domain_of(url)
     name_u = (store_name or "").upper()
     cur = (currency or "").upper()
+    if dom.endswith((".de", ".cz", ".sk")) or "(DE/" in name_u or "(CZ/" in name_u or "(SK/" in name_u:
+        return "srednie (DE/CZ)"
+    if re.search(r"\((?:IT|FR|ES|NL|BE|DK|SE|FI|PT|AT)/", name_u) or dom.endswith(
+        (".it", ".fr", ".es", ".nl", ".be", ".dk", ".se", ".fi", ".pt", ".at")
+    ):
+        return "wysokie (UE)"
     if cur == "PLN" or dom.endswith(".pl") or "(PL)" in name_u:
         return "niskie (PL)"
-    if dom.endswith((".de", ".cz", ".sk")) or "(DE/" in name_u or "(CZ/" in name_u:
-        return "srednie (DE/CZ)"
     return "wysokie (UE)"

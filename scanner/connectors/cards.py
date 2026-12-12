@@ -416,8 +416,192 @@ def parse_magento(body: str, store: dict, fx: dict, base_url: str) -> list[Offer
     return offers
 
 
+
+
+# --- Sizeer (Spark Vue SSR) ---------------------------------------------------
+SIZ_TITLE = re.compile(r'(<a\b[^>]*class="title ui-link"[^>]*>)(.*?)</a>', re.I | re.S)
+SIZ_GENDER = re.compile(r'<span\b[^>]*class="gender-category"[^>]*>.*?</span>', re.I | re.S)
+SIZ_MAIN = re.compile(r'class="main-price\b[^"]*"[^>]*>(?:<span[^>]*>)?([^<]+)', re.I)
+SIZ_OMNI_BLOCK = re.compile(r'<span\b[^>]*class="omnibus-price"[^>]*>(.*?)</span>\s*</span>', re.I | re.S)
+SIZ_OLD = re.compile(r'class="old-price\b[^"]*"[^>]*>([^<]+)', re.I)
+SIZ_ORIG_IMG = re.compile(r'data-original="([^"]+)"', re.I)
+
+
+def parse_sizeer(body: str, store: dict, fx: dict, base_url: str) -> list[Offer]:
+    offers = []
+    matches = list(SIZ_TITLE.finditer(body or ""))
+    for i, m in enumerate(matches):
+        end = matches[i + 1].start() if i + 1 < len(matches) else min(len(body), m.end() + 2500)
+        chunk = body[m.end():min(end, m.end() + 2500)]
+        prev = body[max(0, m.start() - 1600):m.start()]
+        tag, inner = m.group(1), SIZ_GENDER.sub(" ", m.group(2))
+        href = attr(tag, "href")
+        price = num(_first(SIZ_MAIN, chunk))
+        omni_blk = _first(SIZ_OMNI_BLOCK, chunk, 0)
+        omni = num(_first(SIZ_OLD, omni_blk)) if omni_blk else 0.0
+        clean_chunk = SIZ_OMNI_BLOCK.sub(" ", chunk)
+        old = num(_first(SIZ_OLD, clean_chunk))
+        if not old and omni > price:
+            old = omni
+        ptype = "buty" if "-buty-" in href else (
+            "odziez" if any(k in href for k in ("-bluzy-", "-kurtki-", "-spodnie-", "-koszulki-", "-t-shirt")) else ""
+        )
+        o = make_offer(store, fx, base_url, title=text(inner), href=href, price=price,
+                       orig=old, omnibus=omni, ptype=ptype, image=_first(SIZ_ORIG_IMG, prev))
+        if o:
+            offers.append(o)
+    return offers
+
+
+# --- MIG Classic (50style) ----------------------------------------------------
+MIG_START = re.compile(r'<a\b[^>]*class="item-photo-link"', re.I)
+MIG_NAME = re.compile(r'(<a\b[^>]*class="item-name"[^>]*>)(.*?)</a>', re.I | re.S)
+MIG_MAIN = re.compile(r'item-main-price"[^>]*>([^<]+)', re.I)
+MIG_OLD = re.compile(r'item-price-old"[^>]*>([^<]+)', re.I)
+MIG_OMNI = re.compile(r'item-price-omnibus"[^>]*>\s*<span>([^<]+)</span>', re.I)
+MIG_IMG = re.compile(r'data-(?:src|org)="([^"]+)"', re.I)
+
+
+def parse_mig(body: str, store: dict, fx: dict, base_url: str) -> list[Offer]:
+    offers = []
+    for card in split_cards(body, MIG_START, MIG_NAME):
+        nm = MIG_NAME.search(card)
+        href = attr(nm.group(1), "href")
+        title = text(nm.group(2)) or attr(nm.group(1), "title")
+        price = num(_first(MIG_MAIN, card))
+        old = num(_first(MIG_OLD, card))
+        omni = num(_first(MIG_OMNI, card))
+        if not old and omni > price:
+            old = omni
+        ptype = "buty" if "-buty-" in href else ""
+        o = make_offer(store, fx, base_url, title=title, href=href, price=price,
+                       orig=old, omnibus=omni, ptype=ptype, image=_first(MIG_IMG, card))
+        if o:
+            offers.append(o)
+    return offers
+
+
+# --- Worldbox (CCC Angular SSR) -----------------------------------------------
+WB_START = re.compile(r'<o-product-box\b', re.I)
+WB_A = re.compile(r'<a\b[^>]*\shref="(/p/[^"]+)"', re.I)
+WB_ALT = re.compile(r'<img\b[^>]*\salt="([^"]+)"', re.I)
+WB_BRAND = re.compile(r'id="trademark-\d+"[^>]*>(.*?)</strong>', re.I | re.S)
+WB_MODEL = re.compile(r'id="model-\d+"[^>]*>(.*?)</span>', re.I | re.S)
+WB_DISC = re.compile(r'data-testid="product-discounted-price"[^>]*>([^<]+)<', re.I)
+WB_ORIGS = re.compile(r'data-testid="product-original-price"[^>]*>([^<]+)<', re.I)
+WB_IMG = re.compile(r'src="(https://necom-cdn\.ccc\.eu/[^"]+)"', re.I)
+
+
+def parse_worldbox(body: str, store: dict, fx: dict, base_url: str) -> list[Offer]:
+    offers = []
+    for card in split_cards(body, WB_START, WB_A):
+        href = _first(WB_A, card)
+        brand = text(_first(WB_BRAND, card))
+        alt = _first(WB_ALT, card)
+        model = text(_first(WB_MODEL, card))
+        title = alt if (alt and not alt.lower().startswith("model prezentuj")) else f"{brand} {model}".strip()
+        price = num(_first(WB_DISC, card))
+        origs = [num(x) for x in WB_ORIGS.findall(card) if num(x) > 0]
+        omni = origs[0] if len(origs) >= 1 else 0.0
+        old = origs[-1] if len(origs) >= 2 else omni
+        o = make_offer(store, fx, base_url, title=title, href=href, price=price,
+                       orig=old, omnibus=omni, vendor=brand, image=_first(WB_IMG, card))
+        if o:
+            offers.append(o)
+    return offers
+
+
+# --- Shooos (Next.js SSR) -----------------------------------------------------
+SHO_START = re.compile(r'<div\b[^>]*class="Card_card__[^"]*"', re.I)
+SHO_LINK = re.compile(r'<a\b[^>]*class="[^"]*Card_link__[^"]*"[^>]*>', re.I)
+SHO_H5 = re.compile(r'<h5[^>]*>([^<]+)</h5>', re.I)
+SHO_PRICE = re.compile(r'CardPrice_finalPrice__[^"]*"[^>]*>([^<]+)<', re.I)
+SHO_OLD = re.compile(r'line-through[^"]*"[^>]*>([^<]+)<', re.I)
+SHO_SIZE = re.compile(r'aria-label="(?:Rozmiar|Size)\s+([^"]+)"', re.I)
+
+
+def parse_shooos(body: str, store: dict, fx: dict, base_url: str) -> list[Offer]:
+    offers = []
+    for card in split_cards(body, SHO_START, SHO_LINK):
+        lm = SHO_LINK.search(card)
+        href = attr(lm.group(0), "href")
+        title = attr(lm.group(0), "title") or _first(SHO_H5, card)
+        price_raw = _first(SHO_PRICE, card)
+        cur = "EUR" if ("€" in price_raw or "EUR" in price_raw) else (
+            "PLN" if ("PLN" in price_raw or "zł" in price_raw) else None
+        )
+        price = num(price_raw)
+        old = num(_first(SHO_OLD, card))
+        sizes = [s.split("-(")[0].strip() for s in SHO_SIZE.findall(card)]
+        o = make_offer(store, fx, base_url, title=title, href=href, price=price,
+                       orig=old, sizes=sizes, image=_first(IMG_SRC, card), currency=cur)
+        if o:
+            offers.append(o)
+    return offers
+
+
 # Parser -> wzorzec, po ktorym go uruchamiamy (szybki test, czy to ta platforma).
+
+
+# --- Next.js data-qa (StreetStyle24) ------------------------------------------
+QA_START = re.compile(r'<div\b[^>]*\sdata-qa-product_id="\d+"', re.I)
+QA_NAME = re.compile(r'data-qa-product_name="([^"]+)"', re.I)
+QA_PRICE = re.compile(r'data-qa-product_price="([\d.]+)"', re.I)
+QA_OLD = re.compile(r'data-qa-product_base_gross_price="([\d.]+)"', re.I)
+
+
+def parse_data_qa(body: str, store: dict, fx: dict, base_url: str) -> list[Offer]:
+    offers = []
+    for card in split_cards(body, QA_START, QA_NAME):
+        title = _first(QA_NAME, card)
+        href = _first(A_HREF, card)
+        price = num(_first(QA_PRICE, card))
+        old = num(_first(QA_OLD, card))
+        imgs = [u for u in re.findall(r'\ssrc="([^"]+)"', card) if not u.startswith("data:")]
+        o = make_offer(
+            store, fx, base_url, title=title, href=href, price=price,
+            orig=old, omnibus=omnibus_from_text(card), image=imgs[0] if imgs else "",
+        )
+        if o:
+            offers.append(o)
+    return offers
+
+
+# --- Shoper Storefront WebComponents (<product-tile>, np. Royal-Shop) ---------
+STILE_START = re.compile(r'<product-tile\b', re.I)
+STILE_TAG = re.compile(r'^<product-tile\b[^>]*>', re.I)
+STILE_SPEC = re.compile(r'price__value_special[^>]*>([^<]*\d[^<]*)<', re.I)
+STILE_INACT = re.compile(r'price__value_inactive[^>]*>([^<]*\d[^<]*)<', re.I)
+
+
+def parse_shoper_tile(body: str, store: dict, fx: dict, base_url: str) -> list[Offer]:
+    offers = []
+    for card in split_cards(body, STILE_START, re.compile(r'product-tile__price', re.I)):
+        tm = STILE_TAG.search(card)
+        if not tm:
+            continue
+        open_tag = tm.group(0)
+        title = attr(open_tag, "name")
+        vendor = attr(open_tag, "producer")
+        ptype = attr(open_tag, "category")
+        cur = attr(open_tag, "currency") or store.get("currency", "PLN")
+        price = num(_first(STILE_SPEC, card)) or num(attr(open_tag, "price"))
+        old = num(_first(STILE_INACT, card))
+        href = _first(A_HREF, card)
+        img = _first(IMG_SRC, card)
+        o = make_offer(
+            store, fx, base_url, title=title, href=href, price=price, orig=old,
+            omnibus=omnibus_from_text(card), vendor=vendor, ptype=ptype,
+            image=img, currency=cur,
+        )
+        if o:
+            offers.append(o)
+    return offers
+
+
 PARSERS = [
+    (parse_data_qa, re.compile(r'data-qa-product_id="\d+"', re.I)),
+    (parse_shoper_tile, re.compile(r'<product-tile\b', re.I)),
     (parse_idosell, re.compile(r'data-product_id="\d+"', re.I)),
     (parse_sportano, re.compile(r'product-card__name', re.I)),
     (parse_outlet46, re.compile(r'data-eg-item="', re.I)),
@@ -426,5 +610,9 @@ PARSERS = [
     (parse_selectshop, re.compile(r'<li\b[^>]*class="product"', re.I)),
     (parse_prestashop, re.compile(r'product-miniature', re.I)),
     (parse_rgol, re.compile(r'category-grid__item', re.I)),
+    (parse_sizeer, re.compile(r'class="title ui-link"', re.I)),
+    (parse_mig, re.compile(r'class="item-name"', re.I)),
+    (parse_worldbox, re.compile(r'<o-product-box\b', re.I)),
+    (parse_shooos, re.compile(r'class="Card_card__', re.I)),
     (parse_magento, re.compile(r'product-item', re.I)),
 ]

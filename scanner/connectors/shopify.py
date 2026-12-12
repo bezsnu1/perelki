@@ -2,22 +2,20 @@
 sklepow, bez selektorow HTML. Tylko produkty na przecenie (compare_at_price
 > price), marki z whitelisty, kategoria po tytule / typie produktu.
 
-Adres sklepu moze wskazywac kolekcje wyprzedazy (np. .../collections/sale):
-wtedy czytamy {kolekcja}/products.json. Wczesniej czytane byly najnowsze
-produkty calego sklepu (strona 1-2 z /products.json), czyli glownie nowosci
-w pelnej cenie - stad wiele sklepow z 0 ofert.
-
-Poprawki 12.2026:
-- wysylka przeliczana z waluty sklepu na PLN (110 DKK liczylo sie jak 110 zl,
-  15 EUR jak 15 zl - zysk byl zawyzony o 40-50 zl na kazdej ofercie z UE);
-- tylko dostepne warianty, jedna oferta na (cena, cena przed obnizka) z lista
-  rozmiarow zamiast osobnej oferty na kazdy rozmiar;
-- marka i kategoria ze wspolnego modulu core/matching.py (granice slow,
-  aliasy, typ produktu).
+Poprawki v5 (12.2026):
+- Auto-ochrona przed bledna waluta Shopify Markets (IP PL vs IP Chmura):
+  Sklepy z Shopify Markets (np. Urbanstar, Dope Factory, Eraldo) zwracaja w
+  /products.json ceny w PLN dla polskiego IP, ale w EUR/USD dla IP serwerowni
+  GitHub Actions. Connector sprawdza lekki endpoint /cart.js raz na domene w
+  przebiegu i dobiera faktyczna walute zwrocona przez serwer (z bezpiecznikiem
+  dla sklepow w CZK, gdzie /products.json trzyma bazowe korony).
+- Wysylka zawsze przeliczana ze zdefiniowanej waluty bazowej sklepu (shipping_to_pl),
+  niezaleznie od dynamicznej waluty prezentacji cen produktow.
 """
 from __future__ import annotations
 
 import json
+import threading
 import time
 from urllib.parse import urlsplit
 
@@ -27,6 +25,9 @@ from ..http import fetch, is_blocked
 from ..models import Offer
 
 PAGE_SIZE = 250
+_CART_CURRENCY_CACHE: dict[str, tuple[float, str]] = {}
+_CART_LOCK = threading.Lock()
+_CART_TTL = 1800.0  # 30 min w pamieci procesu
 
 
 def _root(url: str) -> str:
@@ -49,10 +50,46 @@ def _size_label(v: dict) -> str:
     return t
 
 
-def parse_products(products: list[dict], store: dict, fx: dict, root: str) -> list[Offer]:
-    cur = store.get("currency", "PLN")
-    rate = fx.get(cur, 1.0)
-    ship = round(float(store.get("shipping_to_pl") or 0.0) * rate, 2)
+def detect_active_currency(root: str, configured_cur: str, fx: dict) -> str:
+    """Sprawdza aktywna walute koszyka (/cart.js) dla danej domeny Shopify,
+    chroniac przed rozjazdem walut miedzy polskim IP a chmura GitHub Actions.
+    Dla sklepow w CZK (np. Popname) /products.json trzyma stala walute bazowa CZK."""
+    cfg = (configured_cur or "PLN").upper()
+    if cfg == "CZK" or not root.startswith("http"):
+        return cfg
+    now = time.time()
+    with _CART_LOCK:
+        cached = _CART_CURRENCY_CACHE.get(root)
+        if cached and now - cached[0] < _CART_TTL:
+            return cached[1] or cfg
+    live_cur = ""
+    st, body = fetch(f"{root}/cart.js", timeout=6.0, accept_json=True, retries=0)
+    if st == 200 and body and '"currency"' in body:
+        try:
+            cand = str(json.loads(body).get("currency") or "").upper()
+            if cand in fx:
+                live_cur = cand
+        except Exception:
+            live_cur = ""
+    with _CART_LOCK:
+        _CART_CURRENCY_CACHE[root] = (now, live_cur)
+    return live_cur or cfg
+
+
+def parse_products(
+    products: list[dict],
+    store: dict,
+    fx: dict,
+    root: str,
+    *,
+    price_currency: str | None = None,
+) -> list[Offer]:
+    cfg_cur = (store.get("currency") or "PLN").upper()
+    p_cur = (price_currency or cfg_cur).upper()
+    price_rate = fx.get(p_cur, fx.get(cfg_cur, 1.0))
+    ship_cur = (store.get("shipping_currency") or cfg_cur).upper()
+    ship_rate = fx.get(ship_cur, 1.0)
+    ship = round(float(store.get("shipping_to_pl") or 0.0) * ship_rate, 2)
     offers: list[Offer] = []
     for p in products:
         title = str(p.get("title") or "").strip()
@@ -83,13 +120,25 @@ def parse_products(products: list[dict], store: dict, fx: dict, root: str) -> li
         url = f"{root}/products/{p.get('handle', '')}"
         img = _image(p)
         for (price, compare), g in groups.items():
-            offers.append(Offer(
-                store_id=store["id"], store_name=store["name"], title=title,
-                brand=brand, url=url,
-                price_pln=round(price * rate, 2), original_price_pln=round(compare * rate, 2),
-                currency=cur, raw_price=price, shipping_pln=ship,
-                image=img, sizes=g["sizes"], category=category, sku=extract_style_code(g["sku"], title, url) or g["sku"], ptype=ptype,
-            ))
+            offers.append(
+                Offer(
+                    store_id=store["id"],
+                    store_name=store["name"],
+                    title=title,
+                    brand=brand,
+                    url=url,
+                    price_pln=round(price * price_rate, 2),
+                    original_price_pln=round(compare * price_rate, 2),
+                    currency=cfg_cur,
+                    raw_price=price,
+                    shipping_pln=ship,
+                    image=img,
+                    sizes=g["sizes"],
+                    category=category,
+                    sku=extract_style_code(g["sku"], title, url) or g["sku"],
+                    ptype=ptype,
+                )
+            )
     return offers
 
 
@@ -99,6 +148,12 @@ def fetch_store(store: dict, fx: dict, max_pages: int = 2) -> tuple[list[Offer],
     offers: list[Offer] = []
     listing = store["url"].split("?")[0].rstrip("/")
     root = _root(listing)
+    cfg_cur = (store.get("currency") or "PLN").upper()
+    active_cur = (
+        detect_active_currency(root, cfg_cur, fx)
+        if store.get("check_cart_currency", True) and "example" not in root
+        else cfg_cur
+    )
     note = None
     page = 1
     while page <= max(1, max_pages):
@@ -107,7 +162,6 @@ def fetch_store(store: dict, fx: dict, max_pages: int = 2) -> tuple[list[Offer],
         if is_blocked(status):
             return offers, str(status)
         if status == 404 and page == 1 and listing != root and "/collections/" in listing:
-            # Kolekcja zniknela (zmiana nazwy) - czytamy caly sklep, ale glosno.
             note = f"kolekcja {listing[len(root):]} nie istnieje (404), czytam caly sklep"
             listing = root
             continue
@@ -118,10 +172,10 @@ def fetch_store(store: dict, fx: dict, max_pages: int = 2) -> tuple[list[Offer],
         except ValueError:
             return offers, f"zly JSON (strona {page})"
         products = data.get("products", []) if isinstance(data, dict) else []
-        offers.extend(parse_products(products, store, fx, root))
+        offers.extend(parse_products(products, store, fx, root, price_currency=active_cur))
         if len(products) < PAGE_SIZE:
             break
         page += 1
         if page <= max_pages:
-            time.sleep(1.0)
+            time.sleep(0.7)
     return offers, note

@@ -87,7 +87,7 @@ jobs:
         run: |
           git config user.name "perelki-v3-bot"
           git config user.email "bot@perelki-v3.local"
-          git add data/deals_cloud.json site; [ -f data/sent_alerts.json ] && git add data/sent_alerts.json || true
+          git add data/deals_cloud.json site; [ -f data/sent_alerts.json ] && git add data/sent_alerts.json || true; [ -f data/scanner_brain.json ] && git add data/scanner_brain.json || true
           if git diff --cached --quiet; then echo "Brak zmian w wynikach."; exit 0; fi
           git commit -m "v3: wyniki skanu $(date -u +%Y-%m-%dT%H:%M) [skip ci]"
           for i in 1 2 3; do

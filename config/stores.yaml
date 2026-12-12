@@ -97,7 +97,7 @@ stores:
   max_pages: 3
 - id: runcolors_wyprzedaz
   name: RunColors — Wyprzedaż
-  url: https://runcolors.pl/wyprzedaz
+  url: https://runcolors.pl/Przecena-sdiscount-pol.html
   connector: html
   currency: PLN
   shipping_to_pl: 15.0
@@ -481,7 +481,7 @@ stores:
   max_pages: 1
 - id: tenuedenimes_sale
   name: Tenue de Nîmes — Sale (NL/UE)
-  url: https://tenuedenimes.com
+  url: https://tenuedenimes.com/collections/end-of-season-sale-1
   connector: shopify
   currency: EUR
   shipping_to_pl: 15.0
@@ -504,12 +504,12 @@ stores:
   enabled: true
   max_pages: 1
 - id: stress95_sale
-  name: Stress95 — Sale (NO/UE)
+  name: Stress95 - Sale (NO)
   url: https://stress95.com/collections/sale
   connector: shopify
   currency: NOK
   shipping_to_pl: 160.0
-  enabled: true
+  enabled: false
   max_pages: 1
 - id: alwaysincolour_sale
   name: Always in Colour — Sale (UK)
@@ -1190,4 +1190,940 @@ stores:
   currency: USD
   shipping_to_pl: 25.0
   enabled: false
+  max_pages: 2
+- id: sizeer_wyprzedaz
+  name: Sizeer - Wyprzedaz
+  url: https://sklep.sizeer.com/wyprzedaz
+  connector: html
+  currency: PLN
+  shipping_to_pl: 0.0
+  enabled: true
+  max_pages: 2
+- id: sizeer_buty_promo
+  name: Sizeer - Buty Meskie Promocja
+  url: https://sklep.sizeer.com/meskie/buty?sort=price_asc&is_promo=1
+  connector: html
+  currency: PLN
+  shipping_to_pl: 0.0
+  enabled: true
+  max_pages: 2
+- id: 50style_wyprzedaz
+  name: 50style - Wyprzedaz
+  url: https://50style.pl/wyprzedaz
+  connector: html
+  currency: PLN
+  shipping_to_pl: 9.99
+  enabled: true
+  max_pages: 2
+- id: worldbox_meskie_wyprzedaz
+  name: Worldbox - Wyprzedaz Meska
+  url: https://worldbox.pl/c/meskie/wyprzedaz?sort=price_asc
+  connector: html
+  currency: PLN
+  shipping_to_pl: 9.99
+  enabled: true
+  max_pages: 2
+- id: worldbox_damskie_wyprzedaz
+  name: Worldbox - Wyprzedaz Damska
+  url: https://worldbox.pl/c/damskie/wyprzedaz?sort=price_asc
+  connector: html
+  currency: PLN
+  shipping_to_pl: 9.99
+  enabled: true
+  max_pages: 2
+- id: shooos_pl_sale
+  name: Shooos PL - Wyprzedaz
+  url: https://www.shooos.pl/category/sale
+  connector: html
+  currency: PLN
+  shipping_to_pl: 15.0
+  enabled: true
+  max_pages: 2
+- id: sneakerpeeker_sale
+  name: Sneaker Peeker - Sale
+  url: https://sneakerpeeker.pl/collections/sale
+  connector: shopify
+  currency: PLN
+  shipping_to_pl: 12.99
+  enabled: true
+  max_pages: 3
+- id: thestreets_pl_sale
+  name: The Streets PL - Sale
+  url: https://www.thestreets.pl/sale
+  connector: html
+  currency: PLN
+  shipping_to_pl: 15.0
+  enabled: true
+  max_pages: 2
+- id: shstore_przecena
+  name: SH Store - Przecena
+  url: https://shstore.eu/Przecena-sdiscount-pol.html
+  connector: html
+  currency: PLN
+  shipping_to_pl: 14.0
+  enabled: true
+  max_pages: 2
+- id: adventuresports_promo
+  name: Adventure Sports - Promocja
+  url: https://adventuresports.pl/collections/promocja-active-10
+  connector: shopify
+  currency: PLN
+  shipping_to_pl: 15.0
+  enabled: true
+  max_pages: 2
+- id: basketo_promocje
+  name: Basketo.pl - Promocje
+  url: https://basketo.pl/Promocja-spromo-pol.html
+  connector: html
+  currency: PLN
+  shipping_to_pl: 14.99
+  enabled: true
+  max_pages: 2
+- id: trekkersport_wyprzedaze
+  name: Trekker Sport - Wyprzedaze
+  url: https://trekkersport.com.pl/wyprzedaze.html
+  connector: html
+  currency: PLN
+  shipping_to_pl: 14.99
+  enabled: true
+  max_pages: 2
+- id: ehoryzont_promocje
+  name: e-Horyzont - Promocje
+  url: https://www.e-horyzont.pl/all-products.html?filter_promocja_eh5=30584
+  connector: html
+  currency: PLN
+  shipping_to_pl: 11.99
+  enabled: true
+  max_pages: 2
+- id: montiko_promocje
+  name: Montiko - Promocje
+  url: https://montiko.pl/Promocja-spromo-pol.html
+  connector: html
+  currency: PLN
+  shipping_to_pl: 12.99
+  enabled: true
+  max_pages: 2
+- id: butomaniak_promocje
+  name: Butomaniak - Promocje
+  url: https://butomaniak.pl/Promocja-spromo-pol.html
+  connector: html
+  currency: PLN
+  shipping_to_pl: 12.9
+  enabled: true
+  max_pages: 2
+- id: californiaskate_przecena
+  name: California Skateshop - Przecena
+  url: https://californiaskateshop.pl/Przecena-sdiscount-pol.html
+  connector: html
+  currency: PLN
+  shipping_to_pl: 13.99
+  enabled: true
+  max_pages: 2
+- id: pepegi_przecena
+  name: Pepegi Outlet - Przecena
+  url: https://pepegi.eu/Przecena-sdiscount-pol.html
+  connector: html
+  currency: PLN
+  shipping_to_pl: 12.99
+  enabled: true
+  max_pages: 2
+- id: fitanu_wyprzedaz
+  name: Fitanu - Wyprzedaz
+  url: https://fitanu.com/wyprzedaz
+  connector: html
+  currency: PLN
+  shipping_to_pl: 11.99
+  enabled: true
+  max_pages: 2
+- id: mmsport_promocje
+  name: MM Sport - Promocje
+  url: https://mmsport.pl/Promocja-spromo-pol.html
+  connector: html
+  currency: PLN
+  shipping_to_pl: 13.99
+  enabled: true
+  max_pages: 2
+- id: tricentre_promocje
+  name: TriCentre - Promocje
+  url: https://tricentre.pl/Promocja-spromo-pol.html
+  connector: html
+  currency: PLN
+  shipping_to_pl: 14.99
+  enabled: true
+  max_pages: 2
+- id: sportspar_nb
+  name: SportSpar - New Balance Outlet (DE/UE)
+  url: https://www.sportspar.de/marken/new-balance
+  connector: html
+  currency: EUR
+  shipping_to_pl: 5.0
+  enabled: true
+  max_pages: 2
+- id: sportspar_timberland
+  name: SportSpar - Timberland Outlet (DE/UE)
+  url: https://www.sportspar.de/marken/timberland
+  connector: html
+  currency: EUR
+  shipping_to_pl: 5.0
+  enabled: true
+  max_pages: 2
+- id: sportspar_converse
+  name: SportSpar - Converse Outlet (DE/UE)
+  url: https://www.sportspar.de/marken/converse
+  connector: html
+  currency: EUR
+  shipping_to_pl: 5.0
+  enabled: true
+  max_pages: 2
+- id: sportspar_vans
+  name: SportSpar - Vans Outlet (DE/UE)
+  url: https://www.sportspar.de/marken/vans
+  connector: html
+  currency: EUR
+  shipping_to_pl: 5.0
+  enabled: true
+  max_pages: 2
+- id: blackboxstore_sale
+  name: Black Box Store - Sale (IT/UE)
+  url: https://blackboxstore.com/collections/sale
+  connector: shopify
+  currency: EUR
+  shipping_to_pl: 12.0
+  enabled: true
+  max_pages: 3
+- id: bstrong_homem_sale
+  name: BStrong - Sale Meskie (PT/UE)
+  url: https://www.bstrong.pt/collections/homem-promocoes
+  connector: shopify
+  currency: EUR
+  shipping_to_pl: 12.0
+  enabled: true
+  max_pages: 2
+- id: bstrong_mulher_sale
+  name: BStrong - Sale Damskie (PT/UE)
+  url: https://www.bstrong.pt/collections/mulher-promocoes
+  connector: shopify
+  currency: EUR
+  shipping_to_pl: 12.0
+  enabled: true
+  max_pages: 2
+- id: pivotskateshop_sale
+  name: Pivot Skateshop - Sale (DE/UE)
+  url: https://pivot-skateshop.de/collections/sale
+  connector: shopify
+  currency: EUR
+  shipping_to_pl: 9.9
+  enabled: true
+  max_pages: 2
+- id: popname_sale
+  name: Popname - Sale (CZ/UE)
+  url: https://www.popname.cz/collections/sale
+  connector: shopify
+  currency: CZK
+  shipping_to_pl: 190.0
+  enabled: true
+  max_pages: 2
+- id: blowoutshop_sale
+  name: Blowout Skateshop - Sale (DE/UE)
+  url: https://blowoutshop.de/collections/sale-1
+  connector: shopify
+  currency: EUR
+  shipping_to_pl: 9.9
+  enabled: true
+  max_pages: 2
+- id: dfsportspecialist_sale
+  name: DF Sport Specialist - Promo (IT/UE)
+  url: https://www.df-sportspecialist.it
+  connector: shopify
+  currency: EUR
+  shipping_to_pl: 12.0
+  enabled: true
+  max_pages: 2
+- id: zupport_sale
+  name: Zupport Store - Sale (DE/UE)
+  url: https://zupport.de/collections/sale
+  connector: shopify
+  currency: EUR
+  shipping_to_pl: 9.9
+  enabled: true
+  max_pages: 2
+- id: sparkystore_sale
+  name: Sparky Store - Sale (NL/UE)
+  url: https://sparkystore.nl/collections/sale
+  connector: shopify
+  currency: EUR
+  shipping_to_pl: 12.95
+  enabled: true
+  max_pages: 2
+- id: schuhdealer_sale
+  name: Schuhdealer - Sale (DE/UE)
+  url: https://schuhdealer.de/collections/sale
+  connector: shopify
+  currency: EUR
+  shipping_to_pl: 9.9
+  enabled: true
+  max_pages: 2
+- id: munkstore_sale
+  name: Munk Store - Sale (DK/UE)
+  url: https://munkstore.dk/collections/sale
+  connector: shopify
+  currency: DKK
+  shipping_to_pl: 90.0
+  enabled: true
+  max_pages: 2
+- id: vierantwerp_sale
+  name: VIER Antwerp - Sale (BE/UE)
+  url: https://vierantwerp.com/collections/sale
+  connector: shopify
+  currency: EUR
+  shipping_to_pl: 15.0
+  enabled: true
+  max_pages: 2
+- id: minishopmadrid_sale
+  name: Mini Shop Madrid - Sale (ES/UE)
+  url: https://minishopmadrid.com/collections/super-sale
+  connector: shopify
+  currency: EUR
+  shipping_to_pl: 14.0
+  enabled: true
+  max_pages: 2
+- id: packyard_sale
+  name: Packyard - Tilbud (DK/UE)
+  url: https://packyard.dk/collections/tilbud
+  connector: shopify
+  currency: DKK
+  shipping_to_pl: 95.0
+  enabled: true
+  max_pages: 2
+- id: zacaris_sale
+  name: Zacaris - Flash Sale (ES/UE)
+  url: https://www.zacaris.com/collections/adidas-flash-sale
+  connector: shopify
+  currency: EUR
+  shipping_to_pl: 12.0
+  enabled: true
+  max_pages: 2
+- id: ulanka_sale
+  name: Ulanka - Archive Sale (ES/UE)
+  url: https://www.ulanka.com/collections/archive-sale-hombre
+  connector: shopify
+  currency: EUR
+  shipping_to_pl: 12.0
+  enabled: true
+  max_pages: 2
+- id: gate194_sale
+  name: Gate194 Berlin - Sale (DE/UE)
+  url: https://gate194.berlin/collections/sale
+  connector: shopify
+  currency: EUR
+  shipping_to_pl: 12.0
+  enabled: true
+  max_pages: 2
+- id: revert95_sale
+  name: Revert 95 - Sale (NL/UE)
+  url: https://www.revert95.nl/collections/sale
+  connector: shopify
+  currency: EUR
+  shipping_to_pl: 12.0
+  enabled: true
+  max_pages: 2
+- id: baseblu_sale
+  name: Base Blu - Archive Sale (IT/UE)
+  url: https://www.baseblu.com/collections/archive-man
+  connector: shopify
+  currency: EUR
+  shipping_to_pl: 15.0
+  enabled: true
+  max_pages: 2
+- id: streetstyle24_outlet
+  name: StreetStyle24 — Outlet (PL)
+  url: https://streetstyle24.pl/outlet
+  connector: html
+  currency: PLN
+  shipping_to_pl: 11.99
+  enabled: true
+  max_pages: 2
+- id: streetstyle24_meskie
+  name: StreetStyle24 — Obuwie Męskie (PL)
+  url: https://streetstyle24.pl/meskie/obuwie
+  connector: html
+  currency: PLN
+  shipping_to_pl: 11.99
+  enabled: true
+  max_pages: 2
+- id: sneakershop_przecena
+  name: SneakerShop.pl — Przecena (PL)
+  url: https://sneakershop.pl/pl/discounts/przecena.html
+  connector: html
+  currency: PLN
+  shipping_to_pl: 13.99
+  enabled: true
+  max_pages: 2
+- id: par5milano_sale
+  name: PAR5 Milano — Sale (IT/UE)
+  url: https://par5milano.com/collections/sale
+  connector: shopify
+  currency: EUR
+  shipping_to_pl: 14.0
+  enabled: true
+  max_pages: 2
+- id: eraldo_archive
+  name: Eraldo — Archive Sale (IT/UE)
+  url: https://eraldo.com/collections/men-archive-row
+  connector: shopify
+  currency: EUR
+  shipping_to_pl: 15.0
+  enabled: true
+  max_pages: 2
+- id: sizeer_buty_wyp
+  name: Sizeer — Wyprzedaż Buty (PL)
+  url: https://sklep.sizeer.com/wyprzedaz/buty
+  connector: html
+  currency: PLN
+  shipping_to_pl: 0.0
+  enabled: true
+  max_pages: 2
+- id: sizeer_odziez_wyp
+  name: Sizeer — Wyprzedaż Odzież (PL)
+  url: https://sklep.sizeer.com/wyprzedaz/odziez
+  connector: html
+  currency: PLN
+  shipping_to_pl: 0.0
+  enabled: true
+  max_pages: 2
+- id: sizeer_meskie_wyp
+  name: Sizeer — Wyprzedaż Męska (PL)
+  url: https://sklep.sizeer.com/wyprzedaz/plec-meskie,unisex
+  connector: html
+  currency: PLN
+  shipping_to_pl: 0.0
+  enabled: true
+  max_pages: 2
+- id: sizeer_damskie_wyp
+  name: Sizeer — Wyprzedaż Damska (PL)
+  url: https://sklep.sizeer.com/wyprzedaz/plec-damskie,unisex
+  connector: html
+  currency: PLN
+  shipping_to_pl: 0.0
+  enabled: true
+  max_pages: 2
+- id: sizeer_nike_wyp
+  name: Sizeer — Wyprzedaż Nike (PL)
+  url: https://sklep.sizeer.com/wyprzedaz/nike
+  connector: html
+  currency: PLN
+  shipping_to_pl: 0.0
+  enabled: true
+  max_pages: 2
+- id: sizeer_adidas_wyp
+  name: Sizeer — Wyprzedaż adidas (PL)
+  url: https://sklep.sizeer.com/wyprzedaz/adidas
+  connector: html
+  currency: PLN
+  shipping_to_pl: 0.0
+  enabled: true
+  max_pages: 2
+- id: sizeer_nb_wyp
+  name: Sizeer — Wyprzedaż New Balance (PL)
+  url: https://sklep.sizeer.com/wyprzedaz/new-balance
+  connector: html
+  currency: PLN
+  shipping_to_pl: 0.0
+  enabled: true
+  max_pages: 2
+- id: sizeer_puma_wyp
+  name: Sizeer — Wyprzedaż Puma (PL)
+  url: https://sklep.sizeer.com/wyprzedaz/puma
+  connector: html
+  currency: PLN
+  shipping_to_pl: 0.0
+  enabled: true
+  max_pages: 2
+- id: sizeer_jordan_wyp
+  name: Sizeer — Wyprzedaż Jordan (PL)
+  url: https://sklep.sizeer.com/wyprzedaz/jordan
+  connector: html
+  currency: PLN
+  shipping_to_pl: 0.0
+  enabled: true
+  max_pages: 2
+- id: sizeer_timberland_wyp
+  name: Sizeer — Wyprzedaż Timberland (PL)
+  url: https://sklep.sizeer.com/wyprzedaz/timberland
+  connector: html
+  currency: PLN
+  shipping_to_pl: 0.0
+  enabled: true
+  max_pages: 2
+- id: sizeer_vans_wyp
+  name: Sizeer — Wyprzedaż Vans (PL)
+  url: https://sklep.sizeer.com/wyprzedaz/vans
+  connector: html
+  currency: PLN
+  shipping_to_pl: 0.0
+  enabled: true
+  max_pages: 2
+- id: sizeer_converse_wyp
+  name: Sizeer — Wyprzedaż Converse (PL)
+  url: https://sklep.sizeer.com/wyprzedaz/converse
+  connector: html
+  currency: PLN
+  shipping_to_pl: 0.0
+  enabled: true
+  max_pages: 2
+- id: sizeer_birkenstock_wyp
+  name: Sizeer — Wyprzedaż Birkenstock (PL)
+  url: https://sklep.sizeer.com/wyprzedaz/birkenstock
+  connector: html
+  currency: PLN
+  shipping_to_pl: 0.0
+  enabled: true
+  max_pages: 1
+- id: sizeer_lacoste_wyp
+  name: Sizeer — Wyprzedaż Lacoste (PL)
+  url: https://sklep.sizeer.com/wyprzedaz/lacoste
+  connector: html
+  currency: PLN
+  shipping_to_pl: 0.0
+  enabled: true
+  max_pages: 1
+- id: sizeer_asics_wyp
+  name: Sizeer — Wyprzedaż Asics (PL)
+  url: https://sklep.sizeer.com/wyprzedaz/asics
+  connector: html
+  currency: PLN
+  shipping_to_pl: 0.0
+  enabled: true
+  max_pages: 1
+- id: 50style_buty_wyp
+  name: 50style — Wyprzedaż Buty (PL)
+  url: https://50style.pl/wyprzedaz/kategoria-buty
+  connector: html
+  currency: PLN
+  shipping_to_pl: 9.99
+  enabled: true
+  max_pages: 2
+- id: 50style_ubrania_wyp
+  name: 50style — Wyprzedaż Ubrania (PL)
+  url: https://50style.pl/wyprzedaz/kategoria-ubrania
+  connector: html
+  currency: PLN
+  shipping_to_pl: 9.99
+  enabled: true
+  max_pages: 2
+- id: 50style_do_100zl
+  name: 50style — Wyprzedaż do 100 zł (PL)
+  url: https://50style.pl/wyprzedaz/cena-5,100
+  connector: html
+  currency: PLN
+  shipping_to_pl: 9.99
+  enabled: true
+  max_pages: 2
+- id: 50style_100_200zl
+  name: 50style — Wyprzedaż 100-200 zł (PL)
+  url: https://50style.pl/wyprzedaz/cena-100,200
+  connector: html
+  currency: PLN
+  shipping_to_pl: 9.99
+  enabled: true
+  max_pages: 2
+- id: 50style_nike_wyp
+  name: 50style — Wyprzedaż Nike (PL)
+  url: https://50style.pl/wyprzedaz/nike
+  connector: html
+  currency: PLN
+  shipping_to_pl: 9.99
+  enabled: true
+  max_pages: 2
+- id: 50style_adidas_wyp
+  name: 50style — Wyprzedaż adidas (PL)
+  url: https://50style.pl/wyprzedaz/adidas
+  connector: html
+  currency: PLN
+  shipping_to_pl: 9.99
+  enabled: true
+  max_pages: 2
+- id: 50style_puma_wyp
+  name: 50style — Wyprzedaż Puma (PL)
+  url: https://50style.pl/wyprzedaz/puma
+  connector: html
+  currency: PLN
+  shipping_to_pl: 9.99
+  enabled: true
+  max_pages: 2
+- id: 50style_nb_wyp
+  name: 50style — Wyprzedaż New Balance (PL)
+  url: https://50style.pl/wyprzedaz/new-balance
+  connector: html
+  currency: PLN
+  shipping_to_pl: 9.99
+  enabled: true
+  max_pages: 2
+- id: worldbox_damskie_wyp
+  name: Worldbox — Wyprzedaż Damska (PL)
+  url: https://worldbox.pl/c/damskie/wyprzedaz
+  connector: html
+  currency: PLN
+  shipping_to_pl: 9.99
+  enabled: true
+  max_pages: 2
+- id: sneakerpeeker_meska_wyp
+  name: Sneaker Peeker — Wyprzedaż Męska (PL)
+  url: https://sneakerpeeker.pl/collections/wyprzedaz-mezczyzna
+  connector: shopify
+  currency: PLN
+  shipping_to_pl: 12.99
+  enabled: true
+  max_pages: 2
+- id: sneakerpeeker_damska_wyp
+  name: Sneaker Peeker — Wyprzedaż Damska (PL)
+  url: https://sneakerpeeker.pl/collections/wyprzedaz-kobieta
+  connector: shopify
+  currency: PLN
+  shipping_to_pl: 12.99
+  enabled: true
+  max_pages: 2
+- id: sneakerpeeker_sneakers_wyp
+  name: Sneaker Peeker — Wyprzedaż Sneakersów (PL)
+  url: https://sneakerpeeker.pl/collections/wyprzedaz-sneakersow-peeker-nike-new-balance-adidas-sale
+  connector: shopify
+  currency: PLN
+  shipping_to_pl: 12.99
+  enabled: true
+  max_pages: 2
+- id: sneakerpeeker_all_wyp
+  name: Sneaker Peeker — Wyprzedaż Cała (PL)
+  url: https://sneakerpeeker.pl/collections/wyprzedaz-zobacz-wszystko
+  connector: shopify
+  currency: PLN
+  shipping_to_pl: 12.99
+  enabled: true
+  max_pages: 2
+- id: sportano_nike_wyp
+  name: Sportano — Wyprzedaż Nike (PL)
+  url: https://sportano.pl/wyprzedaz?marka=nike
+  connector: html
+  currency: PLN
+  shipping_to_pl: 12.99
+  enabled: true
+  max_pages: 2
+- id: sportano_puma_wyp
+  name: Sportano — Wyprzedaż Puma (PL)
+  url: https://sportano.pl/wyprzedaz?marka=puma
+  connector: html
+  currency: PLN
+  shipping_to_pl: 12.99
+  enabled: true
+  max_pages: 2
+- id: sportano_salomon_wyp
+  name: Sportano — Wyprzedaż Salomon (PL)
+  url: https://sportano.pl/wyprzedaz?marka=salomon
+  connector: html
+  currency: PLN
+  shipping_to_pl: 12.99
+  enabled: true
+  max_pages: 2
+- id: sportano_columbia_wyp
+  name: Sportano — Wyprzedaż Columbia (PL)
+  url: https://sportano.pl/wyprzedaz?marka=columbia
+  connector: html
+  currency: PLN
+  shipping_to_pl: 12.99
+  enabled: true
+  max_pages: 2
+- id: adrenaline_buty_nike_m
+  name: Adrenaline — Buty Męskie Nike (PL)
+  url: https://adrenaline.pl/pol_m_Mezczyzni_Buty_Nike-11792.html
+  connector: html
+  currency: PLN
+  shipping_to_pl: 12.99
+  enabled: true
+  max_pages: 2
+- id: adrenaline_odziez_nike_m
+  name: Adrenaline — Odzież Męska Nike (PL)
+  url: https://adrenaline.pl/pol_m_Mezczyzni_Odziez_Nike-11852.html
+  connector: html
+  currency: PLN
+  shipping_to_pl: 12.99
+  enabled: true
+  max_pages: 2
+- id: adrenaline_buty_nike_k
+  name: Adrenaline — Buty Damskie Nike (PL)
+  url: https://adrenaline.pl/pol_m_Kobiety_Buty_Nike-11900.html
+  connector: html
+  currency: PLN
+  shipping_to_pl: 12.99
+  enabled: true
+  max_pages: 2
+- id: adrenaline_odziez_nike_k
+  name: Adrenaline — Odzież Damska Nike (PL)
+  url: https://adrenaline.pl/pol_m_Kobiety_Odziez_Nike-11949.html
+  connector: html
+  currency: PLN
+  shipping_to_pl: 12.99
+  enabled: true
+  max_pages: 1
+- id: adrenaline_nsw_m
+  name: Adrenaline — Nike Sportswear Buty (PL)
+  url: https://adrenaline.pl/pol_m_Mezczyzni_Buty_Nike_Nike-Sportswear-11793.html
+  connector: html
+  currency: PLN
+  shipping_to_pl: 12.99
+  enabled: true
+  max_pages: 2
+- id: adrenaline_odziez_adidas_m
+  name: Adrenaline — Odzież Męska adidas (PL)
+  url: https://adrenaline.pl/pol_m_Mezczyzni_Odziez_adidas-11874.html
+  connector: html
+  currency: PLN
+  shipping_to_pl: 12.99
+  enabled: true
+  max_pages: 1
+- id: sklepmartes_mezczyzna_wyp
+  name: Sklep Martes — Wyprzedaż Męska (PL)
+  url: https://sklepmartes.pl/wyprzedaz/kategoria/mezczyzna
+  connector: html
+  currency: PLN
+  shipping_to_pl: 11.99
+  enabled: true
+  max_pages: 2
+- id: sklepmartes_kobieta_wyp
+  name: Sklep Martes — Wyprzedaż Damska (PL)
+  url: https://sklepmartes.pl/wyprzedaz/kategoria/kobieta
+  connector: html
+  currency: PLN
+  shipping_to_pl: 11.99
+  enabled: true
+  max_pages: 2
+- id: sklepmartes_do_50zl
+  name: Sklep Martes — Wyprzedaż do 50 zł (PL)
+  url: https://sklepmartes.pl/wyprzedaz/cena/0-50
+  connector: html
+  currency: PLN
+  shipping_to_pl: 11.99
+  enabled: true
+  max_pages: 1
+- id: picksport_schuhe
+  name: PickSport — Schuhe Outlet (DE/UE)
+  url: https://www.picksport.de/schuhe
+  connector: html
+  currency: EUR
+  shipping_to_pl: 4.99
+  enabled: true
+  max_pages: 2
+- id: picksport_herren
+  name: PickSport — Herren Sportswear (DE/UE)
+  url: https://www.picksport.de/mode-sportswear/herren
+  connector: html
+  currency: EUR
+  shipping_to_pl: 4.99
+  enabled: true
+  max_pages: 2
+- id: picksport_damen
+  name: PickSport — Damen Sportswear (DE/UE)
+  url: https://www.picksport.de/mode-sportswear/damen
+  connector: html
+  currency: EUR
+  shipping_to_pl: 4.99
+  enabled: true
+  max_pages: 2
+- id: picksport_herren_shirts
+  name: PickSport — Herren T-Shirts (DE/UE)
+  url: https://www.picksport.de/mode-sportswear/herren/t-shirts-fuer-herren
+  connector: html
+  currency: EUR
+  shipping_to_pl: 4.99
+  enabled: true
+  max_pages: 2
+- id: picksport_damen_shirts
+  name: PickSport — Damen T-Shirts (DE/UE)
+  url: https://www.picksport.de/mode-sportswear/damen/t-shirts-fuer-damen
+  connector: html
+  currency: EUR
+  shipping_to_pl: 4.99
+  enabled: true
+  max_pages: 1
+- id: picksport_damen_hosen
+  name: PickSport — Damen Hosen (DE/UE)
+  url: https://www.picksport.de/mode-sportswear/damen/jogginghose-tights-fuer-damen
+  connector: html
+  currency: EUR
+  shipping_to_pl: 4.99
+  enabled: true
+  max_pages: 1
+- id: sportspar_schuhe
+  name: SportSpar — Schuhe Outlet (DE/UE)
+  url: https://www.sportspar.de/schuhe
+  connector: html
+  currency: EUR
+  shipping_to_pl: 5.0
+  enabled: true
+  max_pages: 2
+- id: sportspar_herren_schuhe
+  name: SportSpar — Herrenschuhe (DE/UE)
+  url: https://www.sportspar.de/schuhe/herrenschuhe
+  connector: html
+  currency: EUR
+  shipping_to_pl: 5.0
+  enabled: true
+  max_pages: 2
+- id: sportspar_damen_schuhe
+  name: SportSpar — Damenschuhe (DE/UE)
+  url: https://www.sportspar.de/schuhe/damenschuhe
+  connector: html
+  currency: EUR
+  shipping_to_pl: 5.0
+  enabled: true
+  max_pages: 2
+- id: sportspar_herren_jacken
+  name: SportSpar — Herren Jacken (DE/UE)
+  url: https://www.sportspar.de/mode-sportswear/herrenbekleidung/jacken
+  connector: html
+  currency: EUR
+  shipping_to_pl: 5.0
+  enabled: true
+  max_pages: 2
+- id: sportspar_herren_hoodies
+  name: SportSpar — Herren Pullover & Hoodies (DE/UE)
+  url: https://www.sportspar.de/mode-sportswear/herrenbekleidung/sweatshirts-pullover
+  connector: html
+  currency: EUR
+  shipping_to_pl: 5.0
+  enabled: true
+  max_pages: 2
+- id: sportspar_herren_hosen
+  name: SportSpar — Herren Hosen (DE/UE)
+  url: https://www.sportspar.de/mode-sportswear/herrenbekleidung/hosen
+  connector: html
+  currency: EUR
+  shipping_to_pl: 5.0
+  enabled: true
+  max_pages: 2
+- id: sportspar_herren_shirts
+  name: SportSpar — Herren T-Shirts (DE/UE)
+  url: https://www.sportspar.de/mode-sportswear/herrenbekleidung/t-shirts
+  connector: html
+  currency: EUR
+  shipping_to_pl: 5.0
+  enabled: true
+  max_pages: 2
+- id: sportspar_damen_jacken
+  name: SportSpar — Damen Jacken (DE/UE)
+  url: https://www.sportspar.de/mode-sportswear/damenbekleidung/damen-jacken
+  connector: html
+  currency: EUR
+  shipping_to_pl: 5.0
+  enabled: true
+  max_pages: 1
+- id: sportspar_damen_hosen
+  name: SportSpar — Damen Hosen (DE/UE)
+  url: https://www.sportspar.de/mode-sportswear/damenbekleidung/damen-hosen
+  connector: html
+  currency: EUR
+  shipping_to_pl: 5.0
+  enabled: true
+  max_pages: 1
+- id: sportspar_damen_shirts
+  name: SportSpar — Damen Shirts (DE/UE)
+  url: https://www.sportspar.de/mode-sportswear/damenbekleidung/damen-shirts
+  connector: html
+  currency: EUR
+  shipping_to_pl: 5.0
+  enabled: true
+  max_pages: 1
+- id: sportspar_helly
+  name: SportSpar — Helly Hansen Outlet (DE/UE)
+  url: https://www.sportspar.de/marken/helly-hansen
+  connector: html
+  currency: EUR
+  shipping_to_pl: 5.0
+  enabled: true
+  max_pages: 1
+- id: outlet46_sport
+  name: Outlet46 — Sport Sale (DE/UE)
+  url: https://www.outlet46.de/sport/
+  connector: html
+  currency: EUR
+  shipping_to_pl: 6.99
+  enabled: true
+  max_pages: 2
+- id: asphaltgold_nike_sale
+  name: Asphaltgold — Nike Sale (DE/UE)
+  url: https://www.asphaltgold.com/collections/nike-sale
+  connector: shopify
+  currency: EUR
+  shipping_to_pl: 8.95
+  enabled: true
+  max_pages: 2
+- id: asphaltgold_adidas_sale
+  name: Asphaltgold — adidas Sale (DE/UE)
+  url: https://www.asphaltgold.com/collections/adidas-sale
+  connector: shopify
+  currency: EUR
+  shipping_to_pl: 8.95
+  enabled: true
+  max_pages: 2
+- id: asphaltgold_adidas_sneaker
+  name: Asphaltgold — adidas Sneaker Sale (DE/UE)
+  url: https://www.asphaltgold.com/collections/adidas-sneaker-sale
+  connector: shopify
+  currency: EUR
+  shipping_to_pl: 8.95
+  enabled: true
+  max_pages: 2
+- id: asphaltgold_nb_sale
+  name: Asphaltgold — New Balance Sale (DE/UE)
+  url: https://www.asphaltgold.com/collections/new-balance-sale
+  connector: shopify
+  currency: EUR
+  shipping_to_pl: 8.95
+  enabled: true
+  max_pages: 2
+- id: asphaltgold_salomon_sale
+  name: Asphaltgold — Salomon Sale (DE/UE)
+  url: https://www.asphaltgold.com/collections/salomon-sale
+  connector: shopify
+  currency: EUR
+  shipping_to_pl: 8.95
+  enabled: true
+  max_pages: 1
+- id: asphaltgold_asics_sale
+  name: Asphaltgold — Asics Sale (DE/UE)
+  url: https://www.asphaltgold.com/collections/asics-sale
+  connector: shopify
+  currency: EUR
+  shipping_to_pl: 8.95
+  enabled: true
+  max_pages: 2
+- id: asphaltgold_carhartt_sale
+  name: Asphaltgold — Carhartt WIP Sale (DE/UE)
+  url: https://www.asphaltgold.com/collections/carhartt-wip-sale
+  connector: shopify
+  currency: EUR
+  shipping_to_pl: 8.95
+  enabled: true
+  max_pages: 1
+- id: asphaltgold_apparel_sale
+  name: Asphaltgold — Apparel Sale (DE/UE)
+  url: https://www.asphaltgold.com/collections/apparel-sale
+  connector: shopify
+  currency: EUR
+  shipping_to_pl: 8.95
+  enabled: true
+  max_pages: 2
+- id: asphaltgold_sale_30
+  name: Asphaltgold — Sale od -30% (DE/UE)
+  url: https://www.asphaltgold.com/collections/sale-ab-30
+  connector: shopify
+  currency: EUR
+  shipping_to_pl: 8.95
+  enabled: true
+  max_pages: 2
+- id: blackboxstore_archive
+  name: Black Box Store — Archive Sale (IT/UE)
+  url: https://blackboxstore.com/collections/archive-sale
+  connector: shopify
+  currency: EUR
+  shipping_to_pl: 12.0
+  enabled: true
   max_pages: 2

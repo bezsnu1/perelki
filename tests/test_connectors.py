@@ -259,7 +259,7 @@ class LocalStoresTest(unittest.TestCase):
         cloud_ids = {s["id"] for s in cloud}
         self.assertTrue(cloud_ids.issubset({s["id"] for s in local}))
         self.assertEqual(len(local), len({s["id"] for s in local}))  # bez duplikatow
-        allowed = {"PLN", "EUR", "DKK", "SEK", "NOK"}
+        allowed = {"PLN", "EUR", "DKK", "SEK", "CZK"}
         self.assertTrue(all(s["currency"] in allowed for s in local))
 
 
@@ -269,7 +269,96 @@ class SiteShopsTest(unittest.TestCase):
         shops, n_cloud, n_local = load_shops()
         self.assertFalse(any(s["domain"].endswith(".co.uk") for s in shops))
         self.assertNotIn("undefeated.com", {s["domain"] for s in shops})
-        self.assertEqual(n_cloud, 80)
+        self.assertNotIn("stress95.com", {s["domain"] for s in shops})
+        self.assertGreaterEqual(n_cloud, 196)
+        self.assertGreaterEqual(len(shops), 107)
+
+
+class PolishChainParsersTest(unittest.TestCase):
+    def test_sizeer_card(self):
+        body = """
+        <img data-original="https://sklep.sizeer.com/img1.jpg">
+        <a href="/nike-dunk-low-meskie-buty-lifestyle-czarny-dd1391100" class="title ui-link">
+          NIKE DUNK LOW <span class="gender-category">Męskie</span>
+        </a>
+        <div class="prices">
+          <span class="main-price is-medium"><span>239,99 zł</span></span>
+          <span class="old-price is-line-through">499,99 zł</span>
+          <span class="omnibus-price"><span class="old-price is-line-through">349,99 zł</span><span class="label">- najniższa cena</span></span>
+        </div>
+        """
+        st = {"id": "siz", "name": "Sizeer", "url": "https://sklep.sizeer.com/wyprzedaz", "currency": "PLN", "shipping_to_pl": 0.0}
+        offs = html_conn.parse_page(body, st, {"PLN": 1.0})
+        self.assertEqual(len(offs), 1)
+        self.assertEqual(offs[0].brand, "Nike")
+        self.assertEqual(offs[0].price_pln, 239.99)
+        self.assertEqual(offs[0].original_price_pln, 499.99)
+        self.assertEqual(offs[0].omnibus_pln, 349.99)
+        self.assertEqual(offs[0].category, "footwear")
+
+    def test_mig_50style_card(self):
+        body = """
+        <a class="item-photo-link" href="/new-balance-574-meskie-buty-szary-ml574evg">
+          <img data-src="https://50style.pl/nb574.jpg" class="item-photo-main">
+        </a>
+        <div class="item-data">
+          <a class="item-name" href="/new-balance-574-meskie-buty-szary-ml574evg" title="NEW BALANCE 574">NEW BALANCE 574</a>
+          <div class="item-prices js-offer-price is-omnibus">
+            <p class="item-price item-price-old">379,99 zł</p>
+            <p class="item-price item-main-price">189,99 zł</p>
+            <p class="item-price item-price-omnibus"><span>249,99 zł</span> - najniższa cena</p>
+          </div>
+        </div>
+        """
+        st = {"id": "50s", "name": "50style", "url": "https://50style.pl/wyprzedaz", "currency": "PLN", "shipping_to_pl": 9.99}
+        offs = html_conn.parse_page(body, st, {"PLN": 1.0})
+        self.assertEqual(len(offs), 1)
+        self.assertEqual(offs[0].brand, "New Balance")
+        self.assertEqual(offs[0].price_pln, 189.99)
+        self.assertEqual(offs[0].original_price_pln, 379.99)
+        self.assertEqual(offs[0].omnibus_pln, 249.99)
+
+    def test_worldbox_card(self):
+        body = """
+        <o-product-box data-testid="listing-product">
+          <a href="/p/bluza-puma-684718-77-szary">
+            <img src="https://necom-cdn.ccc.eu/photos/1.jpg" alt="Bluza PUMA 684718-77 Szary">
+            <strong id="trademark-0">PUMA</strong>
+            <span class="product-name" id="model-0">Bluza</span>
+          </a>
+          <span data-testid="product-discounted-price">129,99 zł</span>
+          <span data-testid="product-original-price">199,99 zł</span>
+          <span data-testid="product-original-price">229,99 zł</span>
+        </o-product-box>
+        """
+        st = {"id": "wb", "name": "Worldbox", "url": "https://worldbox.pl/c/meskie/wyprzedaz", "currency": "PLN", "shipping_to_pl": 9.99}
+        offs = html_conn.parse_page(body, st, {"PLN": 1.0})
+        self.assertEqual(len(offs), 1)
+        self.assertEqual(offs[0].brand, "Puma")
+        self.assertEqual(offs[0].price_pln, 129.99)
+        self.assertEqual(offs[0].omnibus_pln, 199.99)
+        self.assertEqual(offs[0].original_price_pln, 229.99)
+
+    def test_shooos_card_and_pagination(self):
+        body = """
+        <div class="Card_card__OR4Bn">
+          <a class="abs-link Card_link__Y2qAg" title="Vans Old Skool Black White" href="/product/vans-old-skool-vn000d3hy28"></a>
+          <img src="https://www.shooos.pl/vans.jpg">
+          <button aria-label="Rozmiar 42">42</button>
+          <button aria-label="Rozmiar 43">43</button>
+          <span class="CardPrice_finalPrice__Jecoc">179.95 PLN</span>
+          <span class="text-grey1 line-through">329.0 PLN</span>
+        </div>
+        <li class="Pagination_visible__7njSw Pagination_arrow__kmNvd"><a href="/category/sale?page=2">next</a></li>
+        """
+        st = {"id": "sh", "name": "Shooos PL", "url": "https://www.shooos.pl/category/sale", "currency": "PLN", "shipping_to_pl": 15.0}
+        offs = html_conn.parse_page(body, st, {"PLN": 1.0})
+        self.assertEqual(len(offs), 1)
+        self.assertEqual(offs[0].brand, "Vans")
+        self.assertEqual(offs[0].price_pln, 179.95)
+        self.assertEqual(offs[0].original_price_pln, 329.0)
+        self.assertEqual(offs[0].sizes, ["42", "43"])
+        self.assertEqual(html_conn.next_page_url(body, st["url"]), "https://www.shooos.pl/category/sale?page=2")
 
 
 if __name__ == "__main__":

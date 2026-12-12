@@ -28,7 +28,7 @@ cooldown_hours_after_403_429: 12.0
 min_candidate_discount_pct: 20.0
 # Ile sklepow pobierac naraz (rozne domeny; ta sama domena zawsze po kolei,
 # z odstepem min_interval_seconds).
-fetch_workers: 8
+fetch_workers: 24
 # Oferta znika ze strony, gdy sklep jej juz nie pokazuje albo po tylu godzinach
 # bez potwierdzenia (np. sklep chwilowo nie odpowiada).
 active_max_age_hours: 48
@@ -44,7 +44,7 @@ vinted:
   price_quantile: 0.25
   price_book_ttl_days: 7
 # Dociaganie podstron produktow HTML (rozmiary + SKU + Omnibus) tylko dla top kandydatow.
-html_enrich_limit: 20
+html_enrich_limit: 28
 # Paczki 2-sztukowe dla drogich wysylek z UE (>25 zl) i zakladka "Prawie okazje" na stronie.
 bundle_min_shipping_pln: 25.0
 near_miss_min_profit_pln: 25.0
@@ -80,6 +80,7 @@ blacklist_substrings:
   - "junior"
   - "baby"
   - "niemowl"
+  - "maluch"
   - "chlopi"
   - "dziewcz"
   - "skarpet"
@@ -253,3 +254,6 @@ blacklist_words:
 # odrzuca dobra rzecz, dopisz tu fraze zamiast kasowac slowo z listy.
 blacklist_exceptions:
   - "baby milo"  # postac BAPE na koszulkach dla doroslych, nie rozmiar dzieciecy
+  - "nfl"
+  - "mlb"
+  - "nhl"

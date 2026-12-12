@@ -82,6 +82,7 @@ class Deal:
     estimated_profit_pln: float = 0.0
     multiplier: float = 0.0
     watchlist_match: str = ""
+    rising_match: str = ""
     verified: bool = False
     note: str = ""
     vinted_query: str = ""  # zapytanie, ktore dalo wycene (albo proponowane)
@@ -114,7 +115,7 @@ class Deal:
             "market_stores": self.market_stores,
             "profit_pln": self.estimated_profit_pln,
             "multiplier": self.multiplier,
-            "watchlist_match": self.watchlist_match, "note": self.note,
+            "watchlist_match": self.watchlist_match, "rising_match": self.rising_match, "note": self.note,
             "size_status": self.size_status,
             "return_risk": self.return_risk,
             "fresh_drop": self.fresh_drop,

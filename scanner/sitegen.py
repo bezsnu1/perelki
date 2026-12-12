@@ -25,7 +25,7 @@ ACCENT = "#1a7a3a"
 AFFILIATE_ENABLED = False
 CONTACT_EMAIL = os.environ.get("PERELKI_CONTACT_EMAIL", "").strip()
 REPO_ISSUES_URL = "https://github.com/bezsnu1/perelki/issues"
-EU_CURRENCIES = {"PLN", "EUR", "DKK", "SEK", "NOK"}
+EU_CURRENCIES = {"PLN", "EUR", "DKK", "SEK", "CZK"}
 
 FAVICON_DATA_URI = (
     "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E"
@@ -153,6 +153,9 @@ nav a:hover,.tg:hover{color:#1a7a3a;text-decoration:underline}
 .stat b{display:block;font-size:22px;line-height:1.2;color:#111}
 .stat.accent b{color:#1a7a3a}
 .stat span{font-size:13px;color:#555}
+.brain-bar{background:#f5f9f6;border:1px solid #cfe2d4;border-radius:6px;padding:9px 14px;margin:-4px 0 14px;display:flex;gap:16px;flex-wrap:wrap;align-items:center;font-size:13px;color:#233}
+.brain-bar b{color:#1a7a3a}
+.tag.gold{border-color:#d4a017;color:#7a5800;background:#fffbeb;font-weight:600;margin-right:4px}
 .cockpit-bar{background:#f8faf8;border:1px solid #cce0d1;border-radius:6px;padding:11px 14px;margin:14px 0 10px;display:flex;gap:14px;flex-wrap:wrap;align-items:center;font-size:14px;transition:background .15s,border-color .15s}
 .cockpit-bar.is-sim{background:#ecf7ef;border-color:#1a7a3a}
 .cockpit-bar strong{color:#1a7a3a}
@@ -342,11 +345,28 @@ def _clean_off_reason(reason: str) -> str:
     return r.replace("(", "").replace(")", "")
 
 
-def load_shops() -> tuple[list[dict], int, int]:
+def _load_default_brain(base: str) -> tuple[dict, dict]:
+    p = os.path.join(base, "data", "scanner_brain.json")
+    if not os.path.exists(p):
+        return {}, {}
+    try:
+        with open(p, encoding="utf-8") as f:
+            data = json.load(f)
+        if isinstance(data, dict):
+            return dict(data.get("summary") or {}), dict(data.get("stores") or {})
+    except Exception:
+        pass
+    return {}, {}
+
+
+def load_shops(store_scores: dict | None = None) -> tuple[list[dict], int, int]:
     base = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    if store_scores is None:
+        _, store_scores = _load_default_brain(base)
+    store_scores = store_scores or {}
     shops: dict[str, dict] = {}
-    n_cloud = 0
-    n_local = 0
+    cloud_ids: set[str] = set()
+    local_only_ids: set[str] = set()
     try:
         import yaml  # type: ignore
     except Exception:
@@ -361,11 +381,14 @@ def load_shops() -> tuple[list[dict], int, int]:
         except Exception:
             continue
         stores = data.get("stores") or []
-        n_enabled = sum(1 for s in stores if s.get("enabled"))
-        if is_local:
-            n_local += n_enabled
-        else:
-            n_cloud += n_enabled
+        for s in stores:
+            if s.get("enabled"):
+                sid = str(s.get("id") or "")
+                if is_local:
+                    if sid not in cloud_ids:
+                        local_only_ids.add(sid)
+                else:
+                    cloud_ids.add(sid)
         entries = [s for s in stores
                    if s.get("enabled") or (s.get("off_reason") and
                                            str(s.get("currency", "")).upper() in EU_CURRENCIES)]
@@ -374,6 +397,12 @@ def load_shops() -> tuple[list[dict], int, int]:
             dom = urlparse(url).netloc.replace("www.", "")
             if not dom or "example" in dom:
                 continue
+            sid = str(s.get("id") or "")
+            st_brain = store_scores.get(sid) or {}
+            is_gold = st_brain.get("tier") == "gold" or int(st_brain.get("deals_total") or 0) > 0
+            is_healed = bool(st_brain.get("healed_url"))
+            deals_cnt = int(st_brain.get("deals_total") or 0)
+            y_score = float(st_brain.get("yield_score") or 0.0)
             country = _detect_country(s.get("name", ""), dom, str(s.get("currency", "")))
             enabled = bool(s.get("enabled"))
             if dom not in shops:
@@ -386,13 +415,28 @@ def load_shops() -> tuple[list[dict], int, int]:
                     "category": _shop_category(s.get("name", "")),
                     "country": country,
                     "off_reason": "" if enabled else str(s.get("off_reason", "")),
+                    "feeds": 1 if enabled else 0,
+                    "gold": is_gold and enabled,
+                    "healed": is_healed and enabled,
+                    "deals_total": deals_cnt,
+                    "yield_score": y_score,
                 }
-            elif enabled and not shops[dom]["enabled"]:
-                shops[dom].update(enabled=True, off_reason="", local=is_local)
-            elif shops[dom]["country"] == "UE" and country != "UE":
-                shops[dom]["country"] = country
+            else:
+                cur = shops[dom]
+                if enabled:
+                    cur["feeds"] = int(cur.get("feeds") or 0) + 1
+                    if not cur["enabled"]:
+                        cur.update(enabled=True, off_reason="", local=is_local, url=url)
+                    if is_gold:
+                        cur["gold"] = True
+                    if is_healed:
+                        cur["healed"] = True
+                    cur["deals_total"] = int(cur.get("deals_total") or 0) + deals_cnt
+                    cur["yield_score"] = max(float(cur.get("yield_score") or 0.0), y_score)
+                if cur["country"] == "UE" and country != "UE":
+                    cur["country"] = country
     ordered = sorted(shops.values(), key=lambda x: x["name"].lower())
-    return ordered, n_cloud, n_local
+    return ordered, len(cloud_ids), len(local_only_ids)
 
 
 def _num(d: dict, key: str) -> float:
@@ -411,6 +455,8 @@ def _deal_badges(d: dict) -> str:
         parts.append(f'<span class="badge drop">{esc(lbl)}</span>')
     if d.get("watchlist_match"):
         parts.append(f'<span class="badge model">{esc(str(d["watchlist_match"]))}</span>')
+    elif d.get("rising_match"):
+        parts.append(f'<span class="badge model">Trend Vinted: {esc(str(d["rising_match"]))}</span>')
     sz_st = d.get("size_status") or "unknown"
     sz_lbl, sz_cls = SIZE_LABEL.get(sz_st, SIZE_LABEL["unknown"])
     parts.append(f'<span class="badge {sz_cls}">{esc(sz_lbl)}</span>')
@@ -534,7 +580,7 @@ def _deal_html(d: dict, rank: int = 0, card_class: str = "deal", card_mode: str 
         vlink = f'<a class="vinted" href="{esc(d["vinted_url"])}" target="_blank" rel="noopener">{label} →</a>'
 
     deal_key = esc(f"{d.get('store_id','')}|{d.get('title','')}|{price:.0f}")
-    badges = _deal_badges(d) if not rank else ""
+    badges = _deal_badges(d)
     actions = "" if rank else (
         f'<div class="flip-note js-flip-note" style="display:none"></div>'
         f'<div class="actions">'
@@ -545,11 +591,15 @@ def _deal_html(d: dict, rank: int = 0, card_class: str = "deal", card_mode: str 
         f'</div>'
     )
     if rank:
-        cls, head, data = "feat", f'<p class="rank">#{rank} · najlepsza okazja</p>\n    ', ""
+        cls = "feat"
+        head = f'<p class="rank">#{rank} · najlepsza okazja</p>\n    '
+        data = (f' data-price="{price:.2f}" data-ship="{ship:.2f}"'
+                f' data-ref="{ref_for_js:.2f}" data-min-qty="{min_qty}"')
     else:
         cls, head = card_class, ""
         rr = d.get("return_risk") or ""
         is_pl = "1" if "PL" in rr else "0"
+        is_drop = "1" if d.get("fresh_drop") else "0"
         clean_sku = extract_style_code(
             str(d.get("sku") or ""),
             str(d.get("title") or ""),
@@ -562,6 +612,7 @@ def _deal_html(d: dict, rank: int = 0, card_class: str = "deal", card_mode: str 
                 f' data-price="{price:.2f}" data-ship="{ship:.2f}" data-ref="{ref_for_js:.2f}"'
                 f' data-min-qty="{min_qty}"'
                 f' data-verified="{1 if d.get("verified") else 0}"'
+                f' data-drop="{is_drop}"'
                 f' data-size-status="{esc(d.get("size_status") or "unknown")}"'
                 f' data-pl="{is_pl}"'
                 f' data-store="{store_clean}"'
@@ -598,22 +649,33 @@ def _shops_html(shops: list[dict], fold_after: int = 18) -> str:
     esc = html.escape
     cards = []
     for idx, s in enumerate(shops):
+        tags = []
         if not s["enabled"]:
             clean_reason = _clean_off_reason(s["off_reason"])
-            tag = f'<span class="tag off" title="{esc(s["off_reason"])}">Chwilowo niedostępny · {esc(clean_reason)}</span>'
-        elif s["local"]:
-            tag = '<span class="tag local">Lokalny skan (PL IP)</span>'
+            tags.append(f'<span class="tag off" title="{esc(s["off_reason"])}">Chwilowo niedostępny · {esc(clean_reason)}</span>')
         else:
-            tag = '<span class="tag">Aktywny</span>'
+            if s.get("gold"):
+                d_cnt = int(s.get("deals_total") or 0)
+                g_lbl = f"★ Top źródło ({_pl_offers(d_cnt)})" if d_cnt > 0 else "★ Top źródło"
+                tags.append(f'<span class="tag gold">{esc(g_lbl)}</span>')
+            if s["local"]:
+                tags.append('<span class="tag local">Lokalny skan (PL IP)</span>')
+            else:
+                tags.append('<span class="tag">Aktywny</span>')
+            if s.get("healed"):
+                tags.append('<span class="tag local">Auto-naprawiony URL</span>')
+        feeds_n = int(s.get("feeds") or 0)
+        feeds_txt = f" · {_pl_feeds(feeds_n)}" if feeds_n > 1 else ""
         is_pl = "1" if s["country"] == "Polska" else "0"
+        is_gold = "1" if s.get("gold") else "0"
         fold_cls = " fold-extra" if idx >= fold_after else ""
         search_key = f'{s["name"]} {s["domain"]} {s["country"]} {s["category"]}'.lower()
         cards.append(
-            f'<div class="shop{fold_cls}" data-pl="{is_pl}" data-enabled="{1 if s["enabled"] else 0}" '
+            f'<div class="shop{fold_cls}" data-pl="{is_pl}" data-gold="{is_gold}" data-enabled="{1 if s["enabled"] else 0}" '
             f'data-name="{esc(search_key)}">\n'
             f'  <h3><a href="{esc(s["url"])}" target="_blank" rel="noopener">{esc(s["name"])}</a></h3>\n'
-            f'  <p>{esc(s["category"])} · {esc(s["country"])}</p>\n'
-            f'  {tag}\n'
+            f'  <p>{esc(s["category"])} · {esc(s["country"])}{esc(feeds_txt)}</p>\n'
+            f'  {"".join(tags)}\n'
             f'</div>'
         )
     return "\n".join(cards)
@@ -633,18 +695,31 @@ def _effective_card_profit(d: dict, min_qty: int = 1) -> float:
 
 def render(deals: list[dict], out_dir: str, generated_at: str, demo: bool = False,
            bundles: list[dict] | None = None, near_miss: list[dict] | None = None,
-           price_book: dict | None = None) -> str:
+           price_book: dict | None = None, brain_summary: dict | None = None,
+           store_scores: dict | None = None) -> str:
     os.makedirs(out_dir, exist_ok=True)
     with open(os.path.join(out_dir, "style.css"), "w", encoding="utf-8") as f:
         f.write(CSS)
     bundles = list(bundles or [])
     near_miss = list(near_miss or [])
     price_book = dict(price_book or {})
-    shops, n_cloud, n_local = load_shops()
+    base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    if brain_summary is None or store_scores is None:
+        def_sum, def_scores = _load_default_brain(base_dir)
+        if brain_summary is None:
+            brain_summary = def_sum
+        if store_scores is None:
+            store_scores = def_scores
+    brain_summary = dict(brain_summary or {})
+    shops, n_cloud, n_local = load_shops(store_scores)
     n_shops = len(shops)
     n_active_shops = sum(1 for s in shops if s["enabled"])
     n_pl_shops = sum(1 for s in shops if s["country"] == "Polska")
     n_foreign_shops = n_shops - n_pl_shops
+    n_gold_shops = sum(1 for s in shops if s.get("gold"))
+    healed_cnt = int(brain_summary.get("healed_stores") or sum(1 for s in shops if s.get("healed")))
+    rising_cnt = int(brain_summary.get("rising_models") or 0)
+    aliases_cnt = int(brain_summary.get("learned_aliases") or 0)
     n_deals = len(deals)
     n_verified = sum(1 for d in deals if d.get("verified"))
 
@@ -745,6 +820,12 @@ def render(deals: list[dict], out_dir: str, generated_at: str, demo: bool = Fals
 <div class="stat"><b>{len(bundles)} / {len(near_miss)}</b><span>paczki UE / prawie okazje<br>gotowe pod kod -10%</span></div>
 <div class="stat accent"><b>+{best_profit:.0f} zł</b><span>{best_label}<br>cennik Vinted 24/7: {pb_count} modeli</span></div>
 </section>
+<section class="brain-bar" aria-label="Mózg skanera — uczenie i rozwój">
+  <span><b>Mózg skanera (uczenie 24/7):</b> {_pl_feeds(n_cloud + n_local)} w {n_active_shops} sklepach</span>
+  <span>★ Złote źródła: <b>{n_gold_shops}</b></span>
+  <span>Auto-naprawione adresy: <b>{healed_cnt}</b></span>
+  <span>Wyuczone modele i zapytania Vinted: <b>{rising_cnt + aliases_cnt}</b></span>
+</section>
 
 <section class="cockpit-bar" id="cockpit-calc" aria-label="Kalkulator koszyka">
   <strong>Kalkulator koszyka na żywo:</strong>
@@ -777,6 +858,8 @@ def render(deals: list[dict], out_dir: str, generated_at: str, demo: bool = Fals
     <button type="button" id="tr-drawer-btn">Moje flipy (0)</button>
     <button type="button" id="tr-unhide" disabled>Pokaż ukryte</button>
     <button type="button" id="tr-export">Eksportuj (JSON)</button>
+    <button type="button" id="tr-import">Importuj (JSON)</button>
+    <input type="file" id="tr-import-file" accept="application/json" style="display:none">
   </div>
 </section>
 <div class="flips-drawer" id="flips-drawer" aria-label="Lista zapisanych zakupów">
@@ -806,6 +889,7 @@ def render(deals: list[dict], out_dir: str, generated_at: str, demo: bool = Fals
   <label><input id="f-verified" type="checkbox"> tylko zweryfikowane Vinted</label>
   <label><input id="f-goodsizes" type="checkbox"> tylko dobre rozmiary (2+)</label>
   <label><input id="f-plonly" type="checkbox"> tylko Polska (tani zwrot)</label>
+  <label><input id="f-drop" type="checkbox"> tylko FRESH DROP</label>
   <label>Sortuj: <select id="f-sort"><option value="profit">zysk: malejąco</option><option value="discount">zniżka: malejąco</option><option value="price">cena: rosnąco</option><option value="new">najnowsze</option></select></label>
   <button type="button" class="filter-clear" id="f-clear">Wyczyść filtry</button>
 </div>
@@ -842,6 +926,7 @@ def render(deals: list[dict], out_dir: str, generated_at: str, demo: bool = Fals
     <button type="button" class="shop-pill active" data-shop-filter="all">Wszystkie ({n_shops})</button>
     <button type="button" class="shop-pill" data-shop-filter="pl">Polska ({n_pl_shops})</button>
     <button type="button" class="shop-pill" data-shop-filter="foreign">Zagraniczne ({n_foreign_shops})</button>
+    <button type="button" class="shop-pill" data-shop-filter="gold">★ Top źródła ({n_gold_shops})</button>
   </div>
 </div>
 <div class="shops{' is-collapsed' if n_shops > 18 else ''}" id="shops-list">
@@ -961,6 +1046,7 @@ function updateTracker() {{
 }}
 
 const allCards = [...document.querySelectorAll('.deal, .extra-deal')];
+const calcCards = [...document.querySelectorAll('.feat, .deal, .extra-deal')];
 const brands = [...new Set(allCards.map(d => d.dataset.brand))].filter(Boolean).sort((a, b) => a.localeCompare(b, 'pl'));
 const sel = document.getElementById('f-brand');
 brands.forEach(b => {{ const o = document.createElement('option'); o.value = b; o.textContent = b; sel.appendChild(o); }});
@@ -981,7 +1067,8 @@ function hasActiveFilters() {{
     || (+document.getElementById('f-profit').value > 0)
     || document.getElementById('f-verified').checked
     || document.getElementById('f-goodsizes').checked
-    || document.getElementById('f-plonly').checked);
+    || document.getElementById('f-plonly').checked
+    || document.getElementById('f-drop').checked);
 }}
 
 function recalcAll() {{
@@ -992,7 +1079,7 @@ function recalcAll() {{
   const isSim = qty > 1 || codePct > 0 || freeShip;
   document.getElementById('cockpit-calc').classList.toggle('is-sim', isSim);
 
-  allCards.forEach(el => {{
+  calcCards.forEach(el => {{
     const basePrice = +el.dataset.price || 0;
     const baseShip = +el.dataset.ship || 0;
     const ref = +el.dataset.ref || 0;
@@ -1036,6 +1123,7 @@ function apply() {{
   const v = document.getElementById('f-verified').checked;
   const gs = document.getElementById('f-goodsizes').checked;
   const pl = document.getElementById('f-plonly').checked;
+  const dr = document.getElementById('f-drop').checked;
   const sort = document.getElementById('f-sort').value;
   const filtersOn = hasActiveFilters();
   clearBtn.classList.toggle('visible', filtersOn);
@@ -1052,6 +1140,7 @@ function apply() {{
       && (!v || d.dataset.verified === '1')
       && (!gs || d.dataset.sizeStatus === 'good')
       && (!pl || d.dataset.pl === '1')
+      && (!dr || d.dataset.drop === '1')
       && (!q || (d.dataset.title || '').includes(q));
     d.style.display = ok ? '' : 'none';
     if (ok) shown++;
@@ -1066,11 +1155,11 @@ function apply() {{
     return (pb - pa) || ((+b2.dataset.discount) - (+a.dataset.discount));
   }});
   visible.forEach(d => list.appendChild(d));
-  countNode.textContent = 'Pokazano ' + shown + ' z ' + cards.length + ' ofert.';
+  countNode.textContent = cards.length ? ('Pokazano ' + shown + ' z ' + cards.length + ' ofert.') : '';
   emptyMsgNode.style.display = (cards.length > 0 && shown === 0) ? 'block' : 'none';
 }}
 
-document.querySelectorAll('#f-search,#f-profit,#f-verified,#f-goodsizes,#f-plonly').forEach(e => e.addEventListener('input', apply));
+document.querySelectorAll('#f-search,#f-profit,#f-verified,#f-goodsizes,#f-plonly,#f-drop').forEach(e => e.addEventListener('input', apply));
 document.querySelectorAll('#f-brand,#f-cat,#f-sort').forEach(e => e.addEventListener('change', apply));
 document.getElementById('f-clear').addEventListener('click', () => {{
   document.getElementById('f-search').value = '';
@@ -1080,6 +1169,7 @@ document.getElementById('f-clear').addEventListener('click', () => {{
   document.getElementById('f-verified').checked = false;
   document.getElementById('f-goodsizes').checked = false;
   document.getElementById('f-plonly').checked = false;
+  document.getElementById('f-drop').checked = false;
   apply();
 }});
 
@@ -1162,6 +1252,25 @@ document.getElementById('tr-export').addEventListener('click', () => {{
   const blob = new Blob([JSON.stringify(state, null, 2)], {{type:'application/json'}});
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'perelki_flips.json'; a.click();
 }});
+document.getElementById('tr-import').addEventListener('click', () => document.getElementById('tr-import-file').click());
+document.getElementById('tr-import-file').addEventListener('change', ev => {{
+  const file = ev.target.files && ev.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {{
+    try {{
+      const parsed = JSON.parse(String(reader.result || '{{}}'));
+      if (parsed && typeof parsed === 'object') {{
+        state.bought = Object.assign({{}}, state.bought, parsed.bought || {{}});
+        state.sold = Object.assign({{}}, state.sold, parsed.sold || {{}});
+        state.hidden = Object.assign({{}}, state.hidden, parsed.hidden || {{}});
+        saveState(); apply();
+      }}
+    }} catch (err) {{ alert('Nieprawidłowy plik JSON z historią flipów.'); }}
+    ev.target.value = '';
+  }};
+  reader.readAsText(file);
+}});
 
 const shopInput = document.getElementById('f-shops');
 const shopsList = document.getElementById('shops-list');
@@ -1177,7 +1286,8 @@ function filterShops() {{
   document.querySelectorAll('#shops-list .shop').forEach(s => {{
     const countryOk = shopCountryFilter === 'all'
       || (shopCountryFilter === 'pl' && s.dataset.pl === '1')
-      || (shopCountryFilter === 'foreign' && s.dataset.pl === '0');
+      || (shopCountryFilter === 'foreign' && s.dataset.pl === '0')
+      || (shopCountryFilter === 'gold' && s.dataset.gold === '1');
     const textOk = !q || (s.dataset.name || '').includes(q);
     s.style.display = (countryOk && textOk) ? '' : 'none';
   }});
@@ -1210,6 +1320,6 @@ recalcAll();
         json.dump(deals, f, ensure_ascii=False, indent=2)
     with open(os.path.join(out_dir, "cockpit.json"), "w", encoding="utf-8") as f:
         json.dump({"deals": deals, "bundles": bundles, "near_miss": near_miss,
-                   "price_book": price_book, "generated_at": generated_at},
+                   "price_book": price_book, "brain": brain_summary, "generated_at": generated_at},
                   f, ensure_ascii=False, indent=2)
     return path

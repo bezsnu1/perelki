@@ -22,6 +22,9 @@ nav a:hover,.tg:hover{color:#1a7a3a;text-decoration:underline}
 .stat b{display:block;font-size:22px;line-height:1.2;color:#111}
 .stat.accent b{color:#1a7a3a}
 .stat span{font-size:13px;color:#555}
+.brain-bar{background:#f5f9f6;border:1px solid #cfe2d4;border-radius:6px;padding:9px 14px;margin:-4px 0 14px;display:flex;gap:16px;flex-wrap:wrap;align-items:center;font-size:13px;color:#233}
+.brain-bar b{color:#1a7a3a}
+.tag.gold{border-color:#d4a017;color:#7a5800;background:#fffbeb;font-weight:600;margin-right:4px}
 .cockpit-bar{background:#f8faf8;border:1px solid #cce0d1;border-radius:6px;padding:11px 14px;margin:14px 0 10px;display:flex;gap:14px;flex-wrap:wrap;align-items:center;font-size:14px;transition:background .15s,border-color .15s}
 .cockpit-bar.is-sim{background:#ecf7ef;border-color:#1a7a3a}
 .cockpit-bar strong{color:#1a7a3a}

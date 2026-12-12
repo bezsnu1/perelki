@@ -18,9 +18,17 @@ def main():
     ap.add_argument("--out", default="data")
     ap.add_argument("--site", default="site")
     ap.add_argument("--test-telegram", action="store_true", help="wyslij tylko wiadomosc testowa")
+    ap.add_argument("--discover", nargs="+", metavar="DOMENA", help="przetestuj nowe domeny PL/UE pod katem wyprzedazy")
+    ap.add_argument("--save-discovered", action="store_true", help="dopisz zweryfikowane domeny z --discover do config/stores.yaml")
     args = ap.parse_args()
     if args.test_telegram:
         return test_telegram()
+    if args.discover:
+        from .core.discovery import discover_domains
+        base = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        found = discover_domains(args.discover, base, save=args.save_discovered)
+        print(json.dumps({'discovered': len(found), 'saved': bool(args.save_discovered and found), 'stores': found}, indent=2, ensure_ascii=False))
+        return 0
     base = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     if args.offline:
         from .sitegen import render

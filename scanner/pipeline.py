@@ -1,6 +1,9 @@
-"""Pipeline v3/v4 (Darmowy Tandem): sklepy, smieci, podstrony HTML, cennik Vinted 24/7,
-klasyfikacja (1 sztuka + paczki 2 szt. UE + prawie okazje), wykrywacz swiezych spadkow,
-wspolna deduplikacja alertow PC + Chmura oraz Kokpit Resellera.
+"""Pipeline v3/v5 (Darmowy Tandem + Samouczacy sie Mozg Skanera):
+- rownolegle pobieranie 200+ zrodel z kolejkowaniem Longest-Job-First per domena,
+- auto-naprawa pustych lub zmienionych adresow wyprzedazy (Shopify + HTML),
+- uczenie skutecznosci sklepow, dynamiczna glebokosc skanu i odkrywanie hitow Vinted,
+- cennik Vinted 24/7, klasyfikacja (1 szt. + paczki 2 szt. UE per domena + prawie okazje),
+- wspolna synchronizacja PC + Chmura (vinted_prices.json, sent_alerts.json, scanner_brain.json).
 """
 from __future__ import annotations
 
@@ -17,6 +20,7 @@ from .connectors import html as html_conn
 from .connectors import shopify as shopify_conn
 from .core import filters as F
 from .core import matching as M
+from .core.learning import ScannerBrain
 from .core.valuation import MarketIndex
 from .core.vinted import VintedChecker, build_query
 from .models import Deal
@@ -25,6 +29,8 @@ from .storage.db import Store as StateDB
 BLOCK_STATUSES = {"401", "403", "429"}
 TIER_RANK = {"VERIFIED": 0, "PRICE_ERROR": 1, "MEGA_DEAL": 2, "MARKET": 3, "BUNDLE_2X": 4, "NEAR_MISS": 5}
 SITE_MAX_DEALS = 200
+NEAR_MISS_MAX = 80
+MAX_AUTO_HEALS_PER_RUN = 6
 NBP_TABLE_URL = "https://api.nbp.pl/api/exchangerates/tables/a/?format=json"
 
 
@@ -63,7 +69,7 @@ def fetch_rates() -> dict:
     import urllib.request
     try:
         req = urllib.request.Request(NBP_TABLE_URL, headers={"Accept": "application/json"})
-        with urllib.request.urlopen(req, timeout=15) as r:
+        with urllib.request.urlopen(req, timeout=12) as r:
             data = json.loads(r.read())
         return {x["code"].upper(): float(x["mid"]) for x in data[0]["rates"]
                 if x.get("code") and float(x.get("mid") or 0) > 0}
@@ -74,8 +80,9 @@ def fetch_rates() -> dict:
 # --- pobieranie sklepow --------------------------------------------------------
 def _fetch_store(store: dict, fx: dict) -> tuple[list, str | None]:
     fn = shopify_conn.fetch_store if store.get("connector") == "shopify" else html_conn.fetch_store
+    default_pages = 2 if store.get("connector") == "shopify" else 1
     try:
-        offers, problem = fn(store, fx, max_pages=store.get("max_pages", 2))
+        offers, problem = fn(store, fx, max_pages=int(store.get("max_pages", default_pages)))
     except Exception as e:
         offers, problem = [], f"wyjatek: {type(e).__name__}: {e}"[:200]
     return list(offers or []), problem
@@ -85,6 +92,9 @@ def _fetch_all(stores: list[dict], fx: dict, interval: float, workers: int) -> l
     groups: dict[str, list[int]] = {}
     for i, s in enumerate(stores):
         groups.setdefault(M.domain_of(s.get("url", "")) or s["id"], []).append(i)
+    # Longest-Job-First: domeny z wieloma dzialami (np. Sizeer, SportSpar, Asphaltgold)
+    # startuja jako pierwsze, wiec nie blokuja koncowki skanu.
+    ordered_groups = sorted(groups.values(), key=lambda idxs: -len(idxs))
     results: list = [None] * len(stores)
 
     def work(idxs: list[int]):
@@ -95,16 +105,16 @@ def _fetch_all(stores: list[dict], fx: dict, interval: float, workers: int) -> l
             offers, problem = _fetch_store(stores[i], fx)
             results[i] = (offers, problem, round(time.time() - t0, 1))
 
-    if workers <= 1 or len(groups) <= 1:
-        for idxs in groups.values():
+    if workers <= 1 or len(ordered_groups) <= 1:
+        for idxs in ordered_groups:
             work(idxs)
     else:
-        with ThreadPoolExecutor(max_workers=min(workers, len(groups))) as ex:
-            list(ex.map(work, groups.values()))
+        with ThreadPoolExecutor(max_workers=min(workers, len(ordered_groups))) as ex:
+            list(ex.map(work, ordered_groups))
     return results
 
 
-def _enrich_html_candidates(cands: list[Deal], limit: int, interval: float = 0.8) -> int:
+def _enrich_html_candidates(cands: list[Deal], limit: int, interval: float = 0.65) -> int:
     """Dociaga podstrony produktow dla top kandydatow ze sklepow HTML bez rozmiarow/SKU."""
     if limit <= 0 or not cands:
         return 0
@@ -115,8 +125,6 @@ def _enrich_html_candidates(cands: list[Deal], limit: int, interval: float = 0.8
     by_dom: dict[str, list[Deal]] = defaultdict(list)
     for d in targets:
         by_dom[M.domain_of(d.offer.url) or d.offer.store_id].append(d)
-
-    enriched = 0
 
     def work(group: list[Deal]) -> int:
         cnt = 0
@@ -130,9 +138,8 @@ def _enrich_html_candidates(cands: list[Deal], limit: int, interval: float = 0.8
                 pass
         return cnt
 
-    with ThreadPoolExecutor(max_workers=min(6, len(by_dom))) as ex:
-        enriched = sum(ex.map(work, by_dom.values()))
-    return enriched
+    with ThreadPoolExecutor(max_workers=min(10, len(by_dom))) as ex:
+        return sum(ex.map(work, sorted(by_dom.values(), key=lambda g: -len(g))))
 
 
 # --- wybor alertow ---------------------------------------------------------------
@@ -199,7 +206,7 @@ def _rank_key_dict(d: dict):
 
 def _is_extended_candidate(o, wl_label: str, rules: dict) -> bool:
     """Czy oferta spoza sztywnego limitu 1 szt. ma szanse jako paczka 2 szt. UE
-    albo hit z Watchlisty w zakladce 'Prawie okazje'."""
+    albo hit z Watchlisty / wyuczonych trendow w zakladce 'Prawie okazje'."""
     caps = rules["max_price_pln"]
     cap = caps["footwear"] if o.category == "footwear" else caps["apparel"]
     min_ship = float(rules.get("bundle_min_shipping_pln", 25.0))
@@ -211,6 +218,13 @@ def _is_extended_candidate(o, wl_label: str, rules: dict) -> bool:
     if wl_label and o.discount_pct >= 45.0 and o.price_pln <= wl_max:
         return True
     return False
+
+
+def _offer_dedup_key(o) -> tuple[str, str, float]:
+    dom = M.domain_of(o.url) or o.store_id
+    clean_u = o.url.split("?")[0].rstrip("/").lower() if o.url.startswith("http") else ""
+    ident = clean_u if (clean_u and "/" in clean_u[8:]) else o.title.lower().strip()
+    return (dom, ident, round(o.price_pln, 2))
 
 
 def _resolve_shared_path(out_dir: str, base: str, filename: str) -> str:
@@ -249,8 +263,13 @@ def run(base: str, mode: str = "cloud", batch: int = 0, batches: int = 1,
     shared_sent_write = os.path.join(out_dir, "sent_alerts.json")
     price_book_read = _resolve_shared_path(out_dir, base, "vinted_prices.json")
     price_book_write = os.path.join(out_dir, "vinted_prices.json")
+    brain_read = _resolve_shared_path(out_dir, base, "scanner_brain.json")
+    brain_write = os.path.join(out_dir, "scanner_brain.json")
+
     db = StateDB(db_path)
     db.load_shared_sent(shared_sent_read, rules["dedup_days"])
+    brain = ScannerBrain(brain_read, persist=not dry_run)
+    brain.path = brain_write
     vinted = None
     price_book_meta = {"count": 0, "updated_at": ""}
     try:
@@ -259,24 +278,34 @@ def run(base: str, mode: str = "cloud", batch: int = 0, batches: int = 1,
                    "stores_total": len(stores), "stores_ok": 0,
                    "stores_empty": 0, "stores_error": 0,
                    "stores_blocked": 0, "stores_cooldown": 0,
+                   "stores_throttled": 0, "stores_healed": 0,
                    "offers": 0, "junk_filtered": 0, "discounted": 0, "candidates": 0,
                    "html_enriched": 0, "vinted_enriched": 0, "deals": 0,
                    "bundles": 0, "near_miss": 0,
                    "alerts_skipped_unverified": 0, "active": 0}
 
-        # 1-2. Sklepy.
+        # 1-2. Sklepy (z dynamiczna glebokoscia i kadencja z Mozgu Skanera).
         to_fetch = []
+        orig_by_id: dict[str, dict] = {}
         cooldown_ids = set()
+        throttled_ids = set()
         for store in stores:
-            if db.in_cooldown(store["id"]):
-                cooldown_ids.add(store["id"])
+            sid = store["id"]
+            orig_by_id[sid] = store
+            if db.in_cooldown(sid):
+                cooldown_ids.add(sid)
+            elif not brain.should_scan(store, mode):
+                throttled_ids.add(sid)
             elif not offline:
-                to_fetch.append(store)
+                to_fetch.append(brain.prepare_store(store, mode))
+
         fetched = _fetch_all(to_fetch, fx, rules["min_interval_seconds"],
-                             int(rules.get("fetch_workers", 8))) if to_fetch else []
-        by_id = {s["id"]: r for s, r in zip(to_fetch, fetched)}
+                             int(rules.get("fetch_workers", 24))) if to_fetch else []
+        by_id = {s["id"]: (s, r) for s, r in zip(to_fetch, fetched)}
 
         store_report: list[dict] = []
+        healed_urls: dict[str, str] = {}
+        heals_used = 0
         all_offers = []
         for store in stores:
             sid = store["id"]
@@ -284,9 +313,37 @@ def run(base: str, mode: str = "cloud", batch: int = 0, batches: int = 1,
                 summary["stores_cooldown"] += 1
                 store_report.append({"id": sid, "status": "cooldown", "offers": 0})
                 continue
+            if sid in throttled_ids:
+                summary["stores_throttled"] += 1
+                store_report.append({"id": sid, "status": "throttled", "offers": 0})
+                continue
             if sid not in by_id:
                 continue
-            offers, problem, secs = by_id[sid]
+            prep_cfg, (offers, problem, secs) = by_id[sid]
+
+            # Auto-naprawa pustych lub zmienionych adresow wyprzedazy (404 / 0 ofert)
+            can_heal = (
+                not offline
+                and not dry_run
+                and heals_used < MAX_AUTO_HEALS_PER_RUN
+                and not offers
+                and (problem is None or "404" in str(problem))
+                and "." in M.domain_of(store.get("url", ""))
+                and brain.can_attempt_heal(sid)
+            )
+            if can_heal:
+                heals_used += 1
+                t_h = time.time()
+                if store.get("connector") == "shopify":
+                    rescued, h_url = brain.auto_heal_shopify(store, fx, shopify_conn)
+                else:
+                    rescued, h_url = brain.auto_heal_html(store, fx, html_conn)
+                secs = round(secs + (time.time() - t_h), 1)
+                if rescued and h_url:
+                    offers, problem = rescued, None
+                    healed_urls[sid] = h_url
+                    summary["stores_healed"] += 1
+
             if problem is not None and str(problem) in BLOCK_STATUSES:
                 db.set_cooldown(sid, rules["cooldown_hours_after_403_429"])
                 summary["stores_blocked"] += 1
@@ -303,14 +360,17 @@ def run(base: str, mode: str = "cloud", batch: int = 0, batches: int = 1,
             entry = {"id": sid, "status": status, "offers": len(offers), "seconds": secs}
             if problem:
                 entry["detail"] = str(problem)
+            if sid in healed_urls or prep_cfg.get("_healed"):
+                entry["healed_url"] = healed_urls.get(sid) or prep_cfg.get("url", "")
             store_report.append(entry)
             if status != "blocked":
                 all_offers.extend(offers)
 
+        # Deduplikacja na poziomie domeny (wiele dzialow jednego sklepu = 1 unikalna oferta)
         seen: set[tuple] = set()
         offers_u = []
         for o in all_offers:
-            k = (o.store_id, o.title.lower().strip(), round(o.price_pln, 2))
+            k = _offer_dedup_key(o)
             if k not in seen:
                 seen.add(k)
                 offers_u.append(o)
@@ -320,39 +380,46 @@ def run(base: str, mode: str = "cloud", batch: int = 0, batches: int = 1,
         clean = []
         junk_by_store: Counter = Counter()
         for o in offers_u:
-            if M.junk_reason(o.title, o.ptype, blacklist) or M.only_kids_sizes(o.sizes):
+            if M.junk_reason(o.title, o.ptype, blacklist, o.url) or M.only_kids_sizes(o.sizes):
                 junk_by_store[o.store_id] += 1
                 continue
             clean.append(o)
         summary["junk_filtered"] = sum(junk_by_store.values())
 
-        # 4. Watchlista.
+        # 4. Watchlista + wyuczone chodliwe modele z Mozgu Skanera.
         wl_of: dict[int, str] = {}
+        rising_of: dict[int, str] = {}
         for o in clean:
             label, wcat = M.match_watchlist(o.title, o.brand, watchlist, o.category)
             if wcat == "footwear":
                 o.category = "footwear"
             wl_of[id(o)] = label
+            if not label:
+                rising_of[id(o)] = brain.match_rising_model(o.title, o.brand, o.category)
 
-        # 5-6. Kandydaci (standardowi + rozszerzeni dla paczek 2x UE i hitow Watchlisty).
+        # 5-6. Kandydaci (standardowi + rozszerzeni dla paczek 2x UE i hitow Watchlisty/Trendow).
         index = MarketIndex(clean)
         min_disc = float(rules.get("min_candidate_discount_pct", 20.0))
         disc_by_store: Counter = Counter()
+        cands_by_store: Counter = Counter()
         cands: list[Deal] = []
         for o in clean:
             if o.discount_pct < min_disc:
                 continue
             disc_by_store[o.store_id] += 1
             wl = wl_of.get(id(o), "")
-            if not (F.passes_price_caps(o, rules) or _is_extended_candidate(o, wl, rules)):
+            rising = rising_of.get(id(o), "")
+            demand_lbl = wl or rising
+            if not (F.passes_price_caps(o, rules) or _is_extended_candidate(o, demand_lbl, rules)):
                 continue
+            cands_by_store[o.store_id] += 1
             med, nstores = index.lookup(o)
             cands.append(Deal(offer=o, market_median_pln=med, market_stores=nstores,
-                              watchlist_match=wl,
+                              watchlist_match=wl, rising_match=rising,
                               vinted_query=build_query(o.brand, o.title),
                               return_risk=M.return_risk_for_store(o.store_name, o.url, o.currency)))
         summary["discounted"] = sum(disc_by_store.values())
-        cands.sort(key=lambda d: (0 if d.watchlist_match else 1,
+        cands.sort(key=lambda d: (0 if (d.watchlist_match or d.rising_match) else 1,
                                   0 if F.passes_price_caps(d.offer, rules) else 1,
                                   -d.offer.discount_pct))
         summary["candidates"] = len(cands)
@@ -364,13 +431,12 @@ def run(base: str, mode: str = "cloud", batch: int = 0, batches: int = 1,
 
         # 6.5. Dociaganie podstron produktow HTML (rozmiary + SKU + Omnibus) dla top kandydatow.
         if not offline and cands:
-            html_limit = int(rules.get("html_enrich_limit", 20))
+            html_limit = int(rules.get("html_enrich_limit", 28))
             summary["html_enriched"] = _enrich_html_candidates(cands, html_limit)
-            # Jesli podstrona ujawnila same rozmiary dzieciece -> odrzucamy.
             cands = [d for d in cands if not M.only_kids_sizes(d.offer.sizes)]
 
         # 7. Vinted: lokalnie live + zapis vinted_prices.json; w chmurze 0 zapytan sieciowych,
-        # ale korzysta ze wspolnego cennika vinted_prices.json (Darmowy Tandem 24/7!).
+        # ale korzysta ze wspolnego cennika vinted_prices.json i wyuczonych aliasow.
         v = rules["vinted"]
         if not offline and cands:
             if mode == "local":
@@ -385,14 +451,13 @@ def run(base: str, mode: str = "cloud", batch: int = 0, batches: int = 1,
                     price_book_path=price_book_write,
                     price_book_ttl_days=float(v.get("price_book_ttl_days", 7.0)),
                     persist_price_book=not dry_run,
+                    brain=brain,
                 )
-                # Jesli mamy wczesniejszy cennik w base/data, wczytaj go jako baze przed zapisem do out_dir
                 if price_book_read != price_book_write and os.path.exists(price_book_read):
                     vinted.price_book_path = price_book_read
                     vinted._load_price_book()
                     vinted.price_book_path = price_book_write
             else:
-                # Chmura: ZERO sieci do Vinted (max_queries=0), tylko odczyt cennika z repo!
                 vinted = VintedChecker(
                     db_path, mode="cloud", max_queries=0,
                     cache_ttl_hours=int(v.get("cache_ttl_hours", 24)),
@@ -402,6 +467,7 @@ def run(base: str, mode: str = "cloud", batch: int = 0, batches: int = 1,
                     price_book_path=price_book_read if os.path.exists(price_book_read) else None,
                     price_book_ttl_days=float(v.get("price_book_ttl_days", 7.0)),
                     persist_price_book=False,
+                    brain=brain,
                 )
             summary["vinted_enriched"] = vinted.enrich(
                 cands, min_profit=rules["min_profit_pln"],
@@ -422,11 +488,11 @@ def run(base: str, mode: str = "cloud", batch: int = 0, batches: int = 1,
         near_miss: list[Deal] = []
         for d in cands:
             o = d.offer
+            demand_lbl = d.watchlist_match or d.rising_match
             d.size_status = M.size_liquidity(o.sizes, o.category)
             fresh, prev = db.record_price(o.store_id, o.title, o.price_pln, persist=not dry_run)
             d.fresh_drop = fresh
             d.prev_price_pln = prev
-            # Zawsze wylicz potencjal paczki 2 szt., jesli wysylka > 25 zl i mamy cene ref
             ref_for_bundle = d.vinted_median_pln or (d.market_median_pln if d.market_stores >= 2 else None)
             if o.shipping_pln >= float(rules.get("bundle_min_shipping_pln", 25.0)) and ref_for_bundle:
                 bp, bm = F.bundle_metrics(o, ref_for_bundle)
@@ -436,7 +502,7 @@ def run(base: str, mode: str = "cloud", batch: int = 0, batches: int = 1,
 
             tier, profit, mult, verified, note = F.classify(
                 o, d.vinted_median_pln, d.vinted_offers,
-                d.market_median_pln, d.market_stores, d.watchlist_match, rules, mode)
+                d.market_median_pln, d.market_stores, demand_lbl, rules, mode)
             if tier:
                 d.tier, d.estimated_profit_pln, d.multiplier, d.verified, d.note = tier, profit, mult, verified, note
                 deals.append(d)
@@ -448,7 +514,7 @@ def run(base: str, mode: str = "cloud", batch: int = 0, batches: int = 1,
             # Paczka 2 sztuk z tego samego sklepu UE (wysylka na pol)
             bp, bm, bver, bnote = F.classify_bundle_2x(
                 o, d.vinted_median_pln, d.vinted_offers,
-                d.market_median_pln, d.market_stores, d.watchlist_match, rules)
+                d.market_median_pln, d.market_stores, demand_lbl, rules)
             if bnote:
                 d.tier = "BUNDLE_2X"
                 d.bundle_cost_pln = o.bundle_2x_cost_pln
@@ -461,10 +527,10 @@ def run(base: str, mode: str = "cloud", batch: int = 0, batches: int = 1,
                 bundle_cands.append(d)
                 continue
 
-            # Prawie okazje (pod kod -10% albo drozszy hit Watchlisty) - tylko na strone!
+            # Prawie okazje (pod kod -10% albo drozszy hit Watchlisty/Trendow) - tylko na strone!
             np, nm, nver, nnote = F.classify_near_miss(
                 o, d.vinted_median_pln, d.vinted_offers,
-                d.market_median_pln, d.market_stores, d.watchlist_match, rules)
+                d.market_median_pln, d.market_stores, demand_lbl, rules)
             if nnote:
                 d.tier = "NEAR_MISS"
                 d.estimated_profit_pln = np
@@ -486,15 +552,63 @@ def run(base: str, mode: str = "cloud", batch: int = 0, batches: int = 1,
                 seen_product.add(pk)
                 unique.append(d)
 
-        # Paczki 2 szt.: zachowujemy tylko sklepy, w ktorych sa min. 2 oplacalne oferty
-        # (z standardowych albo bundle_cands), zeby faktycznie dalo sie zlozyc koszyk 2 szt.!
-        store_good_counts = Counter(d.offer.store_id for d in unique)
+        # Deduplikacja kandydatow paczek 2 szt. oraz grupowanie koszyka po DOMENIE sklepu
+        # (2 rozne dzialy tego samego sklepu UE, np. Asphaltgold Nike + Asphaltgold Apparel = 1 koszyk!).
+        bundle_cands.sort(key=_rank_key)
+        bundle_unique: list[Deal] = []
+        seen_bundle: set[tuple] = set(seen_product)
         for d in bundle_cands:
-            store_good_counts[d.offer.store_id] += 1
-        bundles = [d for d in bundle_cands if store_good_counts[d.offer.store_id] >= 2]
-        bundles.sort(key=_rank_key)
+            dom = M.domain_of(d.offer.url) or d.offer.store_id
+            bk = (dom, d.offer.title.lower().strip(), round(d.offer.price_pln, 2))
+            pk = (d.offer.title.lower().strip(), round(d.offer.price_pln, 2))
+            if bk not in seen_bundle and pk not in seen_product:
+                seen_bundle.add(bk)
+                bundle_unique.append(d)
+
+        dom_good_counts = Counter(M.domain_of(d.offer.url) or d.offer.store_id for d in unique)
+        for d in bundle_unique:
+            dom_good_counts[M.domain_of(d.offer.url) or d.offer.store_id] += 1
+        bundles = [
+            d for d in bundle_unique
+            if dom_good_counts[M.domain_of(d.offer.url) or d.offer.store_id] >= 2
+        ]
+
         near_miss.sort(key=_rank_key)
-        near_miss = near_miss[:60]
+        near_unique: list[Deal] = []
+        seen_near: set[tuple] = set()
+        for d in near_miss:
+            dom = M.domain_of(d.offer.url) or d.offer.store_id
+            nk = (dom, d.offer.title.lower().strip(), round(d.offer.price_pln, 2))
+            if nk not in seen_near:
+                seen_near.add(nk)
+                near_unique.append(d)
+        near_miss = near_unique[:NEAR_MISS_MAX]
+
+        # 8.5. Zapis wiedzy z przebiegu do Mozgu Skanera (skutecznosc i czas kazdego zrodla).
+        deals_by_store = Counter(d.offer.store_id for d in unique)
+        bundles_by_store = Counter(d.offer.store_id for d in bundles)
+        near_by_store = Counter(d.offer.store_id for d in near_miss)
+        for entry in store_report:
+            sid = entry["id"]
+            st_code = entry["status"]
+            if st_code in ("cooldown", "throttled"):
+                continue
+            orig_s = orig_by_id.get(sid) or {}
+            brain.record_store_run(
+                sid,
+                status=st_code,
+                offers=int(entry.get("offers") or 0),
+                discounted=int(disc_by_store.get(sid, 0)),
+                candidates=int(cands_by_store.get(sid, 0)),
+                deals=int(deals_by_store.get(sid, 0)),
+                bundles=int(bundles_by_store.get(sid, 0)),
+                near_miss=int(near_by_store.get(sid, 0)),
+                seconds=float(entry.get("seconds") or 0.0),
+                healed_url=healed_urls.get(sid, ""),
+                original_url=str(orig_s.get("url") or ""),
+            )
+        if not dry_run:
+            brain.save()
 
         final = _select_alerts(unique, db, rules)
         if not dry_run:
@@ -514,12 +628,21 @@ def run(base: str, mode: str = "cloud", batch: int = 0, batches: int = 1,
     finally:
         if vinted is not None:
             vinted.close()
+        if not dry_run:
+            brain.save()
         db.close()
 
+    brain_meta = brain.summary()
     summary["deals"] = len(final)
     summary["active"] = len(active)
     summary["bundles"] = len(bundles)
     summary["near_miss"] = len(near_miss)
+    summary["brain"] = {
+        "gold_stores": brain_meta["gold_stores"],
+        "healed_stores": brain_meta["healed_stores"],
+        "rising_models": brain_meta["rising_models"],
+        "learned_aliases": brain_meta["learned_aliases"],
+    }
     summary["seconds"] = round(time.time() - t_start, 1)
     summary["generated_at"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
     bundles_dicts = [d.to_dict() for d in bundles]
@@ -531,6 +654,7 @@ def run(base: str, mode: str = "cloud", batch: int = 0, batches: int = 1,
         "bundles": bundles_dicts,
         "near_miss": near_dicts,
         "price_book": price_book_meta,
+        "brain": brain_meta,
         "stores": store_report,
     }
     with open(os.path.join(out_dir, f"deals_{mode}.json"), "w", encoding="utf-8") as f:
@@ -538,5 +662,6 @@ def run(base: str, mode: str = "cloud", batch: int = 0, batches: int = 1,
 
     from .sitegen import render
     render(active, site_dir, summary["generated_at"], demo=False,
-           bundles=bundles_dicts, near_miss=near_dicts, price_book=price_book_meta)
+           bundles=bundles_dicts, near_miss=near_dicts, price_book=price_book_meta,
+           brain_summary=brain_meta, store_scores=brain.stores)
     return result

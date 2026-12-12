@@ -73,6 +73,15 @@ class VintedNewAndP25Test(unittest.TestCase):
         new_p25, n_new = median_of_listings(items, "Nike Club Fleece", "sweat", only_new=True, quantile=0.25)
         self.assertEqual((new_p25, n_new), (150.0, 5))
 
+
+    def test_eva_foam_never_matches_suede_boston(self):
+        from scanner.core.vinted import comparable
+        suede_item = {"title": "Birkenstock Boston Suede Taupe", "brand": "Birkenstock", "condition": "Nowy z metką", "size": "42", "price": 520.0}
+        eva_item = {"title": "Birkenstock Boston EVA Black", "brand": "Birkenstock", "condition": "Nowy z metką", "size": "42", "price": 180.0}
+        self.assertFalse(comparable(suede_item, "Birkenstock Boston EVA", "shoes", only_new=True))
+        self.assertTrue(comparable(eva_item, "Birkenstock Boston EVA", "shoes", only_new=True))
+        self.assertFalse(comparable(eva_item, "Birkenstock Boston", "shoes", only_new=True))
+
     def test_vinted_search_url_filters_new(self):
         u = vinted_search_url("Nike Club Fleece")
         self.assertIn("status_ids[]=6", u)
