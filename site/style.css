@@ -63,6 +63,10 @@ h2{margin:26px 0 10px;font-size:19px}
 .feat .thumb img,.feat .noimg{width:132px;height:132px}
 .feat h3{font-size:17px}
 .rank{font-size:12px;font-weight:600;color:#1a7a3a;margin:0 0 4px}
+.quick-bar{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 6px;align-items:center}
+.qchip{appearance:none;border:1px solid #d5dbe3;background:#fff;color:#1f2937;padding:6px 12px;border-radius:999px;font-size:13px;font-weight:600;cursor:pointer;transition:all .15s}
+.qchip:hover{border-color:#111827;background:#f8fafc}
+.qchip.active{background:#111827;color:#fff;border-color:#111827}
 .filters{padding:12px 0;border-bottom:1px solid #ddd;display:flex;gap:10px;flex-wrap:wrap;align-items:center}
 .filters select,.filters input[type="search"],.filters input[type="number"]{padding:6px 8px;border:1px solid #bbb;border-radius:4px;font:inherit;font-size:13.5px;background:#fff}
 .filters label{font-size:13.5px;display:inline-flex;align-items:center;gap:5px;color:#222}
