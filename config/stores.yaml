@@ -2359,3 +2359,371 @@ stores:
   shipping_to_pl: 12.99
   enabled: true
   max_pages: 1
+- id: eastend_carhartt
+  name: Eastend — Promocje Carhartt WIP (PL)
+  url: https://eastend.pl/brand/5-carhartt
+  connector: html
+  currency: PLN
+  shipping_to_pl: 12.99
+  enabled: true
+  max_pages: 2
+- id: eastend_adidas
+  name: Eastend — Promocje adidas (PL)
+  url: https://eastend.pl/brand/8-adidas
+  connector: html
+  currency: PLN
+  shipping_to_pl: 12.99
+  enabled: true
+  max_pages: 2
+- id: eastend_nike
+  name: Eastend — Promocje Nike (PL)
+  url: https://eastend.pl/brand/57-nike
+  connector: html
+  currency: PLN
+  shipping_to_pl: 12.99
+  enabled: true
+  max_pages: 2
+- id: eastend_dickies
+  name: Eastend — Promocje Dickies (PL)
+  url: https://eastend.pl/brand/7-dickies
+  connector: html
+  currency: PLN
+  shipping_to_pl: 12.99
+  enabled: true
+  max_pages: 1
+- id: eastend_vans
+  name: Eastend — Promocje Vans (PL)
+  url: https://eastend.pl/brand/6-vans
+  connector: html
+  currency: PLN
+  shipping_to_pl: 12.99
+  enabled: true
+  max_pages: 2
+- id: eastend_converse
+  name: Eastend — Promocje Converse (PL)
+  url: https://eastend.pl/brand/59-converse
+  connector: html
+  currency: PLN
+  shipping_to_pl: 12.99
+  enabled: true
+  max_pages: 2
+- id: strefatenisa_odziez
+  name: Strefa Tenisa — Wyprzedaż Odzież Lacoste/Nike/adidas (PL)
+  url: https://strefatenisa.com.pl/wyprzedaz/odziez-tenisowa
+  connector: html
+  currency: PLN
+  shipping_to_pl: 14.99
+  enabled: true
+  max_pages: 3
+- id: strefatenisa_wyp
+  name: Strefa Tenisa — Wyprzedaż Główna (PL)
+  url: https://strefatenisa.com.pl/wyprzedaz/
+  connector: html
+  currency: PLN
+  shipping_to_pl: 14.99
+  enabled: true
+  max_pages: 2
+- id: xwear_wyp
+  name: X-Wear Factory — Wyprzedaż Odzież (PL)
+  url: https://xwearfactory.pl/pl/c/Wyprzedaz/70
+  connector: html
+  currency: PLN
+  shipping_to_pl: 13.99
+  enabled: true
+  max_pages: 2
+- id: xwear_promo
+  name: X-Wear Factory — Promocje (PL)
+  url: https://xwearfactory.pl/pl/promotions
+  connector: html
+  currency: PLN
+  shipping_to_pl: 13.99
+  enabled: true
+  max_pages: 2
+- id: xwear_nike
+  name: X-Wear Factory — Wyprzedaż Nike (PL)
+  url: https://xwearfactory.pl/pl/c/NIKE/48
+  connector: html
+  currency: PLN
+  shipping_to_pl: 13.99
+  enabled: true
+  max_pages: 2
+- id: xwear_adidas
+  name: X-Wear Factory — Wyprzedaż adidas (PL)
+  url: https://xwearfactory.pl/pl/c/ADIDAS/47
+  connector: html
+  currency: PLN
+  shipping_to_pl: 13.99
+  enabled: true
+  max_pages: 2
+- id: matshop_sale
+  name: Matshop — Wyprzedaż Carhartt/adidas (PL)
+  url: https://matshop.pl/pol_m_SALE-236.html
+  connector: html
+  currency: PLN
+  shipping_to_pl: 13.99
+  enabled: true
+  max_pages: 2
+- id: matshop_bluzy
+  name: Matshop — Wyprzedaż Bluzy (PL)
+  url: https://matshop.pl/pol_m_ODZIEZ_Bluzy-157.html?filter_przecena=y
+  connector: html
+  currency: PLN
+  shipping_to_pl: 13.99
+  enabled: true
+  max_pages: 2
+- id: royalshop_lacoste_polo
+  name: Royal-Shop — Wyprzedaż Lacoste Polo (PL)
+  url: https://royal-shop.pl/pl/c/LACOSTE/585
+  connector: html
+  currency: PLN
+  shipping_to_pl: 14.99
+  enabled: true
+  max_pages: 2
+- id: royalshop_lacoste_dresy
+  name: Royal-Shop — Wyprzedaż Lacoste Odzież (PL)
+  url: https://royal-shop.pl/pl/c/LACOSTE/1712
+  connector: html
+  currency: PLN
+  shipping_to_pl: 14.99
+  enabled: true
+  max_pages: 2
+- id: royalshop_ralph
+  name: Royal-Shop — Wyprzedaż Polo Ralph Lauren (PL)
+  url: https://royal-shop.pl/pl/c/POLO-RALPH-LAUREN/1630
+  connector: html
+  currency: PLN
+  shipping_to_pl: 14.99
+  enabled: true
+  max_pages: 2
+- id: royalshop_bluzy
+  name: Royal-Shop — Wyprzedaż Bluzy Markowe (PL)
+  url: https://royal-shop.pl/pl/c/Bluzy/1851
+  connector: html
+  currency: PLN
+  shipping_to_pl: 14.99
+  enabled: true
+  max_pages: 2
+- id: sportpoint_wyp
+  name: Sportpoint — Wyprzedaż Odzież i Kurtki (PL)
+  url: https://www.sportpoint.pl/pl/1001-wyprzedaz
+  connector: html
+  currency: PLN
+  shipping_to_pl: 13.99
+  enabled: true
+  max_pages: 2
+- id: pepegi_m_bluzy
+  name: Pepegi Outlet — Bluzy Męskie TNF/Lacoste (PL)
+  url: https://pepegi.eu/odziez-meska/bluzy?filter_przecena=y
+  connector: html
+  currency: PLN
+  shipping_to_pl: 12.99
+  enabled: true
+  max_pages: 2
+- id: pepegi_m_kurtki
+  name: Pepegi Outlet — Kurtki Męskie TNF/Columbia (PL)
+  url: https://pepegi.eu/odziez-meska/kurtki?filter_przecena=y
+  connector: html
+  currency: PLN
+  shipping_to_pl: 12.99
+  enabled: true
+  max_pages: 2
+- id: pepegi_m_koszulki
+  name: Pepegi Outlet — Koszulki Męskie Nike/adidas/Lacoste (PL)
+  url: https://pepegi.eu/odziez-meska/koszulki?filter_przecena=y
+  connector: html
+  currency: PLN
+  shipping_to_pl: 12.99
+  enabled: true
+  max_pages: 2
+- id: pepegi_m_spodnie
+  name: Pepegi Outlet — Spodnie Męskie TNF/Lacoste (PL)
+  url: https://pepegi.eu/odziez-meska/spodnie?filter_przecena=y
+  connector: html
+  currency: PLN
+  shipping_to_pl: 12.99
+  enabled: true
+  max_pages: 2
+- id: pepegi_k_kurtki
+  name: Pepegi Outlet — Kurtki Damskie TNF/Columbia (PL)
+  url: https://pepegi.eu/odziez-damska/kurtki?filter_przecena=y
+  connector: html
+  currency: PLN
+  shipping_to_pl: 12.99
+  enabled: true
+  max_pages: 2
+- id: pepegi_k_koszulki
+  name: Pepegi Outlet — Koszulki Damskie Lacoste/adidas (PL)
+  url: https://pepegi.eu/odziez-damska/koszulki?filter_przecena=y
+  connector: html
+  currency: PLN
+  shipping_to_pl: 12.99
+  enabled: true
+  max_pages: 2
+- id: pepegi_k_spodnie
+  name: Pepegi Outlet — Spodnie Damskie TNF/adidas (PL)
+  url: https://pepegi.eu/odziez-damska/spodnie?filter_przecena=y
+  connector: html
+  currency: PLN
+  shipping_to_pl: 12.99
+  enabled: true
+  max_pages: 2
+- id: streetstyle24_m_odz
+  name: StreetStyle24 — Outlet Odzież Męska (PL)
+  url: https://streetstyle24.pl/meskie/odziez
+  connector: html
+  currency: PLN
+  shipping_to_pl: 11.99
+  enabled: true
+  max_pages: 2
+- id: streetstyle24_k_odz
+  name: StreetStyle24 — Outlet Odzież Damska (PL)
+  url: https://streetstyle24.pl/damskie/odziez
+  connector: html
+  currency: PLN
+  shipping_to_pl: 11.99
+  enabled: true
+  max_pages: 2
+- id: bludshop_bluzy_promo
+  name: Bludshop — Przecena Bluzy Nike (PL)
+  url: https://bludshop.com/pol_m_On_Bluzy-447.html?filter_przecena=y
+  connector: html
+  currency: PLN
+  shipping_to_pl: 15.0
+  enabled: true
+  max_pages: 2
+- id: bludshop_koszulki_promo
+  name: Bludshop — Przecena Koszulki Nike (PL)
+  url: https://bludshop.com/pol_m_On_Koszulki_T-Shirt-437.html?filter_przecena=y
+  connector: html
+  currency: PLN
+  shipping_to_pl: 15.0
+  enabled: true
+  max_pages: 2
+- id: overkill_apparel
+  name: Overkill — Apparel Sale Carhartt/Nike/Lacoste (DE/UE)
+  url: https://www.overkillshop.com/collections/sale-apparel
+  connector: shopify
+  currency: EUR
+  shipping_to_pl: 14.0
+  enabled: true
+  max_pages: 2
+- id: overkill_jackets
+  name: Overkill — Jackets Sale TNF/Carhartt (DE/UE)
+  url: https://www.overkillshop.com/collections/jackets-coats-on-sale
+  connector: shopify
+  currency: EUR
+  shipping_to_pl: 14.0
+  enabled: true
+  max_pages: 1
+- id: blackbox_apparel
+  name: Black Box Store — Odzież Sale Carhartt/Nike (IT/UE)
+  url: https://blackboxstore.com/collections/saldi-abbigliamento
+  connector: shopify
+  currency: EUR
+  shipping_to_pl: 12.0
+  enabled: true
+  max_pages: 2
+- id: urbanjungle_apparel
+  name: Urban Jungle — Outlet Odzież (IT/UE)
+  url: https://urbanjunglestore.com/collections/outlet-apparel
+  connector: shopify
+  currency: EUR
+  shipping_to_pl: 15.0
+  enabled: true
+  max_pages: 2
+- id: urbanjungle_hoodies
+  name: Urban Jungle — Bluzy Sale Nike/Carhartt (IT/UE)
+  url: https://urbanjunglestore.com/collections/sweats-hoodies-1
+  connector: shopify
+  currency: EUR
+  shipping_to_pl: 15.0
+  enabled: true
+  max_pages: 2
+- id: urbanjungle_tshirts
+  name: Urban Jungle — Koszulki Sale (IT/UE)
+  url: https://urbanjunglestore.com/collections/t-shirt-sale
+  connector: shopify
+  currency: EUR
+  shipping_to_pl: 15.0
+  enabled: true
+  max_pages: 2
+- id: oneblockdown_apparel
+  name: One Block Down — Odzież Clearance Nike/Carhartt (IT/UE)
+  url: https://www.oneblockdown.it/collections/clearance-abbigliamento
+  connector: shopify
+  currency: EUR
+  shipping_to_pl: 15.0
+  enabled: true
+  max_pages: 2
+- id: oneblockdown_pants
+  name: One Block Down — Spodnie Clearance Carhartt/Levi's (IT/UE)
+  url: https://www.oneblockdown.it/collections/clearance-pantaloni
+  connector: shopify
+  currency: EUR
+  shipping_to_pl: 15.0
+  enabled: true
+  max_pages: 2
+- id: sns_clothing_sale
+  name: Sneakersnstuff — Clothing Sale Carhartt/TNF/Nike (SE/UE)
+  url: https://sneakersnstuff.com/collections/clothing-sale
+  connector: shopify
+  currency: EUR
+  shipping_to_pl: 15.0
+  enabled: true
+  max_pages: 2
+- id: maha_clothing_sale
+  name: Maha Amsterdam — Clothing Sale Carhartt/Stüssy (NL/UE)
+  url: https://www.maha-amsterdam.com/collections/sale-clothing
+  connector: shopify
+  currency: EUR
+  shipping_to_pl: 25.0
+  enabled: true
+  max_pages: 2
+- id: freshcotton_carhartt
+  name: Freshcotton — Carhartt WIP Sale (NL/UE)
+  url: https://freshcotton.com/collections/carhartt-wip-sale
+  connector: shopify
+  currency: EUR
+  shipping_to_pl: 15.0
+  enabled: true
+  max_pages: 1
+- id: baskets_carhartt
+  name: Baskets Store — Carhartt WIP Sale (NL/UE)
+  url: https://www.baskets-store.com/collections/carhartt-wip-sale
+  connector: shopify
+  currency: EUR
+  shipping_to_pl: 15.0
+  enabled: true
+  max_pages: 1
+- id: tresbien_clothing
+  name: Très Bien — Clothing Sale Stüssy/TNF (SE/UE)
+  url: https://www.tres-bien.com/collections/sale-clothing
+  connector: shopify
+  currency: SEK
+  shipping_to_pl: 160.0
+  enabled: true
+  max_pages: 1
+- id: popname_clothing
+  name: Popname — Clothing Sale Nike SB/NB (CZ/UE)
+  url: https://www.popname.cz/collections/sale-clothing
+  connector: shopify
+  currency: CZK
+  shipping_to_pl: 190.0
+  enabled: true
+  max_pages: 1
+- id: gate194_clothing
+  name: Gate194 Berlin — Clothing Sale (DE/UE)
+  url: https://gate194.berlin/collections/clothing-sale
+  connector: shopify
+  currency: EUR
+  shipping_to_pl: 12.0
+  enabled: true
+  max_pages: 1
+- id: sportspar_oakley
+  name: SportSpar — Oakley Outlet (DE/UE)
+  url: https://www.sportspar.de/marken/oakley
+  connector: html
+  currency: EUR
+  shipping_to_pl: 5.0
+  enabled: true
+  max_pages: 1

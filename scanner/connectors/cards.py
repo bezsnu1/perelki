@@ -347,12 +347,22 @@ def parse_selectshop(body: str, store: dict, fx: dict, base_url: str) -> list[Of
     return offers
 
 
-# --- PrestaShop -------------------------------------------------------------------
+# --- PrestaShop (klasyczny oraz BEM: Eastend, Sportsale, Sportpoint) --------------
 PS_START = re.compile(r'<article\b[^>]*%s' % cls("product-miniature"), re.I)
-PS_NAME = re.compile(r'<(h[1-6]|div|p)\b[^>]*%s[^>]*>(.*?)</\1>' % cls("product-title"), re.I | re.S)
+PS_NAME = re.compile(
+    r'<(h[1-6]|div|p|a)\b[^>]*class="[^"]*(?<![\w-])(?:product-title|product-miniature__title|product-name)(?![\w-])[^"]*"[^>]*>(.*?)</\1>',
+    re.I | re.S,
+)
 PS_PRICE_CONTENT = re.compile(r'<span\b[^>]*class="price"[^>]*\scontent="([\d.]+)"', re.I)
-PS_PRICE = re.compile(r'<span\b[^>]*class="price"[^>]*>([^<]+)<', re.I)
-PS_OLD = re.compile(r'<span\b[^>]*%s[^>]*>([^<]+)<' % cls("regular-price"), re.I)
+PS_PRICE = re.compile(
+    r'<(?:span|div)\b[^>]*class="[^"]*(?<![\w-])(?:price|product-miniature__price)(?![\w-])[^"]*"[^>]*>([^<]*\d[^<]*)<',
+    re.I,
+)
+PS_OLD = re.compile(
+    r'<(?:span|div)\b[^>]*class="[^"]*(?<![\w-])(?:regular-price|product-miniature__regular-price)(?![\w-])[^"]*"[^>]*>([^<]*\d[^<]*)<',
+    re.I,
+)
+PS_DISC_AMT = re.compile(r'discount-amount[^>]*>\s*-\s*([\d\s,.]+)\s*(?:zł|PLN)', re.I)
 A_HREF = re.compile(r'<a\b[^>]*\shref\s*=\s*"([^"]+)"', re.I)
 IMG_TAG = re.compile(r'<img\b[^>]*>', re.I)
 
@@ -367,8 +377,14 @@ def parse_prestashop(body: str, store: dict, fx: dict, base_url: str) -> list[Of
         if title.endswith(("...", "…")) and alt.startswith(title.rstrip(".… ")):
             title = alt  # PrestaShop skraca dlugie nazwy na listingu
         price = float(_first(PS_PRICE_CONTENT, card) or 0) or num(_first(PS_PRICE, card))
-        o = make_offer(store, fx, base_url, title=title, href=_first(A_HREF, nm.group(0)) or _first(A_HREF, card),
-                       price=price, orig=num(_first(PS_OLD, card)), omnibus=omnibus_from_text(card),
+        old = num(_first(PS_OLD, card))
+        if not old and price > 0:
+            damt = num(_first(PS_DISC_AMT, card))
+            if damt > 0:
+                old = round(price + damt, 2)
+        href = attr(nm.group(0), "href") or _first(A_HREF, nm.group(0)) or _first(A_HREF, card)
+        o = make_offer(store, fx, base_url, title=title, href=href,
+                       price=price, orig=old, omnibus=omnibus_from_text(card),
                        image=attr(img, "data-full-size-image-url") or attr(img, "src") or attr(img, "data-src"))
         if o:
             offers.append(o)
@@ -793,7 +809,38 @@ def parse_butysportowe(body: str, store: dict, fx: dict, base_url: str) -> list[
     return offers
 
 
+
+# --- Shopware 6 (np. StrefaTenisa.com.pl: Lacoste, Nike, adidas) --------------
+SW6_START = re.compile(r'<div\b[^>]*class="[^"]*\bproduct-box\b[^"]*"', re.I)
+SW6_NAME = re.compile(r'(<a\b[^>]*class="[^"]*\bproduct-name\b[^"]*"[^>]*>)(.*?)</a>', re.I | re.S)
+SW6_TYPE = re.compile(r'<div\b[^>]*class="[^"]*\bproduct-type\b[^"]*"[^>]*>(.*?)</div>', re.I | re.S)
+SW6_PRICE = re.compile(r'<span\b[^>]*class="[^"]*\bproduct-price\b[^"]*"[^>]*>([^<]*\d[^<]*)<', re.I)
+SW6_OLD = re.compile(r'<span\b[^>]*class="[^"]*\blist-price-price\b[^"]*"[^>]*>([^<]*\d[^<]*)<', re.I)
+
+
+def parse_shopware6(body: str, store: dict, fx: dict, base_url: str) -> list[Offer]:
+    offers: list[Offer] = []
+    for card in split_cards(body, SW6_START, SW6_NAME, max_len=45000):
+        nm = SW6_NAME.search(card)
+        if not nm:
+            continue
+        href = attr(nm.group(1), "href")
+        title = attr(nm.group(1), "title") or text(nm.group(2))
+        ptype = text(_first(SW6_TYPE, card))
+        price = num(_first(SW6_PRICE, card))
+        old = num(_first(SW6_OLD, card))
+        img = _first(IMG_TAG, card, 0)
+        o = make_offer(
+            store, fx, base_url, title=title, href=href, price=price,
+            orig=old, omnibus=omnibus_from_text(card), ptype=ptype,
+            image=attr(img, "data-src") or attr(img, "src"),
+        )
+        if o:
+            offers.append(o)
+    return offers
+
 PARSERS = [
+    (parse_shopware6, re.compile(r'class="[^"]*\bproduct-box\b', re.I)),
     (parse_nike_next, re.compile(r'"productGroupings"', re.I)),
     (parse_jdsports, re.compile(r'data-offer-id="\d+"[^>]*\sdata-mpn=', re.I)),
     (parse_butysportowe, re.compile(r'b-itemList_photoLink', re.I)),

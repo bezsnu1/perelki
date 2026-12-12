@@ -138,6 +138,46 @@ class NewPolishClothingParsersTest(unittest.TestCase):
         self.assertAlmostEqual(o.promo_price_pln, 143.99)
 
 
+
+    def test_eastend_prestashop_bem_and_strefatenisa_shopware6(self):
+        ee_html = """
+        <article class="product-miniature js-product-miniature">
+          <div class="product-miniature__bottom">
+            <a class="product-miniature__title" href="https://eastend.pl/kurtki/123-kurtka-carhartt.html">Kurtka przejściowa męska Carhartt WIP Detroit</a>
+            <div class="product-miniature__prices">
+              <div class="product-miniature__price">499,99 zł</div>
+              <span class="product-miniature__regular-price">899,99 zł</span>
+            </div>
+          </div>
+        </article>
+        """
+        ee_store = {"id": "eastend_carhartt", "name": "Eastend (PL)", "url": "https://eastend.pl/brand/5-carhartt", "currency": "PLN", "shipping_to_pl": 12.99}
+        ee_offs = html_conn.parse_page(ee_html, ee_store, FX, ee_store["url"])
+        self.assertEqual(len(ee_offs), 1)
+        self.assertEqual(ee_offs[0].brand, "Carhartt WIP")
+        self.assertEqual(ee_offs[0].category, "apparel")
+        self.assertAlmostEqual(ee_offs[0].price_pln, 499.99)
+        self.assertAlmostEqual(ee_offs[0].original_price_pln, 899.99)
+
+        sw_html = """
+        <div class="card product-box box-standard">
+          <div class="product-info">
+            <div class="product-type">Męskie polo tenisowe</div>
+            <a href="https://strefatenisa.com.pl/lacoste-polo" class="product-name" title="Lacoste SPORT Breathable Polo"><h3>Lacoste SPORT Breathable Polo</h3></a>
+            <span class="product-price with-list-price">269,90 zł</span>
+            <span class="list-price-price">449,00 zł</span>
+          </div>
+        </div>
+        """
+        sw_store = {"id": "strefatenisa_odziez", "name": "Strefa Tenisa (PL)", "url": "https://strefatenisa.com.pl/wyprzedaz", "currency": "PLN", "shipping_to_pl": 14.99}
+        sw_offs = html_conn.parse_page(sw_html, sw_store, FX, sw_store["url"])
+        self.assertEqual(len(sw_offs), 1)
+        self.assertEqual(sw_offs[0].brand, "Lacoste")
+        self.assertEqual(sw_offs[0].category, "apparel")
+        self.assertAlmostEqual(sw_offs[0].price_pln, 269.90)
+        self.assertAlmostEqual(sw_offs[0].original_price_pln, 449.00)
+
+
 class CodeDealAndClothingFixesTest(unittest.TestCase):
     def test_converse_chuck_70_without_shoe_word_is_footwear_and_youth_is_junk(self):
         self.assertEqual(M.category_of("CONVERSE X GOLF WANG CHUCK 70 SNAKE BLUE"), "footwear")
