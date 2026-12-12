@@ -225,3 +225,30 @@ class CodeDealAndClothingFixesTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestAuditFixes(unittest.TestCase):
+    def test_hyphenated_brand_model_query_variants(self):
+        from scanner.core import vinted as V
+        q_vert = V.query_variants("Nike", "Nike SB - Vertebrae - white/violet - Online Only!")
+        q_chron = V.query_variants("Nike", "Nike SB - Chron 2 - black/white - Online Only!")
+        q_tee = V.query_variants("Nike", "Nike - Męska bluza z kapturem Tech Fleece Windrunner")
+        self.assertTrue(any("Vertebrae" in q for q in q_vert), q_vert)
+        self.assertTrue(any("Chron 2" in q for q in q_chron), q_chron)
+        self.assertNotEqual(q_vert[0], q_chron[0])
+        self.assertTrue(any("Tech Fleece" in q for q in q_tee), q_tee)
+
+    def test_featured_prefers_verified_and_renders_quick_chips(self):
+        import tempfile
+        from scanner import sitegen
+        deals = [
+            {"tier": "PRICE_ERROR", "verified": False, "store": "Eastend (PL)", "title": "Vans Old Skool", "brand": "Vans", "category": "footwear", "url": "https://eastend.pl/1", "price_pln": 55.0, "original_price_pln": 339.0, "discount_pct": 84.0, "shipping_pln": 13.0, "total_cost_pln": 68.0, "profit_pln": 181.0, "multiplier": 4.0, "size_status": "bad", "return_risk": "niskie (PL)"},
+            {"tier": "VERIFIED", "verified": True, "store": "Eastend (PL)", "title": "Kurtka Vans Sholes", "brand": "Vans", "category": "apparel", "url": "https://eastend.pl/2", "price_pln": 135.0, "original_price_pln": 819.0, "discount_pct": 84.0, "shipping_pln": 13.0, "total_cost_pln": 148.0, "vinted_median_pln": 354.0, "vinted_offers": 3, "profit_pln": 171.0, "multiplier": 2.39, "size_status": "good", "return_risk": "niskie (PL)"},
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            sitegen.render(deals, tmp, "2026-12-12T19:00:00+00:00")
+            with open(os.path.join(tmp, "index.html"), encoding="utf-8") as fh:
+                html = fh.read()
+            self.assertIn('data-qfilter="apparel"', html)
+            feat_part = html.split('aria-label="Wyróżnione oferty"')[1].split('id="oferty"')[0]
+            self.assertLess(feat_part.index("Kurtka Vans Sholes"), feat_part.index("Vans Old Skool"))

@@ -195,6 +195,10 @@ h2{margin:26px 0 10px;font-size:19px}
 .feat .thumb img,.feat .noimg{width:132px;height:132px}
 .feat h3{font-size:17px}
 .rank{font-size:12px;font-weight:600;color:#1a7a3a;margin:0 0 4px}
+.quick-bar{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 6px;align-items:center}
+.qchip{appearance:none;border:1px solid #d5dbe3;background:#fff;color:#1f2937;padding:6px 12px;border-radius:999px;font-size:13px;font-weight:600;cursor:pointer;transition:all .15s}
+.qchip:hover{border-color:#111827;background:#f8fafc}
+.qchip.active{background:#111827;color:#fff;border-color:#111827}
 .filters{padding:12px 0;border-bottom:1px solid #ddd;display:flex;gap:10px;flex-wrap:wrap;align-items:center}
 .filters select,.filters input[type="search"],.filters input[type="number"]{padding:6px 8px;border:1px solid #bbb;border-radius:4px;font:inherit;font-size:13.5px;background:#fff}
 .filters label{font-size:13.5px;display:inline-flex;align-items:center;gap:5px;color:#222}
@@ -779,7 +783,13 @@ def render(deals: list[dict], out_dir: str, generated_at: str, demo: bool = Fals
     pb_count = int(price_book.get("count") or 0)
     pb_when = pl_time(price_book.get("updated_at") or "") if price_book.get("updated_at") else "brak danych"
 
-    featured_deals = sorted(deals, key=lambda d: (-_num(d, "profit_pln"), -_num(d, "discount_pct")))[:3]
+    def _feat_key(d: dict):
+        prof = _num(d, "profit_pln")
+        ver = 0 if d.get("verified") else 1
+        has_prof = 0 if prof > 0 else 1
+        bad_sz = 1 if d.get("size_status") == "bad" else 0
+        return (ver, has_prof, bad_sz if ver == 1 else 0, -prof, -_num(d, "discount_pct"))
+    featured_deals = sorted(deals, key=_feat_key)[:3]
     featured_empty_cls = "" if featured_deals else " is-empty"
     featured_html = ("\n".join(_deal_html(d, rank=i + 1, card_mode="main") for i, d in enumerate(featured_deals))
                      if featured_deals else "<p>Brak wyróżnionych ofert.</p>")
@@ -922,6 +932,13 @@ def render(deals: list[dict], out_dir: str, generated_at: str, demo: bool = Fals
   <button type="button" role="tab" id="tab-btn-near" aria-controls="tab-near" aria-selected="{_aria_sel('near')}" class="{_tab_cls('near', 'tab')}" data-tab="near">Prawie okazje ({len(near_miss)})</button>
 </div>
 
+<div class="quick-bar" aria-label="Szybkie filtry jednym kliknięciem">
+  <button type="button" class="qchip active" data-qfilter="all">Wszystkie ({n_deals})</button>
+  <button type="button" class="qchip" data-qfilter="apparel">Odzież ({sum(1 for d in deals if d.get('category') == 'apparel')})</button>
+  <button type="button" class="qchip" data-qfilter="footwear">Buty ({sum(1 for d in deals if d.get('category') == 'footwear')})</button>
+  <button type="button" class="qchip" data-qfilter="pl">Tylko Polska ({sum(1 for d in deals if 'PL' in str(d.get('return_risk') or '') or '(PL)' in str(d.get('store') or ''))})</button>
+  <button type="button" class="qchip" data-qfilter="verified">Zweryfikowane Vinted ({n_verified})</button>
+</div>
 <div class="filters" aria-label="Filtry ofert">
   <label>Szukaj: <input id="f-search" type="search" placeholder="np. Air Force 1, Samba, sklep, SKU" style="width:225px"></label>
   <label>Marka: <select id="f-brand"><option value="">wszystkie</option></select></label>
@@ -1227,17 +1244,60 @@ document.getElementById('calc-reset').addEventListener('click', () => {{
   recalcAll();
 }});
 
+function syncQuickChips() {{
+  const cat = document.getElementById('f-cat').value;
+  const pl = document.getElementById('f-plonly').checked;
+  const ver = document.getElementById('f-verified').checked;
+  document.querySelectorAll('.qchip').forEach(ch => {{
+    const q = ch.dataset.qfilter;
+    let on = false;
+    if (q === 'all') on = (!cat && !pl && !ver);
+    else if (q === 'apparel') on = (cat === 'apparel');
+    else if (q === 'footwear') on = (cat === 'footwear');
+    else if (q === 'pl') on = pl;
+    else if (q === 'verified') on = ver;
+    ch.classList.toggle('active', on);
+  }});
+}}
+document.querySelectorAll('.qchip').forEach(ch => ch.addEventListener('click', () => {{
+  const q = ch.dataset.qfilter;
+  const fCat = document.getElementById('f-cat');
+  const fPl = document.getElementById('f-plonly');
+  const fVer = document.getElementById('f-verified');
+  if (q === 'all') {{
+    fCat.value = ''; fPl.checked = false; fVer.checked = false;
+  }} else if (q === 'apparel' || q === 'footwear') {{
+    fCat.value = (fCat.value === q) ? '' : q;
+  }} else if (q === 'pl') {{
+    fPl.checked = !fPl.checked;
+  }} else if (q === 'verified') {{
+    fVer.checked = !fVer.checked;
+  }}
+  syncQuickChips();
+  apply();
+}}));
+['f-cat','f-plonly','f-verified','f-clear'].forEach(id => {{
+  const el = document.getElementById(id);
+  if (el) el.addEventListener(id === 'f-clear' ? 'click' : 'change', () => setTimeout(syncQuickChips, 0));
+}});
+
 document.querySelectorAll('.tab').forEach(btn => btn.addEventListener('click', () => {{
   document.querySelectorAll('.tab').forEach(t => {{
     t.classList.remove('active');
     t.setAttribute('aria-selected', 'false');
   }});
-  document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab-panel').forEach(p => {{
+    p.classList.remove('active');
+    p.hidden = true;
+  }});
   btn.classList.add('active');
   btn.setAttribute('aria-selected', 'true');
-  document.getElementById('tab-' + btn.dataset.tab).classList.add('active');
+  const activePanel = document.getElementById('tab-' + btn.dataset.tab);
+  activePanel.classList.add('active');
+  activePanel.hidden = false;
   apply();
 }}));
+document.querySelectorAll('.tab-panel').forEach(p => {{ p.hidden = !p.classList.contains('active'); }});
 
 document.getElementById('tr-drawer-btn').addEventListener('click', () => {{
   document.getElementById('flips-drawer').classList.toggle('open');

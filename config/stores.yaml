@@ -189,7 +189,7 @@ stores:
   connector: html
   currency: PLN
   shipping_to_pl: 12.0
-  enabled: true
+  enabled: false
   max_pages: 4
 - id: riccardo_promocje
   name: Riccardo — Promocje
@@ -369,7 +369,7 @@ stores:
   max_pages: 1
 - id: stormfashion_sale
   name: Storm Copenhagen — Sale (DK/UE)
-  url: https://www.stormfashion.dk
+  url: https://www.stormfashion.dk/collections/sale
   connector: shopify
   currency: DKK
   shipping_to_pl: 110.0
@@ -469,7 +469,7 @@ stores:
   connector: shopify
   currency: EUR
   shipping_to_pl: 15.0
-  enabled: true
+  enabled: false
   max_pages: 1
 - id: stilladen_sale
   name: Stil-Laden — Sale (AT/UE)

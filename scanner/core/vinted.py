@@ -175,9 +175,25 @@ _SKU_RE = re.compile(
 
 
 def _query_words(brand: str, title: str) -> list[str]:
-    t = re.split(r"\s[-–|]\s|\s\(", title or "")[0]
+    parts = re.split(r"\s[-–|]\s|\s\(", title or "")
+    t = parts[0] if parts else ""
     if brand:
         t = re.sub(re.escape(brand), " ", t, flags=re.I)
+    # Gdy sklep formatuje tytul jako "Marka - Model - Kolor" (np. "Nike SB - Vertebrae - white/violet"
+    # albo "Nike - Meski T-shirt treningowy Dri-FIT"), pierwszy czlon po usunieciu marki ma <=1 slowo
+    # (puste albo sam pod-brand "SB"/"ACG"/"Originals") - wtedy model jest w drugim czlonie.
+    head_toks = [w.strip(",.;:*\"'„”“‘’") for w in t.split() if w.strip(",.;:*\"'„”“‘’")]
+    if len(head_toks) <= 1 and len(parts) >= 2:
+        p1 = parts[1].strip()
+        p1_words = [w.strip(",.;:*\"'„”“‘’") for w in p1.split() if w.strip()]
+        p1_is_color = bool(p1_words) and all(
+            all(M.norm(c).strip() in _COLORS for c in w.split("/") if c)
+            for w in p1_words
+        )
+        if p1 and not p1_is_color:
+            t = f"{t} {p1}".strip()
+            if brand:
+                t = re.sub(re.escape(brand), " ", t, flags=re.I)
     raw = [w.strip(",.;:*\"'„”“‘’") for w in t.split()]
     # Gdy model jest pisany wielka litera, slowa z malej to opis, nie model:
     # "adidas sportliche NMD_V3 Sneaker nachhaltige Lauf-Schuhe",
@@ -934,7 +950,9 @@ class VintedChecker:
                 continue
             kind = store_kind(o.title, o.category)
             sc = extract_style_code(o.sku, o.title, o.url)
-            memo_k = (o.brand, build_query(o.brand, o.title), kind, sc)
+            bq = build_query(o.brand, o.title)
+            memo_q = bq if (sc or len(bq.split()) >= 3) else f"{bq}|{M.norm(o.title)[:64]}"
+            memo_k = (o.brand, memo_q, kind, sc)
             if memo_k in run_memo:
                 res, lq, lsrc = run_memo[memo_k]
             else:

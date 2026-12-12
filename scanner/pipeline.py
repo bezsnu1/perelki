@@ -118,7 +118,7 @@ def _enrich_html_candidates(cands: list[Deal], limit: int, interval: float = 0.6
     """Dociaga podstrony produktow dla top kandydatow ze sklepow HTML bez rozmiarow/SKU."""
     if limit <= 0 or not cands:
         return 0
-    targets = [d for d in cands if (not d.offer.sizes or not d.offer.sku) and d.offer.url.startswith("http")]
+    targets = [d for d in cands if (not d.offer.sizes or not d.offer.sku or not d.offer.image) and d.offer.url.startswith("http")]
     targets = targets[:limit]
     if not targets:
         return 0

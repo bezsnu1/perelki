@@ -315,4 +315,16 @@ def enrich_product_page(offer: Offer, timeout: float = 12.0) -> bool:
     if omni and not offer.omnibus_pln:
         offer.omnibus_pln = omni
         changed = True
+    if not offer.image:
+        og = (
+            re.search(r'<meta[^>]+property=["\']og:image["\'][^>]+content=["\']([^"\']+)["\']', body, re.I)
+            or re.search(r'<meta[^>]+content=["\']([^"\']+)["\'][^>]+property=["\']og:image["\']', body, re.I)
+        )
+        if og:
+            img_u = og.group(1).strip()
+            if img_u.startswith("//"):
+                img_u = "https:" + img_u
+            if img_u.startswith("http"):
+                offer.image = img_u
+                changed = True
     return changed
