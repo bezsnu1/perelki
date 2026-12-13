@@ -413,7 +413,7 @@ def run(base: str, mode: str = "cloud", batch: int = 0, batches: int = 1,
         clean = []
         junk_by_store: Counter = Counter()
         for o in offers_u:
-            if M.junk_reason(o.title, o.ptype, blacklist, o.url) or M.only_kids_sizes(o.sizes):
+            if M.junk_reason(o.title, o.ptype, blacklist, o.url) or M.only_kids_sizes(o.sizes, o.category):
                 junk_by_store[o.store_id] += 1
                 continue
             clean.append(o)
@@ -473,7 +473,7 @@ def run(base: str, mode: str = "cloud", batch: int = 0, batches: int = 1,
         if not offline and cands:
             html_limit = int(rules.get("html_enrich_limit", 28))
             summary["html_enriched"] = _enrich_html_candidates(cands, html_limit)
-            cands = [d for d in cands if not M.only_kids_sizes(d.offer.sizes)]
+            cands = [d for d in cands if not d.offer.out_of_stock and not M.only_kids_sizes(d.offer.sizes, d.offer.category)]
 
         # 7. Vinted: lokalnie live + zapis vinted_prices.json; w chmurze 0 zapytan sieciowych,
         # ale korzysta ze wspolnego cennika vinted_prices.json i wyuczonych aliasow.

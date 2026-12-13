@@ -236,6 +236,11 @@ def fetch_store(store: dict, fx: dict, max_pages: int = 1) -> tuple[list[Offer],
     return offers, None
 
 
+_SELECT_RE = re.compile(r'<select\b([^>]*)>(.*?)</select>', re.I | re.S)
+_NON_SIZE_SELECT_RE = re.compile(
+    r'\b(?:qty|quantity|menge|anzahl|ilosc|count|sort|order|currency|country|lang|language|page|limit|per_page|shipping|delivery)\b',
+    re.I,
+)
 _OPT_RE = re.compile(r'<option\b([^>]*)>(.*?)</option>', re.I | re.S)
 _DATA_SIZE_RE = re.compile(
     r'data-(?:size|variant-size|option-value)=["\']([^"\']{1,24})["\']', re.I
@@ -249,41 +254,111 @@ _PLACEHOLDER_SIZE_RE = re.compile(
 )
 _VALID_SIZE_RE = re.compile(
     r'^(?:(?:EU|UK|US)\s*)?(?:3[4-9]|4\d|50)(?:[.,]5|\s*[12]/3)?$'
+    r'|^(?:(?:UK|US)\s*)(?:[3-9]|1[0-4])(?:[.,]5)?$'
     r'|^(?:3?X{0,3}[SML]|2XS|2XL|3XL|S/M|M/L|L/XL)$'
-    r'|^W?\d{2}(?:/L?\d{2})?$',
+    r'|^W?(?:2[4-9]|3[0-9]|4[0-8])(?:/L?(?:2[8-9]|3[0-6]))?$',
     re.I,
 )
 _JSON_SKU_RE = re.compile(r'"(?:sku|mpn)"\s*:\s*"([^"]{4,30})"', re.I)
+_OOS_JSONLD_RE = re.compile(r'"availability"\s*:\s*"[^"]*(?:OutOfStock|SoldOut)"', re.I)
+_INSTOCK_JSONLD_RE = re.compile(r'"availability"\s*:\s*"[^"]*(?:InStock|LimitedAvailability|OnlineOnly|PreOrder)"', re.I)
 
 
-def parse_product_page_details(body: str, title: str = "", url: str = "") -> tuple[list[str], str, float | None]:
+def _is_quantity_sequence(vals: list[str]) -> bool:
+    """Wykrywa listy ilosci sztuk (np. 1..15, 1..50, 10..29) w <select>."""
+    if not vals:
+        return False
+    if all(v.isdigit() and int(v) <= 20 for v in vals):
+        return True
+    nums = [int(v) for v in vals if v.isdigit()]
+    if len(nums) >= 5 and len(nums) == len(vals):
+        # Ciag kolejnych liczb calkowitych zawierajacy liczby ponizej 34 (np. 10..29) to nie rozmiary.
+        if any(n < 34 for n in nums) and (max(nums) - min(nums) + 1) <= len(set(nums)) + 2:
+            return True
+    return False
+
+
+def _accept_size_token(tok: str, category: str = "") -> bool:
+    if not _VALID_SIZE_RE.match(tok):
+        return False
+    if category == "footwear" and tok.isdigit() and int(tok) < 34:
+        return False
+    return True
+
+
+def is_out_of_stock(body: str, category: str = "") -> bool:
+    """Czy podstrona produktu wyraznie informuje o braku wszystkich rozmiarow (wyprzedane)."""
+    body = body or ""
+    if _OOS_JSONLD_RE.search(body) and not _INSTOCK_JSONLD_RE.search(body):
+        return True
+    for sel_attrs, sel_inner in _SELECT_RE.findall(body):
+        if _NON_SIZE_SELECT_RE.search(sel_attrs):
+            continue
+        raw_opts = _OPT_RE.findall(sel_inner)
+        total_size_opts, avail_size_opts = 0, 0
+        raw_toks: list[str] = []
+        for attrs, inner in raw_opts:
+            txt = re.sub(r"\s+", " ", htmlmod.unescape(re.sub(r"<[^>]+>", " ", inner))).strip()
+            if not txt or len(txt) > 32 or _PLACEHOLDER_SIZE_RE.search(txt):
+                continue
+            tok = txt.split("(", 1)[0].split(" - ", 1)[0].strip()
+            if not _accept_size_token(tok, category):
+                continue
+            raw_toks.append(tok)
+            total_size_opts += 1
+            if not (_UNAVAIL_RE.search(attrs) or _UNAVAIL_RE.search(txt)):
+                avail_size_opts += 1
+        if total_size_opts >= 2 and avail_size_opts == 0 and not _is_quantity_sequence(raw_toks):
+            return True
+    return False
+
+
+def parse_product_page_details(body: str, title: str = "", url: str = "", category: str = "") -> tuple[list[str], str, float | None]:
     """Wyciaga z podstrony produktu HTML: (dostepne_rozmiary, kod_sku, cena_omnibus)."""
     from ..core.vinted import extract_style_code
     body = body or ""
     sizes: list[str] = []
-    # 1. <option> (np. PickSport, Shopware, IdoSell) - pomijamy niedostepne i listy ilosci 1..15.
-    opt_vals: list[str] = []
-    for attrs, inner in _OPT_RE.findall(body):
-        txt = re.sub(r"\s+", " ", htmlmod.unescape(re.sub(r"<[^>]+>", " ", inner))).strip()
-        if not txt or len(txt) > 32 or _PLACEHOLDER_SIZE_RE.search(txt):
-            continue
-        if _UNAVAIL_RE.search(attrs) or _UNAVAIL_RE.search(txt):
-            continue
-        tok = txt.split("(", 1)[0].split(" - ", 1)[0].strip()
-        if _VALID_SIZE_RE.match(tok):
-            opt_vals.append(tok)
-    # Odrzuc listy typu 1, 2, 3... (wybor ilosci sztuk w koszyku)
-    if opt_vals and not all(v.isdigit() and int(v) <= 20 for v in opt_vals):
-        sizes = list(dict.fromkeys(opt_vals))
+    # 1. <select>/<option> (np. PickSport, Shopware, IdoSell) - pomijamy listy ilosci (qty/menge 1..50) i niedostepne.
+    selects = _SELECT_RE.findall(body)
+    if selects:
+        for sel_attrs, sel_inner in selects:
+            if _NON_SIZE_SELECT_RE.search(sel_attrs):
+                continue
+            opt_vals: list[str] = []
+            for attrs, inner in _OPT_RE.findall(sel_inner):
+                txt = re.sub(r"\s+", " ", htmlmod.unescape(re.sub(r"<[^>]+>", " ", inner))).strip()
+                if not txt or len(txt) > 32 or _PLACEHOLDER_SIZE_RE.search(txt):
+                    continue
+                if _UNAVAIL_RE.search(attrs) or _UNAVAIL_RE.search(txt):
+                    continue
+                tok = txt.split("(", 1)[0].split(" - ", 1)[0].strip()
+                if _accept_size_token(tok, category):
+                    opt_vals.append(tok)
+            if opt_vals and not _is_quantity_sequence(opt_vals):
+                sizes = list(dict.fromkeys(opt_vals))
+                break
+    else:
+        opt_vals = []
+        for attrs, inner in _OPT_RE.findall(body):
+            txt = re.sub(r"\s+", " ", htmlmod.unescape(re.sub(r"<[^>]+>", " ", inner))).strip()
+            if not txt or len(txt) > 32 or _PLACEHOLDER_SIZE_RE.search(txt):
+                continue
+            if _UNAVAIL_RE.search(attrs) or _UNAVAIL_RE.search(txt):
+                continue
+            tok = txt.split("(", 1)[0].split(" - ", 1)[0].strip()
+            if _accept_size_token(tok, category):
+                opt_vals.append(tok)
+        if opt_vals and not _is_quantity_sequence(opt_vals):
+            sizes = list(dict.fromkeys(opt_vals))
 
     # 2. Atrybuty data-size (np. polskie sklepy z kafelkami rozmiarow)
     if not sizes:
         btn_vals = []
         for val in _DATA_SIZE_RE.findall(body):
             tok = val.strip()
-            if _VALID_SIZE_RE.match(tok):
+            if _accept_size_token(tok, category):
                 btn_vals.append(tok)
-        if btn_vals:
+        if btn_vals and not _is_quantity_sequence(btn_vals):
             sizes = list(dict.fromkeys(btn_vals))
 
     # 3. Kod producenta (SKU/MPN) z JSON-LD / kodu strony / URL / tytulu
@@ -307,10 +382,13 @@ def enrich_product_page(offer: Offer, timeout: float = 12.0) -> bool:
     status, body = fetch(offer.url, timeout=timeout, fresh_ttl=7200.0)
     if status != 200 or not body:
         return False
-    sizes, sku, omni = parse_product_page_details(body, offer.title, offer.url)
+    sizes, sku, omni = parse_product_page_details(body, offer.title, offer.url, category=offer.category)
     changed = False
     if sizes and not offer.sizes:
         offer.sizes = sizes
+        changed = True
+    elif not sizes and not offer.sizes and is_out_of_stock(body, category=offer.category):
+        offer.out_of_stock = True
         changed = True
     if sku and not offer.sku:
         offer.sku = sku
