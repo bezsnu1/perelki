@@ -7,33 +7,33 @@
     "stores_ok": 213,
     "stores_empty": 1,
     "stores_error": 0,
-    "stores_blocked": 0,
-    "stores_cooldown": 15,
+    "stores_blocked": 2,
+    "stores_cooldown": 13,
     "stores_throttled": 42,
     "stores_healed": 0,
-    "offers": 19546,
+    "offers": 19557,
     "junk_filtered": 1698,
-    "discounted": 11897,
-    "candidates": 2733,
+    "discounted": 11888,
+    "candidates": 2729,
     "html_enriched": 19,
-    "vinted_enriched": 427,
+    "vinted_enriched": 426,
     "deals": 0,
     "code_deals": 0,
-    "bundles": 28,
+    "bundles": 27,
     "near_miss": 22,
     "alerts_skipped_unverified": 36,
     "active": 21,
     "vinted": {
       "queries": 0,
       "cache_hits": 358,
-      "price_book_hits": 327,
+      "price_book_hits": 326,
       "sku_hits": 0,
       "no_results": 0,
       "http_errors": 0,
       "blocked": 0,
       "listings_seen": 0,
       "listings_used": 0,
-      "skipped_hopeless": 1208,
+      "skipped_hopeless": 1207,
       "skipped_vague": 16
     },
     "brain": {
@@ -43,22 +43,22 @@
       "learned_aliases": 82
     },
     "http_cache": {
-      "requests": 464,
+      "requests": 466,
       "fresh_hits": 0,
       "revalidated_304": 0
     },
-    "generated_at": "2026-12-13T17:53:48+00:00",
+    "generated_at": "2026-12-13T18:51:51+00:00",
     "timings": {
-      "fx_s": 0.79,
-      "fetch_stores_s": 40.21,
+      "fx_s": 0.55,
+      "fetch_stores_s": 39.34,
       "auto_heal_s": 0.0,
-      "filter_match_s": 2.02,
-      "html_enrich_s": 9.89,
-      "vinted_s": 0.2,
-      "classify_db_s": 0.05,
-      "sitegen_s": 0.15
+      "filter_match_s": 2.28,
+      "html_enrich_s": 8.67,
+      "vinted_s": 0.25,
+      "classify_db_s": 0.06,
+      "sitegen_s": 0.18
     },
-    "seconds": 53.6
+    "seconds": 51.7
   },
   "deals": [],
   "active": [
@@ -110,7 +110,7 @@
       "code_profit_pln": null,
       "code_multiplier": null,
       "first_seen": "2026-12-12T17:01:19+00:00",
-      "last_seen": "2026-12-13T17:53:48+00:00"
+      "last_seen": "2026-12-13T18:51:51+00:00"
     },
     {
       "tier": "VERIFIED",
@@ -162,7 +162,7 @@
       "code_profit_pln": null,
       "code_multiplier": null,
       "first_seen": "2026-12-12T17:01:19+00:00",
-      "last_seen": "2026-12-13T17:53:48+00:00"
+      "last_seen": "2026-12-13T18:51:51+00:00"
     },
     {
       "tier": "VERIFIED",
@@ -217,7 +217,7 @@
       "code_profit_pln": null,
       "code_multiplier": null,
       "first_seen": "2026-12-12T19:08:22+00:00",
-      "last_seen": "2026-12-13T17:53:48+00:00"
+      "last_seen": "2026-12-13T18:51:51+00:00"
     },
     {
       "tier": "VERIFIED",
@@ -267,7 +267,7 @@
       "code_profit_pln": null,
       "code_multiplier": null,
       "first_seen": "2026-12-12T17:01:19+00:00",
-      "last_seen": "2026-12-13T17:53:48+00:00"
+      "last_seen": "2026-12-13T18:51:51+00:00"
     },
     {
       "tier": "VERIFIED",
@@ -314,7 +314,7 @@
       "code_profit_pln": null,
       "code_multiplier": null,
       "first_seen": "2026-12-13T03:35:43+00:00",
-      "last_seen": "2026-12-13T17:53:48+00:00"
+      "last_seen": "2026-12-13T18:51:51+00:00"
     },
     {
       "tier": "VERIFIED",
@@ -361,7 +361,7 @@
       "code_profit_pln": null,
       "code_multiplier": null,
       "first_seen": "2026-12-12T19:08:22+00:00",
-      "last_seen": "2026-12-13T17:53:48+00:00"
+      "last_seen": "2026-12-13T18:51:51+00:00"
     },
     {
       "tier": "VERIFIED",
@@ -408,7 +408,7 @@
       "code_profit_pln": null,
       "code_multiplier": null,
       "first_seen": "2026-12-13T12:57:11+00:00",
-      "last_seen": "2026-12-13T17:53:48+00:00"
+      "last_seen": "2026-12-13T18:51:51+00:00"
     },
     {
       "tier": "VERIFIED",
@@ -455,7 +455,7 @@
       "code_profit_pln": null,
       "code_multiplier": null,
       "first_seen": "2026-12-13T03:35:43+00:00",
-      "last_seen": "2026-12-13T17:53:48+00:00"
+      "last_seen": "2026-12-13T18:51:51+00:00"
     },
     {
       "tier": "VERIFIED",
@@ -502,7 +502,7 @@
       "code_profit_pln": null,
       "code_multiplier": null,
       "first_seen": "2026-12-13T03:35:43+00:00",
-      "last_seen": "2026-12-13T17:53:48+00:00"
+      "last_seen": "2026-12-13T18:51:51+00:00"
     },
     {
       "tier": "VERIFIED",
@@ -551,7 +551,7 @@
       "code_profit_pln": null,
       "code_multiplier": null,
       "first_seen": "2026-12-12T15:40:08+00:00",
-      "last_seen": "2026-12-13T17:53:48+00:00"
+      "last_seen": "2026-12-13T18:51:51+00:00"
     },
     {
       "tier": "VERIFIED",
@@ -600,7 +600,7 @@
       "code_profit_pln": null,
       "code_multiplier": null,
       "first_seen": "2026-12-12T17:01:19+00:00",
-      "last_seen": "2026-12-13T17:53:48+00:00"
+      "last_seen": "2026-12-13T18:51:51+00:00"
     },
     {
       "tier": "VERIFIED",
@@ -649,7 +649,7 @@
       "code_profit_pln": null,
       "code_multiplier": null,
       "first_seen": "2026-12-13T12:57:11+00:00",
-      "last_seen": "2026-12-13T17:53:48+00:00"
+      "last_seen": "2026-12-13T18:51:51+00:00"
     },
     {
       "tier": "VERIFIED",
@@ -698,7 +698,7 @@
       "code_profit_pln": null,
       "code_multiplier": null,
       "first_seen": "2026-12-13T12:57:11+00:00",
-      "last_seen": "2026-12-13T17:53:48+00:00"
+      "last_seen": "2026-12-13T18:51:51+00:00"
     },
     {
       "tier": "VERIFIED",
@@ -748,7 +748,7 @@
       "code_profit_pln": null,
       "code_multiplier": null,
       "first_seen": "2026-12-13T12:57:11+00:00",
-      "last_seen": "2026-12-13T17:53:48+00:00"
+      "last_seen": "2026-12-13T18:51:51+00:00"
     },
     {
       "tier": "PRICE_ERROR",
@@ -795,7 +795,7 @@
       "code_profit_pln": null,
       "code_multiplier": null,
       "first_seen": "2026-12-13T01:17:01+00:00",
-      "last_seen": "2026-12-13T17:53:48+00:00"
+      "last_seen": "2026-12-13T18:51:51+00:00"
     },
     {
       "tier": "MEGA_DEAL",
@@ -850,7 +850,7 @@
       "code_profit_pln": null,
       "code_multiplier": null,
       "first_seen": "2026-12-13T01:17:01+00:00",
-      "last_seen": "2026-12-13T17:53:48+00:00"
+      "last_seen": "2026-12-13T18:51:51+00:00"
     },
     {
       "tier": "MEGA_DEAL",
@@ -897,7 +897,7 @@
       "code_profit_pln": null,
       "code_multiplier": null,
       "first_seen": "2026-12-12T18:21:05+00:00",
-      "last_seen": "2026-12-13T17:53:48+00:00"
+      "last_seen": "2026-12-13T18:51:51+00:00"
     },
     {
       "tier": "MEGA_DEAL",
@@ -946,7 +946,7 @@
       "code_profit_pln": null,
       "code_multiplier": null,
       "first_seen": "2026-12-13T01:17:01+00:00",
-      "last_seen": "2026-12-13T17:53:48+00:00"
+      "last_seen": "2026-12-13T18:51:51+00:00"
     },
     {
       "tier": "MEGA_DEAL",
@@ -995,7 +995,7 @@
       "code_profit_pln": null,
       "code_multiplier": null,
       "first_seen": "2026-12-13T01:17:01+00:00",
-      "last_seen": "2026-12-13T17:53:48+00:00"
+      "last_seen": "2026-12-13T18:51:51+00:00"
     },
     {
       "tier": "MEGA_DEAL",
@@ -1044,7 +1044,7 @@
       "code_profit_pln": null,
       "code_multiplier": null,
       "first_seen": "2026-12-13T01:17:01+00:00",
-      "last_seen": "2026-12-13T17:53:48+00:00"
+      "last_seen": "2026-12-13T18:51:51+00:00"
     },
     {
       "tier": "MARKET",
@@ -2308,53 +2308,6 @@
     {
       "tier": "BUNDLE_2X",
       "verified": true,
-      "store": "Asphaltgold — adidas Sale (DE/UE)",
-      "store_id": "asphaltgold_adidas_sale",
-      "title": "Adidas Nova IIInfinity",
-      "brand": "adidas",
-      "category": "footwear",
-      "url": "https://www.asphaltgold.com/products/adidas-nova-iiinfinity-red-red-core-black",
-      "image": "https://cdn.shopify.com/s/files/1/0473/6965/0340/files/Iqy5FyBpQNm1g6Z8G7BH-JQ2772-Adidas-Nova-IIInfinity-Red-Red-Core-Black-os-1.jpg?v=1761306733&width=300",
-      "sizes": [
-        "46 / Red / Red / Core Black"
-      ],
-      "sku": "adidas251329-46",
-      "price_pln": 138.84,
-      "original_price_pln": 577.77,
-      "discount_pct": 76.0,
-      "omnibus_pln": null,
-      "real_discount_pct": 76.0,
-      "shipping_pln": 40.09,
-      "total_cost_pln": 178.93,
-      "vinted_median_pln": 247.62,
-      "vinted_offers": 10,
-      "vinted_url": "https://www.vinted.pl/catalog?search_text=adidas+Nova+IIInfinity&status_ids[]=6&status_ids[]=1&order=price_low_to_high&catalog_ids[]=1231&catalog_ids[]=16",
-      "vinted_source": "price_book",
-      "market_median_pln": null,
-      "market_stores": 0,
-      "profit_pln": 63.98,
-      "multiplier": 1.56,
-      "watchlist_match": "",
-      "rising_match": "",
-      "note": "paczka 2 szt. (wysylka na pol -> koszt 159 zl): Vinted Nowe P25 248 zl (10 ofert)",
-      "size_status": "extreme",
-      "return_risk": "srednie (DE/CZ)",
-      "fresh_drop": false,
-      "prev_price_pln": 138.84,
-      "bundle_cost_pln": 158.88,
-      "bundle_profit_pln": 63.98,
-      "bundle_multiplier": 1.56,
-      "promo_code": "",
-      "promo_price_pln": null,
-      "promo_min_cart_pln": 0.0,
-      "promo_discount_pct": 0.0,
-      "code_cost_pln": null,
-      "code_profit_pln": null,
-      "code_multiplier": null
-    },
-    {
-      "tier": "BUNDLE_2X",
-      "verified": true,
       "store": "Foot District — Sale (ES/UE)",
       "store_id": "footdistrict_sale",
       "title": "adidas Originals Campus 80s Los Angeles",
@@ -3550,52 +3503,52 @@
       {
         "id": "blackboxstore_archive",
         "score": 100.0,
-        "deals": 336
+        "deals": 353
       },
       {
         "id": "beng_sale",
         "score": 99.9,
-        "deals": 82
+        "deals": 87
       },
       {
         "id": "pivotskateshop_sale",
-        "score": 99.7,
-        "deals": 79
+        "score": 99.8,
+        "deals": 82
       },
       {
         "id": "eastend_converse",
         "score": 82.3,
-        "deals": 53
+        "deals": 55
       },
       {
         "id": "asphaltgold_adidas_sale",
-        "score": 99.2,
-        "deals": 47
+        "score": 98.1,
+        "deals": 49
       },
       {
         "id": "asphaltgold_sale_30",
-        "score": 97.9,
-        "deals": 32
+        "score": 98.6,
+        "deals": 34
       },
       {
         "id": "sportano_adidas_wyp",
-        "score": 89.8,
-        "deals": 32
+        "score": 90.2,
+        "deals": 33
       },
       {
         "id": "footdistrict_sale",
-        "score": 99.2,
-        "deals": 29
+        "score": 99.5,
+        "deals": 32
       },
       {
         "id": "eastend_dickies",
-        "score": 74.2,
-        "deals": 28
+        "score": 74.3,
+        "deals": 30
       },
       {
         "id": "minishopmadrid_sale",
-        "score": 84.3,
-        "deals": 26
+        "score": 84.4,
+        "deals": 28
       }
     ]
   },
@@ -3604,7 +3557,7 @@
       "id": "picksport_70_90",
       "status": "ok",
       "offers": 24,
-      "seconds": 4.7,
+      "seconds": 4.1,
       "discounted": 17,
       "junk": 7
     },
@@ -3612,14 +3565,14 @@
       "id": "picksport_50_70",
       "status": "ok",
       "offers": 24,
-      "seconds": 5.2,
+      "seconds": 5.0,
       "discounted": 24
     },
     {
       "id": "picksport_bestseller",
       "status": "ok",
       "offers": 10,
-      "seconds": 1.3,
+      "seconds": 2.3,
       "discounted": 0,
       "junk": 1
     },
@@ -3627,7 +3580,7 @@
       "id": "sportspar_outlet",
       "status": "ok",
       "offers": 32,
-      "seconds": 4.1,
+      "seconds": 5.0,
       "discounted": 16,
       "junk": 16
     },
@@ -3635,7 +3588,7 @@
       "id": "sportspar_adidas",
       "status": "ok",
       "offers": 94,
-      "seconds": 3.3,
+      "seconds": 3.6,
       "discounted": 67,
       "junk": 27
     },
@@ -3643,7 +3596,7 @@
       "id": "sportspar_nike",
       "status": "ok",
       "offers": 14,
-      "seconds": 1.1,
+      "seconds": 0.9,
       "discounted": 8,
       "junk": 1
     },
@@ -3651,7 +3604,7 @@
       "id": "sportspar_puma",
       "status": "ok",
       "offers": 96,
-      "seconds": 4.5,
+      "seconds": 3.7,
       "discounted": 52,
       "junk": 17
     },
@@ -3659,7 +3612,7 @@
       "id": "sportspar_asics",
       "status": "ok",
       "offers": 21,
-      "seconds": 1.6,
+      "seconds": 1.7,
       "discounted": 14,
       "junk": 7
     },
@@ -3674,21 +3627,21 @@
       "id": "outlet46_adidas",
       "status": "ok",
       "offers": 8,
-      "seconds": 0.8,
+      "seconds": 0.9,
       "discounted": 8
     },
     {
       "id": "outlet46_nike",
       "status": "ok",
       "offers": 7,
-      "seconds": 0.7,
+      "seconds": 1.0,
       "discounted": 7
     },
     {
       "id": "outlet46_puma",
       "status": "ok",
       "offers": 16,
-      "seconds": 1.8,
+      "seconds": 1.3,
       "discounted": 1,
       "junk": 15
     },
@@ -3696,7 +3649,7 @@
       "id": "runcolors_wyprzedaz",
       "status": "ok",
       "offers": 42,
-      "seconds": 23.4,
+      "seconds": 20.4,
       "discounted": 12,
       "junk": 2
     },
@@ -3714,7 +3667,7 @@
       "id": "sportano_wyprzedaz",
       "status": "ok",
       "offers": 83,
-      "seconds": 7.0,
+      "seconds": 6.7,
       "discounted": 45,
       "junk": 24
     },
@@ -3722,7 +3675,7 @@
       "id": "miniramp_outlet",
       "status": "ok",
       "offers": 132,
-      "seconds": 13.2,
+      "seconds": 9.3,
       "discounted": 115,
       "junk": 17
     },
@@ -3730,7 +3683,7 @@
       "id": "miniramp_sale",
       "status": "ok",
       "offers": 217,
-      "seconds": 11.9,
+      "seconds": 11.3,
       "discounted": 90,
       "junk": 27
     },
@@ -3738,28 +3691,29 @@
       "id": "bludshop_outlet",
       "status": "ok",
       "offers": 38,
-      "seconds": 5.4,
+      "seconds": 5.8,
       "discounted": 38
     },
     {
       "id": "bludshop_promocje",
       "status": "ok",
       "offers": 55,
-      "seconds": 4.9,
+      "seconds": 6.1,
       "discounted": 55
     },
     {
       "id": "basketzone_wyprzedaz",
       "status": "ok",
       "offers": 27,
-      "seconds": 1.6,
-      "discounted": 19
+      "seconds": 1.2,
+      "discounted": 18,
+      "junk": 1
     },
     {
       "id": "selectshop_wyprzedaz",
       "status": "ok",
       "offers": 40,
-      "seconds": 3.9,
+      "seconds": 2.7,
       "discounted": 18,
       "junk": 3
     },
@@ -3767,7 +3721,7 @@
       "id": "adrenaline_przecena",
       "status": "ok",
       "offers": 20,
-      "seconds": 1.7,
+      "seconds": 2.0,
       "discounted": 8,
       "junk": 2
     },
@@ -3775,7 +3729,7 @@
       "id": "tuttu_wyprzedaze",
       "status": "ok",
       "offers": 36,
-      "seconds": 21.1,
+      "seconds": 19.4,
       "discounted": 29,
       "junk": 3
     },
@@ -3783,7 +3737,7 @@
       "id": "sportgrand_outlet",
       "status": "ok",
       "offers": 13,
-      "seconds": 10.4,
+      "seconds": 12.3,
       "discounted": 6,
       "junk": 3
     },
@@ -3797,8 +3751,8 @@
     {
       "id": "aplug_pl",
       "status": "ok",
-      "offers": 270,
-      "seconds": 1.5,
+      "offers": 289,
+      "seconds": 1.8,
       "discounted": 1,
       "junk": 15
     },
@@ -3806,39 +3760,39 @@
       "id": "noirfonce_sale",
       "status": "ok",
       "offers": 180,
-      "seconds": 2.0,
+      "seconds": 2.7,
       "discounted": 136,
       "junk": 2
     },
     {
       "id": "maha_amsterdam_sale",
       "status": "ok",
-      "offers": 270,
-      "seconds": 1.6,
-      "discounted": 223,
+      "offers": 269,
+      "seconds": 3.1,
+      "discounted": 222,
       "junk": 47
     },
     {
       "id": "slamjam_sale",
       "status": "ok",
       "offers": 297,
-      "seconds": 3.5,
+      "seconds": 5.1,
       "discounted": 289,
       "junk": 8
     },
     {
       "id": "asphaltgold_sale",
       "status": "ok",
-      "offers": 824,
-      "seconds": 3.3,
-      "discounted": 595,
+      "offers": 825,
+      "seconds": 7.3,
+      "discounted": 596,
       "junk": 3
     },
     {
       "id": "afew_store_sale",
       "status": "ok",
       "offers": 178,
-      "seconds": 1.5,
+      "seconds": 1.3,
       "discounted": 81,
       "junk": 8
     },
@@ -3846,7 +3800,7 @@
       "id": "overkill_sale",
       "status": "ok",
       "offers": 703,
-      "seconds": 3.8,
+      "seconds": 5.3,
       "discounted": 594,
       "junk": 36
     },
@@ -3854,7 +3808,7 @@
       "id": "baskets_store_sale",
       "status": "ok",
       "offers": 147,
-      "seconds": 1.6,
+      "seconds": 1.4,
       "discounted": 144
     },
     {
@@ -3869,7 +3823,7 @@
       "id": "lockwood_avenue_sale",
       "status": "ok",
       "offers": 237,
-      "seconds": 2.5,
+      "seconds": 2.4,
       "discounted": 214,
       "junk": 22
     },
@@ -3877,7 +3831,7 @@
       "id": "patta_sale",
       "status": "ok",
       "offers": 256,
-      "seconds": 3.3,
+      "seconds": 2.9,
       "discounted": 116,
       "junk": 6
     },
@@ -3885,7 +3839,7 @@
       "id": "oneblockdown_sale",
       "status": "ok",
       "offers": 172,
-      "seconds": 1.0,
+      "seconds": 1.3,
       "discounted": 12,
       "junk": 9
     },
@@ -3893,30 +3847,30 @@
       "id": "starcowparis_sale",
       "status": "ok",
       "offers": 221,
-      "seconds": 0.9,
+      "seconds": 1.0,
       "discounted": 196,
       "junk": 6
     },
     {
       "id": "bonkers_sale",
       "status": "ok",
-      "offers": 75,
-      "seconds": 1.1,
-      "discounted": 69,
+      "offers": 74,
+      "seconds": 1.5,
+      "discounted": 68,
       "junk": 1
     },
     {
       "id": "beamhill_sale",
       "status": "ok",
       "offers": 30,
-      "seconds": 0.8,
+      "seconds": 1.1,
       "discounted": 30
     },
     {
       "id": "rezetstore_sale",
       "status": "ok",
       "offers": 74,
-      "seconds": 0.8,
+      "seconds": 1.1,
       "discounted": 5,
       "junk": 4
     },
@@ -3924,14 +3878,14 @@
       "id": "bijsmaak_sale",
       "status": "empty",
       "offers": 0,
-      "seconds": 0.9,
+      "seconds": 1.2,
       "discounted": 0
     },
     {
       "id": "tres_bien_sale",
       "status": "ok",
       "offers": 49,
-      "seconds": 0.9,
+      "seconds": 1.9,
       "discounted": 46,
       "junk": 3
     },
@@ -3939,7 +3893,7 @@
       "id": "thenextdoor_sale",
       "status": "ok",
       "offers": 120,
-      "seconds": 1.7,
+      "seconds": 2.1,
       "discounted": 83,
       "junk": 10
     },
@@ -3947,14 +3901,14 @@
       "id": "milk_store_sale",
       "status": "ok",
       "offers": 64,
-      "seconds": 1.5,
+      "seconds": 1.3,
       "discounted": 60
     },
     {
       "id": "distance_store_sale",
       "status": "ok",
       "offers": 306,
-      "seconds": 3.5,
+      "seconds": 5.6,
       "discounted": 250,
       "junk": 8
     },
@@ -3962,7 +3916,7 @@
       "id": "specialmilano_sale",
       "status": "ok",
       "offers": 279,
-      "seconds": 2.3,
+      "seconds": 2.6,
       "discounted": 225,
       "junk": 24
     },
@@ -3970,7 +3924,7 @@
       "id": "stilladen_sale",
       "status": "ok",
       "offers": 22,
-      "seconds": 0.6,
+      "seconds": 1.1,
       "discounted": 14,
       "junk": 2
     },
@@ -3978,21 +3932,21 @@
       "id": "tenuedenimes_sale",
       "status": "ok",
       "offers": 5,
-      "seconds": 0.4,
+      "seconds": 0.6,
       "discounted": 5
     },
     {
       "id": "fouramsterdam_sale",
       "status": "ok",
       "offers": 50,
-      "seconds": 0.5,
+      "seconds": 0.9,
       "discounted": 46
     },
     {
       "id": "concrete_nl_sale",
       "status": "ok",
       "offers": 38,
-      "seconds": 0.7,
+      "seconds": 1.1,
       "discounted": 3,
       "junk": 5
     },
@@ -4000,7 +3954,7 @@
       "id": "caliroots_sale",
       "status": "ok",
       "offers": 443,
-      "seconds": 2.7,
+      "seconds": 3.6,
       "discounted": 392,
       "junk": 34
     },
@@ -4008,7 +3962,7 @@
       "id": "desportivo_bluzy",
       "status": "ok",
       "offers": 28,
-      "seconds": 1.6,
+      "seconds": 1.7,
       "discounted": 0,
       "junk": 9
     },
@@ -4016,7 +3970,7 @@
       "id": "desportivo_spodnie",
       "status": "ok",
       "offers": 33,
-      "seconds": 1.4,
+      "seconds": 1.2,
       "discounted": 0,
       "junk": 13
     },
@@ -4024,7 +3978,7 @@
       "id": "desportivo_koszulki",
       "status": "ok",
       "offers": 28,
-      "seconds": 1.8,
+      "seconds": 1.2,
       "discounted": 0,
       "junk": 11
     },
@@ -4032,7 +3986,7 @@
       "id": "desportivo_outlet",
       "status": "ok",
       "offers": 25,
-      "seconds": 1.0,
+      "seconds": 1.2,
       "discounted": 0,
       "junk": 11
     },
@@ -4040,7 +3994,7 @@
       "id": "sklepmartes_wyprzedaz_odziez",
       "status": "ok",
       "offers": 40,
-      "seconds": 22.7,
+      "seconds": 22.6,
       "discounted": 13,
       "junk": 19
     },
@@ -4048,14 +4002,14 @@
       "id": "ataf_odziez",
       "status": "ok",
       "offers": 9,
-      "seconds": 3.3,
+      "seconds": 3.1,
       "discounted": 0
     },
     {
       "id": "sportroom_bluzy_damskie",
       "status": "ok",
       "offers": 88,
-      "seconds": 10.5,
+      "seconds": 11.4,
       "discounted": 0,
       "junk": 1
     },
@@ -4063,23 +4017,23 @@
       "id": "sporttiw_odziez_senior",
       "status": "ok",
       "offers": 84,
-      "seconds": 5.0,
+      "seconds": 6.1,
       "discounted": 0,
       "junk": 37
     },
     {
       "id": "sneakersnstuff_sale",
       "status": "ok",
-      "offers": 377,
-      "seconds": 3.8,
-      "discounted": 368,
+      "offers": 376,
+      "seconds": 5.3,
+      "discounted": 367,
       "junk": 9
     },
     {
       "id": "footdistrict_sale",
       "status": "ok",
       "offers": 721,
-      "seconds": 3.8,
+      "seconds": 5.1,
       "discounted": 204,
       "junk": 41
     },
@@ -4087,44 +4041,44 @@
       "id": "beng_sale",
       "status": "ok",
       "offers": 111,
-      "seconds": 2.5,
+      "seconds": 4.1,
       "discounted": 108,
       "junk": 3
     },
     {
       "id": "titus_sale",
       "status": "ok",
-      "offers": 123,
-      "seconds": 2.9,
-      "discounted": 109,
+      "offers": 122,
+      "seconds": 3.5,
+      "discounted": 108,
       "junk": 5
     },
     {
       "id": "antonioli_sale",
       "status": "ok",
       "offers": 11,
-      "seconds": 2.5,
+      "seconds": 2.3,
       "discounted": 2
     },
     {
       "id": "corsocomo_sale",
       "status": "ok",
       "offers": 25,
-      "seconds": 0.8,
+      "seconds": 1.2,
       "discounted": 25
     },
     {
       "id": "freshcotton_sale",
       "status": "ok",
       "offers": 27,
-      "seconds": 1.6,
+      "seconds": 2.1,
       "discounted": 27
     },
     {
       "id": "thebossshop_sale",
       "status": "ok",
       "offers": 30,
-      "seconds": 2.0,
+      "seconds": 1.8,
       "discounted": 7,
       "junk": 4
     },
@@ -4132,31 +4086,31 @@
       "id": "thelaststep_sale",
       "status": "ok",
       "offers": 2745,
-      "seconds": 3.2,
+      "seconds": 4.4,
       "discounted": 37,
       "junk": 176
     },
     {
       "id": "urbanjungle_sale",
       "status": "ok",
-      "offers": 827,
-      "seconds": 4.7,
-      "discounted": 682,
+      "offers": 826,
+      "seconds": 5.5,
+      "discounted": 681,
       "junk": 83
     },
     {
       "id": "londonstore_sale",
       "status": "ok",
       "offers": 350,
-      "seconds": 4.6,
-      "discounted": 201,
+      "seconds": 6.8,
+      "discounted": 200,
       "junk": 71
     },
     {
       "id": "stickabush_sale",
       "status": "ok",
       "offers": 129,
-      "seconds": 0.7,
+      "seconds": 1.0,
       "discounted": 59,
       "junk": 3
     },
@@ -4179,14 +4133,14 @@
       "id": "worldbox_meskie_wyprzedaz",
       "status": "ok",
       "offers": 4,
-      "seconds": 3.7,
+      "seconds": 3.6,
       "discounted": 4
     },
     {
       "id": "worldbox_damskie_wyprzedaz",
       "status": "ok",
       "offers": 3,
-      "seconds": 4.3,
+      "seconds": 3.9,
       "discounted": 3
     },
     {
@@ -4198,47 +4152,51 @@
       "id": "sneakerpeeker_sale",
       "status": "ok",
       "offers": 191,
-      "seconds": 5.9,
+      "seconds": 6.4,
       "discounted": 150,
       "junk": 35
     },
     {
       "id": "thestreets_pl_sale",
-      "status": "cooldown",
-      "offers": 0
+      "status": "blocked",
+      "offers": 0,
+      "seconds": 0.2,
+      "detail": "403"
     },
     {
       "id": "shstore_przecena",
       "status": "ok",
       "offers": 57,
-      "seconds": 4.9,
+      "seconds": 4.6,
       "discounted": 57
     },
     {
       "id": "adventuresports_promo",
       "status": "ok",
       "offers": 27,
-      "seconds": 2.6,
+      "seconds": 2.9,
       "discounted": 27
     },
     {
       "id": "basketo_promocje",
       "status": "ok",
       "offers": 51,
-      "seconds": 5.1,
+      "seconds": 6.2,
       "discounted": 32,
       "junk": 9
     },
     {
       "id": "trekkersport_wyprzedaze",
-      "status": "cooldown",
-      "offers": 0
+      "status": "blocked",
+      "offers": 0,
+      "seconds": 0.3,
+      "detail": "403"
     },
     {
       "id": "montiko_promocje",
       "status": "ok",
       "offers": 8,
-      "seconds": 11.1,
+      "seconds": 12.5,
       "discounted": 5,
       "junk": 3
     },
@@ -4246,7 +4204,7 @@
       "id": "butomaniak_promocje",
       "status": "ok",
       "offers": 9,
-      "seconds": 3.8,
+      "seconds": 3.7,
       "discounted": 7,
       "junk": 2
     },
@@ -4254,7 +4212,7 @@
       "id": "californiaskate_przecena",
       "status": "ok",
       "offers": 35,
-      "seconds": 30.2,
+      "seconds": 31.0,
       "discounted": 31,
       "junk": 4
     },
@@ -4262,7 +4220,7 @@
       "id": "pepegi_przecena",
       "status": "ok",
       "offers": 14,
-      "seconds": 9.4,
+      "seconds": 9.8,
       "discounted": 6,
       "junk": 8
     },
@@ -4270,7 +4228,7 @@
       "id": "fitanu_wyprzedaz",
       "status": "ok",
       "offers": 17,
-      "seconds": 5.4,
+      "seconds": 4.0,
       "discounted": 1,
       "junk": 1
     },
@@ -4278,7 +4236,7 @@
       "id": "mmsport_promocje",
       "status": "ok",
       "offers": 5,
-      "seconds": 5.4,
+      "seconds": 5.6,
       "discounted": 2,
       "junk": 1
     },
@@ -4286,42 +4244,42 @@
       "id": "tricentre_promocje",
       "status": "ok",
       "offers": 15,
-      "seconds": 11.7,
+      "seconds": 14.8,
       "discounted": 13
     },
     {
       "id": "sportspar_nb",
       "status": "ok",
       "offers": 4,
-      "seconds": 1.2,
+      "seconds": 0.7,
       "discounted": 3
     },
     {
       "id": "sportspar_timberland",
       "status": "ok",
       "offers": 7,
-      "seconds": 1.2,
+      "seconds": 1.6,
       "discounted": 7
     },
     {
       "id": "sportspar_converse",
       "status": "ok",
       "offers": 7,
-      "seconds": 1.5,
+      "seconds": 1.2,
       "discounted": 7
     },
     {
       "id": "sportspar_vans",
       "status": "ok",
       "offers": 1,
-      "seconds": 1.3,
+      "seconds": 1.4,
       "discounted": 1
     },
     {
       "id": "blackboxstore_sale",
       "status": "ok",
       "offers": 788,
-      "seconds": 4.3,
+      "seconds": 7.5,
       "discounted": 705,
       "junk": 69
     },
@@ -4329,7 +4287,7 @@
       "id": "bstrong_homem_sale",
       "status": "ok",
       "offers": 232,
-      "seconds": 2.4,
+      "seconds": 4.1,
       "discounted": 208,
       "junk": 1
     },
@@ -4337,14 +4295,14 @@
       "id": "bstrong_mulher_sale",
       "status": "ok",
       "offers": 248,
-      "seconds": 1.7,
+      "seconds": 2.7,
       "discounted": 188
     },
     {
       "id": "pivotskateshop_sale",
       "status": "ok",
       "offers": 156,
-      "seconds": 2.1,
+      "seconds": 2.4,
       "discounted": 135,
       "junk": 11
     },
@@ -4352,7 +4310,7 @@
       "id": "popname_sale",
       "status": "ok",
       "offers": 201,
-      "seconds": 2.9,
+      "seconds": 4.3,
       "discounted": 159,
       "junk": 16
     },
@@ -4360,7 +4318,7 @@
       "id": "blowoutshop_sale",
       "status": "ok",
       "offers": 112,
-      "seconds": 5.0,
+      "seconds": 6.6,
       "discounted": 93,
       "junk": 12
     },
@@ -4368,7 +4326,7 @@
       "id": "dfsportspecialist_sale",
       "status": "ok",
       "offers": 142,
-      "seconds": 2.6,
+      "seconds": 2.9,
       "discounted": 32,
       "junk": 15
     },
@@ -4376,7 +4334,7 @@
       "id": "zupport_sale",
       "status": "ok",
       "offers": 49,
-      "seconds": 0.7,
+      "seconds": 1.1,
       "discounted": 46,
       "junk": 1
     },
@@ -4384,7 +4342,7 @@
       "id": "sparkystore_sale",
       "status": "ok",
       "offers": 47,
-      "seconds": 0.5,
+      "seconds": 1.0,
       "discounted": 45,
       "junk": 2
     },
@@ -4392,7 +4350,7 @@
       "id": "schuhdealer_sale",
       "status": "ok",
       "offers": 150,
-      "seconds": 3.9,
+      "seconds": 6.7,
       "discounted": 110,
       "junk": 5
     },
@@ -4400,7 +4358,7 @@
       "id": "munkstore_sale",
       "status": "ok",
       "offers": 50,
-      "seconds": 3.3,
+      "seconds": 3.9,
       "discounted": 47,
       "junk": 2
     },
@@ -4408,7 +4366,7 @@
       "id": "vierantwerp_sale",
       "status": "ok",
       "offers": 27,
-      "seconds": 0.5,
+      "seconds": 1.4,
       "discounted": 23,
       "junk": 4
     },
@@ -4423,57 +4381,57 @@
       "id": "packyard_sale",
       "status": "ok",
       "offers": 22,
-      "seconds": 1.1,
+      "seconds": 1.5,
       "discounted": 22
     },
     {
       "id": "zacaris_sale",
       "status": "ok",
       "offers": 12,
-      "seconds": 0.4,
+      "seconds": 0.7,
       "discounted": 11
     },
     {
       "id": "ulanka_sale",
       "status": "ok",
       "offers": 10,
-      "seconds": 0.6,
+      "seconds": 0.8,
       "discounted": 10
     },
     {
       "id": "gate194_sale",
       "status": "ok",
       "offers": 16,
-      "seconds": 1.9,
+      "seconds": 3.8,
       "discounted": 16
     },
     {
       "id": "baseblu_sale",
       "status": "ok",
       "offers": 7,
-      "seconds": 2.8,
+      "seconds": 4.1,
       "discounted": 4
     },
     {
       "id": "streetstyle24_outlet",
       "status": "ok",
       "offers": 108,
-      "seconds": 6.1,
+      "seconds": 4.3,
       "discounted": 89,
-      "junk": 10
+      "junk": 9
     },
     {
       "id": "streetstyle24_meskie",
       "status": "ok",
       "offers": 91,
-      "seconds": 3.9,
+      "seconds": 3.1,
       "discounted": 0
     },
     {
       "id": "sneakershop_przecena",
       "status": "ok",
       "offers": 57,
-      "seconds": 4.4,
+      "seconds": 3.8,
       "discounted": 33,
       "junk": 10
     },
@@ -4481,7 +4439,7 @@
       "id": "par5milano_sale",
       "status": "ok",
       "offers": 73,
-      "seconds": 0.8,
+      "seconds": 1.0,
       "discounted": 23,
       "junk": 8
     },
@@ -4489,7 +4447,7 @@
       "id": "eraldo_archive",
       "status": "ok",
       "offers": 88,
-      "seconds": 2.9,
+      "seconds": 5.0,
       "discounted": 37,
       "junk": 2
     },
@@ -4612,28 +4570,28 @@
       "id": "sneakerpeeker_meska_wyp",
       "status": "ok",
       "offers": 110,
-      "seconds": 1.6,
+      "seconds": 3.7,
       "discounted": 0
     },
     {
       "id": "sneakerpeeker_damska_wyp",
       "status": "ok",
       "offers": 108,
-      "seconds": 3.1,
+      "seconds": 3.7,
       "discounted": 0
     },
     {
       "id": "sneakerpeeker_sneakers_wyp",
       "status": "ok",
       "offers": 88,
-      "seconds": 1.2,
+      "seconds": 1.8,
       "discounted": 0
     },
     {
       "id": "sportano_nike_wyp",
       "status": "ok",
       "offers": 118,
-      "seconds": 2.8,
+      "seconds": 3.5,
       "discounted": 32,
       "junk": 39
     },
@@ -4641,7 +4599,7 @@
       "id": "sportano_puma_wyp",
       "status": "ok",
       "offers": 177,
-      "seconds": 4.4,
+      "seconds": 4.9,
       "discounted": 129,
       "junk": 45
     },
@@ -4649,7 +4607,7 @@
       "id": "sportano_salomon_wyp",
       "status": "ok",
       "offers": 118,
-      "seconds": 4.1,
+      "seconds": 4.4,
       "discounted": 74,
       "junk": 24
     },
@@ -4657,7 +4615,7 @@
       "id": "sportano_columbia_wyp",
       "status": "ok",
       "offers": 118,
-      "seconds": 2.9,
+      "seconds": 4.3,
       "discounted": 73,
       "junk": 36
     },
@@ -4665,56 +4623,56 @@
       "id": "adrenaline_buty_nike_m",
       "status": "ok",
       "offers": 58,
-      "seconds": 3.5,
+      "seconds": 4.4,
       "discounted": 20
     },
     {
       "id": "adrenaline_odziez_nike_m",
       "status": "ok",
       "offers": 58,
-      "seconds": 3.6,
+      "seconds": 4.1,
       "discounted": 14
     },
     {
       "id": "adrenaline_buty_nike_k",
       "status": "ok",
       "offers": 57,
-      "seconds": 3.8,
+      "seconds": 3.7,
       "discounted": 30
     },
     {
       "id": "adrenaline_odziez_nike_k",
       "status": "ok",
       "offers": 29,
-      "seconds": 1.9,
+      "seconds": 1.7,
       "discounted": 2
     },
     {
       "id": "adrenaline_nsw_m",
       "status": "ok",
       "offers": 57,
-      "seconds": 3.7,
+      "seconds": 3.3,
       "discounted": 8
     },
     {
       "id": "adrenaline_odziez_adidas_m",
       "status": "ok",
       "offers": 29,
-      "seconds": 1.7,
+      "seconds": 1.3,
       "discounted": 0
     },
     {
       "id": "sklepmartes_mezczyzna_wyp",
       "status": "ok",
       "offers": 19,
-      "seconds": 6.0,
+      "seconds": 12.8,
       "discounted": 1
     },
     {
       "id": "sklepmartes_kobieta_wyp",
       "status": "ok",
       "offers": 20,
-      "seconds": 11.2,
+      "seconds": 3.7,
       "discounted": 9,
       "junk": 5
     },
@@ -4722,7 +4680,7 @@
       "id": "picksport_schuhe",
       "status": "ok",
       "offers": 23,
-      "seconds": 1.3,
+      "seconds": 2.3,
       "discounted": 17,
       "junk": 6
     },
@@ -4730,28 +4688,28 @@
       "id": "picksport_herren",
       "status": "ok",
       "offers": 13,
-      "seconds": 1.1,
+      "seconds": 1.0,
       "discounted": 11
     },
     {
       "id": "picksport_damen",
       "status": "ok",
       "offers": 14,
-      "seconds": 0.7,
+      "seconds": 0.9,
       "discounted": 11
     },
     {
       "id": "picksport_herren_shirts",
       "status": "ok",
       "offers": 16,
-      "seconds": 0.4,
+      "seconds": 1.0,
       "discounted": 11
     },
     {
       "id": "picksport_damen_shirts",
       "status": "ok",
       "offers": 9,
-      "seconds": 0.5,
+      "seconds": 1.3,
       "discounted": 5,
       "junk": 1
     },
@@ -4767,28 +4725,28 @@
       "id": "sportspar_schuhe",
       "status": "ok",
       "offers": 43,
-      "seconds": 2.5,
+      "seconds": 2.6,
       "discounted": 0
     },
     {
       "id": "sportspar_herren_schuhe",
       "status": "ok",
       "offers": 61,
-      "seconds": 4.0,
+      "seconds": 3.8,
       "discounted": 24
     },
     {
       "id": "sportspar_damen_schuhe",
       "status": "ok",
       "offers": 23,
-      "seconds": 2.2,
+      "seconds": 2.1,
       "discounted": 0
     },
     {
       "id": "sportspar_herren_jacken",
       "status": "ok",
       "offers": 42,
-      "seconds": 3.1,
+      "seconds": 2.8,
       "discounted": 7,
       "junk": 9
     },
@@ -4796,7 +4754,7 @@
       "id": "sportspar_herren_hoodies",
       "status": "ok",
       "offers": 22,
-      "seconds": 1.7,
+      "seconds": 3.6,
       "discounted": 10,
       "junk": 7
     },
@@ -4804,14 +4762,14 @@
       "id": "sportspar_herren_hosen",
       "status": "ok",
       "offers": 17,
-      "seconds": 1.1,
+      "seconds": 1.4,
       "discounted": 5
     },
     {
       "id": "sportspar_herren_shirts",
       "status": "ok",
       "offers": 17,
-      "seconds": 3.4,
+      "seconds": 3.5,
       "discounted": 10,
       "junk": 1
     },
@@ -4819,7 +4777,7 @@
       "id": "sportspar_damen_jacken",
       "status": "ok",
       "offers": 8,
-      "seconds": 1.0,
+      "seconds": 0.6,
       "discounted": 5
     },
     {
@@ -4833,14 +4791,14 @@
       "id": "sportspar_damen_shirts",
       "status": "ok",
       "offers": 12,
-      "seconds": 1.1,
+      "seconds": 0.6,
       "discounted": 8
     },
     {
       "id": "sportspar_helly",
       "status": "ok",
       "offers": 4,
-      "seconds": 1.0,
+      "seconds": 0.9,
       "discounted": 3,
       "junk": 1
     },
@@ -4848,37 +4806,37 @@
       "id": "outlet46_sport",
       "status": "ok",
       "offers": 2,
-      "seconds": 1.9,
+      "seconds": 1.6,
       "discounted": 0
     },
     {
       "id": "asphaltgold_nike_sale",
       "status": "ok",
       "offers": 239,
-      "seconds": 0.8,
-      "discounted": 82,
+      "seconds": 1.1,
+      "discounted": 81,
       "junk": 18
     },
     {
       "id": "asphaltgold_adidas_sale",
       "status": "ok",
-      "offers": 588,
-      "seconds": 3.0,
-      "discounted": 187,
+      "offers": 586,
+      "seconds": 3.1,
+      "discounted": 185,
       "junk": 12
     },
     {
       "id": "asphaltgold_adidas_sneaker",
       "status": "ok",
-      "offers": 404,
-      "seconds": 2.3,
+      "offers": 403,
+      "seconds": 4.3,
       "discounted": 0
     },
     {
       "id": "asphaltgold_nb_sale",
       "status": "ok",
       "offers": 159,
-      "seconds": 0.9,
+      "seconds": 1.6,
       "discounted": 35,
       "junk": 2
     },
@@ -4886,21 +4844,21 @@
       "id": "asphaltgold_salomon_sale",
       "status": "ok",
       "offers": 33,
-      "seconds": 0.4,
+      "seconds": 1.2,
       "discounted": 3
     },
     {
       "id": "asphaltgold_asics_sale",
       "status": "ok",
       "offers": 114,
-      "seconds": 0.4,
+      "seconds": 0.6,
       "discounted": 16
     },
     {
       "id": "asphaltgold_carhartt_sale",
       "status": "ok",
       "offers": 52,
-      "seconds": 0.8,
+      "seconds": 0.2,
       "discounted": 21,
       "junk": 1
     },
@@ -4908,21 +4866,21 @@
       "id": "asphaltgold_apparel_sale",
       "status": "ok",
       "offers": 339,
-      "seconds": 1.7,
+      "seconds": 1.9,
       "discounted": 22
     },
     {
       "id": "asphaltgold_sale_30",
       "status": "ok",
-      "offers": 525,
-      "seconds": 2.5,
-      "discounted": 56
+      "offers": 531,
+      "seconds": 4.5,
+      "discounted": 57
     },
     {
       "id": "blackboxstore_archive",
       "status": "ok",
       "offers": 176,
-      "seconds": 3.2,
+      "seconds": 3.6,
       "discounted": 175,
       "junk": 1
     },
@@ -4930,14 +4888,14 @@
       "id": "nike_pl_m_odziez",
       "status": "ok",
       "offers": 29,
-      "seconds": 1.1,
+      "seconds": 2.2,
       "discounted": 24
     },
     {
       "id": "nike_pl_k_odziez",
       "status": "ok",
       "offers": 33,
-      "seconds": 1.1,
+      "seconds": 1.5,
       "discounted": 25,
       "junk": 3
     },
@@ -4945,7 +4903,7 @@
       "id": "nike_pl_bluzy",
       "status": "ok",
       "offers": 26,
-      "seconds": 1.4,
+      "seconds": 1.6,
       "discounted": 10,
       "junk": 5
     },
@@ -4953,7 +4911,7 @@
       "id": "nike_pl_dresy",
       "status": "ok",
       "offers": 24,
-      "seconds": 1.0,
+      "seconds": 1.6,
       "discounted": 10,
       "junk": 10
     },
@@ -4961,7 +4919,7 @@
       "id": "nike_pl_spodnie",
       "status": "ok",
       "offers": 27,
-      "seconds": 1.0,
+      "seconds": 2.0,
       "discounted": 10,
       "junk": 3
     },
@@ -4977,7 +4935,7 @@
       "id": "nike_pl_koszulki",
       "status": "ok",
       "offers": 30,
-      "seconds": 1.8,
+      "seconds": 1.6,
       "discounted": 13,
       "junk": 6
     },
@@ -4985,7 +4943,7 @@
       "id": "nike_pl_acg",
       "status": "ok",
       "offers": 22,
-      "seconds": 1.3,
+      "seconds": 2.0,
       "discounted": 19,
       "junk": 1
     },
@@ -5053,7 +5011,7 @@
       "id": "sportano_adidas_wyp",
       "status": "ok",
       "offers": 84,
-      "seconds": 2.5,
+      "seconds": 2.3,
       "discounted": 39,
       "junk": 28
     },
@@ -5061,7 +5019,7 @@
       "id": "sportano_lacoste_wyp",
       "status": "ok",
       "offers": 118,
-      "seconds": 2.4,
+      "seconds": 3.0,
       "discounted": 71,
       "junk": 47
     },
@@ -5069,7 +5027,7 @@
       "id": "sportano_vans_wyp",
       "status": "ok",
       "offers": 59,
-      "seconds": 1.6,
+      "seconds": 1.2,
       "discounted": 35,
       "junk": 20
     },
@@ -5077,7 +5035,7 @@
       "id": "sportano_converse_wyp",
       "status": "ok",
       "offers": 59,
-      "seconds": 1.2,
+      "seconds": 1.5,
       "discounted": 36,
       "junk": 1
     },
@@ -5112,14 +5070,14 @@
       "id": "eastend_carhartt",
       "status": "ok",
       "offers": 9,
-      "seconds": 1.3,
+      "seconds": 1.1,
       "discounted": 8
     },
     {
       "id": "eastend_adidas",
       "status": "ok",
       "offers": 67,
-      "seconds": 4.0,
+      "seconds": 3.6,
       "discounted": 9,
       "junk": 17
     },
@@ -5135,14 +5093,14 @@
       "id": "eastend_dickies",
       "status": "ok",
       "offers": 6,
-      "seconds": 0.9,
+      "seconds": 0.6,
       "discounted": 5
     },
     {
       "id": "eastend_vans",
       "status": "ok",
       "offers": 25,
-      "seconds": 1.1,
+      "seconds": 1.2,
       "discounted": 18,
       "junk": 7
     },
@@ -5150,7 +5108,7 @@
       "id": "eastend_converse",
       "status": "ok",
       "offers": 50,
-      "seconds": 1.7,
+      "seconds": 1.8,
       "discounted": 6
     },
     {
@@ -5167,7 +5125,7 @@
       "id": "xwear_wyp",
       "status": "ok",
       "offers": 40,
-      "seconds": 4.2,
+      "seconds": 4.8,
       "discounted": 27,
       "junk": 13
     },
@@ -5175,7 +5133,7 @@
       "id": "xwear_promo",
       "status": "ok",
       "offers": 24,
-      "seconds": 2.1,
+      "seconds": 2.2,
       "discounted": 0,
       "junk": 23
     },
@@ -5183,7 +5141,7 @@
       "id": "xwear_nike",
       "status": "ok",
       "offers": 48,
-      "seconds": 4.1,
+      "seconds": 4.4,
       "discounted": 1,
       "junk": 37
     },
@@ -5191,7 +5149,7 @@
       "id": "xwear_adidas",
       "status": "ok",
       "offers": 48,
-      "seconds": 3.9,
+      "seconds": 4.1,
       "discounted": 14,
       "junk": 28
     },
@@ -5199,7 +5157,7 @@
       "id": "matshop_sale",
       "status": "ok",
       "offers": 30,
-      "seconds": 4.2,
+      "seconds": 4.8,
       "discounted": 19,
       "junk": 10
     },
@@ -5207,35 +5165,35 @@
       "id": "matshop_bluzy",
       "status": "ok",
       "offers": 12,
-      "seconds": 4.3,
+      "seconds": 4.0,
       "discounted": 7
     },
     {
       "id": "royalshop_lacoste_polo",
       "status": "ok",
       "offers": 3,
-      "seconds": 1.8,
+      "seconds": 1.7,
       "discounted": 3
     },
     {
       "id": "royalshop_lacoste_dresy",
       "status": "ok",
       "offers": 2,
-      "seconds": 2.1,
+      "seconds": 0.9,
       "discounted": 2
     },
     {
       "id": "royalshop_ralph",
       "status": "ok",
       "offers": 3,
-      "seconds": 1.3,
+      "seconds": 0.9,
       "discounted": 3
     },
     {
       "id": "royalshop_bluzy",
       "status": "ok",
       "offers": 2,
-      "seconds": 1.8,
+      "seconds": 1.4,
       "discounted": 2
     },
     {
@@ -5247,7 +5205,7 @@
       "id": "pepegi_m_bluzy",
       "status": "ok",
       "offers": 15,
-      "seconds": 5.0,
+      "seconds": 5.1,
       "discounted": 14,
       "junk": 1
     },
@@ -5255,105 +5213,105 @@
       "id": "pepegi_m_kurtki",
       "status": "ok",
       "offers": 16,
-      "seconds": 5.4,
+      "seconds": 5.2,
       "discounted": 16
     },
     {
       "id": "pepegi_m_koszulki",
       "status": "ok",
       "offers": 36,
-      "seconds": 5.0,
+      "seconds": 6.1,
       "discounted": 36
     },
     {
       "id": "pepegi_m_spodnie",
       "status": "ok",
       "offers": 25,
-      "seconds": 4.8,
+      "seconds": 4.6,
       "discounted": 20
     },
     {
       "id": "pepegi_k_kurtki",
       "status": "ok",
       "offers": 12,
-      "seconds": 5.1,
+      "seconds": 4.8,
       "discounted": 12
     },
     {
       "id": "pepegi_k_koszulki",
       "status": "ok",
       "offers": 28,
-      "seconds": 4.4,
+      "seconds": 4.1,
       "discounted": 28
     },
     {
       "id": "pepegi_k_spodnie",
       "status": "ok",
       "offers": 27,
-      "seconds": 5.1,
+      "seconds": 5.8,
       "discounted": 26
     },
     {
       "id": "streetstyle24_m_odz",
       "status": "ok",
       "offers": 96,
-      "seconds": 6.1,
+      "seconds": 3.6,
       "discounted": 0
     },
     {
       "id": "streetstyle24_k_odz",
       "status": "ok",
       "offers": 96,
-      "seconds": 4.6,
+      "seconds": 3.6,
       "discounted": 0
     },
     {
       "id": "bludshop_bluzy_promo",
       "status": "ok",
       "offers": 28,
-      "seconds": 2.5,
+      "seconds": 3.2,
       "discounted": 0
     },
     {
       "id": "bludshop_koszulki_promo",
       "status": "ok",
       "offers": 61,
-      "seconds": 6.9,
+      "seconds": 6.0,
       "discounted": 0
     },
     {
       "id": "overkill_apparel",
       "status": "ok",
       "offers": 264,
-      "seconds": 2.1,
+      "seconds": 2.6,
       "discounted": 3
     },
     {
       "id": "overkill_jackets",
       "status": "ok",
       "offers": 49,
-      "seconds": 0.2,
+      "seconds": 0.3,
       "discounted": 0
     },
     {
       "id": "blackbox_apparel",
       "status": "ok",
       "offers": 383,
-      "seconds": 1.5,
+      "seconds": 2.4,
       "discounted": 0
     },
     {
       "id": "urbanjungle_apparel",
       "status": "ok",
       "offers": 440,
-      "seconds": 2.2,
+      "seconds": 3.1,
       "discounted": 0
     },
     {
       "id": "urbanjungle_hoodies",
       "status": "ok",
       "offers": 182,
-      "seconds": 0.7,
+      "seconds": 2.0,
       "discounted": 135,
       "junk": 4
     },
@@ -5361,36 +5319,36 @@
       "id": "urbanjungle_tshirts",
       "status": "ok",
       "offers": 457,
-      "seconds": 2.7,
-      "discounted": 303,
+      "seconds": 3.9,
+      "discounted": 302,
       "junk": 5
     },
     {
       "id": "oneblockdown_apparel",
       "status": "ok",
       "offers": 380,
-      "seconds": 3.0,
+      "seconds": 3.6,
       "discounted": 365
     },
     {
       "id": "oneblockdown_pants",
       "status": "ok",
       "offers": 155,
-      "seconds": 1.4,
+      "seconds": 1.6,
       "discounted": 8
     },
     {
       "id": "sns_clothing_sale",
       "status": "ok",
       "offers": 94,
-      "seconds": 0.9,
+      "seconds": 0.8,
       "discounted": 0
     },
     {
       "id": "maha_clothing_sale",
       "status": "ok",
       "offers": 79,
-      "seconds": 0.2,
+      "seconds": 1.1,
       "discounted": 0
     },
     {
@@ -5405,7 +5363,7 @@
       "id": "baskets_carhartt",
       "status": "ok",
       "offers": 43,
-      "seconds": 0.6,
+      "seconds": 0.9,
       "discounted": 40,
       "junk": 3
     },
@@ -5413,28 +5371,28 @@
       "id": "tresbien_clothing",
       "status": "ok",
       "offers": 24,
-      "seconds": 0.9,
+      "seconds": 0.6,
       "discounted": 0
     },
     {
       "id": "popname_clothing",
       "status": "ok",
       "offers": 32,
-      "seconds": 0.4,
+      "seconds": 0.3,
       "discounted": 0
     },
     {
       "id": "gate194_clothing",
       "status": "ok",
       "offers": 7,
-      "seconds": 0.6,
+      "seconds": 1.0,
       "discounted": 0
     },
     {
       "id": "sportspar_oakley",
       "status": "ok",
       "offers": 3,
-      "seconds": 1.1,
+      "seconds": 1.0,
       "discounted": 1,
       "junk": 2
     },
@@ -5477,7 +5435,7 @@
       "id": "xtreme_pt_adidas_wyp",
       "status": "ok",
       "offers": 265,
-      "seconds": 3.2,
+      "seconds": 3.5,
       "discounted": 241,
       "junk": 24
     },
@@ -5485,14 +5443,14 @@
       "id": "xtreme_pt_carhartt_wyp",
       "status": "ok",
       "offers": 121,
-      "seconds": 0.8,
+      "seconds": 0.6,
       "discounted": 121
     },
     {
       "id": "xtreme_pt_nb_wyp",
       "status": "ok",
       "offers": 74,
-      "seconds": 0.9,
+      "seconds": 1.5,
       "discounted": 68,
       "junk": 6
     },
@@ -5500,7 +5458,7 @@
       "id": "cragstore_wyprzedaz",
       "status": "ok",
       "offers": 18,
-      "seconds": 5.8,
+      "seconds": 1.8,
       "discounted": 15,
       "junk": 3
     }
