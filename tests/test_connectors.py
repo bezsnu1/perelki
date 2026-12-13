@@ -363,3 +363,47 @@ class PolishChainParsersTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SportSparRadioSizesTest(unittest.TestCase):
+    def test_shopware_radio_sizes_ignore_squantity_and_disabled(self):
+        from scanner.connectors.html import is_out_of_stock, parse_product_page_details
+        opts = "".join(f"<option value='{i}'>{i}</option>" for i in range(1, 51))
+        html = f"""
+        <select id="sQuantity" name="sQuantity">{opts}</select>
+        <div class="variant--option is--disabled">
+          <input type="radio" class="option--input is--disabled" name="group[1]" value="48" title="38" disabled="disabled" />
+        </div>
+        <div class="variant--option">
+          <input type="radio" class="option--input" name="group[1]" value="209" title="40,5" />
+        </div>
+        <div class="variant--option">
+          <input type="radio" class="option--input" name="group[1]" value="29" title="42" />
+        </div>
+        """
+        sizes, _, _ = parse_product_page_details(html, "PUMA SUEDE Classic XXI", category="footwear")
+        self.assertEqual(sizes, ["40,5", "42"])
+        self.assertFalse(is_out_of_stock(html, category="footwear"))
+
+    def test_shopware_all_disabled_radio_variants_detected_as_oos(self):
+        from scanner.connectors.html import is_out_of_stock, parse_product_page_details
+        html = """
+        <input type="radio" class="option--input is--disabled" name="group[1]" value="48" title="38" disabled="disabled" />
+        <input type="radio" class="option--input is--disabled" name="group[1]" value="26" title="40" disabled="disabled" />
+        <input type="radio" class="option--input is--disabled" name="group[1]" value="29" title="42" disabled="disabled" />
+        """
+        sizes, _, _ = parse_product_page_details(html, "Nike Dunk Low", category="footwear")
+        self.assertEqual(sizes, [])
+        self.assertTrue(is_out_of_stock(html, category="footwear"))
+
+    def test_shopware_apparel_radio_sizes_ignore_non_size_radios(self):
+        from scanner.connectors.html import parse_product_page_details
+        html = """
+        <input type="radio" name="shipping" title="DHL Paket" />
+        <input type="radio" class="option--input is--disabled" name="group[1]" title="S" disabled="disabled" />
+        <input type="radio" class="option--input" name="group[1]" title="M" />
+        <input type="radio" class="option--input" name="group[1]" title="L" />
+        <input type="radio" class="option--input" name="group[1]" title="XL" />
+        """
+        sizes, _, _ = parse_product_page_details(html, "adidas Hoodie", category="apparel")
+        self.assertEqual(sizes, ["M", "L", "XL"])

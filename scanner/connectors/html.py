@@ -238,10 +238,15 @@ def fetch_store(store: dict, fx: dict, max_pages: int = 1) -> tuple[list[Offer],
 
 _SELECT_RE = re.compile(r'<select\b([^>]*)>(.*?)</select>', re.I | re.S)
 _NON_SIZE_SELECT_RE = re.compile(
-    r'\b(?:qty|quantity|menge|anzahl|ilosc|count|sort|order|currency|country|lang|language|page|limit|per_page|shipping|delivery)\b',
+    r'quantity|menge|anzahl|ilosc|\b(?:qty|count|sort|order|currency|country|lang|language|page|limit|per_page|shipping|delivery)\b',
     re.I,
 )
 _OPT_RE = re.compile(r'<option\b([^>]*)>(.*?)</option>', re.I | re.S)
+_RADIO_INPUT_RE = re.compile(r'<input\b[^>]*\btype=["\']radio["\'][^>]*>', re.I)
+_RADIO_SIZE_ATTR_RE = re.compile(
+    r'\b(?:title|data-size|data-variant-size|aria-label)=["\']([^"\']{1,32})["\']',
+    re.I,
+)
 _DATA_SIZE_RE = re.compile(
     r'data-(?:size|variant-size|option-value)=["\']([^"\']{1,24})["\']', re.I
 )
@@ -286,6 +291,29 @@ def _accept_size_token(tok: str, category: str = "") -> bool:
     return True
 
 
+def _extract_radio_sizes(body: str, category: str = "") -> tuple[list[str], int]:
+    """Wyciaga dostepne rozmiary z wariantow <input type="radio"> (np. Shopware 5 / SportSpar).
+    Zwraca (lista_dostepnych_rozmiarow, liczba_wszystkich_opcji_rozmiarowych)."""
+    all_toks: list[str] = []
+    avail_toks: list[str] = []
+    for tag in _RADIO_INPUT_RE.findall(body or ""):
+        m = _RADIO_SIZE_ATTR_RE.search(tag)
+        if not m:
+            continue
+        txt = re.sub(r"\s+", " ", htmlmod.unescape(m.group(1))).strip()
+        if not txt or len(txt) > 32 or _PLACEHOLDER_SIZE_RE.search(txt):
+            continue
+        tok = txt.split("(", 1)[0].split(" - ", 1)[0].strip()
+        if not _accept_size_token(tok, category):
+            continue
+        all_toks.append(tok)
+        if not (_UNAVAIL_RE.search(tag) or _UNAVAIL_RE.search(txt)):
+            avail_toks.append(tok)
+    if not all_toks or _is_quantity_sequence(all_toks):
+        return [], 0
+    return list(dict.fromkeys(avail_toks)), len(all_toks)
+
+
 def is_out_of_stock(body: str, category: str = "") -> bool:
     """Czy podstrona produktu wyraznie informuje o braku wszystkich rozmiarow (wyprzedane)."""
     body = body or ""
@@ -310,6 +338,9 @@ def is_out_of_stock(body: str, category: str = "") -> bool:
                 avail_size_opts += 1
         if total_size_opts >= 2 and avail_size_opts == 0 and not _is_quantity_sequence(raw_toks):
             return True
+    radio_avail, radio_total = _extract_radio_sizes(body, category)
+    if radio_total >= 2 and not radio_avail:
+        return True
     return False
 
 
@@ -351,7 +382,13 @@ def parse_product_page_details(body: str, title: str = "", url: str = "", catego
         if opt_vals and not _is_quantity_sequence(opt_vals):
             sizes = list(dict.fromkeys(opt_vals))
 
-    # 2. Atrybuty data-size (np. polskie sklepy z kafelkami rozmiarow)
+    # 2. Warianty <input type="radio"> (np. SportSpar / Shopware 5: option--input + is--disabled)
+    if not sizes:
+        radio_vals, _ = _extract_radio_sizes(body, category)
+        if radio_vals:
+            sizes = radio_vals
+
+    # 3. Atrybuty data-size (np. polskie sklepy z kafelkami rozmiarow)
     if not sizes:
         btn_vals = []
         for val in _DATA_SIZE_RE.findall(body):
