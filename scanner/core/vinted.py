@@ -976,25 +976,31 @@ class VintedChecker:
             self.stats["skipped_vague"] += 1
             return None
 
-        # Jesli cennik lub cache zna juz ten model (i nie ma unikalnego nowego SKU do sprawdzenia
-        # albo zuzyto juz polowe limitu sieciowego), korzystamy od razu z pamieci.
-        if self.blocked_for_run or not sku_query or self.max_queries <= 0 or self.queries_used >= max(10, self.max_queries // 2):
-            mem = self._fast_memory_hit(queries, kind)
-            if mem is not None:
-                res_m, q_m, src_m = mem
-                self.last_query = q_m
-                self.last_source = src_m
-                return res_m
+        # Najpierw zawsze sprawdzamy pamiec (cache / price_book) dla wszystkich wariantow
+        # (w tym SKU i modelu): oszczedza zbedne zapytania sieciowe do Vinted.
+        mem = self._fast_memory_hit(queries, kind)
+        if mem is not None:
+            res_m, q_m, src_m = mem
+            self.last_query = q_m
+            self.last_source = src_m
+            return res_m
 
         hint_for_sku = variants[-1] if variants else (extra[0] if extra else build_query(brand, title))
         best, best_q, best_src = None, "", ""
+        live_attempts = 0
+        max_live_per_item = 2
         for q in queries:
+            if live_attempts >= max_live_per_item:
+                break
+            q_before = self.queries_used
             self._last_hit_source = ""
             self._title_hint = hint_for_sku if (sku_query and q == sku_query) else ""
             try:
                 res = self.get_prices(q, kind)
             finally:
                 self._title_hint = ""
+            if self.queries_used > q_before:
+                live_attempts += 1
             if res is None:
                 if self.blocked_for_run or not self.price_book:
                     break
@@ -1063,12 +1069,18 @@ class VintedChecker:
         )
         enriched = 0
         run_memo: dict[tuple[str, str, str, str], tuple] = {}
+        tier3_live_cap = max(10, int(self.max_queries * 0.65)) if self.max_queries > 0 else 0
         for cand in ordered:
             o = cand.offer
             best_cost = min(o.bundle_2x_cost_pln if o.shipping_pln > 25 else o.total_cost_pln, o.effective_promo_cost_pln if o.promo_price_pln else o.total_cost_pln)
             if o.original_price_pln and o.original_price_pln * 0.9 - best_cost < min_profit:
                 self.stats["skipped_hopeless"] += 1
                 continue
+            low_margin_no_live = bool(
+                not _has_demand_tag(cand)
+                and o.original_price_pln
+                and o.original_price_pln * 0.74 - best_cost < min_profit
+            )
             kind = store_kind(o.title, o.category)
             sc = extract_style_code(o.sku, o.title, o.url)
             bq = build_query(o.brand, o.title)
@@ -1082,7 +1094,14 @@ class VintedChecker:
                     extra_list.append(watchlist_query(cand.watchlist_match))
                 elif getattr(cand, "rising_match", ""):
                     extra_list.append(cand.rising_match)
-                res = self.lookup(o.brand, o.title, kind, tuple(extra_list), style_code=sc)
+                # Dla drogich ofert z zakladek pobocznych (>250 zl) nie spalamy koncowki limitu sieciowego.
+                saved_max = self.max_queries
+                if low_margin_no_live or (_queue_tier(cand) >= 3 and self.queries_used >= tier3_live_cap):
+                    self.max_queries = self.queries_used
+                try:
+                    res = self.lookup(o.brand, o.title, kind, tuple(extra_list), style_code=sc)
+                finally:
+                    self.max_queries = saved_max
                 lq, lsrc = self.last_query, self.last_source
                 if res is not None or not self.blocked_for_run:
                     run_memo[memo_k] = (res, lq, lsrc)

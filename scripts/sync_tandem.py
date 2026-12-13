@@ -64,8 +64,11 @@ def _filter_new_code_deals(code_deals: list[dict], sent_path: str) -> list[dict]
 
 
 def main() -> int:
+    t_total = time.perf_counter()
     # 1. Lokalny skan (laduje .env jesli istnieje, aktualizuje vinted_prices.json, local_picks.json i site)
+    t_scan = time.perf_counter()
     scan_rc = subprocess.run([sys.executable, os.path.join(SRC, "scripts", "run_local.py"), "--once"], cwd=SRC).returncode
+    local_scan_s = round(time.perf_counter() - t_scan, 2)
     if scan_rc not in (0, 3):
         print(json.dumps({"ok": False, "stage": "local_scan", "rc": scan_rc}, ensure_ascii=False))
         return scan_rc
@@ -88,6 +91,7 @@ def main() -> int:
     new_code_deals = _filter_new_code_deals(all_code_deals, sent_path)
 
     # 2. Synchronizacja cennika, polskich okazji i wspolnej deduplikacji do C:\pv3-deploy -> GitHub
+    t_git = time.perf_counter()
     pushed = False
     git_note = "brak zmian w cenniku"
     if os.path.isdir(os.path.join(DEPLOY, ".git")):
@@ -133,8 +137,17 @@ def main() -> int:
     else:
         git_note = "brak repo C:\\pv3-deploy"
 
+    git_sync_s = round(time.perf_counter() - t_git, 2)
+    total_s = round(time.perf_counter() - t_total, 2)
     out = {
         "ok": scan_rc == 0,
+        "timings": {
+            "total_s": total_s,
+            "local_scan_s": local_scan_s,
+            "git_sync_s": git_sync_s,
+            "pipeline_stages": summary.get("timings") or {},
+            "http_cache": summary.get("http_cache") or {},
+        },
         "telegram_rc": scan_rc,
         "pushed": pushed,
         "git_note": git_note,

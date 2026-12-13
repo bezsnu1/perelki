@@ -250,6 +250,8 @@ def fetch(
     - jesli fresh_ttl > 0 i wpis w cache jest swiezy -> zwraca (200, body) bez sieci;
     - jesli mamy ETag lub Last-Modified -> wysyla zadanie warunkowe i przy 304
       zwraca (200, cached_body) bez pobierania calej strony."""
+    if "vinted.pl/catalog" in (url or ""):
+        use_cache = False
     cached = _cache_get(url) if use_cache else None
     if cached is not None:
         c_etag, c_lm, c_body, c_ts = cached

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import os
+import threading
 import time
 from collections import Counter, defaultdict
 from concurrent.futures import ThreadPoolExecutor
@@ -16,6 +17,7 @@ from datetime import datetime, timezone
 
 import yaml
 
+from . import http as http_mod
 from .connectors import html as html_conn
 from .connectors import shopify as shopify_conn
 from .core import filters as F
@@ -88,33 +90,66 @@ def _fetch_store(store: dict, fx: dict) -> tuple[list, str | None]:
     return list(offers or []), problem
 
 
-def _fetch_all(stores: list[dict], fx: dict, interval: float, workers: int) -> list[tuple]:
+def _fetch_all(
+    stores: list[dict],
+    fx: dict,
+    interval: float,
+    workers: int,
+    domain_concurrency: int = 2,
+    est_seconds: dict[str, float] | None = None,
+) -> list[tuple]:
     groups: dict[str, list[int]] = {}
     for i, s in enumerate(stores):
         groups.setdefault(M.domain_of(s.get("url", "")) or s["id"], []).append(i)
-    # Longest-Job-First: domeny z wieloma dzialami (np. Sizeer, SportSpar, Asphaltgold)
-    # startuja jako pierwsze, wiec nie blokuja koncowki skanu.
-    ordered_groups = sorted(groups.values(), key=lambda idxs: -len(idxs))
+
+    est = est_seconds or {}
+    # Dzielimy duze domeny (>=4 dzialy, np. 50style, Sizeer, SportSpar, JD) na max 2 rownolegle
+    # podgrupy z lekkim rozsunieciem startu i wspolnym bezpiecznikiem blokady (401/403/429).
+    tasks: list[tuple[float, list[int], threading.Event, float]] = []
+    for dom, idxs in groups.items():
+        dom_est = sum(max(1.5, float(est.get(stores[i]["id"], 2.0))) for i in idxs)
+        block_ev = threading.Event()
+        if workers > 1 and domain_concurrency >= 2 and len(idxs) >= 4:
+            part_a = idxs[0::2]
+            part_b = idxs[1::2]
+            tasks.append((dom_est / 2.0, part_a, block_ev, 0.0))
+            tasks.append((dom_est / 2.0, part_b, block_ev, 0.35))
+        else:
+            tasks.append((dom_est, idxs, block_ev, 0.0))
+
+    # Longest-Job-First wg szacowanego czasu z Mozgu Skanera (najwolniejsze domeny startuja o t=0).
+    tasks.sort(key=lambda t: (-t[0], -len(t[1])))
     results: list = [None] * len(stores)
 
-    def work(idxs: list[int]):
+    def work(task: tuple[float, list[int], threading.Event, float]):
+        _score, idxs, block_ev, stagger = task
+        if stagger > 0:
+            time.sleep(stagger)
+        prev_elapsed = 0.0
         for n, i in enumerate(idxs):
+            if block_ev.is_set():
+                results[i] = ([], "429", 0.0)
+                continue
             if n:
-                time.sleep(interval)
-            t0 = time.time()
+                wait = max(0.15, interval - prev_elapsed)
+                time.sleep(wait)
+            t0 = time.monotonic()
             offers, problem = _fetch_store(stores[i], fx)
-            results[i] = (offers, problem, round(time.time() - t0, 1))
+            prev_elapsed = time.monotonic() - t0
+            if problem is not None and str(problem) in BLOCK_STATUSES:
+                block_ev.set()
+            results[i] = (offers, problem, round(prev_elapsed, 1))
 
-    if workers <= 1 or len(ordered_groups) <= 1:
-        for idxs in ordered_groups:
-            work(idxs)
+    if workers <= 1 or len(tasks) <= 1:
+        for task in tasks:
+            work(task)
     else:
-        with ThreadPoolExecutor(max_workers=min(workers, len(ordered_groups))) as ex:
-            list(ex.map(work, ordered_groups))
+        with ThreadPoolExecutor(max_workers=min(workers, len(tasks))) as ex:
+            list(ex.map(work, tasks))
     return results
 
 
-def _enrich_html_candidates(cands: list[Deal], limit: int, interval: float = 0.65) -> int:
+def _enrich_html_candidates(cands: list[Deal], limit: int, interval: float = 0.55) -> int:
     """Dociaga podstrony produktow dla top kandydatow ze sklepow HTML bez rozmiarow/SKU."""
     if limit <= 0 or not cands:
         return 0
@@ -128,17 +163,21 @@ def _enrich_html_candidates(cands: list[Deal], limit: int, interval: float = 0.6
 
     def work(group: list[Deal]) -> int:
         cnt = 0
+        prev_elapsed = 0.0
         for i, d in enumerate(group):
-            if i:
-                time.sleep(interval)
+            if i and prev_elapsed > 0.05:
+                wait = max(0.12, interval - prev_elapsed)
+                time.sleep(wait)
+            t0 = time.monotonic()
             try:
                 if html_conn.enrich_product_page(d.offer):
                     cnt += 1
             except Exception:
                 pass
+            prev_elapsed = time.monotonic() - t0
         return cnt
 
-    with ThreadPoolExecutor(max_workers=min(10, len(by_dom))) as ex:
+    with ThreadPoolExecutor(max_workers=min(12, len(by_dom))) as ex:
         return sum(ex.map(work, sorted(by_dom.values(), key=lambda g: -len(g))))
 
 
@@ -273,9 +312,12 @@ def run(base: str, mode: str = "cloud", batch: int = 0, batches: int = 1,
         out_dir: str = "data", site_dir: str = "site",
         max_stores: int | None = None) -> dict:
     t_start = time.time()
+    stage_timings: dict[str, float] = {}
     rules = load_rules(base)
     fx = dict(rules.get("fallback_rates", {}))
+    t_fx = time.perf_counter()
     live_fx = fetch_rates() if not offline else {}
+    stage_timings["fx_s"] = round(time.perf_counter() - t_fx, 2)
     fx.update(live_fx)
     fx["PLN"] = 1.0
     stores = load_stores(base, mode)
@@ -289,6 +331,9 @@ def run(base: str, mode: str = "cloud", batch: int = 0, batches: int = 1,
                                     rules.get("blacklist_exceptions", []))
 
     os.makedirs(out_dir, exist_ok=True)
+    http_mod.reset_cache_stats()
+    if not offline:
+        http_mod.configure_cache(os.path.join(out_dir, "http_cache.db"))
     db_path = os.path.join(out_dir, f"state_{mode}.db")
     shared_sent_read = _resolve_shared_path(out_dir, base, "sent_alerts.json")
     shared_sent_write = os.path.join(out_dir, "sent_alerts.json")
@@ -332,8 +377,20 @@ def run(base: str, mode: str = "cloud", batch: int = 0, batches: int = 1,
             elif not offline:
                 to_fetch.append(brain.prepare_store(store, mode))
 
-        fetched = _fetch_all(to_fetch, fx, rules["min_interval_seconds"],
-                             int(rules.get("fetch_workers", 24))) if to_fetch else []
+        est_secs = {
+            sid: float(st.get("avg_seconds") or 2.0)
+            for sid, st in (brain.stores or {}).items()
+            if isinstance(st, dict)
+        }
+        t_fetch = time.perf_counter()
+        fetched = _fetch_all(
+            to_fetch, fx, rules["min_interval_seconds"],
+            int(rules.get("fetch_workers", 32)),
+            domain_concurrency=int(rules.get("domain_concurrency", 2)),
+            est_seconds=est_secs,
+        ) if to_fetch else []
+        stage_timings["fetch_stores_s"] = round(time.perf_counter() - t_fetch, 2)
+        t_heal_stage = time.perf_counter()
         by_id = {s["id"]: (s, r) for s, r in zip(to_fetch, fetched)}
 
         store_report: list[dict] = []
@@ -399,6 +456,8 @@ def run(base: str, mode: str = "cloud", batch: int = 0, batches: int = 1,
             if status != "blocked":
                 all_offers.extend(offers)
 
+        stage_timings["auto_heal_s"] = round(time.perf_counter() - t_heal_stage, 2)
+        t_filter = time.perf_counter()
         # Deduplikacja na poziomie domeny (wiele dzialow jednego sklepu = 1 unikalna oferta)
         seen: set[tuple] = set()
         offers_u = []
@@ -469,13 +528,17 @@ def run(base: str, mode: str = "cloud", batch: int = 0, batches: int = 1,
                 if junk_by_store.get(entry["id"]):
                     entry["junk"] = junk_by_store[entry["id"]]
 
+        stage_timings["filter_match_s"] = round(time.perf_counter() - t_filter, 2)
         # 6.5. Dociaganie podstron produktow HTML (rozmiary + SKU + Omnibus) dla top kandydatow.
+        t_html = time.perf_counter()
         if not offline and cands:
             html_limit = int(rules.get("html_enrich_limit", 28))
             summary["html_enriched"] = _enrich_html_candidates(cands, html_limit)
             cands = [d for d in cands if not d.offer.out_of_stock and not M.only_kids_sizes(d.offer.sizes, d.offer.category)]
+        stage_timings["html_enrich_s"] = round(time.perf_counter() - t_html, 2)
 
         # 7. Vinted: lokalnie live + zapis vinted_prices.json; w chmurze 0 zapytan sieciowych,
+        t_vinted = time.perf_counter()
         # ale korzysta ze wspolnego cennika vinted_prices.json i wyuczonych aliasow.
         v = rules["vinted"]
         if not offline and cands:
@@ -522,6 +585,8 @@ def run(base: str, mode: str = "cloud", batch: int = 0, batches: int = 1,
                 except Exception:
                     pass
 
+        stage_timings["vinted_s"] = round(time.perf_counter() - t_vinted, 2)
+        t_classify = time.perf_counter()
         # 8. Klasyfikacja + plynnosc rozmiarow + wykrywacz spadkow cen + paczki 2x + prawie okazje.
         deals: list[Deal] = []
         code_cands: list[Deal] = []
@@ -701,12 +766,14 @@ def run(base: str, mode: str = "cloud", batch: int = 0, batches: int = 1,
                                    persist=not dry_run)
         active.sort(key=_rank_key_dict)
         active = active[:SITE_MAX_DEALS]
+        stage_timings["classify_db_s"] = round(time.perf_counter() - t_classify, 2)
     finally:
         if vinted is not None:
             vinted.close()
         if not dry_run:
             brain.save()
         db.close()
+        http_mod.configure_cache(None)
 
     code_dicts = [d.to_dict() for d in code_deals]
     bundles_dicts = [d.to_dict() for d in bundles]
@@ -759,8 +826,16 @@ def run(base: str, mode: str = "cloud", batch: int = 0, batches: int = 1,
         "rising_models": brain_meta["rising_models"],
         "learned_aliases": brain_meta["learned_aliases"],
     }
-    summary["seconds"] = round(time.time() - t_start, 1)
+    summary["http_cache"] = http_mod.cache_stats()
     summary["generated_at"] = gen_iso
+    t_site = time.perf_counter()
+    from .sitegen import render
+    render(active, site_dir, summary["generated_at"], demo=False,
+           bundles=bundles_dicts, near_miss=near_dicts, price_book=price_book_meta,
+           brain_summary=brain_meta, store_scores=brain.stores, code_deals=code_dicts)
+    stage_timings["sitegen_s"] = round(time.perf_counter() - t_site, 2)
+    summary["timings"] = stage_timings
+    summary["seconds"] = round(time.time() - t_start, 1)
     result = {
         "summary": summary,
         "deals": [d.to_dict() for d in final],
@@ -774,9 +849,4 @@ def run(base: str, mode: str = "cloud", batch: int = 0, batches: int = 1,
     }
     with open(os.path.join(out_dir, f"deals_{mode}.json"), "w", encoding="utf-8") as f:
         json.dump(result, f, ensure_ascii=False, indent=2)
-
-    from .sitegen import render
-    render(active, site_dir, summary["generated_at"], demo=False,
-           bundles=bundles_dicts, near_miss=near_dicts, price_book=price_book_meta,
-           brain_summary=brain_meta, store_scores=brain.stores, code_deals=code_dicts)
     return result
