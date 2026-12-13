@@ -439,18 +439,21 @@ def run(base: str, mode: str = "cloud", batch: int = 0, batches: int = 1,
         for o in clean:
             has_reg_disc = o.discount_pct >= min_disc
             has_code_disc = o.promo_discount_pct >= min_disc
-            if not (has_reg_disc or has_code_disc):
-                continue
-            disc_by_store[o.store_id] += 1
             wl = wl_of.get(id(o), "")
             rising = rising_of.get(id(o), "")
             demand_lbl = wl or rising
-            if not (F.passes_price_caps(o, rules)
-                    or F.passes_code_candidate(o, demand_lbl, rules)
-                    or _is_extended_candidate(o, demand_lbl, rules)):
-                continue
+            if has_reg_disc or has_code_disc:
+                disc_by_store[o.store_id] += 1
+                if not (F.passes_price_caps(o, rules)
+                        or F.passes_code_candidate(o, demand_lbl, rules)
+                        or _is_extended_candidate(o, demand_lbl, rules)):
+                    continue
+                med, nstores = index.lookup(o)
+            else:
+                med, nstores = index.lookup(o)
+                if not F.is_silent_price_anomaly_candidate(o, med, nstores, demand_lbl, rules):
+                    continue
             cands_by_store[o.store_id] += 1
-            med, nstores = index.lookup(o)
             cands.append(Deal(offer=o, market_median_pln=med, market_stores=nstores,
                               watchlist_match=wl, rising_match=rising,
                               vinted_query=build_query(o.brand, o.title),
@@ -541,6 +544,10 @@ def run(base: str, mode: str = "cloud", batch: int = 0, batches: int = 1,
             tier, profit, mult, verified, note = ("", 0.0, 0.0, False, "")
             if o.discount_pct >= min_disc:
                 tier, profit, mult, verified, note = F.classify(
+                    o, d.vinted_median_pln, d.vinted_offers,
+                    d.market_median_pln, d.market_stores, demand_lbl, rules, mode)
+            else:
+                tier, profit, mult, verified, note = F.classify_silent_anomaly(
                     o, d.vinted_median_pln, d.vinted_offers,
                     d.market_median_pln, d.market_stores, demand_lbl, rules, mode)
             if tier:

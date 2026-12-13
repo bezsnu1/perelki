@@ -138,8 +138,8 @@ _FOOTWEAR_MODEL_RE = re.compile(
 def category_of(title: str, ptype: str = "") -> str:
     """'footwear' albo 'apparel'. Najpierw typ produktu ze sklepu, potem
     slowa w tytule, na koncu nazwy modeli butow. Domyslnie odziez."""
-    p = norm(ptype).replace(" polo ralph lauren ", " ").replace(" golf wang ", " ")
-    t = norm(title).replace(" polo ralph lauren ", " ").replace(" golf wang ", " ")
+    p = norm(ptype).replace(" polo ralph lauren ", " ").replace(" golf wang ", " ").replace(" golf le fleur ", " ")
+    t = norm(title).replace(" polo ralph lauren ", " ").replace(" golf wang ", " ").replace(" golf le fleur ", " ")
     for text in (p, t):
         if not text.strip():
             continue
@@ -153,7 +153,9 @@ def category_of(title: str, ptype: str = "") -> str:
 
 
 def is_apparel_text(title: str) -> bool:
-    return bool(_APPAREL_RE.search(norm(title).replace(" polo ralph lauren ", " ").replace(" golf wang ", " ")))
+    return bool(_APPAREL_RE.search(
+        norm(title).replace(" polo ralph lauren ", " ").replace(" golf wang ", " ").replace(" golf le fleur ", " ")
+    ))
 
 
 # --- smieci: dzieciece, akcesoria, stroje druzynowe ---------------------------
@@ -172,7 +174,12 @@ def compile_blacklist(substrings: list[str], words: list[str], exceptions: list[
     return _norm_list(substrings), _norm_list(words), _norm_list(exceptions)
 
 
-_URL_KIDS_WORDS = ("infant", "infants", "toddler", "preschool", "kleinkind", "enfant", "enfants")
+_URL_KIDS_WORDS = (
+    "infant", "infants", "toddler", "preschool", "pre school", "grade school",
+    "little kids", "big kids", "older kids", "younger kids",
+    "kleinkind", "enfant", "enfants", "boys", "girls", "crib",
+    "gs", "ps", "td", "bp", "bt", "bg", "gg", "jr", "jnr", "yth",
+)
 
 
 def junk_reason(title: str, ptype: str, blacklist, url: str = "") -> str:
@@ -204,14 +211,26 @@ def junk_reason(title: str, ptype: str, blacklist, url: str = "") -> str:
 
 _KIDS_SIZE_RE = re.compile(
     r"^\s*(?:us\s*)?\d{1,2}(?:[.,]5)?\s*[yc]\s*$"          # US 5Y, 10.5C
-    r"|^\s*(?:9[2-9]|1[0-5]\d|16[0-4])\s*(?:cm)?\s*$"      # wzrost 92-164 cm
+    r"|\b(?:us\s*)?\d{1,2}(?:[.,]5)?\s*[yc]\b"             # US 4.5Y / EU 36.5
+    r"|^\s*(?:9[2-9]|1[0-5]\d|16[0-4])(?:\s*[-/]\s*(?:9[2-9]|1[0-5]\d|16[0-4]))?\s*(?:cm)?\s*$"  # 128, 128/134, 140 cm
+    r"|^\s*(?:[2-5]t|(?:3|6|9|12|18|24)\s*m)\s*$"           # 2T-5T, 6M-24M
     r"|^\s*\d{1,2}\s*[-/]\s*\d{1,2}\s*(?:y|yrs|years|lat|lata|jahre|ans)\b", re.I)  # 8-10 years
+_KIDS_EU_SHOE_RE = re.compile(r"^(?:EU\s*)?(1[6-9]|2\d|3[0-4])(?:[.,]5|\s*[12]/3)?$", re.I)
 
 
-def only_kids_sizes(sizes: list[str]) -> bool:
+def only_kids_sizes(sizes: list[str], category: str = "") -> bool:
     """Wszystkie dostepne rozmiary dzieciece -> produkt dzieciecy."""
-    sizes = [s for s in sizes or [] if str(s).strip()]
-    return bool(sizes) and all(_KIDS_SIZE_RE.match(str(s)) for s in sizes)
+    raw = [str(s).strip() for s in sizes or [] if str(s).strip()]
+    if not raw:
+        return False
+    for s in raw:
+        tok = clean_size_token(s)
+        if _KIDS_SIZE_RE.search(s) or _KIDS_SIZE_RE.search(tok):
+            continue
+        if category == "footwear" and _KIDS_EU_SHOE_RE.match(tok.replace(",", ".")):
+            continue
+        return False
+    return True
 
 
 # --- watchlista --------------------------------------------------------------
@@ -334,6 +353,12 @@ def size_liquidity(sizes: list[str], category: str = "apparel") -> str:
     core = 0
     recognized = 0
     if category == "footwear":
+        # Ochrona przed lista ilosci sztuk ze sklepu (np. SportSpar 10..29) traktowana jak rozmiary US/UK.
+        bare_ints = [int(t) for t in uniq if t.isdigit()]
+        if len(bare_ints) >= 5 and any(15 <= v <= 33 for v in bare_ints):
+            uniq = [t for t in uniq if not (t.isdigit() and int(t) < 34)]
+            if not uniq:
+                return "unknown"
         for tok in uniq:
             eu = _shoe_eu_estimate(tok)
             if eu is None:

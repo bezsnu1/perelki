@@ -117,12 +117,17 @@ def _pl_return_risk(rr: str) -> str:
     return (rr or "").replace("srednie", "średnie")
 
 
-def _format_sizes(raw_sizes: list) -> str:
+def _clean_sizes_list(raw_sizes: list) -> list[str]:
     cleaned: list[str] = []
     for s in (raw_sizes or []):
         tok = clean_size_token(str(s))
         if tok and tok not in cleaned:
             cleaned.append(tok)
+    return cleaned
+
+
+def _format_sizes(raw_sizes: list) -> str:
+    cleaned = _clean_sizes_list(raw_sizes)
     if not cleaned:
         return ""
     if len(cleaned) > 14:
@@ -390,15 +395,40 @@ footer p{margin:6px 0;max-width:800px}
   .deal,.extra-deal{flex-wrap:wrap}
   .prices{width:100%;min-width:0}
 }
+.deal,.extra-deal{content-visibility:auto;contain-intrinsic-size:220px}
+.deal.is-checked,.extra-deal.is-checked{opacity:.66;background:#f8fafc;border-style:dashed}
+.act-btn.check-btn{border-color:var(--brand-border);color:var(--brand);background:var(--brand-soft);font-weight:600}
+.act-btn.check-btn.is-on{background:var(--brand);color:#fff;border-color:var(--brand)}
+.calc-toggle{display:none;align-items:center;gap:6px;padding:8px 12px;border:1px solid var(--border-strong);border-radius:var(--radius-sm);background:var(--surface);color:var(--ink-2);font:inherit;font-size:13.5px;font-weight:600;cursor:pointer}
+.calc-toggle.is-open{border-color:var(--brand);color:var(--brand);background:var(--brand-soft)}
+@media(max-width:680px){
+  .cockpit-shell{padding:12px}
+  .tabs{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding-bottom:10px;gap:6px}
+  .tabs::-webkit-scrollbar,.quick-bar::-webkit-scrollbar{display:none}
+  .tab{flex:0 0 auto;white-space:nowrap}
+  .quick-bar{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding:2px 0 4px;gap:6px}
+  .qchip{flex:0 0 auto;white-space:nowrap;padding:7px 12px}
+  .calc-toggle{display:inline-flex}
+  .cockpit-bar{display:none}
+  .cockpit-bar.is-open,.cockpit-bar.is-sim{display:flex}
+  .filters.is-open{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .filters label{display:flex;flex-direction:column;gap:3px;font-size:12.5px}
+  .filters label:has(input[type="checkbox"]){flex-direction:row;align-items:center;gap:6px;grid-column:span 2}
+  .filters select,.filters input[type="number"]{width:100%!important;min-height:36px}
+  .actions{display:grid;grid-template-columns:repeat(2,1fr);gap:6px}
+  .actions .act-btn{min-height:38px;font-size:13px;justify-content:center}
+  .actions .check-btn{grid-column:span 2}
+  .cta-row .buy,.cta-row .vinted{min-height:40px;display:inline-flex;align-items:center;justify-content:center}
+}
 @media(max-width:580px){
-  .wrap{padding:0 14px}
-  .top .wrap{padding:10px 14px;gap:10px}
-  nav{gap:12px}
-  .thumb,.feat .thumb{width:88px;min-width:88px}
-  .thumb img,.noimg,.feat .thumb a,.feat .noimg{width:88px;height:88px}
+  .wrap{padding:0 12px}
+  .top .wrap{padding:9px 12px;gap:8px}
+  nav{gap:10px}
+  .thumb,.feat .thumb{width:84px;min-width:84px}
+  .thumb img,.noimg,.feat .thumb a,.feat .noimg{width:84px;height:84px}
   .feat .prices{width:100%;min-width:0}
   .shops{grid-template-columns:1fr}
-  .tab{padding:7px 12px;font-size:13px}
+  .tab{padding:7px 11px;font-size:13px}
 }
 """
 
@@ -723,7 +753,10 @@ def _deal_html(d: dict, rank: int = 0, card_class: str = "deal", card_mode: str 
                 f'W paczce 2 szt.: <b>+{b2_prof:.0f} zł/szt.</b> (wysyłka na pół)</div>'
             )
 
-    sizes = _format_sizes(d.get("sizes") or [])
+    cleaned_sizes = _clean_sizes_list(d.get("sizes") or [])
+    sizes = _format_sizes(cleaned_sizes)
+    sizes_pipe = ("|" + "|".join(s.upper() for s in cleaned_sizes) + "|") if cleaned_sizes else ""
+    init_margin = round((init_profit / init_cost) * 100.0) if init_cost > 0 else 0
     store_clean = esc(_clean_name(d.get("store", "")))
     tier = TIER_LABEL.get(d.get("tier", ""), d.get("tier", ""))
     seen = f' · od {esc(pl_time(d["first_seen"]))}' if d.get("first_seen") else ""
@@ -737,6 +770,7 @@ def _deal_html(d: dict, rank: int = 0, card_class: str = "deal", card_mode: str 
     actions = "" if rank else (
         f'<div class="flip-note js-flip-note" style="display:none"></div>'
         f'<div class="actions">'
+        f'<button type="button" class="act-btn check-btn js-check" data-key="{deal_key}">✓ Sprawdzone</button>'
         f'<button type="button" class="act-btn js-buy" data-key="{deal_key}">Kupiłem</button>'
         f'<button type="button" class="act-btn js-sell" data-key="{deal_key}">Sprzedane</button>'
         f'<button type="button" class="act-btn undo js-undo" data-key="{deal_key}" style="display:none">Cofnij</button>'
@@ -761,7 +795,8 @@ def _deal_html(d: dict, rank: int = 0, card_class: str = "deal", card_mode: str 
         search_blob = f"{d.get('title', '')} {d.get('brand', '')} {d.get('store', '')} {clean_sku}".lower()
         data = (f' data-key="{deal_key}"'
                 f' data-brand="{esc(d.get("brand", ""))}" data-cat="{esc(d.get("category", ""))}"'
-                f' data-profit="{init_profit:.0f}" data-discount="{_num(d, "discount_pct"):.1f}"'
+                f' data-profit="{init_profit:.0f}" data-margin="{init_margin:.0f}" data-discount="{_num(d, "discount_pct"):.1f}"'
+                f' data-sizes="{esc(sizes_pipe)}"'
                 f' data-price="{price:.2f}" data-ship="{ship:.2f}" data-ref="{ref_for_js:.2f}"'
                 f' data-min-qty="{min_qty}"'
                 f' data-verified="{1 if d.get("verified") else 0}"'
@@ -998,9 +1033,11 @@ def render(deals: list[dict], out_dir: str, generated_at: str, demo: bool = Fals
   <span>Aktywne zakupy: <b id="tr-active">0</b></span>
   <span>Zamrożony kapitał: <b id="tr-frozen">0 zł</b></span>
   <span>Zrealizowany zysk: <b id="tr-profit">+0 zł</b></span>
+  <span>Sprawdzone: <b id="tr-checked">0</b></span>
   <span>Ukryte: <b id="tr-hidden">0</b></span>
   <div class="tracker-actions">
     <button type="button" id="tr-drawer-btn">Moje flipy (0)</button>
+    <button type="button" id="tr-uncheck" disabled>Wyczyść sprawdzone</button>
     <button type="button" id="tr-unhide" disabled>Pokaż ukryte</button>
     <button type="button" id="tr-export">Eksportuj (JSON)</button>
     <button type="button" id="tr-import">Importuj (JSON)</button>
@@ -1033,24 +1070,32 @@ def render(deals: list[dict], out_dir: str, generated_at: str, demo: bool = Fals
     <input id="f-search" type="search" aria-label="Szukaj ofert" placeholder="Szukaj po modelu, marce, sklepie lub SKU (np. Air Force 1, Samba)...">
   </div>
   <label class="sort-wrap">Sortuj:
-    <select id="f-sort"><option value="profit">zysk: malejąco</option><option value="discount">zniżka: malejąco</option><option value="price">cena: rosnąco</option><option value="new">najnowsze</option></select>
+    <select id="f-sort"><option value="profit">zysk: malejąco</option><option value="margin">marża (%): malejąco</option><option value="discount">zniżka: malejąco</option><option value="price">cena: rosnąco</option><option value="new">najnowsze</option></select>
   </label>
-  <button type="button" class="adv-toggle" id="f-adv-toggle" aria-expanded="false" aria-controls="f-adv-panel">Więcej filtrów <span class="adv-badge" id="f-adv-badge">0</span></button>
+  <button type="button" class="adv-toggle" id="f-adv-toggle" aria-expanded="false" aria-controls="f-adv-panel">Filtry <span class="adv-badge" id="f-adv-badge">0</span></button>
+  <button type="button" class="calc-toggle" id="calc-toggle" aria-expanded="false" aria-controls="cockpit-calc">Kalkulator</button>
   <button type="button" class="filter-clear" id="f-clear">Wyczyść filtry</button>
 </div>
 
 <div class="quick-bar" aria-label="Szybkie filtry jednym kliknięciem">
-  <button type="button" class="qchip active" data-qfilter="all">Wszystkie ({n_deals})</button>
-  <button type="button" class="qchip" data-qfilter="apparel">Odzież ({sum(1 for d in deals if d.get('category') == 'apparel')})</button>
-  <button type="button" class="qchip" data-qfilter="footwear">Buty ({sum(1 for d in deals if d.get('category') == 'footwear')})</button>
-  <button type="button" class="qchip" data-qfilter="pl">Tylko Polska ({sum(1 for d in deals if 'PL' in str(d.get('return_risk') or '') or '(PL)' in str(d.get('store') or ''))})</button>
-  <button type="button" class="qchip" data-qfilter="verified">Zweryfikowane Vinted ({n_verified})</button>
+  <button type="button" class="qchip active" data-qfilter="all">Wszystkie</button>
+  <button type="button" class="qchip" data-qfilter="unchecked">Nieprzejrzane</button>
+  <button type="button" class="qchip" data-qfilter="profit80">Zysk +80 zł</button>
+  <button type="button" class="qchip" data-qfilter="margin50">Marża ≥50%</button>
+  <button type="button" class="qchip" data-qfilter="apparel">Odzież</button>
+  <button type="button" class="qchip" data-qfilter="footwear">Buty</button>
+  <button type="button" class="qchip" data-qfilter="pl">Polska</button>
+  <button type="button" class="qchip" data-qfilter="verified">Vinted OK</button>
 </div>
 
 <div class="filters" id="f-adv-panel" aria-label="Filtry zaawansowane">
+  <label>Sklep: <select id="f-store"><option value="">wszystkie</option></select></label>
+  <label>Rozmiar: <select id="f-size"><option value="">wszystkie</option></select></label>
   <label>Marka: <select id="f-brand"><option value="">wszystkie</option></select></label>
   <label>Kategoria: <select id="f-cat"><option value="">wszystkie</option><option value="apparel">odzież</option><option value="footwear">buty</option></select></label>
-  <label>Min. zysk (zł): <input id="f-profit" type="number" value="0" min="0" style="width:84px"></label>
+  <label>Min. zysk (zł): <input id="f-profit" type="number" value="0" min="0" step="10" style="width:84px"></label>
+  <label>Min. marża (%): <select id="f-margin"><option value="0">wszystkie</option><option value="30">≥ 30%</option><option value="50">≥ 50%</option><option value="75">≥ 75%</option><option value="100">≥ 100%</option></select></label>
+  <label><input id="f-unchecked" type="checkbox"> ukryj sprawdzone</label>
   <label><input id="f-verified" type="checkbox"> tylko zweryfikowane Vinted</label>
   <label><input id="f-goodsizes" type="checkbox"> tylko dobre rozmiary (2+)</label>
   <label><input id="f-plonly" type="checkbox"> tylko Polska (tani zwrot)</label>
@@ -1148,7 +1193,7 @@ def render(deals: list[dict], out_dir: str, generated_at: str, demo: bool = Fals
 </div>
 <script>
 const STORAGE_KEY = 'perelki_flips_v1';
-let state = {{bought:{{}}, sold:{{}}, hidden:{{}}}};
+let state = {{bought:{{}}, sold:{{}}, hidden:{{}}, checked:{{}}}};
 try {{ const raw = localStorage.getItem(STORAGE_KEY); if (raw) state = Object.assign(state, JSON.parse(raw)); }} catch (e) {{}}
 function boughtCost(v) {{ return typeof v === 'number' ? v : (+(v && v.cost) || 0); }}
 function boughtMeta(k, v) {{
@@ -1206,17 +1251,27 @@ function updateTracker() {{
     }}
   }});
   const hiddenCount = Object.keys(state.hidden).length;
+  const checkedCount = Object.keys(state.checked || {{}}).length;
   document.getElementById('tr-active').textContent = active;
   document.getElementById('tr-frozen').textContent = Math.round(frozen) + ' zł';
   document.getElementById('tr-profit').textContent = (profit >= 0 ? '+' : '') + Math.round(profit) + ' zł';
+  document.getElementById('tr-checked').textContent = checkedCount;
+  document.getElementById('tr-uncheck').disabled = checkedCount === 0;
   document.getElementById('tr-hidden').textContent = hiddenCount;
   document.getElementById('tr-unhide').disabled = hiddenCount === 0;
   document.querySelectorAll('.deal, .extra-deal').forEach(el => {{
     const k = el.dataset.key;
     const hasBought = state.bought[k] != null;
     const hasSold = state.sold[k] != null;
+    const isChecked = !!(state.checked && state.checked[k]);
     el.classList.toggle('is-bought', hasBought && !hasSold);
     el.classList.toggle('is-sold', hasSold);
+    el.classList.toggle('is-checked', isChecked);
+    const chkBtn = el.querySelector('.js-check');
+    if (chkBtn) {{
+      chkBtn.classList.toggle('is-on', isChecked);
+      chkBtn.textContent = isChecked ? 'Sprawdzone ✓' : '✓ Sprawdzone';
+    }}
     const noteEl = el.querySelector('.js-flip-note');
     const undoEl = el.querySelector('.js-undo');
     if (noteEl) {{
@@ -1241,6 +1296,25 @@ const calcCards = [...document.querySelectorAll('.feat, .deal, .extra-deal')];
 const brands = [...new Set(allCards.map(d => d.dataset.brand))].filter(Boolean).sort((a, b) => a.localeCompare(b, 'pl'));
 const sel = document.getElementById('f-brand');
 brands.forEach(b => {{ const o = document.createElement('option'); o.value = b; o.textContent = b; sel.appendChild(o); }});
+const storeCounts = {{}};
+allCards.forEach(d => {{ const s = d.dataset.store; if (s) storeCounts[s] = (storeCounts[s] || 0) + 1; }});
+const storeSel = document.getElementById('f-store');
+Object.keys(storeCounts).sort((a, b) => a.localeCompare(b, 'pl')).forEach(s => {{
+  const o = document.createElement('option'); o.value = s; o.textContent = s + ' (' + storeCounts[s] + ')'; storeSel.appendChild(o);
+}});
+const sizeOrder = ['XXS','XS','S','M','L','XL','XXL','2XL','3XL'];
+const sizeSet = new Set();
+allCards.forEach(d => {{ (d.dataset.sizes || '').split('|').filter(Boolean).forEach(sz => sizeSet.add(sz)); }});
+const sizeSel = document.getElementById('f-size');
+[...sizeSet].sort((a, b) => {{
+  const ia = sizeOrder.indexOf(a), ib = sizeOrder.indexOf(b);
+  if (ia !== -1 || ib !== -1) return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
+  const na = parseFloat(a.replace(/[^0-9.]/g, '')), nb = parseFloat(b.replace(/[^0-9.]/g, ''));
+  if (!isNaN(na) && !isNaN(nb) && na !== nb) return na - nb;
+  return a.localeCompare(b, 'pl');
+}}).forEach(sz => {{
+  const o = document.createElement('option'); o.value = sz; o.textContent = sz; sizeSel.appendChild(o);
+}});
 const countNode = document.getElementById('f-count');
 const emptyMsgNode = document.getElementById('f-empty-msg');
 const clearBtn = document.getElementById('f-clear');
@@ -1254,8 +1328,12 @@ function activeListContainer() {{
 function hasActiveFilters() {{
   return !!(document.getElementById('f-search').value
     || sel.value
+    || storeSel.value
+    || sizeSel.value
     || document.getElementById('f-cat').value
     || (+document.getElementById('f-profit').value > 0)
+    || (+document.getElementById('f-margin').value > 0)
+    || document.getElementById('f-unchecked').checked
     || document.getElementById('f-verified').checked
     || document.getElementById('f-goodsizes').checked
     || document.getElementById('f-plonly').checked
@@ -1295,6 +1373,7 @@ function recalcAll() {{
       const prof = ref * 0.9 - cost;
       const mult = cost > 0 ? ref / cost : 0;
       el.dataset.effProfit = Math.round(prof);
+      el.dataset.effMargin = cost > 0 ? Math.round((prof / cost) * 100) : 0;
       const pNode = el.querySelector('.js-profit');
       if (pNode) {{
         pNode.textContent = (prof >= 0 ? '+' : '') + Math.round(prof) + ' zł';
@@ -1309,8 +1388,10 @@ function recalcAll() {{
 
 function apply() {{
   const q = (document.getElementById('f-search').value || '').trim().toLowerCase();
-  const b = sel.value, c = document.getElementById('f-cat').value;
+  const b = sel.value, st = storeSel.value, sz = sizeSel.value, c = document.getElementById('f-cat').value;
   const p = +document.getElementById('f-profit').value || 0;
+  const mg = +document.getElementById('f-margin').value || 0;
+  const unchk = document.getElementById('f-unchecked').checked;
   const v = document.getElementById('f-verified').checked;
   const gs = document.getElementById('f-goodsizes').checked;
   const pl = document.getElementById('f-plonly').checked;
@@ -1318,7 +1399,7 @@ function apply() {{
   const sort = document.getElementById('f-sort').value;
   const filtersOn = hasActiveFilters();
   clearBtn.classList.toggle('visible', filtersOn);
-  const advCount = (b ? 1 : 0) + (c ? 1 : 0) + (p > 0 ? 1 : 0) + (v ? 1 : 0) + (gs ? 1 : 0) + (pl ? 1 : 0) + (dr ? 1 : 0);
+  const advCount = (b ? 1 : 0) + (st ? 1 : 0) + (sz ? 1 : 0) + (c ? 1 : 0) + (p > 0 ? 1 : 0) + (mg > 0 ? 1 : 0) + (unchk ? 1 : 0) + (v ? 1 : 0) + (gs ? 1 : 0) + (pl ? 1 : 0) + (dr ? 1 : 0);
   if (typeof advBadge !== 'undefined' && advBadge) {{
     advBadge.textContent = advCount;
     advBadge.classList.toggle('visible', advCount > 0);
@@ -1326,13 +1407,20 @@ function apply() {{
 
   const list = activeListContainer();
   const cards = [...list.querySelectorAll('.deal, .extra-deal')];
-  let shown = 0;
+  let shown = 0, tabChecked = 0;
   const visible = cards.filter(d => {{
     if (state.hidden[d.dataset.key]) {{ d.style.display = 'none'; return false; }}
+    const isChk = !!(state.checked && state.checked[d.dataset.key]);
+    if (isChk) tabChecked++;
     const prof = d.dataset.effProfit !== undefined ? +d.dataset.effProfit : +d.dataset.profit;
+    const marg = d.dataset.effMargin !== undefined ? +d.dataset.effMargin : (+d.dataset.margin || 0);
     const ok = (!b || d.dataset.brand === b)
+      && (!st || d.dataset.store === st)
+      && (!sz || (d.dataset.sizes || '').includes('|' + sz + '|'))
       && (!c || d.dataset.cat === c)
       && (!p || prof >= p)
+      && (!mg || marg >= mg)
+      && (!unchk || !isChk)
       && (!v || d.dataset.verified === '1')
       && (!gs || d.dataset.sizeStatus === 'good')
       && (!pl || d.dataset.pl === '1')
@@ -1345,23 +1433,31 @@ function apply() {{
   visible.sort((a, b2) => {{
     const pa = a.dataset.effProfit !== undefined ? +a.dataset.effProfit : +a.dataset.profit;
     const pb = b2.dataset.effProfit !== undefined ? +b2.dataset.effProfit : +b2.dataset.profit;
+    const ma = a.dataset.effMargin !== undefined ? +a.dataset.effMargin : (+a.dataset.margin || 0);
+    const mb = b2.dataset.effMargin !== undefined ? +b2.dataset.effMargin : (+b2.dataset.margin || 0);
+    if (sort === 'margin') return (mb - ma) || (pb - pa);
     if (sort === 'discount') return (+b2.dataset.discount) - (+a.dataset.discount);
     if (sort === 'price') return (+a.dataset.price) - (+b2.dataset.price);
     if (sort === 'new') return (b2.dataset.seen || '').localeCompare(a.dataset.seen || '');
     return (pb - pa) || ((+b2.dataset.discount) - (+a.dataset.discount));
   }});
   visible.forEach(d => list.appendChild(d));
-  countNode.textContent = cards.length ? ('Pokazano ' + shown + ' z ' + cards.length + ' ofert.') : '';
+  const chkNote = tabChecked ? (' (' + tabChecked + ' sprawdzonych)') : '';
+  countNode.textContent = cards.length ? ('Pokazano ' + shown + ' z ' + cards.length + ' ofert' + chkNote + '.') : '';
   emptyMsgNode.style.display = (cards.length > 0 && shown === 0) ? 'block' : 'none';
 }}
 
-document.querySelectorAll('#f-search,#f-profit,#f-verified,#f-goodsizes,#f-plonly,#f-drop').forEach(e => e.addEventListener('input', apply));
-document.querySelectorAll('#f-brand,#f-cat,#f-sort').forEach(e => e.addEventListener('change', apply));
+document.querySelectorAll('#f-search,#f-profit,#f-unchecked,#f-verified,#f-goodsizes,#f-plonly,#f-drop').forEach(e => e.addEventListener('input', apply));
+document.querySelectorAll('#f-brand,#f-store,#f-size,#f-cat,#f-margin,#f-sort').forEach(e => e.addEventListener('change', apply));
 document.getElementById('f-clear').addEventListener('click', () => {{
   document.getElementById('f-search').value = '';
   sel.value = '';
+  storeSel.value = '';
+  sizeSel.value = '';
   document.getElementById('f-cat').value = '';
   document.getElementById('f-profit').value = '0';
+  document.getElementById('f-margin').value = '0';
+  document.getElementById('f-unchecked').checked = false;
   document.getElementById('f-verified').checked = false;
   document.getElementById('f-goodsizes').checked = false;
   document.getElementById('f-plonly').checked = false;
@@ -1380,6 +1476,15 @@ if (advToggle && advPanel) {{
     advToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
   }});
 }}
+const calcToggle = document.getElementById('calc-toggle');
+const calcBox = document.getElementById('cockpit-calc');
+if (calcToggle && calcBox) {{
+  calcToggle.addEventListener('click', () => {{
+    const open = calcBox.classList.toggle('is-open');
+    calcToggle.classList.toggle('is-open', open);
+    calcToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+  }});
+}}
 
 document.querySelectorAll('#calc-qty,#calc-code,#calc-freeship').forEach(e => e.addEventListener('change', recalcAll));
 document.getElementById('calc-reset').addEventListener('click', () => {{
@@ -1393,10 +1498,16 @@ function syncQuickChips() {{
   const cat = document.getElementById('f-cat').value;
   const pl = document.getElementById('f-plonly').checked;
   const ver = document.getElementById('f-verified').checked;
+  const unchk = document.getElementById('f-unchecked').checked;
+  const prof = +document.getElementById('f-profit').value || 0;
+  const marg = +document.getElementById('f-margin').value || 0;
   document.querySelectorAll('.qchip').forEach(ch => {{
     const q = ch.dataset.qfilter;
     let on = false;
-    if (q === 'all') on = (!cat && !pl && !ver);
+    if (q === 'all') on = (!cat && !pl && !ver && !unchk && prof === 0 && marg === 0);
+    else if (q === 'unchecked') on = unchk;
+    else if (q === 'profit80') on = (prof >= 80);
+    else if (q === 'margin50') on = (marg >= 50);
     else if (q === 'apparel') on = (cat === 'apparel');
     else if (q === 'footwear') on = (cat === 'footwear');
     else if (q === 'pl') on = pl;
@@ -1409,8 +1520,17 @@ document.querySelectorAll('.qchip').forEach(ch => ch.addEventListener('click', (
   const fCat = document.getElementById('f-cat');
   const fPl = document.getElementById('f-plonly');
   const fVer = document.getElementById('f-verified');
+  const fUn = document.getElementById('f-unchecked');
+  const fPr = document.getElementById('f-profit');
+  const fMg = document.getElementById('f-margin');
   if (q === 'all') {{
-    fCat.value = ''; fPl.checked = false; fVer.checked = false;
+    fCat.value = ''; fPl.checked = false; fVer.checked = false; fUn.checked = false; fPr.value = '0'; fMg.value = '0';
+  }} else if (q === 'unchecked') {{
+    fUn.checked = !fUn.checked;
+  }} else if (q === 'profit80') {{
+    fPr.value = (+fPr.value >= 80) ? '0' : '80';
+  }} else if (q === 'margin50') {{
+    fMg.value = (+fMg.value >= 50) ? '0' : '50';
   }} else if (q === 'apparel' || q === 'footwear') {{
     fCat.value = (fCat.value === q) ? '' : q;
   }} else if (q === 'pl') {{
@@ -1421,7 +1541,7 @@ document.querySelectorAll('.qchip').forEach(ch => ch.addEventListener('click', (
   syncQuickChips();
   apply();
 }}));
-['f-cat','f-plonly','f-verified','f-clear'].forEach(id => {{
+['f-cat','f-plonly','f-verified','f-unchecked','f-profit','f-margin','f-clear'].forEach(id => {{
   const el = document.getElementById(id);
   if (el) el.addEventListener(id === 'f-clear' ? 'click' : 'change', () => setTimeout(syncQuickChips, 0));
 }});
@@ -1501,11 +1621,17 @@ document.addEventListener('click', e => {{
     delete state.bought[k];
     delete state.sold[k];
     saveState();
+  }} else if (t.classList.contains('js-check')) {{
+    state.checked = state.checked || {{}};
+    if (state.checked[k]) delete state.checked[k];
+    else state.checked[k] = 1;
+    saveState(); apply();
   }} else if (t.classList.contains('js-hide')) {{
     state.hidden[k] = 1; saveState(); apply();
   }}
 }});
 
+document.getElementById('tr-uncheck').addEventListener('click', () => {{ state.checked = {{}}; saveState(); apply(); }});
 document.getElementById('tr-unhide').addEventListener('click', () => {{ state.hidden = {{}}; saveState(); apply(); }});
 document.getElementById('tr-export').addEventListener('click', () => {{
   const blob = new Blob([JSON.stringify(state, null, 2)], {{type:'application/json'}});
@@ -1523,6 +1649,7 @@ document.getElementById('tr-import-file').addEventListener('change', ev => {{
         state.bought = Object.assign({{}}, state.bought, parsed.bought || {{}});
         state.sold = Object.assign({{}}, state.sold, parsed.sold || {{}});
         state.hidden = Object.assign({{}}, state.hidden, parsed.hidden || {{}});
+        state.checked = Object.assign({{}}, state.checked || {{}}, parsed.checked || {{}});
         saveState(); apply();
       }}
     }} catch (err) {{ alert('Nieprawidłowy plik JSON z historią flipów.'); }}

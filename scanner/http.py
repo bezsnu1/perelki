@@ -1,15 +1,20 @@
-"""Szybki klient HTTP na stdlib + opcjonalne curl-cffi z polaczeniami Keep-Alive.
+"""Szybki klient HTTP na stdlib + opcjonalne curl-cffi z polaczeniami Keep-Alive
+oraz opcjonalnym trwalym cache warunkowym (ETag / Last-Modified -> 304 + fresh_ttl).
 
 Optymalizacje pod duza skale (200+ zrodel):
 - Reuzycie sesji TLS/Keep-Alive per watek dla curl-cffi (brak powtarzania pelnego
   TLS handshake przy paginacji sklepow i kolejnych zapytaniach do Vinted).
+- Warunkowy cache HTTP (If-None-Match / If-Modified-Since): niezmienione strony
+  zwracaja lekkie 304 Not Modified bez pobierania calego HTML/JSON.
+- Opcjonalny fresh_ttl dla rzadko zmienianych zasobow (/cart.js, podstrony produktow).
 - Szybkie przerywanie bledow trwalych (401/403/404/410/429 oraz bledy DNS/SSL nie
   traca czasu na powtorne odpytywanie).
-- Kompresja gzip/deflate, poprawne kodowanie znakow, brak wyciekow gniazd.
 """
 from __future__ import annotations
 
 import gzip
+import os
+import sqlite3
 import threading
 import time
 import urllib.error
@@ -28,10 +33,118 @@ HEADERS = {
     "Connection": "keep-alive",
 }
 JSON_HEADERS = dict(HEADERS, Accept="application/json")
-RETRY_DELAY = 1.2
+RETRY_DELAY = 1.0
 
 _TLS_LOCAL = threading.local()
 _HAS_CURL_CFFI: bool | None = None
+
+_CACHE_LOCK = threading.Lock()
+_CACHE_CONN: sqlite3.Connection | None = None
+_CACHE_PATH: str | None = None
+_CACHE_STATS = {"requests": 0, "fresh_hits": 0, "revalidated_304": 0}
+
+
+def configure_cache(db_path: str | None) -> None:
+    """Wlacza (lub wylacza przy None) trwaly cache HTTP (SQLite WAL)."""
+    global _CACHE_CONN, _CACHE_PATH
+    with _CACHE_LOCK:
+        if _CACHE_CONN is not None:
+            try:
+                _CACHE_CONN.close()
+            except Exception:
+                pass
+            _CACHE_CONN = None
+        _CACHE_PATH = db_path
+        if not db_path:
+            return
+        try:
+            parent = os.path.dirname(os.path.abspath(db_path))
+            if parent:
+                os.makedirs(parent, exist_ok=True)
+            conn = sqlite3.connect(db_path, timeout=10.0, check_same_thread=False)
+            conn.execute("PRAGMA journal_mode=WAL")
+            conn.execute("PRAGMA synchronous=NORMAL")
+            conn.execute(
+                """CREATE TABLE IF NOT EXISTS http_cache (
+                    url TEXT PRIMARY KEY,
+                    etag TEXT,
+                    last_modified TEXT,
+                    body_z BLOB,
+                    ts REAL
+                )"""
+            )
+            cutoff = time.time() - 7 * 86400
+            conn.execute("DELETE FROM http_cache WHERE ts < ?", (cutoff,))
+            conn.commit()
+            _CACHE_CONN = conn
+        except Exception:
+            _CACHE_CONN = None
+
+
+def reset_cache_stats() -> None:
+    with _CACHE_LOCK:
+        _CACHE_STATS["requests"] = 0
+        _CACHE_STATS["fresh_hits"] = 0
+        _CACHE_STATS["revalidated_304"] = 0
+
+
+def cache_stats() -> dict[str, int]:
+    with _CACHE_LOCK:
+        return dict(_CACHE_STATS)
+
+
+def _cache_get(url: str) -> tuple[str, str, str, float] | None:
+    with _CACHE_LOCK:
+        if _CACHE_CONN is None:
+            return None
+        try:
+            row = _CACHE_CONN.execute(
+                "SELECT etag, last_modified, body_z, ts FROM http_cache WHERE url=?",
+                (url,),
+            ).fetchone()
+        except Exception:
+            return None
+    if not row:
+        return None
+    etag, lm, body_z, ts = row
+    try:
+        body = zlib.decompress(body_z).decode("utf-8", errors="ignore") if body_z else ""
+    except Exception:
+        return None
+    return etag or "", lm or "", body, float(ts or 0.0)
+
+
+def _cache_put(url: str, etag: str, lm: str, body: str) -> None:
+    if not body:
+        return
+    try:
+        body_z = zlib.compress(body.encode("utf-8", errors="ignore"), level=4)
+    except Exception:
+        return
+    now = time.time()
+    with _CACHE_LOCK:
+        if _CACHE_CONN is None:
+            return
+        try:
+            _CACHE_CONN.execute(
+                "INSERT OR REPLACE INTO http_cache (url, etag, last_modified, body_z, ts) VALUES (?,?,?,?,?)",
+                (url, etag or "", lm or "", body_z, now),
+            )
+            _CACHE_CONN.commit()
+        except Exception:
+            pass
+
+
+def _cache_touch(url: str) -> None:
+    now = time.time()
+    with _CACHE_LOCK:
+        if _CACHE_CONN is None:
+            return
+        try:
+            _CACHE_CONN.execute("UPDATE http_cache SET ts=? WHERE url=?", (now, url))
+            _CACHE_CONN.commit()
+        except Exception:
+            pass
 
 
 def _get_curl_session():
@@ -70,15 +183,27 @@ def _decode(raw: bytes, encoding: str | None, charset: str | None) -> str:
         return raw.decode("utf-8", errors="ignore")
 
 
-def _fetch_once(url: str, timeout: float, accept_json: bool) -> tuple[int | str, str]:
-    req = urllib.request.Request(url, headers=JSON_HEADERS if accept_json else HEADERS)
+def _fetch_once(
+    url: str, timeout: float, accept_json: bool, extra_headers: dict[str, str] | None = None
+) -> tuple[int | str, str, dict[str, str]]:
+    hdrs = dict(JSON_HEADERS if accept_json else HEADERS)
+    if extra_headers:
+        hdrs.update(extra_headers)
+    req = urllib.request.Request(url, headers=hdrs)
     try:
         with urllib.request.urlopen(req, timeout=timeout) as resp:
             raw = resp.read()
+            resp_hdrs = {
+                "etag": resp.headers.get("ETag") or "",
+                "last-modified": resp.headers.get("Last-Modified") or "",
+            }
             return resp.status, _decode(
                 raw, resp.headers.get("Content-Encoding"), resp.headers.get_content_charset()
-            )
+            ), resp_hdrs
     except urllib.error.HTTPError as e:
+        if e.code == 304:
+            e.close()
+            return 304, "", {}
         try:
             body = _decode(
                 e.read(),
@@ -89,9 +214,9 @@ def _fetch_once(url: str, timeout: float, accept_json: bool) -> tuple[int | str,
             body = ""
         finally:
             e.close()
-        return e.code, body
+        return e.code, body, {}
     except Exception as e:
-        return f"ERR: {type(e).__name__}: {e}"[:200], ""
+        return f"ERR: {type(e).__name__}: {e}"[:200], "", {}
 
 
 def _is_permanent_net_error(status) -> bool:
@@ -112,32 +237,80 @@ def _is_permanent_net_error(status) -> bool:
 
 
 def fetch(
-    url: str, timeout: float = 14.0, accept_json: bool = False, retries: int = 1
+    url: str,
+    timeout: float = 14.0,
+    accept_json: bool = False,
+    retries: int = 1,
+    fresh_ttl: float = 0.0,
+    use_cache: bool = True,
 ) -> tuple[int | str, str]:
     """Zwraca (status, tresc). Status to int albo opis bledu (str).
     Przy 4xx (w tym 401/403/404/429) oraz trwalych bledach DNS/SSL nie ponawiamy.
-    Chwilowy blad sieci / 5xx: jedna szybka ponowna proba."""
+    Gdy wlaczony cache HTTP:
+    - jesli fresh_ttl > 0 i wpis w cache jest swiezy -> zwraca (200, body) bez sieci;
+    - jesli mamy ETag lub Last-Modified -> wysyla zadanie warunkowe i przy 304
+      zwraca (200, cached_body) bez pobierania calej strony."""
+    cached = _cache_get(url) if use_cache else None
+    if cached is not None:
+        c_etag, c_lm, c_body, c_ts = cached
+        if fresh_ttl > 0 and c_body and (time.time() - c_ts) <= fresh_ttl:
+            with _CACHE_LOCK:
+                _CACHE_STATS["fresh_hits"] += 1
+            return 200, c_body
+    else:
+        c_etag, c_lm, c_body = "", "", ""
+
+    cond_headers: dict[str, str] = {}
+    if cached is not None and c_body:
+        if c_etag:
+            cond_headers["If-None-Match"] = c_etag
+        if c_lm:
+            cond_headers["If-Modified-Since"] = c_lm
+
+    with _CACHE_LOCK:
+        _CACHE_STATS["requests"] += 1
+
     sess = _get_curl_session()
     if sess is not None:
         try:
-            r = sess.get(
-                url,
-                headers=JSON_HEADERS if accept_json else HEADERS,
-                timeout=timeout,
-            )
+            hdrs = dict(JSON_HEADERS if accept_json else HEADERS)
+            if cond_headers:
+                hdrs.update(cond_headers)
+            r = sess.get(url, headers=hdrs, timeout=timeout)
+            if r.status_code == 304 and c_body:
+                with _CACHE_LOCK:
+                    _CACHE_STATS["revalidated_304"] += 1
+                _cache_touch(url)
+                return 200, c_body
+            if r.status_code == 200 and use_cache:
+                r_etag = r.headers.get("etag") or r.headers.get("ETag") or ""
+                r_lm = r.headers.get("last-modified") or r.headers.get("Last-Modified") or ""
+                if fresh_ttl > 0 or r_etag or r_lm:
+                    _cache_put(url, r_etag, r_lm, r.text)
             if r.status_code < 500 or retries <= 0:
                 return r.status_code, r.text
         except Exception:
             pass  # spadamy do stdlib urllib
 
-    status, body = _fetch_once(url, timeout, accept_json)
+    status, body, resp_hdrs = _fetch_once(url, timeout, accept_json, cond_headers or None)
     for _ in range(max(0, retries)):
         if isinstance(status, int) and status < 500:
             break
         if _is_permanent_net_error(status):
             break
         time.sleep(RETRY_DELAY)
-        status, body = _fetch_once(url, timeout, accept_json)
+        status, body, resp_hdrs = _fetch_once(url, timeout, accept_json, cond_headers or None)
+
+    if status == 304 and c_body:
+        with _CACHE_LOCK:
+            _CACHE_STATS["revalidated_304"] += 1
+        _cache_touch(url)
+        return 200, c_body
+    if status == 200 and use_cache and body:
+        r_etag = resp_hdrs.get("etag", "")
+        r_lm = resp_hdrs.get("last-modified", "")
+        if fresh_ttl > 0 or r_etag or r_lm:
+            _cache_put(url, r_etag, r_lm, body)
     return status, body
 
 

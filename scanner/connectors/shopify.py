@@ -63,7 +63,7 @@ def detect_active_currency(root: str, configured_cur: str, fx: dict) -> str:
         if cached and now - cached[0] < _CART_TTL:
             return cached[1] or cfg
     live_cur = ""
-    st, body = fetch(f"{root}/cart.js", timeout=6.0, accept_json=True, retries=0)
+    st, body = fetch(f"{root}/cart.js", timeout=6.0, accept_json=True, retries=0, fresh_ttl=43200.0)
     if st == 200 and body and '"currency"' in body:
         try:
             cand = str(json.loads(body).get("currency") or "").upper()
@@ -108,9 +108,10 @@ def parse_products(
                 compare = float(v.get("compare_at_price") or 0)
             except (TypeError, ValueError):
                 continue
-            if price <= 0 or compare <= price:
-                continue  # tylko przecenione
-            g = groups.setdefault((price, compare), {"sizes": [], "sku": str(v.get("sku") or "")})
+            if price <= 0:
+                continue
+            orig_cmp = compare if compare > price else 0.0
+            g = groups.setdefault((price, orig_cmp), {"sizes": [], "sku": str(v.get("sku") or "")})
             label = _size_label(v)
             if label and label not in g["sizes"]:
                 g["sizes"].append(label)
@@ -128,7 +129,7 @@ def parse_products(
                     brand=brand,
                     url=url,
                     price_pln=round(price * price_rate, 2),
-                    original_price_pln=round(compare * price_rate, 2),
+                    original_price_pln=round(compare * price_rate, 2) if compare > price else None,
                     currency=cfg_cur,
                     raw_price=price,
                     shipping_pln=ship,
@@ -158,7 +159,9 @@ def fetch_store(store: dict, fx: dict, max_pages: int = 2) -> tuple[list[Offer],
     page = 1
     while page <= max(1, max_pages):
         url = f"{listing}/products.json?limit={PAGE_SIZE}&page={page}"
+        t_req = time.monotonic()
         status, body = fetch(url, accept_json=True)
+        elapsed = time.monotonic() - t_req
         if is_blocked(status):
             return offers, str(status)
         if status == 404 and page == 1 and listing != root and "/collections/" in listing:
@@ -177,5 +180,5 @@ def fetch_store(store: dict, fx: dict, max_pages: int = 2) -> tuple[list[Offer],
             break
         page += 1
         if page <= max_pages:
-            time.sleep(0.7)
+            time.sleep(max(0.12, 0.65 - elapsed))
     return offers, note

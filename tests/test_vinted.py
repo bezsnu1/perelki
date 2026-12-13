@@ -334,3 +334,136 @@ class TestLookupMinOffers(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+class TestVintedV7PricingFixes(unittest.TestCase):
+    def test_multisize_reseller_spam_counts_once(self):
+        # 10 rozmiarow tego samego handlarza po 542 zl nie moze zagluszyc tanich ofert
+        q = "adidas Campus 00s Better Scarlet"
+        spam = [
+            {"title": "Adidas Campus 00s Better Scarlet Clear Pink", "brand": "adidas",
+             "condition": "Nowy z metką", "size": sz, "price": 542.26}
+            for sz in ("35.5", "36.5", "38", "38.5", "39", "40", "41", "42", "43", "44")
+        ]
+        cheap = [
+            {"title": "Adidas Campus 00s czerwone", "brand": "adidas",
+             "condition": "Nowy z metką", "size": "42", "price": 199.99},
+            {"title": "Adidas Campus 00s crvene", "brand": "adidas",
+             "condition": "Nowy z metką", "size": "44", "price": 225.94},
+            {"title": "Adidas Campus 00s Better Scarlet Cloud White", "brand": "adidas",
+             "condition": "Nowy bez metki", "size": "38", "price": 249.99},
+        ]
+        ref, n = median_of_listings(spam + cheap, q, "shoes", only_new=True, quantile=0.25)
+        self.assertEqual(n, 4)
+        self.assertLess(ref, 240.0)
+
+    def test_special_editions_and_accessories_rejected(self):
+        q = "Nike Air Force 1 Low 07"
+        items = [
+            {"title": "Limitowana sitovka Nike Air Force 1 07", "brand": "Nike",
+             "condition": "Nowy z metką", "size": "", "price": 49.65},
+            {"title": "Sznurówki Nike Air Force 1 07", "brand": "Nike",
+             "condition": "Nowy z metką", "size": "42", "price": 15.0},
+            {"title": "Nike Air Force 1 mid 07 gore-tex vibram", "brand": "Nike",
+             "condition": "Nowy z metką", "size": "45", "price": 830.0},
+            {"title": "Nike Air Force 1 07 LV8", "brand": "Nike",
+             "condition": "Nowy z metką", "size": "43", "price": 499.0},
+            {"title": "Nike Air Force 1 Low 07 białe", "brand": "Nike",
+             "condition": "Nowy z metką", "size": "42", "price": 240.0},
+            {"title": "Nike Air Force 1 07", "brand": "Nike",
+             "condition": "Nowy bez metki", "size": "41", "price": 220.0},
+            {"title": "Nike Air Force 1 Low 07", "brand": "Nike",
+             "condition": "Nowy z metką", "size": "43", "price": 260.0},
+        ]
+        ref, n = median_of_listings(items, q, "shoes", only_new=True, quantile=0.25)
+        self.assertEqual(n, 3)
+        self.assertEqual(ref, 230.0)
+
+    def test_get_prices_uses_price_low_to_high_and_catalog_ids(self):
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as d:
+            vc = VintedChecker(os.path.join(d, "t.db"), max_queries=5, min_interval=0.0)
+            captured = []
+
+            def fake_fetch(url, timeout=16.0):
+                captured.append(url)
+                return 200, _catalog([
+                    ("Adidas Arsenal FC Shorts", "M", "110.00"),
+                    ("Adidas Arsenal FC Shorts", "L", "120.00"),
+                    ("Adidas Arsenal FC Shorts", "XL", "130.00"),
+                ])
+
+            try:
+                with patch("scanner.core.vinted.fetch", side_effect=fake_fetch):
+                    vc.get_prices("adidas Arsenal FC", "shorts")
+                self.assertEqual(len(captured), 1)
+                self.assertIn("order=price_low_to_high", captured[0])
+                self.assertIn("catalog_ids[]=80", captured[0])
+                self.assertIn("catalog_ids[]=15", captured[0])
+            finally:
+                vc.close()
+
+    def test_price_book_skips_v6_and_thin_offers(self):
+        import json, time
+        with tempfile.TemporaryDirectory() as d:
+            pb = os.path.join(d, "vinted_prices.json")
+            with open(pb, "w", encoding="utf-8") as f:
+                json.dump({
+                    "version": 6,
+                    "entries": {"adidas Arsenal FC [shorts]": {"price": 610.0, "offers": 11, "ts": time.time()}},
+                }, f)
+            vc = VintedChecker(os.path.join(d, "t.db"), price_book_path=pb, min_offers=3)
+            try:
+                self.assertEqual(vc.price_book, {})  # stary v6 musi byc zignorowany
+                vc._store("Nike Test Thin [shoes]", 500.0, 1)
+                self.assertNotIn("Nike Test Thin [shoes]", vc.price_book)  # 1 oferta nie wchodzi do cennika
+                vc._store("Nike Test Good [shoes]", 220.0, 5)
+                self.assertIn("Nike Test Good [shoes]", vc.price_book)
+            finally:
+                vc.close()
+
+
+class TestVintedQueryPrecisionAndCaseCache(unittest.TestCase):
+    def test_footwear_with_jogger_in_name_stays_shoes_and_pant_is_pants(self):
+        self.assertEqual(store_kind("Converse x Golf le Fleur 1908 Jogger OX", "footwear"), "shoes")
+        self.assertEqual(store_kind("adidas Nite Jogger", "footwear"), "shoes")
+        self.assertEqual(store_kind("Dickies Original Fit Straight Leg 874 Recycled Work Pant", "apparel"), "pants")
+        self.assertEqual(store_kind("Carhartt WIP Pierce Pant Straight", "apparel"), "pants")
+
+    def test_new_balance_sku_as_title_recovers_model_and_style_code(self):
+        from scanner.core.vinted import extract_style_code, query_variants
+        self.assertEqual(extract_style_code("BB550PWT", "BB550PWT - Sea Salt/Angora"), "BB550PWT")
+        self.assertEqual(query_variants("New Balance", "BB550PWT - Sea Salt/Angora"), ["New Balance 550"])
+        self.assertEqual(query_variants("New Balance", "M2002RDA - Rain Cloud"), ["New Balance 2002R"])
+        self.assertEqual(query_variants("New Balance", "U9060ECA - White"), ["New Balance 9060"])
+
+    def test_clean_first_variants_and_mid_title_numeric_model(self):
+        from scanner.core.vinted import query_variants
+        v_dickies = query_variants("Dickies", "Dickies Original Fit Straight Leg 874 Recycled Work Pant Dark Navy")
+        self.assertIn("Dickies 874", v_dickies)
+        v_puma = query_variants("Puma", "PUMA SUEDE Classic XXI Unisex Leder Sneaker 374915-02")
+        self.assertEqual(v_puma[0], "Puma SUEDE Classic XXI")
+        v_carhartt = query_variants("Carhartt WIP", "Spodnie damskie białe Carhartt WIP Pierce Pant Straight")
+        self.assertEqual(v_carhartt[0], "Carhartt WIP Pierce Straight")
+        v_vans = query_variants("Vans", "Trampki damskie białe Vans ComfyCush Old Skool")
+        self.assertEqual(v_vans[0], "Vans ComfyCush Old Skool")
+        v_dunk = query_variants("Nike", "Nike Dunk Low Reverse Curry 2024")
+        self.assertNotIn("Nike 2024", v_dunk)
+
+    def test_cache_and_price_book_are_case_insensitive_and_dedup_on_save(self):
+        with tempfile.TemporaryDirectory() as d:
+            pb_path = os.path.join(d, "vinted_prices.json")
+            vc = VintedChecker(os.path.join(d, "t.db"), max_queries=0, price_book_path=pb_path)
+            try:
+                vc._store(vc._key("Puma Palermo", "shoes"), 97.64, 73)
+                self.assertEqual(vc.get_prices("Puma PALERMO", "shoes"), (97.64, 73))
+                vc.price_book["Puma PALERMO [shoes]"] = {"price": 95.0, "offers": 70, "ts": 1.0}
+                vc._price_book_dirty = True
+                vc.save_price_book()
+            finally:
+                vc.close()
+            vc2 = VintedChecker(os.path.join(d, "t2.db"), max_queries=0, price_book_path=pb_path)
+            try:
+                self.assertEqual(len(vc2.price_book), 1)
+                self.assertEqual(vc2.get_prices("PUMA palermo", "shoes"), (97.64, 73))
+            finally:
+                vc2.close()

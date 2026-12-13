@@ -15,6 +15,55 @@ from ..http import fetch
 from . import matching as M
 
 BRAIN_VERSION = 1
+_BRAND_TOKS = {t for aliases in M.BRAND_ALIASES.values() for a in aliases for t in M.norm(a).split()}
+_KIDS_GUARD_TOKS = {
+    "bp", "bt", "bg", "gg", "gs", "ps", "td", "yth", "jr", "jnr",
+    "kids", "kid", "junior", "juniors", "preschool", "toddler", "infant", "crib",
+}
+_WEAK_MODEL_TOKS = {
+    "ox", "hi", "lo", "low", "mid", "high", "og", "se", "sp", "prm", "pro", "plus",
+    "air", "max", "run", "club", "sport", "classic", "classics", "essential", "essentials",
+    "originals", "original", "retro", "vintage", "sunset", "kapturem", "przez", "glowe",
+    "white", "black", "red", "blue", "green", "grey", "gray", "pink", "beige", "brown",
+    "cream", "navy", "olive", "orange", "yellow", "purple", "silver", "gold", "metallic",
+    "pant", "pants", "short", "shorts", "shirt", "tshirt", "tee", "hoodie", "jacket",
+    "bluza", "kurtka", "spodnie", "szorty", "koszulka", "trampki", "buty", "sneaker",
+    "sneakers", "shoes", "shoe", "longsleeve", "polar", "fleece", "knit",
+}
+
+
+def _distinctive_tokens(text: str) -> list[str]:
+    clean = re.sub(r"\s*\[[^\]]+\]\s*$", "", text or "")
+    toks = [w for w in M.norm(clean).split() if w not in _BRAND_TOKS]
+    return [w for w in toks if w not in _WEAK_MODEL_TOKS and (len(w) >= 3 or any(c.isdigit() for c in w))]
+
+
+def _is_valid_rising_key(key: str, category: str = "") -> bool:
+    toks = [w for w in M.norm(key).split() if w not in _BRAND_TOKS]
+    if not toks or any(w in _KIDS_GUARD_TOKS for w in toks):
+        return False
+    dist = _distinctive_tokens(key)
+    if not dist:
+        return False
+    if category == "apparel" and len(toks) == 1 and not any(c.isdigit() for c in toks[0]):
+        return False
+    return True
+
+
+def _is_valid_alias(signature: str, winning_query: str) -> bool:
+    if not signature or not winning_query:
+        return False
+    sig_clean = re.sub(r"\s*\[[^\]]+\]\s*$", "", signature)
+    sig_toks = set(M.norm(sig_clean).split())
+    if sig_toks & _KIDS_GUARD_TOKS:
+        return False
+    win_dist = set(_distinctive_tokens(winning_query))
+    if not win_dist:
+        return False
+    sig_dist = set(_distinctive_tokens(sig_clean))
+    # Alias musi zachowywac co najmniej jedno konkretne slowo modelu z oryginalnej sygnatury
+    # (np. Converse Weapon OX nie moze mapowac sie na Converse A/S Ox po samym 'ox').
+    return bool(win_dist & sig_dist)
 MAX_DEAD_QUERIES = 600
 DEAD_QUERY_TTL_DAYS = 5.0
 MAX_QUERY_ALIASES = 500
@@ -85,8 +134,16 @@ class ScannerBrain:
                 for k, ts in (data.get("dead_queries") or {}).items()
                 if isinstance(ts, (int, float)) and now - float(ts) <= ttl
             }
-            self.query_aliases = dict(data.get("query_aliases") or {})
-            self.rising_models = dict(data.get("rising_models") or {})
+            raw_aliases = dict(data.get("query_aliases") or {})
+            self.query_aliases = {
+                k: v for k, v in raw_aliases.items()
+                if isinstance(v, dict) and _is_valid_alias(str(k), str(v.get("query") or ""))
+            }
+            raw_rising = dict(data.get("rising_models") or {})
+            self.rising_models = {
+                k: v for k, v in raw_rising.items()
+                if isinstance(v, dict) and _is_valid_rising_key(str(k), str(v.get("category") or ""))
+            }
         except Exception:
             self.stores = {}
             self.dead_queries = {}
@@ -403,10 +460,13 @@ class ScannerBrain:
         entry = self.query_aliases.get(signature)
         if not entry:
             return ""
-        return str(entry.get("query") or "")
+        q = str(entry.get("query") or "")
+        return q if _is_valid_alias(signature, q) else ""
 
     def remember_query_alias(self, signature: str, winning_query: str, offers: int, now: float | None = None):
         if not signature or not winning_query or signature == winning_query or offers < 3:
+            return
+        if not _is_valid_alias(signature, winning_query):
             return
         now = time.time() if now is None else now
         self.query_aliases[signature] = {
@@ -437,7 +497,7 @@ class ScannerBrain:
         if len(clean_q.split()) < 2:
             return
         key = M.norm(clean_q).strip()
-        if not key:
+        if not key or not _is_valid_rising_key(key, category):
             return
         now = time.time() if now is None else now
         prev = self.rising_models.get(key) or {}
@@ -460,11 +520,12 @@ class ScannerBrain:
             return ""
         if self._rising_compiled is None:
             comp = []
-            brand_toks = {t for aliases in M.BRAND_ALIASES.values() for a in aliases for t in M.norm(a).split()}
             for key, info in self.rising_models.items():
                 b_fam = M.brand_family(str(info.get("brand") or ""))
                 cat = str(info.get("category") or "")
-                toks = [w for w in key.split() if w not in brand_toks and len(w) >= 2]
+                if not _is_valid_rising_key(key, cat):
+                    continue
+                toks = [w for w in key.split() if w not in _BRAND_TOKS]
                 if toks:
                     comp.append((str(info.get("label") or key), b_fam, cat, toks))
             self._rising_compiled = comp

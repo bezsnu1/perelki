@@ -49,6 +49,15 @@ html_enrich_limit: 28
 bundle_min_shipping_pln: 25.0
 near_miss_min_profit_pln: 25.0
 near_miss_watchlist_max_price_pln: 360.0
+# Ciche bledy cenowe (0% znizki / brak przekreslonej ceny, np. 80 zl zamiast 80 EUR):
+# Pokazywane TYLKO gdy cena jest podejrzanie niska wobec innych sklepow (mediana >=2 sklepow)
+# albo Vinted Nowe P25 (surowszy mnoznik niz dla zwyklych promocji).
+silent_error_min_market_discount_pct: 50.0
+silent_error_price_error_discount_pct: 65.0
+silent_error_min_vinted_multiplier: 1.8
+silent_error_watchlist_max_price_pln:
+  apparel: 130.0
+  footwear: 170.0
 # Kursy zapasowe (gdy API NBP nie odpowie). NBP probowane najpierw.
 # Wartosci z NBP tabela A, 9.12.2026. TWD nie publikuje NBP - tylko fallback
 # (1 USD ~32 TWD, USD ~4,05 PLN -> ~0,13 PLN).
@@ -113,8 +122,20 @@ blacklist_words:
   - "gs"
   - "ps"
   - "td"
+  - "bp"
+  - "bt"
+  - "bg"
+  - "gg"
+  - "yth"
+  - "crib"
   - "grade school"
   - "preschool"
+  - "pre school"
+  - "older kids"
+  - "younger kids"
+  - "juniors"
+  - "children"
+  - "child"
   - "infant"
   - "infants"
   - "toddler"

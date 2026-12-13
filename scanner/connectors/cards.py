@@ -839,7 +839,56 @@ def parse_shopware6(body: str, store: dict, fx: dict, base_url: str) -> list[Off
             offers.append(o)
     return offers
 
+FL_LINK_RE = re.compile(r'<a\b[^>]*href="(/en/product/[^"]+)"[^>]*>(.*?)</a>', re.I | re.S)
+FL_TITLE_RE = re.compile(r'font-body-medium[^>]*>(.*?)</span>', re.I | re.S)
+FL_SUB_RE = re.compile(r'font-label-xs[^>]*>(.*?)</span>', re.I | re.S)
+FL_SALE_SR_RE = re.compile(r'Price dropped from\s*([^<]+?)\s+to\s+([^<]+?)<', re.I)
+FL_REG_PRICE_RE = re.compile(r'data-testid="ProductPrice"[^>]*>.*?<span[^>]*font-medium[^>]*>([^<]+)<', re.I | re.S)
+FL_SKU_RE = re.compile(r'/(\d{8,14})\.html')
+
+
+def parse_footlocker(body: str, store: dict, fx: dict, base_url: str) -> list[Offer]:
+    """Karty produktow Foot Locker PL (zarowno przecenione, jak i regularne 0% znizki)."""
+    offers: list[Offer] = []
+    seen_hrefs: set[str] = set()
+    for m in FL_LINK_RE.finditer(body or ""):
+        href = m.group(1).strip()
+        if href in seen_hrefs:
+            continue
+        inner = m.group(2)
+        if 'data-testid="ProductPrice"' not in inner:
+            continue
+        seen_hrefs.add(href)
+        title = text(_first(FL_TITLE_RE, inner))
+        sub = text(_first(FL_SUB_RE, inner))
+        if not title:
+            continue
+        full_title = f"{title} {sub}".strip() if sub and sub.lower() not in title.lower() else title
+        price = 0.0
+        orig = 0.0
+        sm = FL_SALE_SR_RE.search(inner)
+        if sm:
+            orig = num(sm.group(1))
+            price = num(sm.group(2))
+        else:
+            price = num(_first(FL_REG_PRICE_RE, inner))
+        if price <= 0:
+            continue
+        sku = _first(FL_SKU_RE, href)
+        img = f"https://images.footlocker.com/is/image/FLEU/{sku}?wid=250&hei=250" if sku else ""
+        o = make_offer(
+            store, fx, base_url,
+            title=full_title, href=href, price=price,
+            orig=orig if orig > price else None,
+            ptype=sub, image=img, sku=sku,
+        )
+        if o:
+            offers.append(o)
+    return offers
+
+
 PARSERS = [
+    (parse_footlocker, re.compile(r'data-testid="ProductPrice"', re.I)),
     (parse_shopware6, re.compile(r'class="[^"]*\bproduct-box\b', re.I)),
     (parse_nike_next, re.compile(r'"productGroupings"', re.I)),
     (parse_jdsports, re.compile(r'data-offer-id="\d+"[^>]*\sdata-mpn=', re.I)),

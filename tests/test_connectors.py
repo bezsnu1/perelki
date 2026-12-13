@@ -140,7 +140,7 @@ class VintedQueryTest(unittest.TestCase):
         # technologia (Dri-FIT) to nie model
         self.assertEqual(query_variants("Nike", "Nike SZORTY Dri-FIT SZORTY"), [])
         self.assertEqual(query_variants("Nike", "Nike SZORTY Challenger Dri-FIT SZORTY"),
-                         ["Nike SZORTY Challenger Dri-FIT", "Nike Challenger Dri-FIT"])
+                         ["Nike Challenger Dri-FIT"])
         self.assertEqual(query_variants("adidas", "adidas Mc80 Schwarz"), ["adidas Mc80"])
         self.assertEqual(query_variants("adidas", "adidas Firebird"), ["adidas Firebird"])
         with tempfile.TemporaryDirectory() as tmp:
@@ -153,7 +153,7 @@ class VintedQueryTest(unittest.TestCase):
 
     def test_variants_get_shorter_but_keep_model(self):
         v = query_variants("Nike", "Buty męskie Nike Air Force 1 07 LV8 Premium - białe (CW2288-111)")
-        self.assertEqual(v, ["Nike Buty Air Force 1 07",
+        self.assertEqual(v, ["Nike Air Force 1 07 LV8",
                              "Nike Air Force 1 07",
                              "Nike Air Force 1"])
 

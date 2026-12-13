@@ -37,6 +37,7 @@ class Offer:
     promo_code: str = ""  # aktywny kod / rabat koszykowy wykryty na zywo w sklepie
     promo_price_pln: float | None = None  # cena produktu po zastosowaniu aktywnego kodu
     promo_min_cart_pln: float = 0.0  # prog koszyka dla kodu (0 = dziala od 1 szt. bez progu)
+    out_of_stock: bool = False  # potwierdzony brak dostepnych rozmiarow na podstronie produktu
 
     @property
     def discount_pct(self) -> float:
@@ -87,12 +88,28 @@ class Offer:
         return round(self.promo_price_pln + ship, 2)
 
 
-def vinted_search_url(query: str, new_only: bool = True) -> str:
+_VINTED_URL_CATALOG_IDS: dict[str, tuple[int, ...]] = {
+    "shoes": (1231, 16),
+    "shorts": (80, 15),
+    "pants": (34, 9),
+    "sweat": (79, 13),
+    "jacket": (1206, 1037),
+    "top": (76, 12),
+    "jersey": (76, 12),
+    "dress": (10,),
+    "skirt": (11,),
+}
+
+
+def vinted_search_url(query: str, new_only: bool = True, kind: str = "") -> str:
     if not query:
         return ""
     base = "https://www.vinted.pl/catalog?search_text=" + quote_plus(query)
     if new_only:
-        return base + "&status_ids[]=6&status_ids[]=1"
+        base += "&status_ids[]=6&status_ids[]=1"
+    base += "&order=price_low_to_high"
+    for cid in _VINTED_URL_CATALOG_IDS.get(kind, ()):
+        base += f"&catalog_ids[]={cid}"
     return base
 
 
@@ -112,6 +129,7 @@ class Deal:
     note: str = ""
     vinted_query: str = ""  # zapytanie, ktore dalo wycene (albo proponowane)
     vinted_source: str = ""  # live_sku | live_model | cache | price_book | ""
+    vinted_kind: str = ""    # shoes | shorts | sweat | jacket | pants | top | ...
     size_status: str = "unknown"  # good | single | extreme | unknown
     return_risk: str = ""  # niskie (PL) | srednie (DE/CZ) | wysokie (UE)
     fresh_drop: bool = False
@@ -137,7 +155,7 @@ class Deal:
             "total_cost_pln": o.total_cost_pln,
             "vinted_median_pln": self.vinted_median_pln,
             "vinted_offers": self.vinted_offers,
-            "vinted_url": vinted_search_url(self.vinted_query, new_only=True),
+            "vinted_url": vinted_search_url(self.vinted_query, new_only=True, kind=self.vinted_kind),
             "vinted_source": self.vinted_source,
             "market_median_pln": self.market_median_pln,
             "market_stores": self.market_stores,

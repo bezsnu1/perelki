@@ -316,3 +316,79 @@ def classify_code_deal(offer: Offer, vinted_ref: float | None, vinted_offers: in
             )
             return p, m, False, note
     return 0.0, 0.0, False, ""
+def market_implied_discount_pct(offer: Offer, market_median: float | None) -> float:
+    """Ile % taniej niz mediana innych sklepow (dla ofert z 0% znizki)."""
+    if not market_median or market_median <= offer.price_pln or offer.price_pln <= 0:
+        return 0.0
+    return round(100.0 * (1.0 - offer.price_pln / market_median), 1)
+
+
+def is_silent_price_anomaly_candidate(offer: Offer, market_median: float | None,
+                                      market_stores: int, watchlist_match: str,
+                                      rules: dict) -> bool:
+    """Czy oferta z 0% znizki (bez przekreslonej ceny) ma podejrzanie niska cene
+    wobec innych sklepow albo nalezy do tanich hitow Watchlisty do sprawdzenia na Vinted."""
+    if not passes_price_caps(offer, rules):
+        return False
+    min_profit = float(rules.get("min_profit_pln", 50.0))
+    min_mult = float(rules.get("silent_error_min_vinted_multiplier", 1.8))
+    min_mkt_disc = float(rules.get("silent_error_min_market_discount_pct", 50.0))
+    if market_median is not None and market_stores >= 2:
+        imp = market_implied_discount_pct(offer, market_median)
+        m_profit = round(market_median * RESALE_HAIRCUT - offer.total_cost_pln, 2)
+        m_mult = _mult(market_median, offer)
+        if imp >= min_mkt_disc and m_profit >= min_profit and m_mult >= min_mult:
+            return True
+    if watchlist_match:
+        wl_caps = rules.get("silent_error_watchlist_max_price_pln") or {}
+        wl_cap = float(wl_caps.get("footwear", 170.0) if offer.category == "footwear" else wl_caps.get("apparel", 130.0))
+        if offer.price_pln <= wl_cap:
+            return True
+    return False
+
+
+def classify_silent_anomaly(offer: Offer, vinted_median: float | None, vinted_offers: int,
+                            market_median: float | None, market_stores: int,
+                            watchlist_match: str, rules: dict, mode: str) -> tuple[str, float, float, bool, str]:
+    """Klasyfikacja ofert z 0% znizki (bez metki promocji).
+    Pokazuje oferte TYLKO gdy cena jest podejrzanie niska wobec Vinted (Nowe P25)
+    albo mediany z >=2 innych sklepow."""
+    if not passes_price_caps(offer, rules):
+        return "", 0.0, 0.0, False, "0% znizki: powyzej limitu ceny"
+    min_profit = float(rules.get("min_profit_pln", 50.0))
+    min_mult = float(rules.get("silent_error_min_vinted_multiplier", 1.8))
+    min_mkt_disc = float(rules.get("silent_error_min_market_discount_pct", 50.0))
+    pe_mkt_disc = float(rules.get("silent_error_price_error_discount_pct", 65.0))
+    has_market = market_median is not None and market_stores >= 2
+    imp = market_implied_discount_pct(offer, market_median) if has_market else 0.0
+
+    # 1. Vinted rozstrzyga (lokalnie lub z cennika vinted_prices.json)
+    if vinted_median is not None:
+        if vinted_offers < int(rules.get("min_vinted_offers", 3)):
+            return "", 0.0, 0.0, False, f"0% znizki: brak popytu na Vinted ({vinted_offers} ofert)"
+        p = profit_pln(offer, vinted_median)
+        mult = _mult(vinted_median, offer)
+        if p is not None and p >= min_profit and mult >= min_mult:
+            note = f"cichy blad cenowy (0% znizki): Vinted Nowe P25 {vinted_median:.0f} zl ({vinted_offers} ofert)"
+            if has_market and imp >= min_mkt_disc:
+                note += "; -%.0f%% wobec %d sklepow (%.0f zl)" % (imp, market_stores, market_median)
+            if watchlist_match:
+                note += "; popularny model: " + watchlist_match
+            return "VERIFIED", p, mult, True, note
+        return "", p or 0.0, mult, False, (
+            f"0% znizki: cena nie jest podejrzanie niska wobec Vinted ({vinted_median:.0f} zl, mnoznik {mult:.2f}x)"
+        )
+
+    # 2. Bez Vinted: TYLKO gdy >=2 inne sklepy sprzedaja wyraznie drozej (min. -50% i >=1.8x)
+    if has_market and imp >= min_mkt_disc:
+        m_profit = round(market_median * RESALE_HAIRCUT - offer.total_cost_pln, 2)
+        m_mult = _mult(market_median, offer)
+        if m_profit >= min_profit and m_mult >= min_mult:
+            tier = "PRICE_ERROR" if imp >= pe_mkt_disc else "MEGA_DEAL"
+            note = (
+                f"cichy blad cenowy (0% znizki): -{imp:.0f}% wobec mediany {market_stores} sklepow ({market_median:.0f} zl) - sprawdz przed kupnem"
+            )
+            if watchlist_match:
+                note += "; popularny model: " + watchlist_match
+            return tier, m_profit, m_mult, False, note
+    return "", 0.0, 0.0, False, "0% znizki: brak potwierdzenia rynkowego"

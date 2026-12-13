@@ -216,7 +216,9 @@ def fetch_store(store: dict, fx: dict, max_pages: int = 1) -> tuple[list[Offer],
         if not url or url in seen:
             break
         seen.add(url)
+        t_req = time.monotonic()
         status, body = fetch(url)
+        elapsed = time.monotonic() - t_req
         if is_blocked(status):
             return offers, str(status)
         if status != 200 or not body:
@@ -229,7 +231,8 @@ def fetch_store(store: dict, fx: dict, max_pages: int = 1) -> tuple[list[Offer],
         offers.extend(page_offers)
         url = next_page_url(body, url)
         if url:
-            time.sleep(0.6)
+            wait = max(0.12, 0.55 - elapsed)
+            time.sleep(wait)
     return offers, None
 
 
@@ -301,7 +304,7 @@ def enrich_product_page(offer: Offer, timeout: float = 12.0) -> bool:
     """Dociaga rozmiary, kod SKU i Omnibus z podstrony produktu HTML (tylko dla finalistow)."""
     if not offer.url:
         return False
-    status, body = fetch(offer.url, timeout=timeout)
+    status, body = fetch(offer.url, timeout=timeout, fresh_ttl=7200.0)
     if status != 200 or not body:
         return False
     sizes, sku, omni = parse_product_page_details(body, offer.title, offer.url)

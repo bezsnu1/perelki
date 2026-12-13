@@ -113,5 +113,39 @@ class SiteAuditFixesTest(unittest.TestCase):
         self.assertIn("Zwrot: średnie (DE/CZ)", html_out)
 
 
+    def test_mobile_filters_margin_store_size_and_checked_marking(self):
+        deal = {
+            "tier": "VERIFIED", "verified": True,
+            "store": "Sizeer — Wyprzedaż (PL)", "store_id": "sizeer_wyp",
+            "title": "Nike Dunk Low Retro", "brand": "Nike", "category": "footwear",
+            "url": "https://sklep.sizeer.com/nike-dunk",
+            "price_pln": 180.0, "original_price_pln": 499.0, "discount_pct": 63.9,
+            "shipping_pln": 0.0, "total_cost_pln": 180.0,
+            "vinted_median_pln": 360.0, "vinted_offers": 12, "vinted_source": "live",
+            "profit_pln": 144.0, "multiplier": 2.0,
+            "sizes": ["42", "42.5", "43"], "size_status": "good",
+            "return_risk": "niskie (PL)", "sku": "DD1391-100",
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            path = S.render([deal], tmp, "2026-12-13T01:00:00Z")
+            with open(path, encoding="utf-8") as fh:
+                html_out = fh.read()
+            with open(os.path.join(tmp, "style.css"), encoding="utf-8") as fh:
+                css_out = fh.read()
+
+        self.assertIn('id="f-store"', html_out)
+        self.assertIn('id="f-size"', html_out)
+        self.assertIn('id="f-margin"', html_out)
+        self.assertIn('id="f-unchecked"', html_out)
+        self.assertIn('data-margin="80"', html_out)
+        self.assertIn('data-sizes="|42|42.5|43|"', html_out)
+        self.assertIn('class="act-btn check-btn js-check"', html_out)
+        self.assertIn('id="tr-checked"', html_out)
+        self.assertIn('id="calc-toggle"', html_out)
+        self.assertIn('data-qfilter="unchecked"', html_out)
+        self.assertIn('data-qfilter="margin50"', html_out)
+        self.assertIn('content-visibility:auto', css_out)
+
+
 if __name__ == "__main__":
     unittest.main()

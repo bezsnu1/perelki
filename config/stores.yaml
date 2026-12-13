@@ -2727,3 +2727,67 @@ stores:
   shipping_to_pl: 5.0
   enabled: true
   max_pages: 1
+- id: footlocker_pl_m_clothing
+  name: Foot Locker PL — Odzież Męska (katalog + błędy)
+  url: https://www.footlocker.pl/en/category/men/clothing.html
+  connector: html
+  currency: PLN
+  shipping_to_pl: 20.0
+  enabled: true
+  max_pages: 2
+- id: footlocker_pl_w_clothing
+  name: Foot Locker PL — Odzież Damska (katalog + błędy)
+  url: https://www.footlocker.pl/en/category/women/clothing.html
+  connector: html
+  currency: PLN
+  shipping_to_pl: 20.0
+  enabled: true
+  max_pages: 2
+- id: footlocker_pl_adidas
+  name: Foot Locker PL — adidas (katalog + błędy)
+  url: https://www.footlocker.pl/en/category/brands/adidas.html
+  connector: html
+  currency: PLN
+  shipping_to_pl: 20.0
+  enabled: true
+  max_pages: 2
+- id: footlocker_pl_nike
+  name: Foot Locker PL — Nike (katalog + błędy)
+  url: https://www.footlocker.pl/en/category/brands/nike.html
+  connector: html
+  currency: PLN
+  shipping_to_pl: 20.0
+  enabled: true
+  max_pages: 2
+- id: footlocker_pl_m_shoes
+  name: Foot Locker PL — Buty Męskie (katalog + błędy)
+  url: https://www.footlocker.pl/en/category/men/shoes.html
+  connector: html
+  currency: PLN
+  shipping_to_pl: 20.0
+  enabled: true
+  max_pages: 1
+- id: footlocker_pl_sale_m_clothing
+  name: Foot Locker PL — Wyprzedaż Odzież Męska
+  url: https://www.footlocker.pl/en/category/sale/men/clothing.html
+  connector: html
+  currency: PLN
+  shipping_to_pl: 20.0
+  enabled: true
+  max_pages: 2
+- id: footlocker_pl_sale_w_clothing
+  name: Foot Locker PL — Wyprzedaż Odzież Damska
+  url: https://www.footlocker.pl/en/category/sale/women/clothing.html
+  connector: html
+  currency: PLN
+  shipping_to_pl: 20.0
+  enabled: true
+  max_pages: 2
+- id: footlocker_pl_sale_m_shoes
+  name: Foot Locker PL — Wyprzedaż Buty Męskie
+  url: https://www.footlocker.pl/en/category/sale/men/shoes.html
+  connector: html
+  currency: PLN
+  shipping_to_pl: 20.0
+  enabled: true
+  max_pages: 1
