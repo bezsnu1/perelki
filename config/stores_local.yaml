@@ -29,8 +29,9 @@ stores:
   connector: html
   currency: PLN
   shipping_to_pl: 12.0
-  enabled: true
+  enabled: false
   max_pages: 2
+  off_reason: 0/14 przecenionych + smieciowe maseczki za 25 zl
 - id: spectrumstore_sale
   name: Spectrum Store - Sale
   url: https://spectrumstore.com
@@ -93,5 +94,29 @@ stores:
   connector: html
   currency: PLN
   shipping_to_pl: 12.9
+  enabled: true
+  max_pages: 2
+- id: urbanexcess_winter_sale
+  name: Urban Excess (UK/UE) - Winter Sale (do -70%)
+  url: https://www.urbanexcess.com/collections/winter-sale-up-to-70-off
+  connector: shopify
+  currency: PLN
+  shipping_to_pl: 50.0
+  enabled: true
+  max_pages: 2
+- id: urbanexcess_carhartt
+  name: Urban Excess (UK/UE) - Carhartt WIP Deadstock
+  url: https://www.urbanexcess.com/collections/carhartt-wip-deadstock-sale
+  connector: shopify
+  currency: PLN
+  shipping_to_pl: 50.0
+  enabled: true
+  max_pages: 2
+- id: freshstoretorino_sale
+  name: Fresh Store Torino (IT/UE) - Sale
+  url: https://www.freshstoretorino.com/collections/sale
+  connector: shopify
+  currency: PLN
+  shipping_to_pl: 55.0
   enabled: true
   max_pages: 2

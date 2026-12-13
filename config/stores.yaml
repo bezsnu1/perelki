@@ -181,8 +181,9 @@ stores:
   connector: html
   currency: PLN
   shipping_to_pl: 11.0
-  enabled: true
+  enabled: false
   max_pages: 4
+  off_reason: tylko 1 oferta bez przeceny przez 13 skanow
 - id: skalnik_outlet
   name: Skalnik — Outlet (TNF/Patagonia/Salomon)
   url: https://www.skalnik.pl/outlet
@@ -197,8 +198,9 @@ stores:
   connector: html
   currency: PLN
   shipping_to_pl: 14.0
-  enabled: true
+  enabled: false
   max_pages: 4
+  off_reason: 97% smieci (39/40 klapki/dzieciece) i wolny skan (~8s)
 - id: adrenaline_przecena
   name: Adrenaline.pl — Przecena (Nike/Jordan/adidas)
   url: https://adrenaline.pl/Przecena-sdiscount-pol.html
@@ -373,8 +375,9 @@ stores:
   connector: shopify
   currency: DKK
   shipping_to_pl: 110.0
-  enabled: true
+  enabled: false
   max_pages: 1
+  off_reason: 0 ofert przez 13 skanow (kolekcja /sale zaczyna sie od perfum/kosmetykow)
 - id: tres_bien_sale
   name: Très Bien — Sale (SE/UE)
   url: https://www.tres-bien.com/collections/sales
@@ -645,8 +648,9 @@ stores:
   connector: html
   currency: PLN
   shipping_to_pl: 15.0
-  enabled: true
+  enabled: false
   max_pages: 2
+  off_reason: tylko 3 oferty bez przeceny (0 kandydatow przez 13 skanow)
 - id: sportroom_bluzy_damskie
   name: Sportroom — Bluzy (adidas/Puma/TNF)
   url: https://sportroom.pl/pl/menu/kobiety/odziez-damska/bluzy-265.html
@@ -1293,8 +1297,9 @@ stores:
   connector: html
   currency: PLN
   shipping_to_pl: 11.99
-  enabled: true
+  enabled: false
   max_pages: 2
+  off_reason: 100% akcesoria/smieci (12/12 junk)
 - id: montiko_promocje
   name: Montiko - Promocje
   url: https://montiko.pl/Promocja-spromo-pol.html
@@ -1525,8 +1530,9 @@ stores:
   connector: shopify
   currency: EUR
   shipping_to_pl: 12.0
-  enabled: true
+  enabled: false
   max_pages: 2
+  off_reason: HTTP 404 na /collections/sale (fallback daje tylko 2 oferty)
 - id: baseblu_sale
   name: Base Blu - Archive Sale (IT/UE)
   url: https://www.baseblu.com/collections/archive-man
@@ -1577,7 +1583,7 @@ stores:
   max_pages: 2
 - id: sizeer_buty_wyp
   name: Sizeer — Wyprzedaż Buty (PL)
-  url: https://sklep.sizeer.com/wyprzedaz/buty
+  url: https://sklep.sizeer.com/wyprzedaz/kategoria-buty
   connector: html
   currency: PLN
   shipping_to_pl: 0.0
@@ -1585,7 +1591,7 @@ stores:
   max_pages: 2
 - id: sizeer_odziez_wyp
   name: Sizeer — Wyprzedaż Odzież (PL)
-  url: https://sklep.sizeer.com/wyprzedaz/odziez
+  url: https://sklep.sizeer.com/wyprzedaz/kategoria-odziez
   connector: html
   currency: PLN
   shipping_to_pl: 0.0
@@ -1765,8 +1771,9 @@ stores:
   connector: html
   currency: PLN
   shipping_to_pl: 9.99
-  enabled: true
+  enabled: false
   max_pages: 2
+  off_reason: 100% duplikat worldbox_damskie_wyprzedaz (te same 3 oferty)
 - id: sneakerpeeker_meska_wyp
   name: Sneaker Peeker — Wyprzedaż Męska (PL)
   url: https://sneakerpeeker.pl/collections/wyprzedaz-mezczyzna
@@ -1797,8 +1804,9 @@ stores:
   connector: shopify
   currency: PLN
   shipping_to_pl: 12.99
-  enabled: true
+  enabled: false
   max_pages: 2
+  off_reason: 100% duplikat sneakerpeeker_sale (te same 195 ofert)
 - id: sportano_nike_wyp
   name: Sportano — Wyprzedaż Nike (PL)
   url: https://sportano.pl/wyprzedaz?marka=nike
@@ -1873,7 +1881,7 @@ stores:
   max_pages: 2
 - id: adrenaline_odziez_adidas_m
   name: Adrenaline — Odzież Męska adidas (PL)
-  url: https://adrenaline.pl/pol_m_Mezczyzni_Odziez_adidas-11874.html
+  url: https://adrenaline.pl/pol_m_Mezczyzni_Odziez-11824.html
   connector: html
   currency: PLN
   shipping_to_pl: 12.99
@@ -1901,8 +1909,9 @@ stores:
   connector: html
   currency: PLN
   shipping_to_pl: 11.99
-  enabled: true
+  enabled: false
   max_pages: 1
+  off_reason: tylko 5 ofert, 100% odziez dziecieca (0 kandydatow)
 - id: picksport_schuhe
   name: PickSport — Schuhe Outlet (DE/UE)
   url: https://www.picksport.de/schuhe
@@ -2741,8 +2750,9 @@ stores:
   connector: html
   currency: PLN
   shipping_to_pl: 20.0
-  enabled: true
+  enabled: false
   max_pages: 2
+  off_reason: kategoria w pelnej cenie (0/96 przecenionych)
 - id: footlocker_pl_adidas
   name: Foot Locker PL — adidas (katalog + błędy)
   url: https://www.footlocker.pl/en/category/brands/adidas.html
@@ -2777,7 +2787,7 @@ stores:
   max_pages: 2
 - id: footlocker_pl_sale_w_clothing
   name: Foot Locker PL — Wyprzedaż Odzież Damska
-  url: https://www.footlocker.pl/en/category/sale/women/clothing.html
+  url: https://www.footlocker.pl/en/category/sale/clothing.html
   connector: html
   currency: PLN
   shipping_to_pl: 20.0
@@ -2791,3 +2801,35 @@ stores:
   shipping_to_pl: 20.0
   enabled: true
   max_pages: 1
+- id: xtreme_pt_adidas_wyp
+  name: Xtreme.pt (PT/UE) - Promocao adidas Originals
+  url: https://www.xtreme.pt/collections/promocao-adidas-originals
+  connector: shopify
+  currency: EUR
+  shipping_to_pl: 15.0
+  enabled: true
+  max_pages: 2
+- id: xtreme_pt_carhartt_wyp
+  name: Xtreme.pt (PT/UE) - Promocao Carhartt WIP
+  url: https://www.xtreme.pt/collections/promocao-carhartt-wip
+  connector: shopify
+  currency: EUR
+  shipping_to_pl: 15.0
+  enabled: true
+  max_pages: 2
+- id: xtreme_pt_nb_wyp
+  name: Xtreme.pt (PT/UE) - Promocao New Balance
+  url: https://www.xtreme.pt/collections/promocao-new-balance
+  connector: shopify
+  currency: EUR
+  shipping_to_pl: 15.0
+  enabled: true
+  max_pages: 2
+- id: cragstore_wyprzedaz
+  name: CragStore.pl (PL) - Wyprzedaz Patagonia/Outdoor
+  url: https://cragstore.pl/wyprzedaz
+  connector: html
+  currency: PLN
+  shipping_to_pl: 12.0
+  enabled: true
+  max_pages: 2
