@@ -27,10 +27,165 @@ def _default_deploy_dir() -> str:
 DEPLOY = _default_deploy_dir()
 CO_AUTHOR = "Co-authored-by: OpenBot <335604065+openbotgit[bot]@users.noreply.github.com>"
 DEDUP_DAYS = 7
+REMOTE_PICK_TTL_S = 6 * 3600
 
 
 def _run(cmd: list[str], cwd: str) -> subprocess.CompletedProcess:
     return subprocess.run(cmd, cwd=cwd, text=True, capture_output=True)
+
+
+def _read_json(path: str):
+    if not os.path.exists(path):
+        return None
+    try:
+        with open(path, encoding="utf-8") as f:
+            return json.load(f)
+    except Exception:
+        return None
+
+
+def _write_json(path: str, payload) -> None:
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(payload, f, ensure_ascii=False, indent=2)
+
+
+def _parse_iso_ts(val: str | None, fallback: float) -> float:
+    if not val or not isinstance(val, str):
+        return fallback
+    try:
+        from datetime import datetime, timezone
+        s = val.replace("Z", "+00:00")
+        dt = datetime.fromisoformat(s)
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        return dt.timestamp()
+    except Exception:
+        return fallback
+
+
+def _merge_vinted_prices(local_data: dict | None, remote_data: dict | None) -> dict | None:
+    if not isinstance(local_data, dict):
+        return remote_data
+    if not isinstance(remote_data, dict):
+        return local_data
+    merged_entries: dict = {}
+    for src in (remote_data.get("entries") or {}, local_data.get("entries") or {}):
+        if not isinstance(src, dict):
+            continue
+        for k, v in src.items():
+            if not isinstance(v, dict):
+                continue
+            prev = merged_entries.get(k)
+            if prev is None or float(v.get("ts") or 0) >= float(prev.get("ts") or 0):
+                merged_entries[k] = v
+    out = dict(remote_data)
+    out.update(local_data)
+    out["entries"] = merged_entries
+    out["count"] = len(merged_entries)
+    out["updated_at"] = max(str(remote_data.get("updated_at") or ""), str(local_data.get("updated_at") or ""))
+    return out
+
+
+def _merge_sent_alerts(local_data: dict | None, remote_data: dict | None, now: float | None = None) -> dict | None:
+    if not isinstance(local_data, dict):
+        return remote_data
+    if not isinstance(remote_data, dict):
+        return local_data
+    now = now if now is not None else time.time()
+    cutoff = now - DEDUP_DAYS * 86400
+    merged: dict[str, float] = {}
+    for raw in (remote_data, local_data):
+        entries = raw.get("sent", raw) if isinstance(raw, dict) else {}
+        if not isinstance(entries, dict):
+            continue
+        for k, v in entries.items():
+            try:
+                ts = float(v or 0)
+            except (TypeError, ValueError):
+                continue
+            if ts >= cutoff and ts > merged.get(str(k), 0.0):
+                merged[str(k)] = ts
+    if "sent" in local_data or "sent" in remote_data:
+        return {"updated_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(now)), "sent": merged}
+    return merged
+
+
+def _pick_key(item: dict) -> str:
+    url = str(item.get("url") or "").strip().lower()
+    if url:
+        return f"{item.get('store_id', '')}|{url}"
+    return f"{item.get('store_id', '')}|{str(item.get('title') or '').strip().lower()}|{item.get('price_pln')}"
+
+
+def _merge_local_picks(local_data: dict | None, remote_data: dict | None, now: float | None = None) -> dict | None:
+    if not isinstance(local_data, dict):
+        return remote_data
+    if not isinstance(remote_data, dict):
+        return local_data
+    now = now if now is not None else time.time()
+    remote_default_ts = _parse_iso_ts(remote_data.get("generated_at"), now)
+    out = dict(local_data)
+    for section in ("active", "code_deals", "bundles", "near_miss"):
+        by_key: dict[str, dict] = {}
+        for item in (remote_data.get(section) or []):
+            if not isinstance(item, dict):
+                continue
+            seen = float(item.get("_seen_at") or remote_default_ts)
+            if now - seen <= REMOTE_PICK_TTL_S:
+                copy = dict(item)
+                copy["_seen_at"] = seen
+                by_key[_pick_key(copy)] = copy
+        for item in (local_data.get(section) or []):
+            if not isinstance(item, dict):
+                continue
+            copy = dict(item)
+            copy["_seen_at"] = now
+            by_key[_pick_key(copy)] = copy
+        items = list(by_key.values())
+        items.sort(key=lambda d: float(d.get("profit_pln") or d.get("code_profit_pln") or 0), reverse=True)
+        out[section] = items
+    return out
+
+
+def _merge_scanner_brain(local_data: dict | None, remote_data: dict | None) -> dict | None:
+    if not isinstance(local_data, dict):
+        return remote_data
+    if not isinstance(remote_data, dict):
+        return local_data
+    l_tracked = int((local_data.get("summary") or {}).get("tracked_stores") or 0)
+    r_tracked = int((remote_data.get("summary") or {}).get("tracked_stores") or 0)
+    l_gold = int((local_data.get("summary") or {}).get("gold_stores") or 0)
+    r_gold = int((remote_data.get("summary") or {}).get("gold_stores") or 0)
+    # Jesli serwer z blokadami ma ubozszy obraz sklepow niz laptop, zachowaj bogatszy brain
+    if (r_gold, r_tracked) > (l_gold, l_tracked):
+        return remote_data
+    return local_data
+
+
+def merge_sync_file(fname: str, src_path: str, deploy_path: str, now: float | None = None) -> bool:
+    """Laczy plik danych z SRC do DEPLOY bez nadpisywania swiezych danych z drugiej maszyny."""
+    if not os.path.exists(src_path):
+        return False
+    if os.path.abspath(src_path) == os.path.abspath(deploy_path):
+        return True
+    local_data = _read_json(src_path)
+    remote_data = _read_json(deploy_path)
+    if fname == "vinted_prices.json":
+        merged = _merge_vinted_prices(local_data, remote_data)
+    elif fname == "sent_alerts.json":
+        merged = _merge_sent_alerts(local_data, remote_data, now=now)
+    elif fname == "local_picks.json":
+        merged = _merge_local_picks(local_data, remote_data, now=now)
+    elif fname == "scanner_brain.json":
+        merged = _merge_scanner_brain(local_data, remote_data)
+    else:
+        merged = local_data
+    if merged is None:
+        shutil.copy2(src_path, deploy_path)
+    else:
+        _write_json(deploy_path, merged)
+    return True
 
 
 def _code_deal_key(d: dict) -> str:
@@ -117,9 +272,7 @@ def main() -> int:
         for fname in ("vinted_prices.json", "sent_alerts.json", "scanner_brain.json", "local_picks.json"):
             sp = os.path.join(SRC, "data", fname)
             dp = os.path.join(DEPLOY, "data", fname)
-            if os.path.exists(sp):
-                if not same_repo:
-                    shutil.copy2(sp, dp)
+            if merge_sync_file(fname, sp, dp):
                 copied.append(f"data/{fname}")
         if copied:
             _run(["git", "add"] + copied, DEPLOY)
