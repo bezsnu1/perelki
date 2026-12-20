@@ -1,24 +1,24 @@
 {
   "version": 1,
-  "updated_at": "2026-12-20T21:36:39Z",
+  "updated_at": "2026-12-20T22:28:41Z",
   "summary": {
     "tracked_stores": 300,
-    "gold_stores": 47,
+    "gold_stores": 46,
     "healed_stores": 11,
     "cold_throttled": 20,
     "rising_models": 38,
     "learned_aliases": 129,
-    "dead_queries_cached": 600,
+    "dead_queries_cached": 613,
     "top_stores": [
       {
         "id": "blackboxstore_archive",
         "score": 95.1,
-        "deals": 942
+        "deals": 932
       },
       {
         "id": "pivotskateshop_sale",
-        "score": 93.7,
-        "deals": 267
+        "score": 79.7,
+        "deals": 265
       },
       {
         "id": "beng_sale",
@@ -28,27 +28,27 @@
       {
         "id": "asphaltgold_adidas_sale",
         "score": 94.9,
-        "deals": 186
+        "deals": 184
       },
       {
         "id": "eastend_converse",
         "score": 77.3,
-        "deals": 176
+        "deals": 175
       },
       {
         "id": "eastend_vans",
-        "score": 91.6,
-        "deals": 153
+        "score": 77.6,
+        "deals": 145
       },
       {
         "id": "sportano_adidas_wyp",
-        "score": 85.8,
-        "deals": 143
+        "score": 82.6,
+        "deals": 142
       },
       {
         "id": "minishopmadrid_sale",
-        "score": 87.2,
-        "deals": 140
+        "score": 73.2,
+        "deals": 138
       },
       {
         "id": "eastend_dickies",
@@ -56,30 +56,30 @@
         "deals": 124
       },
       {
-        "id": "asphaltgold_sale",
-        "score": 95.1,
-        "deals": 108
+        "id": "asphaltgold_sale_30",
+        "score": 80.1,
+        "deals": 106
       }
     ]
   },
   "stores": {
     "skalnik_outlet": {
       "heal_tried_ts": 1797030264.4,
-      "runs": 37,
-      "ok_runs": 30,
+      "runs": 38,
+      "ok_runs": 31,
       "empty_runs": 7,
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 6.98,
-      "offers_ema": 18.6,
-      "candidates_total": 9,
+      "avg_seconds": 6.06,
+      "offers_ema": 18.7,
+      "candidates_total": 10,
       "deals_total": 0,
       "near_miss_total": 0,
-      "yield_score": 22.0,
+      "yield_score": 23.1,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802010.7
+      "last_checked_ts": 1797805721.5
     },
     "stormfashion_sale": {
       "heal_tried_ts": 1797118100.8,
@@ -118,55 +118,55 @@
       "last_checked_ts": 1797101654.9
     },
     "8a_outlet_kurtki": {
-      "runs": 77,
-      "ok_runs": 77,
+      "runs": 78,
+      "ok_runs": 78,
       "empty_runs": 0,
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 6.39,
-      "offers_ema": 26.3,
+      "avg_seconds": 5.61,
+      "offers_ema": 26.2,
       "candidates_total": 0,
       "deals_total": 0,
       "near_miss_total": 0,
-      "yield_score": 27.9,
+      "yield_score": 28.8,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802010.7
+      "last_checked_ts": 1797805721.5
     },
     "8a_outlet_bluzy": {
-      "runs": 77,
-      "ok_runs": 77,
+      "runs": 78,
+      "ok_runs": 78,
       "empty_runs": 0,
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 5.98,
+      "avg_seconds": 5.21,
       "offers_ema": 17.1,
       "candidates_total": 0,
       "deals_total": 0,
       "near_miss_total": 0,
-      "yield_score": 25.4,
+      "yield_score": 25.9,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802010.7
+      "last_checked_ts": 1797805721.5
     },
     "8a_outlet_buty": {
-      "runs": 77,
-      "ok_runs": 77,
+      "runs": 78,
+      "ok_runs": 78,
       "empty_runs": 0,
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 6.62,
+      "avg_seconds": 5.38,
       "offers_ema": 8.1,
       "candidates_total": 0,
       "deals_total": 0,
       "near_miss_total": 0,
-      "yield_score": 20.3,
+      "yield_score": 21.2,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802010.7
+      "last_checked_ts": 1797805721.5
     },
     "butyjana_outlet_m": {
       "runs": 13,
@@ -186,64 +186,64 @@
       "last_checked_ts": 1797125189.3
     },
     "8a_outlet_spodnie": {
-      "runs": 77,
-      "ok_runs": 77,
+      "runs": 78,
+      "ok_runs": 78,
       "empty_runs": 0,
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 4.86,
+      "avg_seconds": 4.03,
       "offers_ema": 13.1,
       "candidates_total": 0,
       "deals_total": 0,
       "near_miss_total": 0,
-      "yield_score": 23.5,
+      "yield_score": 23.8,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802010.7
+      "last_checked_ts": 1797805721.5
     },
     "urbanstaroma_sale": {
-      "runs": 77,
-      "ok_runs": 77,
+      "runs": 78,
+      "ok_runs": 78,
       "empty_runs": 0,
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 2.5,
+      "avg_seconds": 2.11,
       "offers_ema": 54.1,
-      "candidates_total": 1941,
+      "candidates_total": 1966,
       "deals_total": 0,
       "near_miss_total": 0,
       "yield_score": 60.0,
       "tier": "gold",
       "last_status": "ok",
-      "last_checked_ts": 1797802010.7
+      "last_checked_ts": 1797805721.5
     },
     "dopefactory_sale": {
-      "runs": 77,
-      "ok_runs": 77,
+      "runs": 78,
+      "ok_runs": 78,
       "empty_runs": 0,
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 4.61,
-      "offers_ema": 50.1,
-      "candidates_total": 77,
+      "avg_seconds": 4.19,
+      "offers_ema": 49.8,
+      "candidates_total": 78,
       "deals_total": 0,
       "near_miss_total": 0,
       "yield_score": 37.4,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802010.7
+      "last_checked_ts": 1797805721.5
     },
     "8a_outlet_polary": {
-      "runs": 77,
-      "ok_runs": 77,
+      "runs": 78,
+      "ok_runs": 78,
       "empty_runs": 0,
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 3.31,
+      "avg_seconds": 2.59,
       "offers_ema": 26.1,
       "candidates_total": 12,
       "deals_total": 0,
@@ -251,7 +251,7 @@
       "yield_score": 30.5,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802010.7
+      "last_checked_ts": 1797805721.5
     },
     "picksport_70_90": {
       "runs": 79,
@@ -260,15 +260,15 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 5.88,
+      "avg_seconds": 5.16,
       "offers_ema": 24.0,
-      "candidates_total": 1351,
+      "candidates_total": 1353,
       "deals_total": 11,
       "near_miss_total": 60,
       "yield_score": 65.0,
       "tier": "gold",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0,
+      "last_checked_ts": 1797805721.5,
       "last_deal_ts": 1797118320.9
     },
     "picksport_50_70": {
@@ -278,7 +278,7 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 5.75,
+      "avg_seconds": 4.49,
       "offers_ema": 24.0,
       "candidates_total": 1461,
       "deals_total": 2,
@@ -286,7 +286,7 @@
       "yield_score": 71.3,
       "tier": "gold",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0,
+      "last_checked_ts": 1797805721.5,
       "last_deal_ts": 1797499680.8
     },
     "picksport_bestseller": {
@@ -297,41 +297,41 @@
       "empty_streak": 0,
       "fail_streak": 0,
       "avg_seconds": 2.71,
-      "offers_ema": 6.2,
+      "offers_ema": 6.5,
       "candidates_total": 19,
       "deals_total": 0,
       "near_miss_total": 0,
       "yield_score": 21.9,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "sportspar_outlet": {
-      "runs": 49,
+      "runs": 48,
       "ok_runs": 24,
-      "empty_runs": 25,
+      "empty_runs": 24,
       "error_runs": 0,
-      "empty_streak": 25,
+      "empty_streak": 24,
       "fail_streak": 0,
-      "avg_seconds": 1.45,
+      "avg_seconds": 1.13,
       "offers_ema": 0.1,
       "candidates_total": 322,
       "deals_total": 0,
       "near_miss_total": 0,
-      "yield_score": 10.3,
+      "yield_score": 10.5,
       "tier": "cold",
       "last_status": "empty",
-      "last_checked_ts": 1797802599.0,
-      "heal_tried_ts": 1797802573.5
+      "last_checked_ts": 1797614813.6,
+      "heal_tried_ts": 1797582334.8
     },
     "sportspar_adidas": {
-      "runs": 49,
+      "runs": 48,
       "ok_runs": 24,
-      "empty_runs": 25,
+      "empty_runs": 24,
       "error_runs": 0,
-      "empty_streak": 25,
+      "empty_streak": 24,
       "fail_streak": 0,
-      "avg_seconds": 2.01,
+      "avg_seconds": 1.25,
       "offers_ema": 0.1,
       "candidates_total": 635,
       "deals_total": 8,
@@ -339,54 +339,54 @@
       "yield_score": 65.0,
       "tier": "gold",
       "last_status": "empty",
-      "last_checked_ts": 1797802599.0,
+      "last_checked_ts": 1797614813.6,
       "last_deal_ts": 1797118320.9,
-      "heal_tried_ts": 1797802574.7
+      "heal_tried_ts": 1797582335.6
     },
     "sportspar_nike": {
-      "runs": 49,
+      "runs": 48,
       "ok_runs": 24,
-      "empty_runs": 25,
+      "empty_runs": 24,
       "error_runs": 0,
-      "empty_streak": 25,
+      "empty_streak": 24,
       "fail_streak": 0,
-      "avg_seconds": 1.67,
+      "avg_seconds": 1.18,
       "offers_ema": 0.1,
       "candidates_total": 144,
       "deals_total": 0,
       "near_miss_total": 0,
-      "yield_score": 10.3,
+      "yield_score": 10.5,
       "tier": "cold",
       "last_status": "empty",
-      "last_checked_ts": 1797802599.0,
-      "heal_tried_ts": 1797802577.5
+      "last_checked_ts": 1797614813.6,
+      "heal_tried_ts": 1797582336.8
     },
     "sportspar_puma": {
-      "runs": 49,
+      "runs": 48,
       "ok_runs": 24,
-      "empty_runs": 25,
+      "empty_runs": 24,
       "error_runs": 0,
-      "empty_streak": 25,
+      "empty_streak": 24,
       "fail_streak": 0,
-      "avg_seconds": 1.91,
+      "avg_seconds": 1.36,
       "offers_ema": 0.1,
       "candidates_total": 899,
       "deals_total": 0,
       "near_miss_total": 0,
-      "yield_score": 10.3,
+      "yield_score": 10.5,
       "tier": "cold",
       "last_status": "empty",
-      "last_checked_ts": 1797802599.0,
-      "heal_tried_ts": 1797802579.5
+      "last_checked_ts": 1797614813.6,
+      "heal_tried_ts": 1797582338.0
     },
     "sportspar_asics": {
-      "runs": 49,
+      "runs": 48,
       "ok_runs": 24,
-      "empty_runs": 25,
+      "empty_runs": 24,
       "error_runs": 0,
-      "empty_streak": 25,
+      "empty_streak": 24,
       "fail_streak": 0,
-      "avg_seconds": 1.91,
+      "avg_seconds": 1.48,
       "offers_ema": 0.1,
       "candidates_total": 258,
       "deals_total": 10,
@@ -394,27 +394,27 @@
       "yield_score": 65.0,
       "tier": "gold",
       "last_status": "empty",
-      "last_checked_ts": 1797802599.0,
+      "last_checked_ts": 1797614813.6,
       "last_deal_ts": 1797326932.1,
-      "heal_tried_ts": 1797802581.5
+      "heal_tried_ts": 1797582339.0
     },
     "sportspar_salomon": {
-      "runs": 49,
+      "runs": 48,
       "ok_runs": 24,
-      "empty_runs": 25,
+      "empty_runs": 24,
       "error_runs": 0,
-      "empty_streak": 25,
+      "empty_streak": 24,
       "fail_streak": 0,
-      "avg_seconds": 1.9,
+      "avg_seconds": 1.51,
       "offers_ema": 0.1,
       "candidates_total": 0,
       "deals_total": 0,
       "near_miss_total": 0,
-      "yield_score": 10.3,
+      "yield_score": 10.5,
       "tier": "cold",
       "last_status": "empty",
-      "last_checked_ts": 1797802599.0,
-      "heal_tried_ts": 1797802583.5
+      "last_checked_ts": 1797614813.6,
+      "heal_tried_ts": 1797582340.0
     },
     "outlet46_adidas": {
       "runs": 79,
@@ -423,16 +423,16 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 1.7,
+      "avg_seconds": 2.0,
       "offers_ema": 7.1,
       "candidates_total": 610,
-      "deals_total": 35,
-      "near_miss_total": 134,
-      "yield_score": 80.0,
+      "deals_total": 33,
+      "near_miss_total": 136,
+      "yield_score": 70.2,
       "tier": "gold",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0,
-      "last_deal_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5,
+      "last_deal_ts": 1797802010.7
     },
     "outlet46_nike": {
       "runs": 79,
@@ -441,7 +441,7 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 1.69,
+      "avg_seconds": 1.84,
       "offers_ema": 6.1,
       "candidates_total": 514,
       "deals_total": 0,
@@ -449,7 +449,7 @@
       "yield_score": 37.5,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "outlet46_puma": {
       "runs": 79,
@@ -458,7 +458,7 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 2.11,
+      "avg_seconds": 2.56,
       "offers_ema": 16.0,
       "candidates_total": 79,
       "deals_total": 0,
@@ -466,7 +466,7 @@
       "yield_score": 22.9,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "runcolors_wyprzedaz": {
       "runs": 79,
@@ -475,7 +475,7 @@
       "error_runs": 3,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 23.97,
+      "avg_seconds": 24.09,
       "offers_ema": 37.1,
       "candidates_total": 0,
       "deals_total": 0,
@@ -483,41 +483,41 @@
       "yield_score": 17.7,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "rgol_odziez_lifestyle": {
-      "runs": 77,
-      "ok_runs": 77,
+      "runs": 78,
+      "ok_runs": 78,
       "empty_runs": 0,
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 2.67,
+      "avg_seconds": 2.59,
       "offers_ema": 33.0,
-      "candidates_total": 1623,
+      "candidates_total": 1643,
       "deals_total": 0,
       "near_miss_total": 0,
       "yield_score": 55.5,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802010.7
+      "last_checked_ts": 1797805721.5
     },
     "rgol_buty_lifestyle": {
-      "runs": 77,
-      "ok_runs": 77,
+      "runs": 78,
+      "ok_runs": 78,
       "empty_runs": 0,
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 2.52,
+      "avg_seconds": 2.0,
       "offers_ema": 24.1,
-      "candidates_total": 945,
+      "candidates_total": 957,
       "deals_total": 16,
       "near_miss_total": 41,
       "yield_score": 65.0,
       "tier": "gold",
       "last_status": "ok",
-      "last_checked_ts": 1797802010.7,
+      "last_checked_ts": 1797805721.5,
       "last_deal_ts": 1797650871.1
     },
     "sportano_wyprzedaz": {
@@ -527,7 +527,7 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 12.11,
+      "avg_seconds": 13.34,
       "offers_ema": 75.9,
       "candidates_total": 655,
       "deals_total": 0,
@@ -535,7 +535,7 @@
       "yield_score": 47.6,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "miniramp_outlet": {
       "runs": 79,
@@ -544,7 +544,7 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 11.87,
+      "avg_seconds": 11.6,
       "offers_ema": 108.9,
       "candidates_total": 4253,
       "deals_total": 0,
@@ -552,7 +552,7 @@
       "yield_score": 61.1,
       "tier": "gold",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "miniramp_sale": {
       "runs": 79,
@@ -561,7 +561,7 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 15.38,
+      "avg_seconds": 14.93,
       "offers_ema": 214.9,
       "candidates_total": 158,
       "deals_total": 0,
@@ -569,7 +569,7 @@
       "yield_score": 35.1,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "bludshop_outlet": {
       "runs": 79,
@@ -578,7 +578,7 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 6.87,
+      "avg_seconds": 7.17,
       "offers_ema": 38.0,
       "candidates_total": 2133,
       "deals_total": 0,
@@ -586,7 +586,7 @@
       "yield_score": 58.0,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "bludshop_promocje": {
       "runs": 79,
@@ -595,7 +595,7 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 6.65,
+      "avg_seconds": 6.59,
       "offers_ema": 55.0,
       "candidates_total": 1501,
       "deals_total": 0,
@@ -603,7 +603,7 @@
       "yield_score": 58.2,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "basketzone_wyprzedaz": {
       "runs": 79,
@@ -612,15 +612,15 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 1.35,
+      "avg_seconds": 1.14,
       "offers_ema": 27.0,
-      "candidates_total": 442,
+      "candidates_total": 444,
       "deals_total": 0,
       "near_miss_total": 0,
-      "yield_score": 39.4,
+      "yield_score": 41.5,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0,
+      "last_checked_ts": 1797805721.5,
       "heal_tried_ts": 1797589602.2,
       "healed_url": "https://basketzone.pl/Przecena-sdiscount-pol.html",
       "healed_from": "https://basketzone.pl/wyprzedaz",
@@ -633,7 +633,7 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 3.65,
+      "avg_seconds": 3.95,
       "offers_ema": 44.1,
       "candidates_total": 711,
       "deals_total": 0,
@@ -641,7 +641,7 @@
       "yield_score": 49.7,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "skateshop_outlet": {
       "runs": 14,
@@ -684,7 +684,7 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 2.82,
+      "avg_seconds": 2.73,
       "offers_ema": 20.0,
       "candidates_total": 79,
       "deals_total": 0,
@@ -692,7 +692,7 @@
       "yield_score": 25.7,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "tuttu_wyprzedaze": {
       "runs": 79,
@@ -701,7 +701,7 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 22.66,
+      "avg_seconds": 25.24,
       "offers_ema": 35.9,
       "candidates_total": 0,
       "deals_total": 0,
@@ -709,7 +709,7 @@
       "yield_score": 26.9,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "sportgrand_outlet": {
       "runs": 79,
@@ -718,7 +718,7 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 13.89,
+      "avg_seconds": 15.09,
       "offers_ema": 12.1,
       "candidates_total": 158,
       "deals_total": 0,
@@ -726,7 +726,7 @@
       "yield_score": 22.4,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "butomania_promocje": {
       "runs": 79,
@@ -735,7 +735,7 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 3.09,
+      "avg_seconds": 2.88,
       "offers_ema": 8.0,
       "candidates_total": 0,
       "deals_total": 0,
@@ -743,7 +743,7 @@
       "yield_score": 20.0,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "aplug_pl": {
       "runs": 79,
@@ -752,15 +752,15 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 2.77,
-      "offers_ema": 293.1,
+      "avg_seconds": 2.74,
+      "offers_ema": 292.5,
       "candidates_total": 0,
       "deals_total": 0,
       "near_miss_total": 0,
       "yield_score": 20.4,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "noirfonce_sale": {
       "runs": 79,
@@ -769,7 +769,7 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 3.35,
+      "avg_seconds": 3.05,
       "offers_ema": 181.7,
       "candidates_total": 372,
       "deals_total": 0,
@@ -777,7 +777,7 @@
       "yield_score": 49.9,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "maha_amsterdam_sale": {
       "runs": 79,
@@ -786,7 +786,7 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 3.23,
+      "avg_seconds": 3.59,
       "offers_ema": 175.3,
       "candidates_total": 3142,
       "deals_total": 0,
@@ -794,7 +794,7 @@
       "yield_score": 59.9,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "slamjam_sale": {
       "runs": 79,
@@ -803,7 +803,7 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 5.96,
+      "avg_seconds": 5.84,
       "offers_ema": 194.8,
       "candidates_total": 1729,
       "deals_total": 0,
@@ -811,7 +811,7 @@
       "yield_score": 58.0,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "asphaltgold_sale": {
       "runs": 79,
@@ -820,16 +820,16 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 13.62,
+      "avg_seconds": 15.42,
       "offers_ema": 837.9,
       "candidates_total": 3122,
-      "deals_total": 108,
+      "deals_total": 102,
       "near_miss_total": 275,
       "yield_score": 95.1,
       "tier": "gold",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0,
-      "last_deal_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5,
+      "last_deal_ts": 1797805721.5
     },
     "afew_store_sale": {
       "runs": 79,
@@ -838,7 +838,7 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 2.07,
+      "avg_seconds": 2.25,
       "offers_ema": 180.9,
       "candidates_total": 79,
       "deals_total": 0,
@@ -846,7 +846,7 @@
       "yield_score": 37.5,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "overkill_sale": {
       "runs": 79,
@@ -855,15 +855,15 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 13.59,
-      "offers_ema": 718.2,
-      "candidates_total": 3725,
+      "avg_seconds": 15.36,
+      "offers_ema": 729.6,
+      "candidates_total": 3660,
       "deals_total": 2,
       "near_miss_total": 1,
       "yield_score": 65.0,
       "tier": "gold",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0,
+      "last_checked_ts": 1797805721.5,
       "last_deal_ts": 1797090008.4
     },
     "baskets_store_sale": {
@@ -873,15 +873,15 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 2.23,
+      "avg_seconds": 2.95,
       "offers_ema": 170.6,
-      "candidates_total": 243,
+      "candidates_total": 241,
       "deals_total": 0,
       "near_miss_total": 0,
-      "yield_score": 44.3,
+      "yield_score": 42.6,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "nakedcph_sale": {
       "runs": 79,
@@ -890,15 +890,15 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 2.52,
+      "avg_seconds": 2.67,
       "offers_ema": 107.9,
-      "candidates_total": 793,
+      "candidates_total": 795,
       "deals_total": 0,
       "near_miss_total": 0,
-      "yield_score": 59.1,
+      "yield_score": 59.9,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "lockwood_avenue_sale": {
       "runs": 79,
@@ -907,16 +907,15 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 3.38,
+      "avg_seconds": 3.14,
       "offers_ema": 231.1,
       "candidates_total": 3186,
-      "deals_total": 1,
+      "deals_total": 0,
       "near_miss_total": 9,
-      "yield_score": 68.8,
+      "yield_score": 60.1,
       "tier": "gold",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0,
-      "last_deal_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "patta_sale": {
       "runs": 79,
@@ -925,7 +924,7 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 7.25,
+      "avg_seconds": 7.49,
       "offers_ema": 318.6,
       "candidates_total": 855,
       "deals_total": 0,
@@ -933,7 +932,7 @@
       "yield_score": 56.9,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "oneblockdown_sale": {
       "runs": 79,
@@ -942,7 +941,7 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 2.35,
+      "avg_seconds": 2.38,
       "offers_ema": 179.9,
       "candidates_total": 379,
       "deals_total": 0,
@@ -950,7 +949,7 @@
       "yield_score": 57.4,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "starcowparis_sale": {
       "runs": 79,
@@ -959,15 +958,15 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 2.92,
-      "offers_ema": 217.2,
-      "candidates_total": 154,
+      "avg_seconds": 2.8,
+      "offers_ema": 219.3,
+      "candidates_total": 151,
       "deals_total": 0,
       "near_miss_total": 0,
-      "yield_score": 40.2,
+      "yield_score": 37.6,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "bonkers_sale": {
       "runs": 79,
@@ -976,7 +975,7 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 2.35,
+      "avg_seconds": 2.47,
       "offers_ema": 75.9,
       "candidates_total": 316,
       "deals_total": 0,
@@ -984,7 +983,7 @@
       "yield_score": 45.0,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "beamhill_sale": {
       "runs": 79,
@@ -993,15 +992,15 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 2.54,
+      "avg_seconds": 2.63,
       "offers_ema": 30.0,
-      "candidates_total": 87,
+      "candidates_total": 83,
       "deals_total": 0,
       "near_miss_total": 0,
-      "yield_score": 38.1,
+      "yield_score": 34.6,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "rezetstore_sale": {
       "runs": 79,
@@ -1010,7 +1009,7 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 1.9,
+      "avg_seconds": 1.93,
       "offers_ema": 52.3,
       "candidates_total": 0,
       "deals_total": 0,
@@ -1018,24 +1017,24 @@
       "yield_score": 21.3,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "bijsmaak_sale": {
       "runs": 79,
-      "ok_runs": 77,
-      "empty_runs": 2,
+      "ok_runs": 78,
+      "empty_runs": 1,
       "error_runs": 0,
-      "empty_streak": 1,
+      "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 2.57,
-      "offers_ema": 53.3,
-      "candidates_total": 154,
+      "avg_seconds": 2.75,
+      "offers_ema": 76.1,
+      "candidates_total": 156,
       "deals_total": 0,
       "near_miss_total": 10,
-      "yield_score": 32.6,
+      "yield_score": 39.7,
       "tier": "active",
-      "last_status": "empty",
-      "last_checked_ts": 1797802599.0,
+      "last_status": "ok",
+      "last_checked_ts": 1797805721.5,
       "heal_tried_ts": 1797089985.8
     },
     "tres_bien_sale": {
@@ -1045,7 +1044,7 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 2.85,
+      "avg_seconds": 3.09,
       "offers_ema": 51.9,
       "candidates_total": 175,
       "deals_total": 0,
@@ -1053,7 +1052,7 @@
       "yield_score": 42.4,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "thenextdoor_sale": {
       "runs": 79,
@@ -1062,16 +1061,16 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 3.94,
+      "avg_seconds": 4.84,
       "offers_ema": 119.9,
-      "candidates_total": 1024,
-      "deals_total": 21,
+      "candidates_total": 1020,
+      "deals_total": 18,
       "near_miss_total": 0,
-      "yield_score": 92.6,
+      "yield_score": 78.6,
       "tier": "gold",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0,
-      "last_deal_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5,
+      "last_deal_ts": 1797802010.7
     },
     "milk_store_sale": {
       "runs": 79,
@@ -1080,7 +1079,7 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 2.9,
+      "avg_seconds": 2.69,
       "offers_ema": 62.1,
       "candidates_total": 474,
       "deals_total": 0,
@@ -1088,7 +1087,7 @@
       "yield_score": 55.9,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "distance_store_sale": {
       "runs": 79,
@@ -1097,7 +1096,7 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 2.82,
+      "avg_seconds": 2.91,
       "offers_ema": 173.9,
       "candidates_total": 2576,
       "deals_total": 0,
@@ -1105,7 +1104,7 @@
       "yield_score": 59.9,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "specialmilano_sale": {
       "runs": 79,
@@ -1114,7 +1113,7 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 2.26,
+      "avg_seconds": 2.23,
       "offers_ema": 227.6,
       "candidates_total": 2498,
       "deals_total": 0,
@@ -1122,7 +1121,7 @@
       "yield_score": 59.9,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "stilladen_sale": {
       "runs": 79,
@@ -1131,7 +1130,7 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 1.85,
+      "avg_seconds": 1.88,
       "offers_ema": 21.9,
       "candidates_total": 316,
       "deals_total": 0,
@@ -1139,7 +1138,7 @@
       "yield_score": 35.6,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "tenuedenimes_sale": {
       "runs": 79,
@@ -1148,7 +1147,7 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 1.6,
+      "avg_seconds": 1.69,
       "offers_ema": 5.0,
       "candidates_total": 0,
       "deals_total": 0,
@@ -1156,7 +1155,7 @@
       "yield_score": 22.0,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "fouramsterdam_sale": {
       "runs": 79,
@@ -1165,7 +1164,7 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 2.05,
+      "avg_seconds": 2.17,
       "offers_ema": 38.1,
       "candidates_total": 63,
       "deals_total": 0,
@@ -1173,7 +1172,7 @@
       "yield_score": 41.2,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "concrete_nl_sale": {
       "runs": 79,
@@ -1182,7 +1181,7 @@
       "error_runs": 1,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 2.33,
+      "avg_seconds": 2.36,
       "offers_ema": 40.1,
       "candidates_total": 0,
       "deals_total": 0,
@@ -1190,7 +1189,7 @@
       "yield_score": 20.9,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "caliroots_sale": {
       "runs": 79,
@@ -1199,7 +1198,7 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 4.61,
+      "avg_seconds": 5.36,
       "offers_ema": 298.9,
       "candidates_total": 2267,
       "deals_total": 0,
@@ -1207,7 +1206,7 @@
       "yield_score": 59.2,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "desportivo_bluzy": {
       "runs": 79,
@@ -1216,7 +1215,7 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 2.26,
+      "avg_seconds": 2.5,
       "offers_ema": 28.0,
       "candidates_total": 0,
       "deals_total": 0,
@@ -1224,7 +1223,7 @@
       "yield_score": 20.0,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "desportivo_spodnie": {
       "runs": 79,
@@ -1233,7 +1232,7 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 1.92,
+      "avg_seconds": 2.22,
       "offers_ema": 33.0,
       "candidates_total": 0,
       "deals_total": 0,
@@ -1241,7 +1240,7 @@
       "yield_score": 20.0,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "desportivo_koszulki": {
       "runs": 79,
@@ -1250,7 +1249,7 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 1.57,
+      "avg_seconds": 1.51,
       "offers_ema": 27.1,
       "candidates_total": 67,
       "deals_total": 0,
@@ -1258,7 +1257,7 @@
       "yield_score": 22.4,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "desportivo_outlet": {
       "runs": 79,
@@ -1275,7 +1274,7 @@
       "yield_score": 20.0,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "sklepmartes_wyprzedaz_odziez": {
       "runs": 79,
@@ -1284,15 +1283,15 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 19.93,
-      "offers_ema": 29.9,
+      "avg_seconds": 24.22,
+      "offers_ema": 30.2,
       "candidates_total": 475,
       "deals_total": 0,
       "near_miss_total": 0,
-      "yield_score": 39.0,
+      "yield_score": 39.1,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "ataf_odziez": {
       "runs": 79,
@@ -1301,7 +1300,7 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 3.31,
+      "avg_seconds": 3.55,
       "offers_ema": 9.0,
       "candidates_total": 0,
       "deals_total": 0,
@@ -1309,7 +1308,7 @@
       "yield_score": 20.0,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "ataf_odziez_jordan": {
       "runs": 14,
@@ -1335,7 +1334,7 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 13.51,
+      "avg_seconds": 14.44,
       "offers_ema": 90.1,
       "candidates_total": 0,
       "deals_total": 0,
@@ -1343,7 +1342,7 @@
       "yield_score": 15.0,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "sporttiw_odziez_senior": {
       "runs": 79,
@@ -1352,7 +1351,7 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 8.95,
+      "avg_seconds": 8.74,
       "offers_ema": 84.0,
       "candidates_total": 0,
       "deals_total": 0,
@@ -1360,7 +1359,7 @@
       "yield_score": 15.1,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "sneakersnstuff_sale": {
       "runs": 79,
@@ -1369,16 +1368,16 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 10.61,
+      "avg_seconds": 11.45,
       "offers_ema": 374.2,
       "candidates_total": 4498,
-      "deals_total": 69,
-      "near_miss_total": 84,
-      "yield_score": 94.5,
+      "deals_total": 62,
+      "near_miss_total": 85,
+      "yield_score": 82.6,
       "tier": "gold",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0,
-      "last_deal_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5,
+      "last_deal_ts": 1797802010.7
     },
     "footdistrict_sale": {
       "runs": 79,
@@ -1387,16 +1386,16 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 13.35,
+      "avg_seconds": 14.76,
       "offers_ema": 693.9,
       "candidates_total": 3313,
-      "deals_total": 63,
-      "near_miss_total": 33,
-      "yield_score": 70.2,
+      "deals_total": 62,
+      "near_miss_total": 34,
+      "yield_score": 65.0,
       "tier": "gold",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0,
-      "last_deal_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5,
+      "last_deal_ts": 1797470885.9
     },
     "beng_sale": {
       "runs": 79,
@@ -1405,7 +1404,7 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 3.75,
+      "avg_seconds": 3.9,
       "offers_ema": 106.1,
       "candidates_total": 3694,
       "deals_total": 228,
@@ -1413,8 +1412,8 @@
       "yield_score": 99.9,
       "tier": "gold",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0,
-      "last_deal_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5,
+      "last_deal_ts": 1797805721.5
     },
     "titus_sale": {
       "runs": 79,
@@ -1423,7 +1422,7 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 4.92,
+      "avg_seconds": 6.0,
       "offers_ema": 141.1,
       "candidates_total": 239,
       "deals_total": 0,
@@ -1431,7 +1430,7 @@
       "yield_score": 41.9,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "antonioli_sale": {
       "runs": 79,
@@ -1440,7 +1439,7 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 5.06,
+      "avg_seconds": 6.77,
       "offers_ema": 11.9,
       "candidates_total": 0,
       "deals_total": 0,
@@ -1448,7 +1447,7 @@
       "yield_score": 19.0,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "corsocomo_sale": {
       "runs": 79,
@@ -1457,7 +1456,7 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 2.31,
+      "avg_seconds": 2.46,
       "offers_ema": 24.9,
       "candidates_total": 316,
       "deals_total": 0,
@@ -1465,7 +1464,7 @@
       "yield_score": 39.9,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "freshcotton_sale": {
       "runs": 79,
@@ -1474,15 +1473,15 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 2.19,
+      "avg_seconds": 2.73,
       "offers_ema": 34.1,
-      "candidates_total": 601,
+      "candidates_total": 598,
       "deals_total": 1,
       "near_miss_total": 0,
       "yield_score": 65.0,
       "tier": "gold",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0,
+      "last_checked_ts": 1797805721.5,
       "last_deal_ts": 1797121900.8
     },
     "thebossshop_sale": {
@@ -1492,7 +1491,7 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 4.25,
+      "avg_seconds": 5.18,
       "offers_ema": 73.2,
       "candidates_total": 300,
       "deals_total": 10,
@@ -1500,8 +1499,8 @@
       "yield_score": 77.7,
       "tier": "gold",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0,
-      "last_deal_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5,
+      "last_deal_ts": 1797805721.5
     },
     "thelaststep_sale": {
       "runs": 79,
@@ -1510,7 +1509,7 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 5.92,
+      "avg_seconds": 7.36,
       "offers_ema": 2484.2,
       "candidates_total": 177,
       "deals_total": 0,
@@ -1518,7 +1517,7 @@
       "yield_score": 44.2,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "urbanjungle_sale": {
       "runs": 79,
@@ -1527,16 +1526,16 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 14.48,
+      "avg_seconds": 16.16,
       "offers_ema": 822.1,
       "candidates_total": 15123,
-      "deals_total": 40,
+      "deals_total": 36,
       "near_miss_total": 9,
-      "yield_score": 94.5,
+      "yield_score": 80.5,
       "tier": "gold",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0,
-      "last_deal_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5,
+      "last_deal_ts": 1797802010.7
     },
     "londonstore_sale": {
       "runs": 79,
@@ -1545,7 +1544,7 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 5.32,
+      "avg_seconds": 6.73,
       "offers_ema": 222.6,
       "candidates_total": 5363,
       "deals_total": 0,
@@ -1553,7 +1552,7 @@
       "yield_score": 58.2,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "stickabush_sale": {
       "runs": 79,
@@ -1562,66 +1561,66 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 1.71,
+      "avg_seconds": 1.98,
       "offers_ema": 128.9,
-      "candidates_total": 330,
+      "candidates_total": 327,
       "deals_total": 0,
       "near_miss_total": 0,
-      "yield_score": 50.1,
+      "yield_score": 47.4,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "sizeer_wyprzedaz": {
       "runs": 79,
-      "ok_runs": 77,
+      "ok_runs": 78,
       "empty_runs": 0,
-      "error_runs": 2,
+      "error_runs": 1,
       "empty_streak": 0,
-      "fail_streak": 1,
-      "avg_seconds": 17.68,
-      "offers_ema": 69.2,
-      "candidates_total": 160,
+      "fail_streak": 0,
+      "avg_seconds": 11.92,
+      "offers_ema": 98.9,
+      "candidates_total": 162,
       "deals_total": 0,
       "near_miss_total": 0,
-      "yield_score": 27.7,
+      "yield_score": 34.8,
       "tier": "active",
-      "last_status": "error",
-      "last_checked_ts": 1797802599.0
+      "last_status": "ok",
+      "last_checked_ts": 1797805721.5
     },
     "sizeer_buty_promo": {
       "runs": 79,
-      "ok_runs": 77,
+      "ok_runs": 78,
       "empty_runs": 0,
-      "error_runs": 2,
+      "error_runs": 1,
       "empty_streak": 0,
-      "fail_streak": 1,
-      "avg_seconds": 17.08,
-      "offers_ema": 61.4,
-      "candidates_total": 798,
+      "fail_streak": 0,
+      "avg_seconds": 10.87,
+      "offers_ema": 87.8,
+      "candidates_total": 809,
       "deals_total": 0,
       "near_miss_total": 0,
-      "yield_score": 40.7,
+      "yield_score": 54.8,
       "tier": "active",
-      "last_status": "error",
-      "last_checked_ts": 1797802599.0
+      "last_status": "ok",
+      "last_checked_ts": 1797805721.5
     },
     "50style_wyprzedaz": {
       "runs": 79,
-      "ok_runs": 77,
+      "ok_runs": 78,
       "empty_runs": 0,
-      "error_runs": 2,
+      "error_runs": 1,
       "empty_streak": 0,
-      "fail_streak": 1,
-      "avg_seconds": 20.66,
-      "offers_ema": 71.3,
-      "candidates_total": 1136,
+      "fail_streak": 0,
+      "avg_seconds": 16.88,
+      "offers_ema": 101.9,
+      "candidates_total": 1152,
       "deals_total": 0,
       "near_miss_total": 0,
-      "yield_score": 40.6,
+      "yield_score": 54.7,
       "tier": "active",
-      "last_status": "error",
-      "last_checked_ts": 1797802599.0
+      "last_status": "ok",
+      "last_checked_ts": 1797805721.5
     },
     "worldbox_meskie_wyprzedaz": {
       "runs": 79,
@@ -1630,7 +1629,7 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 3.24,
+      "avg_seconds": 3.0,
       "offers_ema": 4.0,
       "candidates_total": 0,
       "deals_total": 0,
@@ -1638,7 +1637,7 @@
       "yield_score": 21.6,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "worldbox_damskie_wyprzedaz": {
       "runs": 79,
@@ -1647,7 +1646,7 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 3.4,
+      "avg_seconds": 3.52,
       "offers_ema": 3.0,
       "candidates_total": 0,
       "deals_total": 0,
@@ -1655,24 +1654,24 @@
       "yield_score": 21.2,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "shooos_pl_sale": {
       "runs": 79,
-      "ok_runs": 77,
+      "ok_runs": 78,
       "empty_runs": 0,
-      "error_runs": 2,
+      "error_runs": 1,
       "empty_streak": 0,
-      "fail_streak": 1,
-      "avg_seconds": 1.47,
-      "offers_ema": 13.4,
+      "fail_streak": 0,
+      "avg_seconds": 1.2,
+      "offers_ema": 19.1,
       "candidates_total": 0,
       "deals_total": 0,
       "near_miss_total": 0,
-      "yield_score": 21.3,
+      "yield_score": 22.2,
       "tier": "active",
-      "last_status": "error",
-      "last_checked_ts": 1797802599.0,
+      "last_status": "ok",
+      "last_checked_ts": 1797805721.5,
       "heal_tried_ts": 1797711997.5,
       "healed_url": "https://www.shooos.pl/Przecena-sdiscount-pol.html",
       "healed_from": "https://www.shooos.pl/category/sale",
@@ -1685,7 +1684,7 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 13.3,
+      "avg_seconds": 13.75,
       "offers_ema": 237.4,
       "candidates_total": 1390,
       "deals_total": 0,
@@ -1693,16 +1692,16 @@
       "yield_score": 61.1,
       "tier": "gold",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "thestreets_pl_sale": {
-      "runs": 78,
-      "ok_runs": 76,
+      "runs": 79,
+      "ok_runs": 77,
       "empty_runs": 0,
       "error_runs": 2,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 4.4,
+      "avg_seconds": 4.7,
       "offers_ema": 72.0,
       "candidates_total": 0,
       "deals_total": 0,
@@ -1710,7 +1709,7 @@
       "yield_score": 19.8,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802010.7
+      "last_checked_ts": 1797805721.5
     },
     "shstore_przecena": {
       "runs": 79,
@@ -1719,7 +1718,7 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 4.79,
+      "avg_seconds": 5.33,
       "offers_ema": 57.0,
       "candidates_total": 79,
       "deals_total": 0,
@@ -1727,7 +1726,7 @@
       "yield_score": 37.5,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "adventuresports_promo": {
       "runs": 79,
@@ -1736,7 +1735,7 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 4.85,
+      "avg_seconds": 5.78,
       "offers_ema": 27.9,
       "candidates_total": 0,
       "deals_total": 0,
@@ -1744,7 +1743,7 @@
       "yield_score": 30.2,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "basketo_promocje": {
       "runs": 79,
@@ -1753,7 +1752,7 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 5.33,
+      "avg_seconds": 5.9,
       "offers_ema": 51.0,
       "candidates_total": 0,
       "deals_total": 0,
@@ -1761,24 +1760,24 @@
       "yield_score": 32.5,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "trekkersport_wyprzedaze": {
-      "runs": 78,
-      "ok_runs": 77,
+      "runs": 79,
+      "ok_runs": 78,
       "empty_runs": 0,
       "error_runs": 1,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 3.92,
+      "avg_seconds": 3.46,
       "offers_ema": 15.9,
-      "candidates_total": 308,
+      "candidates_total": 312,
       "deals_total": 0,
       "near_miss_total": 0,
       "yield_score": 34.9,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802010.7
+      "last_checked_ts": 1797805721.5
     },
     "ehoryzont_promocje": {
       "runs": 14,
@@ -1804,7 +1803,7 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 12.66,
+      "avg_seconds": 12.42,
       "offers_ema": 7.1,
       "candidates_total": 102,
       "deals_total": 0,
@@ -1812,7 +1811,7 @@
       "yield_score": 19.2,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "butomaniak_promocje": {
       "runs": 79,
@@ -1821,15 +1820,15 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 3.83,
+      "avg_seconds": 3.44,
       "offers_ema": 9.9,
-      "candidates_total": 244,
+      "candidates_total": 246,
       "deals_total": 0,
       "near_miss_total": 0,
-      "yield_score": 31.4,
+      "yield_score": 33.1,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "californiaskate_przecena": {
       "runs": 79,
@@ -1838,7 +1837,7 @@
       "error_runs": 1,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 27.49,
+      "avg_seconds": 28.99,
       "offers_ema": 34.9,
       "candidates_total": 1638,
       "deals_total": 0,
@@ -1846,7 +1845,7 @@
       "yield_score": 52.1,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "pepegi_przecena": {
       "runs": 79,
@@ -1855,7 +1854,7 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 10.31,
+      "avg_seconds": 10.19,
       "offers_ema": 14.9,
       "candidates_total": 395,
       "deals_total": 0,
@@ -1863,7 +1862,7 @@
       "yield_score": 30.4,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "fitanu_wyprzedaz": {
       "runs": 79,
@@ -1872,7 +1871,7 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 4.87,
+      "avg_seconds": 5.5,
       "offers_ema": 16.9,
       "candidates_total": 70,
       "deals_total": 0,
@@ -1880,7 +1879,7 @@
       "yield_score": 24.0,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "mmsport_promocje": {
       "runs": 79,
@@ -1889,7 +1888,7 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 9.96,
+      "avg_seconds": 9.84,
       "offers_ema": 4.9,
       "candidates_total": 0,
       "deals_total": 0,
@@ -1897,7 +1896,7 @@
       "yield_score": 16.1,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "tricentre_promocje": {
       "runs": 79,
@@ -1906,7 +1905,7 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 17.47,
+      "avg_seconds": 17.44,
       "offers_ema": 15.0,
       "candidates_total": 0,
       "deals_total": 0,
@@ -1914,52 +1913,52 @@
       "yield_score": 20.3,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "sportspar_nb": {
-      "runs": 49,
+      "runs": 48,
       "ok_runs": 24,
-      "empty_runs": 25,
+      "empty_runs": 24,
       "error_runs": 0,
-      "empty_streak": 25,
+      "empty_streak": 24,
       "fail_streak": 0,
-      "avg_seconds": 1.44,
+      "avg_seconds": 1.46,
       "offers_ema": 0.1,
       "candidates_total": 0,
       "deals_total": 0,
       "near_miss_total": 0,
-      "yield_score": 10.3,
+      "yield_score": 10.5,
       "tier": "cold",
       "last_status": "empty",
-      "last_checked_ts": 1797802599.0,
+      "last_checked_ts": 1797614813.6,
       "heal_tried_ts": 1797586012.5
     },
     "sportspar_timberland": {
-      "runs": 49,
+      "runs": 48,
       "ok_runs": 24,
-      "empty_runs": 25,
+      "empty_runs": 24,
       "error_runs": 0,
-      "empty_streak": 25,
+      "empty_streak": 24,
       "fail_streak": 0,
-      "avg_seconds": 1.28,
+      "avg_seconds": 1.48,
       "offers_ema": 0.1,
       "candidates_total": 0,
       "deals_total": 0,
       "near_miss_total": 0,
-      "yield_score": 10.3,
+      "yield_score": 10.5,
       "tier": "cold",
       "last_status": "empty",
-      "last_checked_ts": 1797802599.0,
+      "last_checked_ts": 1797614813.6,
       "heal_tried_ts": 1797586013.8
     },
     "sportspar_converse": {
-      "runs": 49,
+      "runs": 48,
       "ok_runs": 24,
-      "empty_runs": 25,
+      "empty_runs": 24,
       "error_runs": 0,
-      "empty_streak": 25,
+      "empty_streak": 24,
       "fail_streak": 0,
-      "avg_seconds": 1.44,
+      "avg_seconds": 1.5,
       "offers_ema": 0.1,
       "candidates_total": 168,
       "deals_total": 4,
@@ -1967,26 +1966,26 @@
       "yield_score": 65.0,
       "tier": "gold",
       "last_status": "empty",
-      "last_checked_ts": 1797802599.0,
+      "last_checked_ts": 1797614813.6,
       "last_deal_ts": 1797125189.3,
       "heal_tried_ts": 1797586014.8
     },
     "sportspar_vans": {
-      "runs": 49,
+      "runs": 48,
       "ok_runs": 24,
-      "empty_runs": 25,
+      "empty_runs": 24,
       "error_runs": 0,
-      "empty_streak": 25,
+      "empty_streak": 24,
       "fail_streak": 0,
-      "avg_seconds": 1.4,
+      "avg_seconds": 1.48,
       "offers_ema": 0.1,
       "candidates_total": 24,
       "deals_total": 0,
       "near_miss_total": 0,
-      "yield_score": 10.3,
+      "yield_score": 10.5,
       "tier": "cold",
       "last_status": "empty",
-      "last_checked_ts": 1797802599.0,
+      "last_checked_ts": 1797614813.6,
       "heal_tried_ts": 1797586016.2
     },
     "blackboxstore_sale": {
@@ -1996,7 +1995,7 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 13.06,
+      "avg_seconds": 14.11,
       "offers_ema": 787.1,
       "candidates_total": 20419,
       "deals_total": 69,
@@ -2004,7 +2003,7 @@
       "yield_score": 65.0,
       "tier": "gold",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0,
+      "last_checked_ts": 1797805721.5,
       "last_deal_ts": 1797733676.8
     },
     "bstrong_homem_sale": {
@@ -2014,7 +2013,7 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 5.64,
+      "avg_seconds": 5.4,
       "offers_ema": 224.2,
       "candidates_total": 665,
       "deals_total": 0,
@@ -2022,7 +2021,7 @@
       "yield_score": 55.7,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "bstrong_mulher_sale": {
       "runs": 79,
@@ -2031,7 +2030,7 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 2.87,
+      "avg_seconds": 2.99,
       "offers_ema": 244.1,
       "candidates_total": 2399,
       "deals_total": 0,
@@ -2039,7 +2038,7 @@
       "yield_score": 65.9,
       "tier": "gold",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "pivotskateshop_sale": {
       "runs": 79,
@@ -2048,16 +2047,16 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 3.75,
+      "avg_seconds": 4.32,
       "offers_ema": 158.5,
       "candidates_total": 3389,
-      "deals_total": 267,
+      "deals_total": 265,
       "near_miss_total": 135,
-      "yield_score": 93.7,
+      "yield_score": 79.7,
       "tier": "gold",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0,
-      "last_deal_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5,
+      "last_deal_ts": 1797802010.7
     },
     "popname_sale": {
       "runs": 79,
@@ -2066,7 +2065,7 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 4.68,
+      "avg_seconds": 4.59,
       "offers_ema": 182.6,
       "candidates_total": 1080,
       "deals_total": 0,
@@ -2074,7 +2073,7 @@
       "yield_score": 59.0,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "blowoutshop_sale": {
       "runs": 79,
@@ -2083,7 +2082,7 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 8.2,
+      "avg_seconds": 8.05,
       "offers_ema": 109.1,
       "candidates_total": 1680,
       "deals_total": 0,
@@ -2091,7 +2090,7 @@
       "yield_score": 61.2,
       "tier": "gold",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "dfsportspecialist_sale": {
       "runs": 79,
@@ -2100,7 +2099,7 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 4.52,
+      "avg_seconds": 5.69,
       "offers_ema": 107.9,
       "candidates_total": 934,
       "deals_total": 0,
@@ -2108,7 +2107,7 @@
       "yield_score": 33.8,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "zupport_sale": {
       "runs": 79,
@@ -2117,16 +2116,15 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 1.37,
+      "avg_seconds": 1.25,
       "offers_ema": 49.9,
       "candidates_total": 1601,
-      "deals_total": 1,
+      "deals_total": 0,
       "near_miss_total": 124,
-      "yield_score": 69.1,
+      "yield_score": 60.4,
       "tier": "gold",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0,
-      "last_deal_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "sparkystore_sale": {
       "runs": 79,
@@ -2143,7 +2141,7 @@
       "yield_score": 42.5,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "schuhdealer_sale": {
       "runs": 79,
@@ -2152,7 +2150,7 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 5.84,
+      "avg_seconds": 5.75,
       "offers_ema": 83.3,
       "candidates_total": 948,
       "deals_total": 0,
@@ -2160,7 +2158,7 @@
       "yield_score": 58.2,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "munkstore_sale": {
       "runs": 79,
@@ -2169,16 +2167,16 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 4.84,
+      "avg_seconds": 6.13,
       "offers_ema": 50.1,
       "candidates_total": 786,
-      "deals_total": 3,
+      "deals_total": 2,
       "near_miss_total": 0,
-      "yield_score": 71.1,
+      "yield_score": 65.0,
       "tier": "gold",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0,
-      "last_deal_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5,
+      "last_deal_ts": 1797121900.8
     },
     "vierantwerp_sale": {
       "runs": 79,
@@ -2187,7 +2185,7 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 1.83,
+      "avg_seconds": 1.8,
       "offers_ema": 26.1,
       "candidates_total": 316,
       "deals_total": 0,
@@ -2195,7 +2193,7 @@
       "yield_score": 38.9,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "minishopmadrid_sale": {
       "runs": 79,
@@ -2204,16 +2202,16 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 4.33,
+      "avg_seconds": 5.32,
       "offers_ema": 24.9,
       "candidates_total": 1522,
-      "deals_total": 140,
+      "deals_total": 138,
       "near_miss_total": 0,
-      "yield_score": 87.2,
+      "yield_score": 73.2,
       "tier": "gold",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0,
-      "last_deal_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5,
+      "last_deal_ts": 1797802010.7
     },
     "packyard_sale": {
       "runs": 79,
@@ -2230,7 +2228,7 @@
       "yield_score": 51.4,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "zacaris_sale": {
       "runs": 79,
@@ -2239,7 +2237,7 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 1.33,
+      "avg_seconds": 1.48,
       "offers_ema": 11.9,
       "candidates_total": 553,
       "deals_total": 0,
@@ -2247,7 +2245,7 @@
       "yield_score": 41.9,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "ulanka_sale": {
       "runs": 79,
@@ -2256,7 +2254,7 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 2.6,
+      "avg_seconds": 2.57,
       "offers_ema": 59.9,
       "candidates_total": 763,
       "deals_total": 0,
@@ -2264,7 +2262,7 @@
       "yield_score": 59.9,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "gate194_sale": {
       "runs": 79,
@@ -2273,15 +2271,15 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 6.53,
+      "avg_seconds": 6.86,
       "offers_ema": 14.1,
-      "candidates_total": 2,
+      "candidates_total": 1,
       "deals_total": 0,
       "near_miss_total": 0,
-      "yield_score": 23.6,
+      "yield_score": 22.7,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "revert95_sale": {
       "runs": 14,
@@ -2307,7 +2305,7 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 8.41,
+      "avg_seconds": 9.25,
       "offers_ema": 9.9,
       "candidates_total": 0,
       "deals_total": 0,
@@ -2315,7 +2313,7 @@
       "yield_score": 16.7,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "streetstyle24_outlet": {
       "runs": 79,
@@ -2324,7 +2322,7 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 5.72,
+      "avg_seconds": 6.05,
       "offers_ema": 96.5,
       "candidates_total": 1378,
       "deals_total": 0,
@@ -2332,7 +2330,7 @@
       "yield_score": 58.1,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "streetstyle24_meskie": {
       "runs": 79,
@@ -2341,7 +2339,7 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 6.5,
+      "avg_seconds": 6.77,
       "offers_ema": 90.9,
       "candidates_total": 78,
       "deals_total": 0,
@@ -2349,7 +2347,7 @@
       "yield_score": 34.4,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "sneakershop_przecena": {
       "runs": 79,
@@ -2358,7 +2356,7 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 4.54,
+      "avg_seconds": 4.99,
       "offers_ema": 57.0,
       "candidates_total": 512,
       "deals_total": 0,
@@ -2366,7 +2364,7 @@
       "yield_score": 50.6,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "par5milano_sale": {
       "runs": 79,
@@ -2375,7 +2373,7 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 1.34,
+      "avg_seconds": 1.13,
       "offers_ema": 72.9,
       "candidates_total": 460,
       "deals_total": 0,
@@ -2383,7 +2381,7 @@
       "yield_score": 41.8,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "eraldo_archive": {
       "runs": 79,
@@ -2392,408 +2390,408 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 7.76,
+      "avg_seconds": 8.42,
       "offers_ema": 77.1,
       "candidates_total": 378,
       "deals_total": 0,
       "near_miss_total": 0,
-      "yield_score": 39.7,
+      "yield_score": 37.9,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "sizeer_buty_wyp": {
       "runs": 79,
-      "ok_runs": 77,
+      "ok_runs": 78,
       "empty_runs": 0,
-      "error_runs": 2,
+      "error_runs": 1,
       "empty_streak": 0,
-      "fail_streak": 1,
-      "avg_seconds": 18.16,
-      "offers_ema": 67.8,
+      "fail_streak": 0,
+      "avg_seconds": 11.92,
+      "offers_ema": 96.9,
       "candidates_total": 1,
-      "deals_total": 0,
-      "near_miss_total": 0,
-      "yield_score": 16.3,
-      "tier": "active",
-      "last_status": "error",
-      "last_checked_ts": 1797802599.0
-    },
-    "sizeer_odziez_wyp": {
-      "runs": 79,
-      "ok_runs": 77,
-      "empty_runs": 0,
-      "error_runs": 2,
-      "empty_streak": 0,
-      "fail_streak": 1,
-      "avg_seconds": 18.31,
-      "offers_ema": 77.8,
-      "candidates_total": 1263,
-      "deals_total": 0,
-      "near_miss_total": 0,
-      "yield_score": 40.7,
-      "tier": "active",
-      "last_status": "error",
-      "last_checked_ts": 1797802599.0
-    },
-    "sizeer_meskie_wyp": {
-      "runs": 79,
-      "ok_runs": 77,
-      "empty_runs": 0,
-      "error_runs": 2,
-      "empty_streak": 0,
-      "fail_streak": 1,
-      "avg_seconds": 17.86,
-      "offers_ema": 73.4,
-      "candidates_total": 0,
-      "deals_total": 0,
-      "near_miss_total": 0,
-      "yield_score": 20.2,
-      "tier": "active",
-      "last_status": "error",
-      "last_checked_ts": 1797802599.0
-    },
-    "sizeer_damskie_wyp": {
-      "runs": 79,
-      "ok_runs": 77,
-      "empty_runs": 0,
-      "error_runs": 2,
-      "empty_streak": 0,
-      "fail_streak": 1,
-      "avg_seconds": 17.56,
-      "offers_ema": 72.9,
-      "candidates_total": 0,
-      "deals_total": 0,
-      "near_miss_total": 0,
-      "yield_score": 24.4,
-      "tier": "active",
-      "last_status": "error",
-      "last_checked_ts": 1797802599.0
-    },
-    "sizeer_nike_wyp": {
-      "runs": 79,
-      "ok_runs": 77,
-      "empty_runs": 0,
-      "error_runs": 2,
-      "empty_streak": 0,
-      "fail_streak": 1,
-      "avg_seconds": 16.19,
-      "offers_ema": 83.9,
-      "candidates_total": 556,
-      "deals_total": 0,
-      "near_miss_total": 0,
-      "yield_score": 25.1,
-      "tier": "active",
-      "last_status": "error",
-      "last_checked_ts": 1797802599.0
-    },
-    "sizeer_adidas_wyp": {
-      "runs": 79,
-      "ok_runs": 77,
-      "empty_runs": 0,
-      "error_runs": 2,
-      "empty_streak": 0,
-      "fail_streak": 1,
-      "avg_seconds": 16.2,
-      "offers_ema": 83.9,
-      "candidates_total": 13,
-      "deals_total": 0,
-      "near_miss_total": 0,
-      "yield_score": 23.3,
-      "tier": "active",
-      "last_status": "error",
-      "last_checked_ts": 1797802599.0
-    },
-    "sizeer_nb_wyp": {
-      "runs": 79,
-      "ok_runs": 77,
-      "empty_runs": 0,
-      "error_runs": 2,
-      "empty_streak": 0,
-      "fail_streak": 1,
-      "avg_seconds": 14.58,
-      "offers_ema": 72.2,
-      "candidates_total": 1710,
-      "deals_total": 0,
-      "near_miss_total": 0,
-      "yield_score": 40.8,
-      "tier": "active",
-      "last_status": "error",
-      "last_checked_ts": 1797802599.0
-    },
-    "sizeer_puma_wyp": {
-      "runs": 79,
-      "ok_runs": 77,
-      "empty_runs": 0,
-      "error_runs": 2,
-      "empty_streak": 0,
-      "fail_streak": 1,
-      "avg_seconds": 14.85,
-      "offers_ema": 42.8,
-      "candidates_total": 1854,
-      "deals_total": 0,
-      "near_miss_total": 0,
-      "yield_score": 40.8,
-      "tier": "active",
-      "last_status": "error",
-      "last_checked_ts": 1797802599.0
-    },
-    "sizeer_jordan_wyp": {
-      "runs": 79,
-      "ok_runs": 77,
-      "empty_runs": 0,
-      "error_runs": 2,
-      "empty_streak": 0,
-      "fail_streak": 1,
-      "avg_seconds": 13.39,
-      "offers_ema": 83.9,
-      "candidates_total": 1332,
-      "deals_total": 0,
-      "near_miss_total": 0,
-      "yield_score": 43.8,
-      "tier": "active",
-      "last_status": "error",
-      "last_checked_ts": 1797802599.0
-    },
-    "sizeer_timberland_wyp": {
-      "runs": 79,
-      "ok_runs": 77,
-      "empty_runs": 0,
-      "error_runs": 2,
-      "empty_streak": 0,
-      "fail_streak": 1,
-      "avg_seconds": 13.52,
-      "offers_ema": 48.4,
-      "candidates_total": 79,
-      "deals_total": 0,
-      "near_miss_total": 0,
-      "yield_score": 28.1,
-      "tier": "active",
-      "last_status": "error",
-      "last_checked_ts": 1797802599.0
-    },
-    "sizeer_vans_wyp": {
-      "runs": 79,
-      "ok_runs": 77,
-      "empty_runs": 0,
-      "error_runs": 2,
-      "empty_streak": 0,
-      "fail_streak": 1,
-      "avg_seconds": 12.8,
-      "offers_ema": 47.7,
-      "candidates_total": 221,
-      "deals_total": 0,
-      "near_miss_total": 0,
-      "yield_score": 32.6,
-      "tier": "active",
-      "last_status": "error",
-      "last_checked_ts": 1797802599.0
-    },
-    "sizeer_converse_wyp": {
-      "runs": 79,
-      "ok_runs": 77,
-      "empty_runs": 0,
-      "error_runs": 2,
-      "empty_streak": 0,
-      "fail_streak": 1,
-      "avg_seconds": 12.74,
-      "offers_ema": 48.6,
-      "candidates_total": 1129,
-      "deals_total": 58,
-      "near_miss_total": 0,
-      "yield_score": 65.0,
-      "tier": "gold",
-      "last_status": "error",
-      "last_checked_ts": 1797802599.0,
-      "last_deal_ts": 1797802010.7
-    },
-    "sizeer_birkenstock_wyp": {
-      "runs": 79,
-      "ok_runs": 77,
-      "empty_runs": 0,
-      "error_runs": 2,
-      "empty_streak": 0,
-      "fail_streak": 1,
-      "avg_seconds": 10.47,
-      "offers_ema": 8.5,
-      "candidates_total": 3,
-      "deals_total": 0,
-      "near_miss_total": 1,
-      "yield_score": 17.9,
-      "tier": "active",
-      "last_status": "error",
-      "last_checked_ts": 1797802599.0
-    },
-    "sizeer_lacoste_wyp": {
-      "runs": 79,
-      "ok_runs": 77,
-      "empty_runs": 0,
-      "error_runs": 2,
-      "empty_streak": 0,
-      "fail_streak": 1,
-      "avg_seconds": 10.43,
-      "offers_ema": 7.8,
-      "candidates_total": 0,
-      "deals_total": 0,
-      "near_miss_total": 0,
-      "yield_score": 20.5,
-      "tier": "active",
-      "last_status": "error",
-      "last_checked_ts": 1797802599.0
-    },
-    "sizeer_asics_wyp": {
-      "runs": 79,
-      "ok_runs": 77,
-      "empty_runs": 0,
-      "error_runs": 2,
-      "empty_streak": 0,
-      "fail_streak": 1,
-      "avg_seconds": 10.67,
-      "offers_ema": 20.9,
-      "candidates_total": 77,
-      "deals_total": 0,
-      "near_miss_total": 0,
-      "yield_score": 24.8,
-      "tier": "active",
-      "last_status": "error",
-      "last_checked_ts": 1797802599.0
-    },
-    "50style_buty_wyp": {
-      "runs": 79,
-      "ok_runs": 77,
-      "empty_runs": 0,
-      "error_runs": 2,
-      "empty_streak": 0,
-      "fail_streak": 1,
-      "avg_seconds": 21.7,
-      "offers_ema": 74.3,
-      "candidates_total": 78,
       "deals_total": 0,
       "near_miss_total": 0,
       "yield_score": 17.2,
       "tier": "active",
-      "last_status": "error",
-      "last_checked_ts": 1797802599.0
+      "last_status": "ok",
+      "last_checked_ts": 1797805721.5
+    },
+    "sizeer_odziez_wyp": {
+      "runs": 79,
+      "ok_runs": 78,
+      "empty_runs": 0,
+      "error_runs": 1,
+      "empty_streak": 0,
+      "fail_streak": 0,
+      "avg_seconds": 13.0,
+      "offers_ema": 111.1,
+      "candidates_total": 1282,
+      "deals_total": 0,
+      "near_miss_total": 0,
+      "yield_score": 54.8,
+      "tier": "active",
+      "last_status": "ok",
+      "last_checked_ts": 1797805721.5
+    },
+    "sizeer_meskie_wyp": {
+      "runs": 79,
+      "ok_runs": 78,
+      "empty_runs": 0,
+      "error_runs": 1,
+      "empty_streak": 0,
+      "fail_streak": 0,
+      "avg_seconds": 11.56,
+      "offers_ema": 104.9,
+      "candidates_total": 0,
+      "deals_total": 0,
+      "near_miss_total": 0,
+      "yield_score": 23.2,
+      "tier": "active",
+      "last_status": "ok",
+      "last_checked_ts": 1797805721.5
+    },
+    "sizeer_damskie_wyp": {
+      "runs": 79,
+      "ok_runs": 78,
+      "empty_runs": 0,
+      "error_runs": 1,
+      "empty_streak": 0,
+      "fail_streak": 0,
+      "avg_seconds": 10.45,
+      "offers_ema": 104.1,
+      "candidates_total": 0,
+      "deals_total": 0,
+      "near_miss_total": 0,
+      "yield_score": 29.8,
+      "tier": "active",
+      "last_status": "ok",
+      "last_checked_ts": 1797805721.5
+    },
+    "sizeer_nike_wyp": {
+      "runs": 79,
+      "ok_runs": 78,
+      "empty_runs": 0,
+      "error_runs": 1,
+      "empty_streak": 0,
+      "fail_streak": 0,
+      "avg_seconds": 10.4,
+      "offers_ema": 119.9,
+      "candidates_total": 560,
+      "deals_total": 0,
+      "near_miss_total": 0,
+      "yield_score": 30.8,
+      "tier": "active",
+      "last_status": "ok",
+      "last_checked_ts": 1797805721.5
+    },
+    "sizeer_adidas_wyp": {
+      "runs": 79,
+      "ok_runs": 78,
+      "empty_runs": 0,
+      "error_runs": 1,
+      "empty_streak": 0,
+      "fail_streak": 0,
+      "avg_seconds": 9.96,
+      "offers_ema": 119.9,
+      "candidates_total": 13,
+      "deals_total": 0,
+      "near_miss_total": 0,
+      "yield_score": 28.0,
+      "tier": "active",
+      "last_status": "ok",
+      "last_checked_ts": 1797805721.5
+    },
+    "sizeer_nb_wyp": {
+      "runs": 79,
+      "ok_runs": 78,
+      "empty_runs": 0,
+      "error_runs": 1,
+      "empty_streak": 0,
+      "fail_streak": 0,
+      "avg_seconds": 7.44,
+      "offers_ema": 103.4,
+      "candidates_total": 1733,
+      "deals_total": 0,
+      "near_miss_total": 0,
+      "yield_score": 56.6,
+      "tier": "active",
+      "last_status": "ok",
+      "last_checked_ts": 1797805721.5
+    },
+    "sizeer_puma_wyp": {
+      "runs": 79,
+      "ok_runs": 78,
+      "empty_runs": 0,
+      "error_runs": 1,
+      "empty_streak": 0,
+      "fail_streak": 0,
+      "avg_seconds": 8.16,
+      "offers_ema": 61.1,
+      "candidates_total": 1879,
+      "deals_total": 0,
+      "near_miss_total": 0,
+      "yield_score": 54.8,
+      "tier": "active",
+      "last_status": "ok",
+      "last_checked_ts": 1797805721.5
+    },
+    "sizeer_jordan_wyp": {
+      "runs": 79,
+      "ok_runs": 78,
+      "empty_runs": 0,
+      "error_runs": 1,
+      "empty_streak": 0,
+      "fail_streak": 0,
+      "avg_seconds": 5.65,
+      "offers_ema": 119.9,
+      "candidates_total": 1347,
+      "deals_total": 0,
+      "near_miss_total": 0,
+      "yield_score": 59.7,
+      "tier": "active",
+      "last_status": "ok",
+      "last_checked_ts": 1797805721.5
+    },
+    "sizeer_timberland_wyp": {
+      "runs": 79,
+      "ok_runs": 78,
+      "empty_runs": 0,
+      "error_runs": 1,
+      "empty_streak": 0,
+      "fail_streak": 0,
+      "avg_seconds": 5.72,
+      "offers_ema": 69.1,
+      "candidates_total": 80,
+      "deals_total": 0,
+      "near_miss_total": 0,
+      "yield_score": 35.5,
+      "tier": "active",
+      "last_status": "ok",
+      "last_checked_ts": 1797805721.5
+    },
+    "sizeer_vans_wyp": {
+      "runs": 79,
+      "ok_runs": 78,
+      "empty_runs": 0,
+      "error_runs": 1,
+      "empty_streak": 0,
+      "fail_streak": 0,
+      "avg_seconds": 5.54,
+      "offers_ema": 68.1,
+      "candidates_total": 224,
+      "deals_total": 0,
+      "near_miss_total": 0,
+      "yield_score": 42.3,
+      "tier": "active",
+      "last_status": "ok",
+      "last_checked_ts": 1797805721.5
+    },
+    "sizeer_converse_wyp": {
+      "runs": 79,
+      "ok_runs": 78,
+      "empty_runs": 0,
+      "error_runs": 1,
+      "empty_streak": 0,
+      "fail_streak": 0,
+      "avg_seconds": 5.21,
+      "offers_ema": 69.3,
+      "candidates_total": 1144,
+      "deals_total": 59,
+      "near_miss_total": 0,
+      "yield_score": 84.7,
+      "tier": "gold",
+      "last_status": "ok",
+      "last_checked_ts": 1797805721.5,
+      "last_deal_ts": 1797805721.5
+    },
+    "sizeer_birkenstock_wyp": {
+      "runs": 79,
+      "ok_runs": 78,
+      "empty_runs": 0,
+      "error_runs": 1,
+      "empty_streak": 0,
+      "fail_streak": 0,
+      "avg_seconds": 2.76,
+      "offers_ema": 12.1,
+      "candidates_total": 3,
+      "deals_total": 0,
+      "near_miss_total": 1,
+      "yield_score": 19.7,
+      "tier": "active",
+      "last_status": "ok",
+      "last_checked_ts": 1797805721.5
+    },
+    "sizeer_lacoste_wyp": {
+      "runs": 79,
+      "ok_runs": 78,
+      "empty_runs": 0,
+      "error_runs": 1,
+      "empty_streak": 0,
+      "fail_streak": 0,
+      "avg_seconds": 2.69,
+      "offers_ema": 11.1,
+      "candidates_total": 0,
+      "deals_total": 0,
+      "near_miss_total": 0,
+      "yield_score": 23.7,
+      "tier": "active",
+      "last_status": "ok",
+      "last_checked_ts": 1797805721.5
+    },
+    "sizeer_asics_wyp": {
+      "runs": 79,
+      "ok_runs": 78,
+      "empty_runs": 0,
+      "error_runs": 1,
+      "empty_streak": 0,
+      "fail_streak": 0,
+      "avg_seconds": 2.96,
+      "offers_ema": 29.9,
+      "candidates_total": 78,
+      "deals_total": 0,
+      "near_miss_total": 0,
+      "yield_score": 30.3,
+      "tier": "active",
+      "last_status": "ok",
+      "last_checked_ts": 1797805721.5
+    },
+    "50style_buty_wyp": {
+      "runs": 79,
+      "ok_runs": 78,
+      "empty_runs": 0,
+      "error_runs": 1,
+      "empty_streak": 0,
+      "fail_streak": 0,
+      "avg_seconds": 19.15,
+      "offers_ema": 106.1,
+      "candidates_total": 79,
+      "deals_total": 0,
+      "near_miss_total": 0,
+      "yield_score": 18.6,
+      "tier": "active",
+      "last_status": "ok",
+      "last_checked_ts": 1797805721.5
     },
     "50style_ubrania_wyp": {
       "runs": 79,
-      "ok_runs": 77,
+      "ok_runs": 78,
       "empty_runs": 0,
-      "error_runs": 2,
+      "error_runs": 1,
       "empty_streak": 0,
-      "fail_streak": 1,
-      "avg_seconds": 20.61,
-      "offers_ema": 40.2,
-      "candidates_total": 1854,
+      "fail_streak": 0,
+      "avg_seconds": 15.81,
+      "offers_ema": 57.3,
+      "candidates_total": 1877,
       "deals_total": 0,
       "near_miss_total": 0,
-      "yield_score": 38.2,
+      "yield_score": 50.9,
       "tier": "active",
-      "last_status": "error",
-      "last_checked_ts": 1797802599.0
+      "last_status": "ok",
+      "last_checked_ts": 1797805721.5
     },
     "50style_do_100zl": {
       "runs": 79,
-      "ok_runs": 77,
+      "ok_runs": 78,
       "empty_runs": 0,
-      "error_runs": 2,
+      "error_runs": 1,
       "empty_streak": 0,
-      "fail_streak": 1,
-      "avg_seconds": 20.6,
-      "offers_ema": 35.1,
-      "candidates_total": 820,
+      "fail_streak": 0,
+      "avg_seconds": 15.29,
+      "offers_ema": 50.1,
+      "candidates_total": 831,
       "deals_total": 0,
       "near_miss_total": 0,
-      "yield_score": 33.8,
+      "yield_score": 44.2,
       "tier": "active",
-      "last_status": "error",
-      "last_checked_ts": 1797802599.0
+      "last_status": "ok",
+      "last_checked_ts": 1797805721.5
     },
     "50style_100_200zl": {
       "runs": 79,
-      "ok_runs": 77,
+      "ok_runs": 78,
       "empty_runs": 0,
-      "error_runs": 2,
+      "error_runs": 1,
       "empty_streak": 0,
-      "fail_streak": 1,
-      "avg_seconds": 27.7,
-      "offers_ema": 95.8,
-      "candidates_total": 3127,
+      "fail_streak": 0,
+      "avg_seconds": 26.56,
+      "offers_ema": 136.9,
+      "candidates_total": 3164,
       "deals_total": 3,
       "near_miss_total": 1,
       "yield_score": 65.0,
       "tier": "gold",
-      "last_status": "error",
-      "last_checked_ts": 1797802599.0,
+      "last_status": "ok",
+      "last_checked_ts": 1797805721.5,
       "last_deal_ts": 1797030497.6
     },
     "50style_nike_wyp": {
       "runs": 79,
-      "ok_runs": 77,
+      "ok_runs": 78,
       "empty_runs": 0,
-      "error_runs": 2,
+      "error_runs": 1,
       "empty_streak": 0,
-      "fail_streak": 1,
-      "avg_seconds": 21.83,
-      "offers_ema": 83.9,
-      "candidates_total": 733,
+      "fail_streak": 0,
+      "avg_seconds": 17.69,
+      "offers_ema": 119.9,
+      "candidates_total": 745,
       "deals_total": 0,
       "near_miss_total": 0,
-      "yield_score": 40.6,
+      "yield_score": 54.7,
       "tier": "active",
-      "last_status": "error",
-      "last_checked_ts": 1797802599.0
+      "last_status": "ok",
+      "last_checked_ts": 1797805721.5
     },
     "50style_adidas_wyp": {
       "runs": 79,
-      "ok_runs": 77,
+      "ok_runs": 78,
       "empty_runs": 0,
-      "error_runs": 2,
+      "error_runs": 1,
       "empty_streak": 0,
-      "fail_streak": 1,
-      "avg_seconds": 21.03,
-      "offers_ema": 83.9,
-      "candidates_total": 1554,
+      "fail_streak": 0,
+      "avg_seconds": 16.29,
+      "offers_ema": 119.9,
+      "candidates_total": 1577,
       "deals_total": 0,
       "near_miss_total": 0,
-      "yield_score": 39.7,
+      "yield_score": 53.3,
       "tier": "active",
-      "last_status": "error",
-      "last_checked_ts": 1797802599.0
+      "last_status": "ok",
+      "last_checked_ts": 1797805721.5
     },
     "50style_puma_wyp": {
       "runs": 79,
-      "ok_runs": 77,
+      "ok_runs": 78,
       "empty_runs": 0,
-      "error_runs": 2,
+      "error_runs": 1,
       "empty_streak": 0,
-      "fail_streak": 1,
-      "avg_seconds": 19.48,
-      "offers_ema": 83.9,
-      "candidates_total": 1743,
+      "fail_streak": 0,
+      "avg_seconds": 15.52,
+      "offers_ema": 119.9,
+      "candidates_total": 1765,
       "deals_total": 0,
       "near_miss_total": 0,
-      "yield_score": 39.3,
+      "yield_score": 52.6,
       "tier": "active",
-      "last_status": "error",
-      "last_checked_ts": 1797802599.0
+      "last_status": "ok",
+      "last_checked_ts": 1797805721.5
     },
     "50style_nb_wyp": {
       "runs": 79,
-      "ok_runs": 77,
+      "ok_runs": 78,
       "empty_runs": 0,
-      "error_runs": 2,
+      "error_runs": 1,
       "empty_streak": 0,
-      "fail_streak": 1,
-      "avg_seconds": 17.25,
-      "offers_ema": 67.3,
-      "candidates_total": 1724,
+      "fail_streak": 0,
+      "avg_seconds": 12.72,
+      "offers_ema": 96.1,
+      "candidates_total": 1747,
       "deals_total": 0,
       "near_miss_total": 0,
-      "yield_score": 40.6,
+      "yield_score": 54.7,
       "tier": "active",
-      "last_status": "error",
-      "last_checked_ts": 1797802599.0
+      "last_status": "ok",
+      "last_checked_ts": 1797805721.5
     },
     "worldbox_damskie_wyp": {
       "runs": 14,
@@ -2819,7 +2817,7 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 8.09,
+      "avg_seconds": 8.63,
       "offers_ema": 137.1,
       "candidates_total": 0,
       "deals_total": 0,
@@ -2827,7 +2825,7 @@
       "yield_score": 15.1,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "sneakerpeeker_damska_wyp": {
       "runs": 79,
@@ -2836,15 +2834,15 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 7.92,
+      "avg_seconds": 8.76,
       "offers_ema": 141.4,
       "candidates_total": 0,
       "deals_total": 0,
       "near_miss_total": 0,
-      "yield_score": 16.9,
+      "yield_score": 15.1,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "sneakerpeeker_sneakers_wyp": {
       "runs": 79,
@@ -2853,7 +2851,7 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 4.37,
+      "avg_seconds": 4.07,
       "offers_ema": 109.9,
       "candidates_total": 0,
       "deals_total": 0,
@@ -2861,7 +2859,7 @@
       "yield_score": 19.5,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "sneakerpeeker_all_wyp": {
       "runs": 14,
@@ -2887,7 +2885,7 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 6.14,
+      "avg_seconds": 7.28,
       "offers_ema": 116.1,
       "candidates_total": 837,
       "deals_total": 0,
@@ -2895,7 +2893,7 @@
       "yield_score": 56.0,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "sportano_puma_wyp": {
       "runs": 79,
@@ -2904,7 +2902,7 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 7.12,
+      "avg_seconds": 7.4,
       "offers_ema": 117.7,
       "candidates_total": 4693,
       "deals_total": 0,
@@ -2912,7 +2910,7 @@
       "yield_score": 56.8,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "sportano_salomon_wyp": {
       "runs": 79,
@@ -2921,7 +2919,7 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 7.78,
+      "avg_seconds": 7.81,
       "offers_ema": 116.1,
       "candidates_total": 387,
       "deals_total": 0,
@@ -2929,7 +2927,7 @@
       "yield_score": 41.9,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "sportano_columbia_wyp": {
       "runs": 79,
@@ -2938,7 +2936,7 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 6.5,
+      "avg_seconds": 6.95,
       "offers_ema": 116.1,
       "candidates_total": 498,
       "deals_total": 0,
@@ -2946,7 +2944,7 @@
       "yield_score": 47.1,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "adrenaline_buty_nike_m": {
       "runs": 79,
@@ -2955,7 +2953,7 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 4.96,
+      "avg_seconds": 5.26,
       "offers_ema": 57.9,
       "candidates_total": 0,
       "deals_total": 0,
@@ -2963,7 +2961,7 @@
       "yield_score": 26.6,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "adrenaline_odziez_nike_m": {
       "runs": 79,
@@ -2972,7 +2970,7 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 5.13,
+      "avg_seconds": 5.22,
       "offers_ema": 57.1,
       "candidates_total": 0,
       "deals_total": 0,
@@ -2980,7 +2978,7 @@
       "yield_score": 25.4,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "adrenaline_buty_nike_k": {
       "runs": 79,
@@ -2989,7 +2987,7 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 5.03,
+      "avg_seconds": 5.18,
       "offers_ema": 57.0,
       "candidates_total": 0,
       "deals_total": 0,
@@ -2997,7 +2995,7 @@
       "yield_score": 30.2,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "adrenaline_odziez_nike_k": {
       "runs": 79,
@@ -3014,7 +3012,7 @@
       "yield_score": 20.9,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "adrenaline_nsw_m": {
       "runs": 79,
@@ -3023,7 +3021,7 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 4.71,
+      "avg_seconds": 4.98,
       "offers_ema": 56.9,
       "candidates_total": 0,
       "deals_total": 0,
@@ -3031,7 +3029,7 @@
       "yield_score": 21.8,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "adrenaline_odziez_adidas_m": {
       "runs": 79,
@@ -3040,7 +3038,7 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 1.86,
+      "avg_seconds": 1.89,
       "offers_ema": 28.1,
       "candidates_total": 0,
       "deals_total": 0,
@@ -3048,7 +3046,7 @@
       "yield_score": 20.0,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "sklepmartes_mezczyzna_wyp": {
       "runs": 79,
@@ -3057,15 +3055,15 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 10.11,
-      "offers_ema": 22.1,
+      "avg_seconds": 12.75,
+      "offers_ema": 22.4,
       "candidates_total": 0,
       "deals_total": 0,
       "near_miss_total": 0,
       "yield_score": 15.3,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "sklepmartes_kobieta_wyp": {
       "runs": 79,
@@ -3074,7 +3072,7 @@
       "error_runs": 1,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 11.44,
+      "avg_seconds": 11.71,
       "offers_ema": 17.7,
       "candidates_total": 150,
       "deals_total": 0,
@@ -3082,7 +3080,7 @@
       "yield_score": 18.5,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "sklepmartes_do_50zl": {
       "runs": 14,
@@ -3108,7 +3106,7 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 1.81,
+      "avg_seconds": 2.14,
       "offers_ema": 21.1,
       "candidates_total": 1155,
       "deals_total": 0,
@@ -3116,7 +3114,7 @@
       "yield_score": 50.7,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "picksport_herren": {
       "runs": 79,
@@ -3125,15 +3123,15 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 2.01,
-      "offers_ema": 12.3,
-      "candidates_total": 713,
+      "avg_seconds": 2.49,
+      "offers_ema": 12.6,
+      "candidates_total": 714,
       "deals_total": 0,
       "near_miss_total": 0,
-      "yield_score": 44.1,
+      "yield_score": 45.1,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "picksport_damen": {
       "runs": 79,
@@ -3142,15 +3140,15 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 2.47,
+      "avg_seconds": 2.89,
       "offers_ema": 13.9,
-      "candidates_total": 761,
+      "candidates_total": 762,
       "deals_total": 0,
       "near_miss_total": 0,
-      "yield_score": 48.5,
+      "yield_score": 49.3,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "picksport_herren_shirts": {
       "runs": 79,
@@ -3159,7 +3157,7 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 1.93,
+      "avg_seconds": 2.11,
       "offers_ema": 14.9,
       "candidates_total": 786,
       "deals_total": 0,
@@ -3167,7 +3165,7 @@
       "yield_score": 49.3,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "picksport_damen_shirts": {
       "runs": 79,
@@ -3176,7 +3174,7 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 1.47,
+      "avg_seconds": 1.53,
       "offers_ema": 8.9,
       "candidates_total": 389,
       "deals_total": 0,
@@ -3184,7 +3182,7 @@
       "yield_score": 34.4,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "picksport_damen_hosen": {
       "runs": 79,
@@ -3193,7 +3191,7 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 2.06,
+      "avg_seconds": 2.3,
       "offers_ema": 6.1,
       "candidates_total": 238,
       "deals_total": 0,
@@ -3201,34 +3199,34 @@
       "yield_score": 28.8,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "sportspar_schuhe": {
-      "runs": 49,
+      "runs": 48,
       "ok_runs": 24,
-      "empty_runs": 25,
+      "empty_runs": 24,
       "error_runs": 0,
-      "empty_streak": 25,
+      "empty_streak": 24,
       "fail_streak": 0,
-      "avg_seconds": 1.32,
+      "avg_seconds": 1.55,
       "offers_ema": 0.1,
       "candidates_total": 0,
       "deals_total": 0,
       "near_miss_total": 0,
-      "yield_score": 10.3,
+      "yield_score": 10.5,
       "tier": "cold",
       "last_status": "empty",
-      "last_checked_ts": 1797802599.0,
+      "last_checked_ts": 1797614813.6,
       "heal_tried_ts": 1797586017.4
     },
     "sportspar_herren_schuhe": {
-      "runs": 49,
+      "runs": 48,
       "ok_runs": 24,
-      "empty_runs": 25,
+      "empty_runs": 24,
       "error_runs": 0,
-      "empty_streak": 25,
+      "empty_streak": 24,
       "fail_streak": 0,
-      "avg_seconds": 1.27,
+      "avg_seconds": 1.52,
       "offers_ema": 0.1,
       "candidates_total": 203,
       "deals_total": 1,
@@ -3236,170 +3234,170 @@
       "yield_score": 65.0,
       "tier": "gold",
       "last_status": "empty",
-      "last_checked_ts": 1797802599.0,
+      "last_checked_ts": 1797614813.6,
       "last_deal_ts": 1797121900.8,
       "heal_tried_ts": 1797586018.5
     },
     "sportspar_damen_schuhe": {
-      "runs": 49,
+      "runs": 48,
       "ok_runs": 24,
-      "empty_runs": 25,
+      "empty_runs": 24,
       "error_runs": 0,
-      "empty_streak": 25,
+      "empty_streak": 24,
       "fail_streak": 0,
-      "avg_seconds": 1.49,
+      "avg_seconds": 1.74,
       "offers_ema": 0.1,
       "candidates_total": 0,
       "deals_total": 0,
       "near_miss_total": 0,
-      "yield_score": 10.3,
+      "yield_score": 10.5,
       "tier": "cold",
       "last_status": "empty",
-      "last_checked_ts": 1797802599.0,
+      "last_checked_ts": 1797614813.6,
       "heal_tried_ts": 1797589603.9
     },
     "sportspar_herren_jacken": {
-      "runs": 49,
+      "runs": 48,
       "ok_runs": 24,
-      "empty_runs": 25,
+      "empty_runs": 24,
       "error_runs": 0,
-      "empty_streak": 25,
+      "empty_streak": 24,
       "fail_streak": 0,
-      "avg_seconds": 1.42,
+      "avg_seconds": 1.65,
       "offers_ema": 0.1,
       "candidates_total": 110,
       "deals_total": 0,
       "near_miss_total": 0,
-      "yield_score": 10.3,
+      "yield_score": 10.5,
       "tier": "cold",
       "last_status": "empty",
-      "last_checked_ts": 1797802599.0,
+      "last_checked_ts": 1797614813.6,
       "heal_tried_ts": 1797589605.1
     },
     "sportspar_herren_hoodies": {
-      "runs": 49,
+      "runs": 48,
       "ok_runs": 24,
-      "empty_runs": 25,
+      "empty_runs": 24,
       "error_runs": 0,
-      "empty_streak": 25,
+      "empty_streak": 24,
       "fail_streak": 0,
-      "avg_seconds": 1.42,
+      "avg_seconds": 1.65,
       "offers_ema": 0.1,
       "candidates_total": 220,
       "deals_total": 0,
       "near_miss_total": 0,
-      "yield_score": 10.3,
+      "yield_score": 10.5,
       "tier": "cold",
       "last_status": "empty",
-      "last_checked_ts": 1797802599.0,
+      "last_checked_ts": 1797614813.6,
       "heal_tried_ts": 1797589606.4
     },
     "sportspar_herren_hosen": {
-      "runs": 49,
+      "runs": 48,
       "ok_runs": 24,
-      "empty_runs": 25,
+      "empty_runs": 24,
       "error_runs": 0,
-      "empty_streak": 25,
+      "empty_streak": 24,
       "fail_streak": 0,
-      "avg_seconds": 1.54,
+      "avg_seconds": 1.6,
       "offers_ema": 0.1,
       "candidates_total": 148,
       "deals_total": 0,
       "near_miss_total": 0,
-      "yield_score": 10.3,
+      "yield_score": 10.5,
       "tier": "cold",
       "last_status": "empty",
-      "last_checked_ts": 1797802599.0,
+      "last_checked_ts": 1797614813.6,
       "heal_tried_ts": 1797589607.5
     },
     "sportspar_herren_shirts": {
-      "runs": 49,
+      "runs": 48,
       "ok_runs": 24,
-      "empty_runs": 25,
+      "empty_runs": 24,
       "error_runs": 0,
-      "empty_streak": 25,
+      "empty_streak": 24,
       "fail_streak": 0,
-      "avg_seconds": 1.47,
+      "avg_seconds": 1.72,
       "offers_ema": 0.1,
       "candidates_total": 237,
       "deals_total": 0,
       "near_miss_total": 0,
-      "yield_score": 10.3,
+      "yield_score": 10.5,
       "tier": "cold",
       "last_status": "empty",
-      "last_checked_ts": 1797802599.0,
+      "last_checked_ts": 1797614813.6,
       "heal_tried_ts": 1797589608.6
     },
     "sportspar_damen_jacken": {
-      "runs": 49,
+      "runs": 48,
       "ok_runs": 24,
-      "empty_runs": 25,
+      "empty_runs": 24,
       "error_runs": 0,
-      "empty_streak": 25,
+      "empty_streak": 24,
       "fail_streak": 0,
-      "avg_seconds": 1.61,
+      "avg_seconds": 1.79,
       "offers_ema": 0.1,
       "candidates_total": 72,
       "deals_total": 0,
       "near_miss_total": 0,
-      "yield_score": 10.3,
+      "yield_score": 10.5,
       "tier": "cold",
       "last_status": "empty",
-      "last_checked_ts": 1797802599.0,
+      "last_checked_ts": 1797614813.6,
       "heal_tried_ts": 1797593196.1
     },
     "sportspar_damen_hosen": {
-      "runs": 49,
+      "runs": 48,
       "ok_runs": 24,
-      "empty_runs": 25,
+      "empty_runs": 24,
       "error_runs": 0,
-      "empty_streak": 25,
+      "empty_streak": 24,
       "fail_streak": 0,
-      "avg_seconds": 1.31,
+      "avg_seconds": 1.57,
       "offers_ema": 0.1,
       "candidates_total": 195,
       "deals_total": 0,
       "near_miss_total": 0,
-      "yield_score": 10.3,
+      "yield_score": 10.5,
       "tier": "cold",
       "last_status": "empty",
-      "last_checked_ts": 1797802599.0,
+      "last_checked_ts": 1797614813.6,
       "heal_tried_ts": 1797593197.7
     },
     "sportspar_damen_shirts": {
-      "runs": 49,
+      "runs": 48,
       "ok_runs": 24,
-      "empty_runs": 25,
+      "empty_runs": 24,
       "error_runs": 0,
-      "empty_streak": 25,
+      "empty_streak": 24,
       "fail_streak": 0,
-      "avg_seconds": 1.37,
+      "avg_seconds": 1.36,
       "offers_ema": 0.1,
       "candidates_total": 206,
       "deals_total": 0,
       "near_miss_total": 0,
-      "yield_score": 10.3,
+      "yield_score": 10.5,
       "tier": "cold",
       "last_status": "empty",
-      "last_checked_ts": 1797802599.0,
+      "last_checked_ts": 1797614813.6,
       "heal_tried_ts": 1797593199.0
     },
     "sportspar_helly": {
-      "runs": 49,
+      "runs": 48,
       "ok_runs": 24,
-      "empty_runs": 25,
+      "empty_runs": 24,
       "error_runs": 0,
-      "empty_streak": 25,
+      "empty_streak": 24,
       "fail_streak": 0,
-      "avg_seconds": 1.18,
+      "avg_seconds": 1.43,
       "offers_ema": 0.1,
       "candidates_total": 24,
       "deals_total": 0,
       "near_miss_total": 0,
-      "yield_score": 10.3,
+      "yield_score": 10.5,
       "tier": "cold",
       "last_status": "empty",
-      "last_checked_ts": 1797802599.0,
+      "last_checked_ts": 1797614813.6,
       "heal_tried_ts": 1797593200.0
     },
     "outlet46_sport": {
@@ -3409,7 +3407,7 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 2.05,
+      "avg_seconds": 2.53,
       "offers_ema": 1.1,
       "candidates_total": 0,
       "deals_total": 0,
@@ -3417,7 +3415,7 @@
       "yield_score": 20.0,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "asphaltgold_nike_sale": {
       "runs": 79,
@@ -3426,16 +3424,16 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 2.42,
+      "avg_seconds": 2.81,
       "offers_ema": 227.9,
       "candidates_total": 1128,
-      "deals_total": 20,
+      "deals_total": 19,
       "near_miss_total": 3,
-      "yield_score": 87.9,
+      "yield_score": 79.2,
       "tier": "gold",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0,
-      "last_deal_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5,
+      "last_deal_ts": 1797802010.7
     },
     "asphaltgold_adidas_sale": {
       "runs": 79,
@@ -3444,16 +3442,16 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 9.93,
-      "offers_ema": 570.1,
+      "avg_seconds": 11.61,
+      "offers_ema": 569.8,
       "candidates_total": 5646,
-      "deals_total": 186,
+      "deals_total": 184,
       "near_miss_total": 29,
       "yield_score": 94.9,
       "tier": "gold",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0,
-      "last_deal_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5,
+      "last_deal_ts": 1797805721.5
     },
     "asphaltgold_adidas_sneaker": {
       "runs": 79,
@@ -3462,7 +3460,7 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 8.25,
+      "avg_seconds": 9.42,
       "offers_ema": 391.4,
       "candidates_total": 38,
       "deals_total": 1,
@@ -3470,7 +3468,7 @@
       "yield_score": 65.0,
       "tier": "gold",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0,
+      "last_checked_ts": 1797805721.5,
       "last_deal_ts": 1797030497.6
     },
     "asphaltgold_nb_sale": {
@@ -3480,7 +3478,7 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 2.96,
+      "avg_seconds": 3.14,
       "offers_ema": 157.8,
       "candidates_total": 358,
       "deals_total": 0,
@@ -3488,7 +3486,7 @@
       "yield_score": 49.1,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "asphaltgold_salomon_sale": {
       "runs": 79,
@@ -3497,15 +3495,15 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 2.1,
-      "offers_ema": 35.1,
+      "avg_seconds": 2.13,
+      "offers_ema": 34.8,
       "candidates_total": 0,
       "deals_total": 0,
       "near_miss_total": 0,
       "yield_score": 20.9,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "asphaltgold_asics_sale": {
       "runs": 79,
@@ -3514,7 +3512,7 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 1.71,
+      "avg_seconds": 2.01,
       "offers_ema": 106.3,
       "candidates_total": 1,
       "deals_total": 0,
@@ -3522,7 +3520,7 @@
       "yield_score": 25.7,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "asphaltgold_carhartt_sale": {
       "runs": 79,
@@ -3531,15 +3529,15 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 2.68,
-      "offers_ema": 47.2,
+      "avg_seconds": 3.43,
+      "offers_ema": 46.9,
       "candidates_total": 282,
       "deals_total": 0,
       "near_miss_total": 0,
-      "yield_score": 35.6,
+      "yield_score": 35.4,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "asphaltgold_apparel_sale": {
       "runs": 79,
@@ -3548,15 +3546,15 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 3.4,
-      "offers_ema": 336.7,
+      "avg_seconds": 3.49,
+      "offers_ema": 336.1,
       "candidates_total": 104,
       "deals_total": 0,
       "near_miss_total": 0,
       "yield_score": 30.4,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "asphaltgold_sale_30": {
       "runs": 79,
@@ -3565,16 +3563,16 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 9.88,
-      "offers_ema": 527.7,
+      "avg_seconds": 10.87,
+      "offers_ema": 528.9,
       "candidates_total": 1610,
       "deals_total": 106,
       "near_miss_total": 13,
       "yield_score": 80.1,
       "tier": "gold",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0,
-      "last_deal_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5,
+      "last_deal_ts": 1797805721.5
     },
     "blackboxstore_archive": {
       "runs": 79,
@@ -3583,34 +3581,34 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 9.06,
+      "avg_seconds": 10.2,
       "offers_ema": 187.9,
       "candidates_total": 4814,
-      "deals_total": 942,
-      "near_miss_total": 186,
+      "deals_total": 932,
+      "near_miss_total": 187,
       "yield_score": 95.1,
       "tier": "gold",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0,
-      "last_deal_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5,
+      "last_deal_ts": 1797805721.5
     },
     "50style_m_ubrania_promo": {
       "heal_tried_ts": 1797098710.5,
       "runs": 76,
-      "ok_runs": 75,
+      "ok_runs": 76,
       "empty_runs": 0,
-      "error_runs": 1,
+      "error_runs": 0,
       "empty_streak": 0,
-      "fail_streak": 1,
-      "avg_seconds": 20.41,
-      "offers_ema": 40.7,
+      "fail_streak": 0,
+      "avg_seconds": 15.34,
+      "offers_ema": 58.1,
       "candidates_total": 59,
       "deals_total": 0,
       "near_miss_total": 0,
-      "yield_score": 15.8,
+      "yield_score": 16.3,
       "tier": "active",
-      "last_status": "error",
-      "last_checked_ts": 1797802599.0,
+      "last_status": "ok",
+      "last_checked_ts": 1797805721.5,
       "healed_url": "https://50style.pl/wyprzedaz",
       "healed_from": "https://50style.pl/meskie/ubrania?is_promo=1&sort=price_asc",
       "healed_ts": 1797098815.4
@@ -3618,20 +3616,20 @@
     "50style_k_ubrania_promo": {
       "heal_tried_ts": 1797098718.1,
       "runs": 76,
-      "ok_runs": 75,
+      "ok_runs": 76,
       "empty_runs": 0,
-      "error_runs": 1,
+      "error_runs": 0,
       "empty_streak": 0,
-      "fail_streak": 1,
-      "avg_seconds": 19.35,
-      "offers_ema": 55.2,
-      "candidates_total": 848,
+      "fail_streak": 0,
+      "avg_seconds": 14.13,
+      "offers_ema": 78.9,
+      "candidates_total": 861,
       "deals_total": 0,
       "near_miss_total": 0,
-      "yield_score": 36.9,
+      "yield_score": 48.9,
       "tier": "active",
-      "last_status": "error",
-      "last_checked_ts": 1797802599.0,
+      "last_status": "ok",
+      "last_checked_ts": 1797805721.5,
       "healed_url": "https://50style.pl/wyprzedaz",
       "healed_from": "https://50style.pl/damskie/ubrania?is_promo=1&sort=price_asc",
       "healed_ts": 1797098815.4
@@ -3643,15 +3641,15 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 2.97,
-      "offers_ema": 33.9,
-      "candidates_total": 859,
+      "avg_seconds": 3.0,
+      "offers_ema": 33.6,
+      "candidates_total": 858,
       "deals_total": 45,
       "near_miss_total": 0,
       "yield_score": 65.0,
       "tier": "gold",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0,
+      "last_checked_ts": 1797805721.5,
       "last_deal_ts": 1797614813.6
     },
     "nike_pl_k_odziez": {
@@ -3661,7 +3659,7 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 2.95,
+      "avg_seconds": 2.92,
       "offers_ema": 28.6,
       "candidates_total": 499,
       "deals_total": 0,
@@ -3669,7 +3667,7 @@
       "yield_score": 35.7,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "nike_pl_bluzy": {
       "runs": 76,
@@ -3678,7 +3676,7 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 3.42,
+      "avg_seconds": 4.32,
       "offers_ema": 28.1,
       "candidates_total": 21,
       "deals_total": 0,
@@ -3686,7 +3684,7 @@
       "yield_score": 22.7,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "nike_pl_dresy": {
       "runs": 76,
@@ -3695,7 +3693,7 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 3.45,
+      "avg_seconds": 4.02,
       "offers_ema": 24.9,
       "candidates_total": 0,
       "deals_total": 0,
@@ -3703,7 +3701,7 @@
       "yield_score": 24.1,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "nike_pl_spodnie": {
       "runs": 76,
@@ -3712,7 +3710,7 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 3.86,
+      "avg_seconds": 4.46,
       "offers_ema": 28.4,
       "candidates_total": 75,
       "deals_total": 0,
@@ -3720,7 +3718,7 @@
       "yield_score": 25.6,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "nike_pl_kurtki": {
       "runs": 76,
@@ -3729,7 +3727,7 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 4.06,
+      "avg_seconds": 4.75,
       "offers_ema": 25.9,
       "candidates_total": 0,
       "deals_total": 0,
@@ -3737,7 +3735,7 @@
       "yield_score": 23.2,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "nike_pl_koszulki": {
       "runs": 76,
@@ -3746,15 +3744,15 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 4.29,
-      "offers_ema": 30.9,
+      "avg_seconds": 4.59,
+      "offers_ema": 30.6,
       "candidates_total": 391,
       "deals_total": 0,
       "near_miss_total": 0,
       "yield_score": 36.6,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "nike_pl_acg": {
       "runs": 76,
@@ -3763,7 +3761,7 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 3.23,
+      "avg_seconds": 3.2,
       "offers_ema": 21.9,
       "candidates_total": 152,
       "deals_total": 0,
@@ -3771,211 +3769,211 @@
       "yield_score": 32.5,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "jdsports_odziez_wyp": {
       "runs": 76,
-      "ok_runs": 75,
+      "ok_runs": 76,
       "empty_runs": 0,
-      "error_runs": 1,
+      "error_runs": 0,
       "empty_streak": 0,
-      "fail_streak": 1,
-      "avg_seconds": 18.68,
-      "offers_ema": 54.7,
-      "candidates_total": 276,
+      "fail_streak": 0,
+      "avg_seconds": 13.43,
+      "offers_ema": 78.1,
+      "candidates_total": 278,
       "deals_total": 0,
       "near_miss_total": 0,
-      "yield_score": 28.0,
+      "yield_score": 35.1,
       "tier": "active",
-      "last_status": "error",
-      "last_checked_ts": 1797802599.0
+      "last_status": "ok",
+      "last_checked_ts": 1797805721.5
     },
     "jdsports_m_odziez": {
       "runs": 76,
-      "ok_runs": 75,
+      "ok_runs": 76,
       "empty_runs": 0,
-      "error_runs": 1,
+      "error_runs": 0,
       "empty_streak": 0,
-      "fail_streak": 1,
-      "avg_seconds": 19.64,
-      "offers_ema": 37.7,
-      "candidates_total": 245,
-      "deals_total": 0,
-      "near_miss_total": 0,
-      "yield_score": 24.1,
-      "tier": "active",
-      "last_status": "error",
-      "last_checked_ts": 1797802599.0
-    },
-    "jdsports_k_odziez": {
-      "runs": 76,
-      "ok_runs": 75,
-      "empty_runs": 0,
-      "error_runs": 1,
-      "empty_streak": 0,
-      "fail_streak": 1,
-      "avg_seconds": 20.08,
-      "offers_ema": 45.4,
+      "fail_streak": 0,
+      "avg_seconds": 14.63,
+      "offers_ema": 54.2,
       "candidates_total": 250,
       "deals_total": 0,
       "near_miss_total": 0,
-      "yield_score": 22.6,
+      "yield_score": 29.7,
       "tier": "active",
-      "last_status": "error",
-      "last_checked_ts": 1797802599.0
+      "last_status": "ok",
+      "last_checked_ts": 1797805721.5
+    },
+    "jdsports_k_odziez": {
+      "runs": 76,
+      "ok_runs": 76,
+      "empty_runs": 0,
+      "error_runs": 0,
+      "empty_streak": 0,
+      "fail_streak": 0,
+      "avg_seconds": 15.79,
+      "offers_ema": 64.9,
+      "candidates_total": 253,
+      "deals_total": 0,
+      "near_miss_total": 0,
+      "yield_score": 26.3,
+      "tier": "active",
+      "last_status": "ok",
+      "last_checked_ts": 1797805721.5
     },
     "jdsports_nike_odziez": {
       "runs": 76,
-      "ok_runs": 75,
+      "ok_runs": 76,
       "empty_runs": 0,
-      "error_runs": 1,
+      "error_runs": 0,
       "empty_streak": 0,
-      "fail_streak": 1,
-      "avg_seconds": 19.67,
-      "offers_ema": 75.2,
-      "candidates_total": 84,
+      "fail_streak": 0,
+      "avg_seconds": 14.03,
+      "offers_ema": 107.7,
+      "candidates_total": 86,
       "deals_total": 0,
       "near_miss_total": 0,
-      "yield_score": 18.7,
+      "yield_score": 20.9,
       "tier": "active",
-      "last_status": "error",
-      "last_checked_ts": 1797802599.0
+      "last_status": "ok",
+      "last_checked_ts": 1797805721.5
     },
     "jdsports_adidas_odziez": {
       "runs": 76,
-      "ok_runs": 75,
+      "ok_runs": 76,
       "empty_runs": 0,
-      "error_runs": 1,
+      "error_runs": 0,
       "empty_streak": 0,
-      "fail_streak": 1,
-      "avg_seconds": 18.78,
-      "offers_ema": 54.7,
+      "fail_streak": 0,
+      "avg_seconds": 13.02,
+      "offers_ema": 78.1,
       "candidates_total": 0,
       "deals_total": 0,
       "near_miss_total": 0,
-      "yield_score": 15.0,
+      "yield_score": 15.1,
       "tier": "active",
-      "last_status": "error",
-      "last_checked_ts": 1797802599.0
+      "last_status": "ok",
+      "last_checked_ts": 1797805721.5
     },
     "jdsports_tnf_odziez": {
       "runs": 76,
-      "ok_runs": 75,
+      "ok_runs": 76,
       "empty_runs": 0,
-      "error_runs": 1,
+      "error_runs": 0,
       "empty_streak": 0,
-      "fail_streak": 1,
-      "avg_seconds": 14.79,
-      "offers_ema": 25.6,
+      "fail_streak": 0,
+      "avg_seconds": 7.62,
+      "offers_ema": 36.7,
       "candidates_total": 2,
       "deals_total": 0,
       "near_miss_total": 0,
-      "yield_score": 15.0,
+      "yield_score": 16.8,
       "tier": "active",
-      "last_status": "error",
-      "last_checked_ts": 1797802599.0
+      "last_status": "ok",
+      "last_checked_ts": 1797805721.5
     },
     "butysportowe_m_odziez": {
       "runs": 76,
-      "ok_runs": 75,
+      "ok_runs": 76,
       "empty_runs": 0,
-      "error_runs": 1,
+      "error_runs": 0,
       "empty_streak": 0,
-      "fail_streak": 1,
-      "avg_seconds": 14.7,
-      "offers_ema": 27.4,
-      "candidates_total": 616,
+      "fail_streak": 0,
+      "avg_seconds": 7.77,
+      "offers_ema": 39.1,
+      "candidates_total": 624,
+      "deals_total": 0,
+      "near_miss_total": 0,
+      "yield_score": 49.7,
+      "tier": "active",
+      "last_status": "ok",
+      "last_checked_ts": 1797805721.5
+    },
+    "butysportowe_k_odziez": {
+      "runs": 76,
+      "ok_runs": 76,
+      "empty_runs": 0,
+      "error_runs": 0,
+      "empty_streak": 0,
+      "fail_streak": 0,
+      "avg_seconds": 7.38,
+      "offers_ema": 48.1,
+      "candidates_total": 1079,
+      "deals_total": 0,
+      "near_miss_total": 0,
+      "yield_score": 58.0,
+      "tier": "active",
+      "last_status": "ok",
+      "last_checked_ts": 1797805721.5
+    },
+    "butysportowe_m_bluzy": {
+      "runs": 76,
+      "ok_runs": 76,
+      "empty_runs": 0,
+      "error_runs": 0,
+      "empty_streak": 0,
+      "fail_streak": 0,
+      "avg_seconds": 9.37,
+      "offers_ema": 38.9,
+      "candidates_total": 274,
+      "deals_total": 0,
+      "near_miss_total": 0,
+      "yield_score": 37.4,
+      "tier": "active",
+      "last_status": "ok",
+      "last_checked_ts": 1797805721.5
+    },
+    "butysportowe_m_spodnie": {
+      "runs": 76,
+      "ok_runs": 76,
+      "empty_runs": 0,
+      "error_runs": 0,
+      "empty_streak": 0,
+      "fail_streak": 0,
+      "avg_seconds": 9.06,
+      "offers_ema": 46.9,
+      "candidates_total": 405,
+      "deals_total": 0,
+      "near_miss_total": 0,
+      "yield_score": 42.8,
+      "tier": "active",
+      "last_status": "ok",
+      "last_checked_ts": 1797805721.5
+    },
+    "butysportowe_nike": {
+      "runs": 76,
+      "ok_runs": 76,
+      "empty_runs": 0,
+      "error_runs": 0,
+      "empty_streak": 0,
+      "fail_streak": 0,
+      "avg_seconds": 9.76,
+      "offers_ema": 60.0,
+      "candidates_total": 360,
       "deals_total": 0,
       "near_miss_total": 0,
       "yield_score": 36.4,
       "tier": "active",
-      "last_status": "error",
-      "last_checked_ts": 1797802599.0
-    },
-    "butysportowe_k_odziez": {
-      "runs": 76,
-      "ok_runs": 75,
-      "empty_runs": 0,
-      "error_runs": 1,
-      "empty_streak": 0,
-      "fail_streak": 1,
-      "avg_seconds": 14.28,
-      "offers_ema": 33.7,
-      "candidates_total": 1063,
-      "deals_total": 0,
-      "near_miss_total": 0,
-      "yield_score": 42.1,
-      "tier": "active",
-      "last_status": "error",
-      "last_checked_ts": 1797802599.0
-    },
-    "butysportowe_m_bluzy": {
-      "runs": 76,
-      "ok_runs": 75,
-      "empty_runs": 0,
-      "error_runs": 1,
-      "empty_streak": 0,
-      "fail_streak": 1,
-      "avg_seconds": 15.52,
-      "offers_ema": 27.2,
-      "candidates_total": 269,
-      "deals_total": 0,
-      "near_miss_total": 0,
-      "yield_score": 29.5,
-      "tier": "active",
-      "last_status": "error",
-      "last_checked_ts": 1797802599.0
-    },
-    "butysportowe_m_spodnie": {
-      "runs": 76,
-      "ok_runs": 75,
-      "empty_runs": 0,
-      "error_runs": 1,
-      "empty_streak": 0,
-      "fail_streak": 1,
-      "avg_seconds": 15.18,
-      "offers_ema": 32.8,
-      "candidates_total": 398,
-      "deals_total": 0,
-      "near_miss_total": 0,
-      "yield_score": 32.9,
-      "tier": "active",
-      "last_status": "error",
-      "last_checked_ts": 1797802599.0
-    },
-    "butysportowe_nike": {
-      "runs": 76,
-      "ok_runs": 75,
-      "empty_runs": 0,
-      "error_runs": 1,
-      "empty_streak": 0,
-      "fail_streak": 1,
-      "avg_seconds": 15.94,
-      "offers_ema": 42.0,
-      "candidates_total": 355,
-      "deals_total": 0,
-      "near_miss_total": 0,
-      "yield_score": 28.8,
-      "tier": "active",
-      "last_status": "error",
-      "last_checked_ts": 1797802599.0
+      "last_status": "ok",
+      "last_checked_ts": 1797805721.5
     },
     "butysportowe_adidas": {
       "runs": 76,
-      "ok_runs": 75,
+      "ok_runs": 76,
       "empty_runs": 0,
-      "error_runs": 1,
+      "error_runs": 0,
       "empty_streak": 0,
-      "fail_streak": 1,
-      "avg_seconds": 15.83,
-      "offers_ema": 42.0,
-      "candidates_total": 432,
+      "fail_streak": 0,
+      "avg_seconds": 9.02,
+      "offers_ema": 60.0,
+      "candidates_total": 438,
       "deals_total": 0,
       "near_miss_total": 0,
-      "yield_score": 31.8,
+      "yield_score": 41.6,
       "tier": "active",
-      "last_status": "error",
-      "last_checked_ts": 1797802599.0
+      "last_status": "ok",
+      "last_checked_ts": 1797805721.5
     },
     "sportano_adidas_wyp": {
       "runs": 76,
@@ -3984,16 +3982,16 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 8.36,
-      "offers_ema": 135.9,
+      "avg_seconds": 9.29,
+      "offers_ema": 135.6,
       "candidates_total": 2712,
-      "deals_total": 143,
-      "near_miss_total": 55,
-      "yield_score": 85.8,
+      "deals_total": 142,
+      "near_miss_total": 56,
+      "yield_score": 82.6,
       "tier": "gold",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0,
-      "last_deal_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5,
+      "last_deal_ts": 1797805721.5
     },
     "sportano_lacoste_wyp": {
       "runs": 76,
@@ -4002,7 +4000,7 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 3.64,
+      "avg_seconds": 4.54,
       "offers_ema": 116.1,
       "candidates_total": 574,
       "deals_total": 0,
@@ -4010,7 +4008,7 @@
       "yield_score": 54.9,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "sportano_vans_wyp": {
       "runs": 76,
@@ -4019,7 +4017,7 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 2.15,
+      "avg_seconds": 2.24,
       "offers_ema": 58.1,
       "candidates_total": 1537,
       "deals_total": 0,
@@ -4027,7 +4025,7 @@
       "yield_score": 59.9,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "sportano_converse_wyp": {
       "runs": 76,
@@ -4036,7 +4034,7 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 2.38,
+      "avg_seconds": 2.47,
       "offers_ema": 58.1,
       "candidates_total": 949,
       "deals_total": 0,
@@ -4044,41 +4042,41 @@
       "yield_score": 57.1,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "sizeer_m_odziez_promo": {
       "runs": 76,
-      "ok_runs": 75,
+      "ok_runs": 76,
       "empty_runs": 0,
-      "error_runs": 1,
+      "error_runs": 0,
       "empty_streak": 0,
-      "fail_streak": 1,
-      "avg_seconds": 13.08,
-      "offers_ema": 56.5,
-      "candidates_total": 1966,
+      "fail_streak": 0,
+      "avg_seconds": 5.88,
+      "offers_ema": 80.8,
+      "candidates_total": 1994,
       "deals_total": 0,
       "near_miss_total": 0,
-      "yield_score": 41.5,
+      "yield_score": 56.0,
       "tier": "active",
-      "last_status": "error",
-      "last_checked_ts": 1797802599.0
+      "last_status": "ok",
+      "last_checked_ts": 1797805721.5
     },
     "sizeer_k_odziez_promo": {
       "runs": 76,
-      "ok_runs": 75,
+      "ok_runs": 76,
       "empty_runs": 0,
-      "error_runs": 1,
+      "error_runs": 0,
       "empty_streak": 0,
-      "fail_streak": 1,
-      "avg_seconds": 12.63,
-      "offers_ema": 70.6,
-      "candidates_total": 2844,
+      "fail_streak": 0,
+      "avg_seconds": 4.86,
+      "offers_ema": 100.9,
+      "candidates_total": 2883,
       "deals_total": 0,
       "near_miss_total": 0,
-      "yield_score": 44.1,
+      "yield_score": 59.9,
       "tier": "active",
-      "last_status": "error",
-      "last_checked_ts": 1797802599.0
+      "last_status": "ok",
+      "last_checked_ts": 1797805721.5
     },
     "adrenaline_k_odziez_promo": {
       "runs": 76,
@@ -4087,7 +4085,7 @@
       "error_runs": 7,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 2.71,
+      "avg_seconds": 2.74,
       "offers_ema": 18.9,
       "candidates_total": 345,
       "deals_total": 0,
@@ -4095,7 +4093,7 @@
       "yield_score": 34.2,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "eastend_carhartt": {
       "runs": 73,
@@ -4104,7 +4102,7 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 2.14,
+      "avg_seconds": 2.11,
       "offers_ema": 9.1,
       "candidates_total": 584,
       "deals_total": 2,
@@ -4112,7 +4110,7 @@
       "yield_score": 65.0,
       "tier": "gold",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0,
+      "last_checked_ts": 1797805721.5,
       "last_deal_ts": 1797125189.3
     },
     "eastend_adidas": {
@@ -4122,7 +4120,7 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 5.19,
+      "avg_seconds": 5.1,
       "offers_ema": 66.1,
       "candidates_total": 584,
       "deals_total": 0,
@@ -4130,7 +4128,7 @@
       "yield_score": 43.0,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "eastend_nike": {
       "runs": 73,
@@ -4139,7 +4137,7 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 4.56,
+      "avg_seconds": 4.62,
       "offers_ema": 75.1,
       "candidates_total": 146,
       "deals_total": 0,
@@ -4147,7 +4145,7 @@
       "yield_score": 25.2,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "eastend_dickies": {
       "runs": 73,
@@ -4156,7 +4154,7 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 1.14,
+      "avg_seconds": 1.32,
       "offers_ema": 6.0,
       "candidates_total": 365,
       "deals_total": 124,
@@ -4164,7 +4162,7 @@
       "yield_score": 65.0,
       "tier": "gold",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0,
+      "last_checked_ts": 1797805721.5,
       "last_deal_ts": 1797730033.8
     },
     "eastend_vans": {
@@ -4174,16 +4172,16 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 1.86,
+      "avg_seconds": 1.98,
       "offers_ema": 22.9,
       "candidates_total": 1271,
-      "deals_total": 153,
+      "deals_total": 145,
       "near_miss_total": 51,
-      "yield_score": 91.6,
+      "yield_score": 77.6,
       "tier": "gold",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0,
-      "last_deal_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5,
+      "last_deal_ts": 1797802010.7
     },
     "eastend_converse": {
       "runs": 73,
@@ -4192,50 +4190,50 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 2.31,
+      "avg_seconds": 3.0,
       "offers_ema": 48.1,
       "candidates_total": 462,
-      "deals_total": 176,
+      "deals_total": 175,
       "near_miss_total": 0,
       "yield_score": 77.3,
       "tier": "gold",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0,
-      "last_deal_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5,
+      "last_deal_ts": 1797805721.5
     },
     "strefatenisa_odziez": {
-      "runs": 72,
-      "ok_runs": 72,
+      "runs": 73,
+      "ok_runs": 73,
       "empty_runs": 0,
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 13.53,
-      "offers_ema": 69.7,
-      "candidates_total": 1202,
+      "avg_seconds": 12.74,
+      "offers_ema": 69.8,
+      "candidates_total": 1224,
       "deals_total": 0,
       "near_miss_total": 0,
       "yield_score": 55.1,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802010.7
+      "last_checked_ts": 1797805721.5
     },
     "strefatenisa_wyp": {
-      "runs": 72,
-      "ok_runs": 72,
+      "runs": 73,
+      "ok_runs": 73,
       "empty_runs": 0,
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 11.4,
-      "offers_ema": 46.4,
+      "avg_seconds": 10.05,
+      "offers_ema": 46.6,
       "candidates_total": 0,
       "deals_total": 0,
       "near_miss_total": 0,
       "yield_score": 28.3,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802010.7
+      "last_checked_ts": 1797805721.5
     },
     "xwear_wyp": {
       "runs": 73,
@@ -4244,16 +4242,15 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 5.18,
+      "avg_seconds": 5.3,
       "offers_ema": 40.0,
       "candidates_total": 1898,
-      "deals_total": 1,
+      "deals_total": 0,
       "near_miss_total": 0,
-      "yield_score": 65.0,
-      "tier": "gold",
+      "yield_score": 55.3,
+      "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0,
-      "last_deal_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "xwear_promo": {
       "runs": 73,
@@ -4262,7 +4259,7 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 2.23,
+      "avg_seconds": 2.2,
       "offers_ema": 24.0,
       "candidates_total": 0,
       "deals_total": 0,
@@ -4270,7 +4267,7 @@
       "yield_score": 20.0,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "xwear_nike": {
       "runs": 73,
@@ -4279,7 +4276,7 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 3.92,
+      "avg_seconds": 5.12,
       "offers_ema": 48.0,
       "candidates_total": 207,
       "deals_total": 0,
@@ -4287,7 +4284,7 @@
       "yield_score": 27.8,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "xwear_adidas": {
       "runs": 73,
@@ -4296,7 +4293,7 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 3.73,
+      "avg_seconds": 3.82,
       "offers_ema": 48.0,
       "candidates_total": 730,
       "deals_total": 0,
@@ -4304,7 +4301,7 @@
       "yield_score": 50.6,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "matshop_sale": {
       "runs": 73,
@@ -4313,7 +4310,7 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 5.13,
+      "avg_seconds": 4.95,
       "offers_ema": 29.1,
       "candidates_total": 657,
       "deals_total": 0,
@@ -4321,7 +4318,7 @@
       "yield_score": 49.6,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "matshop_bluzy": {
       "runs": 73,
@@ -4330,7 +4327,7 @@
       "error_runs": 7,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 3.76,
+      "avg_seconds": 3.85,
       "offers_ema": 11.9,
       "candidates_total": 0,
       "deals_total": 0,
@@ -4338,7 +4335,7 @@
       "yield_score": 20.8,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "royalshop_lacoste_polo": {
       "runs": 73,
@@ -4347,7 +4344,7 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 1.88,
+      "avg_seconds": 1.82,
       "offers_ema": 3.0,
       "candidates_total": 0,
       "deals_total": 0,
@@ -4355,7 +4352,7 @@
       "yield_score": 21.2,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "royalshop_lacoste_dresy": {
       "runs": 73,
@@ -4364,7 +4361,7 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 1.47,
+      "avg_seconds": 1.62,
       "offers_ema": 2.0,
       "candidates_total": 0,
       "deals_total": 0,
@@ -4372,7 +4369,7 @@
       "yield_score": 20.8,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "royalshop_ralph": {
       "runs": 73,
@@ -4381,7 +4378,7 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 1.61,
+      "avg_seconds": 1.7,
       "offers_ema": 3.0,
       "candidates_total": 0,
       "deals_total": 0,
@@ -4389,7 +4386,7 @@
       "yield_score": 21.2,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "royalshop_bluzy": {
       "runs": 73,
@@ -4398,7 +4395,7 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 1.66,
+      "avg_seconds": 1.93,
       "offers_ema": 2.0,
       "candidates_total": 0,
       "deals_total": 0,
@@ -4406,24 +4403,24 @@
       "yield_score": 20.8,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "sportpoint_wyp": {
-      "runs": 72,
+      "runs": 73,
       "ok_runs": 67,
       "empty_runs": 0,
-      "error_runs": 5,
+      "error_runs": 6,
       "empty_streak": 0,
-      "fail_streak": 1,
-      "avg_seconds": 13.63,
-      "offers_ema": 4.8,
+      "fail_streak": 2,
+      "avg_seconds": 18.45,
+      "offers_ema": 3.4,
       "candidates_total": 67,
       "deals_total": 0,
       "near_miss_total": 0,
-      "yield_score": 20.2,
+      "yield_score": 17.8,
       "tier": "active",
       "last_status": "error",
-      "last_checked_ts": 1797802010.7
+      "last_checked_ts": 1797805721.5
     },
     "pepegi_m_bluzy": {
       "runs": 73,
@@ -4432,7 +4429,7 @@
       "error_runs": 7,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 6.54,
+      "avg_seconds": 6.39,
       "offers_ema": 13.1,
       "candidates_total": 232,
       "deals_total": 0,
@@ -4440,7 +4437,7 @@
       "yield_score": 28.4,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "pepegi_m_kurtki": {
       "runs": 73,
@@ -4449,7 +4446,7 @@
       "error_runs": 7,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 6.86,
+      "avg_seconds": 6.77,
       "offers_ema": 15.1,
       "candidates_total": 0,
       "deals_total": 0,
@@ -4457,7 +4454,7 @@
       "yield_score": 22.1,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "pepegi_m_koszulki": {
       "runs": 73,
@@ -4466,7 +4463,7 @@
       "error_runs": 7,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 7.01,
+      "avg_seconds": 7.52,
       "offers_ema": 41.1,
       "candidates_total": 1110,
       "deals_total": 0,
@@ -4474,7 +4471,7 @@
       "yield_score": 54.8,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "pepegi_m_spodnie": {
       "runs": 73,
@@ -4483,7 +4480,7 @@
       "error_runs": 7,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 6.73,
+      "avg_seconds": 7.12,
       "offers_ema": 24.1,
       "candidates_total": 90,
       "deals_total": 0,
@@ -4491,7 +4488,7 @@
       "yield_score": 26.7,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "pepegi_k_kurtki": {
       "runs": 73,
@@ -4500,7 +4497,7 @@
       "error_runs": 7,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 6.19,
+      "avg_seconds": 6.94,
       "offers_ema": 11.9,
       "candidates_total": 0,
       "deals_total": 0,
@@ -4508,7 +4505,7 @@
       "yield_score": 20.8,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "pepegi_k_koszulki": {
       "runs": 73,
@@ -4517,7 +4514,7 @@
       "error_runs": 7,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 6.81,
+      "avg_seconds": 7.02,
       "offers_ema": 33.9,
       "candidates_total": 948,
       "deals_total": 0,
@@ -4525,7 +4522,7 @@
       "yield_score": 54.4,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "pepegi_k_spodnie": {
       "runs": 73,
@@ -4534,7 +4531,7 @@
       "error_runs": 7,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 7.43,
+      "avg_seconds": 7.67,
       "offers_ema": 26.3,
       "candidates_total": 11,
       "deals_total": 0,
@@ -4542,7 +4539,7 @@
       "yield_score": 25.0,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "streetstyle24_m_odz": {
       "runs": 73,
@@ -4551,7 +4548,7 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 4.89,
+      "avg_seconds": 4.68,
       "offers_ema": 96.0,
       "candidates_total": 6,
       "deals_total": 0,
@@ -4559,7 +4556,7 @@
       "yield_score": 19.1,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "streetstyle24_k_odz": {
       "runs": 73,
@@ -4576,7 +4573,7 @@
       "yield_score": 31.5,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "bludshop_bluzy_promo": {
       "runs": 73,
@@ -4585,7 +4582,7 @@
       "error_runs": 7,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 3.05,
+      "avg_seconds": 2.96,
       "offers_ema": 27.9,
       "candidates_total": 0,
       "deals_total": 0,
@@ -4593,7 +4590,7 @@
       "yield_score": 18.0,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "bludshop_koszulki_promo": {
       "runs": 73,
@@ -4602,7 +4599,7 @@
       "error_runs": 7,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 7.12,
+      "avg_seconds": 7.3,
       "offers_ema": 60.9,
       "candidates_total": 0,
       "deals_total": 0,
@@ -4610,7 +4607,7 @@
       "yield_score": 16.2,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "overkill_apparel": {
       "runs": 73,
@@ -4619,15 +4616,15 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 6.7,
-      "offers_ema": 267.2,
-      "candidates_total": 408,
+      "avg_seconds": 7.63,
+      "offers_ema": 271.1,
+      "candidates_total": 411,
       "deals_total": 0,
       "near_miss_total": 0,
-      "yield_score": 31.1,
+      "yield_score": 35.4,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "overkill_jackets": {
       "runs": 73,
@@ -4636,15 +4633,15 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 2.23,
-      "offers_ema": 50.5,
+      "avg_seconds": 2.59,
+      "offers_ema": 51.1,
       "candidates_total": 0,
       "deals_total": 0,
       "near_miss_total": 0,
       "yield_score": 20.0,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "blackbox_apparel": {
       "runs": 73,
@@ -4653,7 +4650,7 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 5.31,
+      "avg_seconds": 6.03,
       "offers_ema": 383.0,
       "candidates_total": 0,
       "deals_total": 0,
@@ -4661,7 +4658,7 @@
       "yield_score": 18.2,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "urbanjungle_apparel": {
       "runs": 73,
@@ -4670,15 +4667,15 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 6.93,
+      "avg_seconds": 8.04,
       "offers_ema": 441.1,
       "candidates_total": 0,
       "deals_total": 0,
       "near_miss_total": 0,
-      "yield_score": 16.9,
+      "yield_score": 15.1,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "urbanjungle_hoodies": {
       "runs": 73,
@@ -4687,7 +4684,7 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 3.49,
+      "avg_seconds": 4.0,
       "offers_ema": 179.1,
       "candidates_total": 2117,
       "deals_total": 0,
@@ -4695,7 +4692,7 @@
       "yield_score": 60.0,
       "tier": "gold",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "urbanjungle_tshirts": {
       "runs": 73,
@@ -4704,7 +4701,7 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 6.43,
+      "avg_seconds": 7.06,
       "offers_ema": 428.7,
       "candidates_total": 19148,
       "deals_total": 0,
@@ -4712,7 +4709,7 @@
       "yield_score": 56.8,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "oneblockdown_apparel": {
       "runs": 73,
@@ -4721,7 +4718,7 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 11.48,
+      "avg_seconds": 12.89,
       "offers_ema": 379.1,
       "candidates_total": 5642,
       "deals_total": 10,
@@ -4729,7 +4726,7 @@
       "yield_score": 65.0,
       "tier": "gold",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0,
+      "last_checked_ts": 1797805721.5,
       "last_deal_ts": 1797118320.9
     },
     "oneblockdown_pants": {
@@ -4739,7 +4736,7 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 6.94,
+      "avg_seconds": 7.96,
       "offers_ema": 153.1,
       "candidates_total": 78,
       "deals_total": 0,
@@ -4747,7 +4744,7 @@
       "yield_score": 22.8,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "sns_clothing_sale": {
       "runs": 73,
@@ -4756,7 +4753,7 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 2.6,
+      "avg_seconds": 3.44,
       "offers_ema": 96.9,
       "candidates_total": 1,
       "deals_total": 1,
@@ -4764,7 +4761,7 @@
       "yield_score": 65.0,
       "tier": "gold",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0,
+      "last_checked_ts": 1797805721.5,
       "last_deal_ts": 1797791269.0
     },
     "maha_clothing_sale": {
@@ -4774,7 +4771,7 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 1.01,
+      "avg_seconds": 1.49,
       "offers_ema": 77.1,
       "candidates_total": 63,
       "deals_total": 0,
@@ -4782,7 +4779,7 @@
       "yield_score": 51.3,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "freshcotton_carhartt": {
       "runs": 73,
@@ -4791,15 +4788,15 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 1.05,
+      "avg_seconds": 0.96,
       "offers_ema": 67.1,
-      "candidates_total": 661,
+      "candidates_total": 660,
       "deals_total": 0,
       "near_miss_total": 0,
       "yield_score": 57.9,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "baskets_carhartt": {
       "runs": 73,
@@ -4808,15 +4805,15 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 1.03,
+      "avg_seconds": 0.97,
       "offers_ema": 67.1,
-      "candidates_total": 1124,
+      "candidates_total": 1120,
       "deals_total": 0,
       "near_miss_total": 0,
       "yield_score": 60.0,
       "tier": "gold",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "tresbien_clothing": {
       "runs": 73,
@@ -4825,7 +4822,7 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 1.33,
+      "avg_seconds": 1.27,
       "offers_ema": 23.1,
       "candidates_total": 0,
       "deals_total": 0,
@@ -4833,7 +4830,7 @@
       "yield_score": 20.0,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "popname_clothing": {
       "runs": 73,
@@ -4842,7 +4839,7 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 1.25,
+      "avg_seconds": 1.46,
       "offers_ema": 31.9,
       "candidates_total": 15,
       "deals_total": 0,
@@ -4850,7 +4847,7 @@
       "yield_score": 25.6,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "gate194_clothing": {
       "runs": 73,
@@ -4859,7 +4856,7 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 1.89,
+      "avg_seconds": 1.92,
       "offers_ema": 6.1,
       "candidates_total": 0,
       "deals_total": 0,
@@ -4867,24 +4864,24 @@
       "yield_score": 20.0,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "sportspar_oakley": {
-      "runs": 43,
+      "runs": 42,
       "ok_runs": 18,
-      "empty_runs": 25,
+      "empty_runs": 24,
       "error_runs": 0,
-      "empty_streak": 25,
+      "empty_streak": 24,
       "fail_streak": 0,
-      "avg_seconds": 1.4,
+      "avg_seconds": 1.49,
       "offers_ema": 0.1,
       "candidates_total": 0,
       "deals_total": 0,
       "near_miss_total": 0,
-      "yield_score": 8.8,
+      "yield_score": 9.0,
       "tier": "cold",
       "last_status": "empty",
-      "last_checked_ts": 1797802599.0,
+      "last_checked_ts": 1797614813.6,
       "heal_tried_ts": 1797593201.0
     },
     "footlocker_pl_sale_w_clothing": {
@@ -4895,15 +4892,15 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 6.6,
-      "offers_ema": 66.0,
-      "candidates_total": 471,
+      "avg_seconds": 6.63,
+      "offers_ema": 67.2,
+      "candidates_total": 473,
       "deals_total": 0,
       "near_miss_total": 0,
-      "yield_score": 43.2,
+      "yield_score": 44.9,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0,
+      "last_checked_ts": 1797805721.5,
       "healed_url": "https://www.footlocker.pl/en/category/sale/men.html",
       "healed_from": "https://www.footlocker.pl/en/category/sale/women/clothing.html",
       "healed_ts": 1797121900.8
@@ -4915,7 +4912,7 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 5.06,
+      "avg_seconds": 5.66,
       "offers_ema": 67.9,
       "candidates_total": 418,
       "deals_total": 0,
@@ -4923,7 +4920,7 @@
       "yield_score": 36.6,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0,
+      "last_checked_ts": 1797805721.5,
       "heal_tried_ts": 1797636399.5,
       "healed_url": "https://www.footlocker.pl/en/category/sale.html",
       "healed_from": "https://www.footlocker.pl/en/category/men/clothing.html",
@@ -4953,7 +4950,7 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 5.27,
+      "avg_seconds": 5.93,
       "offers_ema": 67.9,
       "candidates_total": 96,
       "deals_total": 0,
@@ -4961,7 +4958,7 @@
       "yield_score": 17.9,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0,
+      "last_checked_ts": 1797805721.5,
       "heal_tried_ts": 1797636401.5,
       "healed_url": "https://www.footlocker.pl/en/category/sale.html",
       "healed_from": "https://www.footlocker.pl/en/category/brands/adidas.html",
@@ -4974,7 +4971,7 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 5.09,
+      "avg_seconds": 6.23,
       "offers_ema": 67.9,
       "candidates_total": 14,
       "deals_total": 0,
@@ -4982,7 +4979,7 @@
       "yield_score": 18.2,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0,
+      "last_checked_ts": 1797805721.5,
       "heal_tried_ts": 1797636401.9,
       "healed_url": "https://www.footlocker.pl/en/category/sale.html",
       "healed_from": "https://www.footlocker.pl/en/category/brands/nike.html",
@@ -4995,7 +4992,7 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 2.98,
+      "avg_seconds": 4.03,
       "offers_ema": 33.9,
       "candidates_total": 63,
       "deals_total": 0,
@@ -5003,7 +5000,7 @@
       "yield_score": 19.7,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0,
+      "last_checked_ts": 1797805721.5,
       "heal_tried_ts": 1797629190.0,
       "healed_url": "https://www.footlocker.pl/en/category/sale.html",
       "healed_from": "https://www.footlocker.pl/en/category/men/shoes.html",
@@ -5016,7 +5013,7 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 6.2,
+      "avg_seconds": 6.29,
       "offers_ema": 67.9,
       "candidates_total": 112,
       "deals_total": 0,
@@ -5024,7 +5021,7 @@
       "yield_score": 16.8,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0,
+      "last_checked_ts": 1797805721.5,
       "heal_tried_ts": 1797636402.4,
       "healed_url": "https://www.footlocker.pl/en/category/sale.html",
       "healed_from": "https://www.footlocker.pl/en/category/sale/men/clothing.html",
@@ -5037,7 +5034,7 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 2.86,
+      "avg_seconds": 3.1,
       "offers_ema": 33.9,
       "candidates_total": 11,
       "deals_total": 0,
@@ -5045,37 +5042,37 @@
       "yield_score": 19.6,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0,
+      "last_checked_ts": 1797805721.5,
       "heal_tried_ts": 1797636402.8,
       "healed_url": "https://www.footlocker.pl/en/category/sale.html",
       "healed_from": "https://www.footlocker.pl/en/category/sale/men/shoes.html",
       "healed_ts": 1797636407.5
     },
     "urbanexcess_winter_sale": {
-      "runs": 64,
-      "ok_runs": 64,
+      "runs": 65,
+      "ok_runs": 65,
       "empty_runs": 0,
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 8.45,
+      "avg_seconds": 6.96,
       "offers_ema": 206.1,
-      "candidates_total": 1299,
+      "candidates_total": 1317,
       "deals_total": 0,
       "near_miss_total": 0,
-      "yield_score": 55.1,
+      "yield_score": 56.8,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802010.7
+      "last_checked_ts": 1797805721.5
     },
     "urbanexcess_carhartt": {
-      "runs": 64,
-      "ok_runs": 64,
+      "runs": 65,
+      "ok_runs": 65,
       "empty_runs": 0,
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 1.84,
+      "avg_seconds": 1.89,
       "offers_ema": 31.0,
       "candidates_total": 0,
       "deals_total": 0,
@@ -5083,16 +5080,16 @@
       "yield_score": 20.7,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802010.7
+      "last_checked_ts": 1797805721.5
     },
     "freshstoretorino_sale": {
-      "runs": 64,
-      "ok_runs": 64,
+      "runs": 65,
+      "ok_runs": 65,
       "empty_runs": 0,
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 3.26,
+      "avg_seconds": 2.58,
       "offers_ema": 16.1,
       "candidates_total": 0,
       "deals_total": 0,
@@ -5100,7 +5097,7 @@
       "yield_score": 24.1,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802010.7
+      "last_checked_ts": 1797805721.5
     },
     "xtreme_pt_adidas_wyp": {
       "runs": 65,
@@ -5109,7 +5106,7 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 5.7,
+      "avg_seconds": 5.76,
       "offers_ema": 255.1,
       "candidates_total": 373,
       "deals_total": 0,
@@ -5117,7 +5114,7 @@
       "yield_score": 48.0,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "xtreme_pt_carhartt_wyp": {
       "runs": 65,
@@ -5126,15 +5123,15 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 1.55,
-      "offers_ema": 109.6,
-      "candidates_total": 2391,
+      "avg_seconds": 1.73,
+      "offers_ema": 109.3,
+      "candidates_total": 2390,
       "deals_total": 0,
       "near_miss_total": 0,
       "yield_score": 60.0,
       "tier": "gold",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "xtreme_pt_nb_wyp": {
       "runs": 65,
@@ -5143,7 +5140,7 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 1.52,
+      "avg_seconds": 1.46,
       "offers_ema": 73.1,
       "candidates_total": 0,
       "deals_total": 0,
@@ -5151,7 +5148,7 @@
       "yield_score": 35.0,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "cragstore_wyprzedaz": {
       "runs": 65,
@@ -5160,7 +5157,7 @@
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 3.05,
+      "avg_seconds": 3.56,
       "offers_ema": 17.1,
       "candidates_total": 0,
       "deals_total": 0,
@@ -5168,109 +5165,109 @@
       "yield_score": 25.7,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802599.0
+      "last_checked_ts": 1797805721.5
     },
     "space23_abbigliamento_outlet": {
-      "runs": 30,
-      "ok_runs": 30,
+      "runs": 31,
+      "ok_runs": 31,
       "empty_runs": 0,
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 7.87,
-      "offers_ema": 257.2,
-      "candidates_total": 3435,
+      "avg_seconds": 6.89,
+      "offers_ema": 256.8,
+      "candidates_total": 3549,
       "deals_total": 0,
       "near_miss_total": 0,
-      "yield_score": 56.9,
+      "yield_score": 58.0,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802010.7
+      "last_checked_ts": 1797805721.5
     },
     "space23_abbigliamento_sales": {
-      "runs": 30,
-      "ok_runs": 30,
+      "runs": 31,
+      "ok_runs": 31,
       "empty_runs": 0,
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 5.67,
-      "offers_ema": 257.2,
+      "avg_seconds": 4.39,
+      "offers_ema": 256.8,
       "candidates_total": 0,
       "deals_total": 0,
       "near_miss_total": 0,
-      "yield_score": 19.2,
+      "yield_score": 19.5,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802010.7
+      "last_checked_ts": 1797805721.5
     },
     "welcomesk8_all": {
-      "runs": 30,
-      "ok_runs": 30,
+      "runs": 31,
+      "ok_runs": 31,
       "empty_runs": 0,
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 5.46,
+      "avg_seconds": 5.77,
       "offers_ema": 174.1,
-      "candidates_total": 210,
+      "candidates_total": 217,
       "deals_total": 0,
       "near_miss_total": 0,
-      "yield_score": 51.8,
+      "yield_score": 52.0,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802010.7
+      "last_checked_ts": 1797805721.5
     },
     "rufusmacba_all": {
-      "runs": 30,
-      "ok_runs": 30,
+      "runs": 31,
+      "ok_runs": 31,
       "empty_runs": 0,
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 4.08,
-      "offers_ema": 108.3,
-      "candidates_total": 210,
+      "avg_seconds": 3.88,
+      "offers_ema": 108.2,
+      "candidates_total": 217,
       "deals_total": 0,
       "near_miss_total": 0,
       "yield_score": 52.4,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802010.7
+      "last_checked_ts": 1797805721.5
     },
     "avenuestore_sale": {
-      "runs": 30,
-      "ok_runs": 30,
+      "runs": 31,
+      "ok_runs": 31,
       "empty_runs": 0,
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 3.2,
+      "avg_seconds": 2.57,
       "offers_ema": 9.0,
-      "candidates_total": 60,
+      "candidates_total": 62,
       "deals_total": 0,
       "near_miss_total": 0,
       "yield_score": 28.6,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802010.7
+      "last_checked_ts": 1797805721.5
     },
     "stoy_sale": {
-      "runs": 30,
-      "ok_runs": 30,
+      "runs": 31,
+      "ok_runs": 31,
       "empty_runs": 0,
       "error_runs": 0,
       "empty_streak": 0,
       "fail_streak": 0,
-      "avg_seconds": 2.08,
+      "avg_seconds": 1.76,
       "offers_ema": 2.0,
-      "candidates_total": 30,
+      "candidates_total": 31,
       "deals_total": 0,
       "near_miss_total": 0,
       "yield_score": 23.3,
       "tier": "active",
       "last_status": "ok",
-      "last_checked_ts": 1797802010.7
+      "last_checked_ts": 1797805721.5
     }
   },
   "rising_models": {
@@ -5278,28 +5275,28 @@
       "label": "adidas Ghost Sprint",
       "brand": "adidas",
       "category": "footwear",
-      "price_p25": 240.91,
-      "offers": 31,
-      "hits": 225,
-      "ts": 1797726427.7
+      "price_p25": 240.0,
+      "offers": 32,
+      "hits": 229,
+      "ts": 1797805721.3
     },
     "puma mostro og": {
       "label": "Puma Mostro OG",
       "brand": "Puma",
       "category": "footwear",
-      "price_p25": 185.44,
+      "price_p25": 194.0,
       "offers": 43,
-      "hits": 472,
-      "ts": 1797726427.7
+      "hits": 479,
+      "ts": 1797805721.3
     },
     "adidas taekwondo mei": {
       "label": "adidas Taekwondo Mei",
       "brand": "adidas",
       "category": "footwear",
-      "price_p25": 220.0,
+      "price_p25": 219.75,
       "offers": 82,
-      "hits": 743,
-      "ts": 1797726427.8
+      "hits": 751,
+      "ts": 1797805721.3
     },
     "adidas taekwondo mei ballet": {
       "label": "adidas Taekwondo Mei Ballet",
@@ -5317,16 +5314,16 @@
       "price_p25": 184.35,
       "offers": 17,
       "hits": 341,
-      "ts": 1797802598.9
+      "ts": 1797805721.1
     },
     "nike sb zoom janoski og": {
-      "label": "Nike SB Zoom Janoski OG+",
+      "label": "Nike SB ZOOM JANOSKI OG+",
       "brand": "Nike",
       "category": "footwear",
       "price_p25": 253.75,
       "offers": 22,
-      "hits": 864,
-      "ts": 1797802599.0
+      "hits": 866,
+      "ts": 1797805721.4
     },
     "nike sb janoski og": {
       "label": "Nike Sb Janoski OG+",
@@ -5350,37 +5347,37 @@
       "label": "Nike Terminator High",
       "brand": "Nike",
       "category": "footwear",
-      "price_p25": 232.36,
+      "price_p25": 230.0,
       "offers": 55,
-      "hits": 67,
-      "ts": 1797726425.3
+      "hits": 68,
+      "ts": 1797805631.7
     },
     "nike sb nyjah free": {
       "label": "Nike SB Nyjah Free",
       "brand": "Nike",
       "category": "footwear",
-      "price_p25": 195.19,
+      "price_p25": 194.85,
       "offers": 24,
-      "hits": 65,
-      "ts": 1797726425.3
+      "hits": 66,
+      "ts": 1797805633.7
     },
     "nike air pegasus 2005": {
       "label": "Nike AIR PEGASUS 2005",
       "brand": "Nike",
       "category": "footwear",
-      "price_p25": 246.75,
+      "price_p25": 248.8,
       "offers": 62,
-      "hits": 257,
-      "ts": 1797726427.6
+      "hits": 261,
+      "ts": 1797805721.2
     },
     "nike air alpha force 88": {
       "label": "Nike Air Alpha Force 88",
       "brand": "Nike",
       "category": "footwear",
-      "price_p25": 227.97,
+      "price_p25": 230.0,
       "offers": 27,
-      "hits": 129,
-      "ts": 1797726427.3
+      "hits": 131,
+      "ts": 1797805721.0
     },
     "adidas taekwondo f50": {
       "label": "adidas Taekwondo F50",
@@ -5404,55 +5401,55 @@
       "label": "Nike Aaf88",
       "brand": "Nike",
       "category": "footwear",
-      "price_p25": 225.74,
+      "price_p25": 224.24,
       "offers": 19,
-      "hits": 130,
-      "ts": 1797726425.7
+      "hits": 132,
+      "ts": 1797805662.9
     },
     "nike v2k run white": {
       "label": "Nike V2k Run White",
       "brand": "Nike",
       "category": "footwear",
-      "price_p25": 232.5,
+      "price_p25": 242.87,
       "offers": 31,
-      "hits": 127,
-      "ts": 1797726427.3
+      "hits": 129,
+      "ts": 1797805721.0
     },
     "jordan trunner lx": {
       "label": "Jordan Trunner LX",
       "brand": "Nike",
       "category": "footwear",
-      "price_p25": 220.47,
+      "price_p25": 217.31,
       "offers": 17,
-      "hits": 127,
-      "ts": 1797726427.6
+      "hits": 129,
+      "ts": 1797805721.3
     },
     "puma mb 05": {
       "label": "Puma MB.05",
       "brand": "Puma",
       "category": "footwear",
-      "price_p25": 249.25,
+      "price_p25": 249.0,
       "offers": 32,
-      "hits": 129,
-      "ts": 1797726425.7
+      "hits": 131,
+      "ts": 1797805688.5
     },
     "nike blazer mid vntg 77": {
       "label": "Nike BLAZER MID VNTG 77",
       "brand": "Nike",
       "category": "footwear",
-      "price_p25": 200.01,
+      "price_p25": 207.11,
       "offers": 43,
-      "hits": 64,
-      "ts": 1797726425.7
+      "hits": 65,
+      "ts": 1797805686.5
     },
     "nike blazer mid 77 jumbo": {
       "label": "Nike BLAZER MID 77 JUMBO",
       "brand": "Nike",
       "category": "footwear",
-      "price_p25": 213.69,
-      "offers": 47,
-      "hits": 64,
-      "ts": 1797726425.7
+      "price_p25": 218.45,
+      "offers": 48,
+      "hits": 65,
+      "ts": 1797805692.9
     },
     "adidas paris": {
       "label": "adidas Paris",
@@ -5467,10 +5464,10 @@
       "label": "Nike Sprint Sister",
       "brand": "Nike",
       "category": "footwear",
-      "price_p25": 182.19,
-      "offers": 15,
-      "hits": 197,
-      "ts": 1797726425.8
+      "price_p25": 180.0,
+      "offers": 17,
+      "hits": 200,
+      "ts": 1797805720.1
     },
     "adidas brmd": {
       "label": "adidas BRMD",
@@ -5494,10 +5491,10 @@
       "label": "adidas NMD_V3 BOOST",
       "brand": "adidas",
       "category": "footwear",
-      "price_p25": 232.94,
+      "price_p25": 231.16,
       "offers": 15,
-      "hits": 112,
-      "ts": 1797730029.6
+      "hits": 114,
+      "ts": 1797805610.5
     },
     "puma h street og": {
       "label": "Puma H-Street OG",
@@ -5521,19 +5518,19 @@
       "label": "New Balance 650",
       "brand": "New Balance",
       "category": "footwear",
-      "price_p25": 199.25,
+      "price_p25": 201.83,
       "offers": 70,
-      "hits": 56,
-      "ts": 1797733670.2
+      "hits": 57,
+      "ts": 1797805614.7
     },
     "adidas 420": {
       "label": "adidas 420",
       "brand": "adidas",
       "category": "footwear",
-      "price_p25": 251.74,
+      "price_p25": 250.75,
       "offers": 23,
-      "hits": 55,
-      "ts": 1797733670.3
+      "hits": 56,
+      "ts": 1797805703.7
     },
     "new balance 471": {
       "label": "New Balance 471",
@@ -5542,7 +5539,7 @@
       "price_p25": 197.57,
       "offers": 30,
       "hits": 130,
-      "ts": 1797802598.9
+      "ts": 1797805721.1
     },
     "converse all star bb": {
       "label": "Converse All Star BB",
@@ -5551,7 +5548,7 @@
       "price_p25": 226.75,
       "offers": 33,
       "hits": 107,
-      "ts": 1797802598.9
+      "ts": 1797805721.0
     },
     "converse chuck taylor all star lugged": {
       "label": "Converse Chuck Taylor All Star Lugged",
@@ -5559,8 +5556,8 @@
       "category": "footwear",
       "price_p25": 180.0,
       "offers": 46,
-      "hits": 288,
-      "ts": 1797802599.0
+      "hits": 289,
+      "ts": 1797805721.3
     },
     "nike terra manta": {
       "label": "Nike Terra Manta",
@@ -5568,8 +5565,8 @@
       "category": "footwear",
       "price_p25": 180.0,
       "offers": 33,
-      "hits": 47,
-      "ts": 1797802007.9
+      "hits": 48,
+      "ts": 1797805720.1
     },
     "vans super lowpro": {
       "label": "Vans Super Lowpro",
@@ -5578,7 +5575,7 @@
       "price_p25": 184.02,
       "offers": 13,
       "hits": 50,
-      "ts": 1797802598.9
+      "ts": 1797805721.1
     },
     "nike sb malor": {
       "label": "Nike SB Malor",
@@ -5587,7 +5584,7 @@
       "price_p25": 184.43,
       "offers": 31,
       "hits": 90,
-      "ts": 1797802598.8
+      "ts": 1797805720.2
     },
     "adidas song for mute": {
       "label": "adidas Song for Mute",
@@ -5596,7 +5593,7 @@
       "price_p25": 334.25,
       "offers": 30,
       "hits": 93,
-      "ts": 1797802598.9
+      "ts": 1797805721.2
     },
     "nike downshifter 12 black": {
       "label": "Nike Downshifter 12 Black",
@@ -5605,7 +5602,7 @@
       "price_p25": 186.24,
       "offers": 14,
       "hits": 44,
-      "ts": 1797802598.8
+      "ts": 1797805720.1
     },
     "adidas originals adizero adios og": {
       "label": "adidas Originals Adizero Adios Og",
@@ -5614,7 +5611,7 @@
       "price_p25": 188.0,
       "offers": 13,
       "hits": 22,
-      "ts": 1797802598.8
+      "ts": 1797805662.9
     }
   },
   "query_aliases": {
@@ -5630,13 +5627,13 @@
     },
     "Puma Speedcat OG SNS [shoes]": {
       "query": "Puma Speedcat",
-      "offers": 66,
-      "ts": 1797121840.7
+      "offers": 64,
+      "ts": 1797805695.1
     },
     "adidas Originals Campus 80s Los Angeles [shoes]": {
       "query": "adidas Originals Campus 80s",
-      "offers": 11,
-      "ts": 1797121845.8
+      "offers": 12,
+      "ts": 1797805699.4
     },
     "adidas Firebird Adicolor Woven Track Pant": {
       "query": "adidas Firebird",
@@ -5711,7 +5708,7 @@
     "Nike Air Force 1 Low Dance [shoes]": {
       "query": "Nike Air Force 1 Low",
       "offers": 70,
-      "ts": 1797121770.9
+      "ts": 1797805650.6
     },
     "Nike Air Force 1 Low Safari [shoes]": {
       "query": "Nike Air Force 1 Low",
@@ -5751,22 +5748,22 @@
     "Nike SB Nyjah Free 3 Hot [shoes]": {
       "query": "Nike SB Nyjah Free",
       "offers": 20,
-      "ts": 1797121745.4
+      "ts": 1797805633.7
     },
     "Nike Air Pegasus 2005 Metallic Silver [shoes]": {
       "query": "Nike Air Pegasus 2005",
-      "offers": 58,
-      "ts": 1797121748.0
+      "offers": 60,
+      "ts": 1797805635.8
     },
     "Nike Air Alpha Force 88 Medium [shoes]": {
       "query": "Nike Air Alpha Force 88",
       "offers": 27,
-      "ts": 1797121760.7
+      "ts": 1797805646.3
     },
     "Nike Aaf88 Nbhd [shoes]": {
       "query": "Nike Aaf88",
       "offers": 19,
-      "ts": 1797121786.1
+      "ts": 1797805662.9
     },
     "adidas Loose Fit Beige [pants]": {
       "query": "adidas Loose Beige",
@@ -5825,8 +5822,8 @@
     },
     "Puma MB.05 Encore [shoes]": {
       "query": "Puma MB.05",
-      "offers": 32,
-      "ts": 1797118125.8
+      "offers": 28,
+      "ts": 1797805688.5
     },
     "Nike Club Fleece Crew Black": {
       "query": "Nike Club Fleece Crew",
@@ -5985,8 +5982,8 @@
     },
     "Converse GOLF WANG CHUCK 70 SNAKE [shoes]": {
       "query": "Converse GOLF WANG CHUCK 70",
-      "offers": 9,
-      "ts": 1797121724.6
+      "offers": 8,
+      "ts": 1797805623.1
     },
     "Nike Dunk Low Red Stardust [shoes]": {
       "query": "Nike Dunk Low Red",
@@ -5995,8 +5992,8 @@
     },
     "Converse Chuck 70 Deluxe Squared Hi [shoes]": {
       "query": "Converse Chuck 70",
-      "offers": 78,
-      "ts": 1797121807.6
+      "offers": 69,
+      "ts": 1797805673.5
     },
     "Dickies 874 Original Flex Work Pant": {
       "query": "Dickies 874",
@@ -6011,7 +6008,7 @@
     "adidas Firebird Adicolor Woven Track [pants]": {
       "query": "adidas Firebird Track",
       "offers": 25,
-      "ts": 1797125186.9
+      "ts": 1797805716.1
     },
     "adidas Essentials Single Jersey Linear Embroidered [jersey]": {
       "query": "adidas Essentials Single Jersey",
@@ -6026,7 +6023,7 @@
     "adidas ZX 420 ash [shoes]": {
       "query": "adidas 420",
       "offers": 23,
-      "ts": 1797164898.7
+      "ts": 1797805703.7
     },
     "Nike NFL Kansas City Chiefs Club [top]": {
       "query": "Nike NFL Kansas City Chiefs",
@@ -6265,6 +6262,19 @@
     }
   },
   "dead_queries": {
+    "Nike MLB Club Slack Fleece [sweat]": 1797805720.1,
+    "Nike MLB Club Slack Fleece Hood [sweat]": 1797805718.1,
+    "Nike NSW CLUB BEZ KAPTURA PREMIUM [sweat]": 1797805709.7,
+    "Nike BV2662-716 [sweat]": 1797805707.7,
+    "Nike DD3111-101 [shoes]": 1797805690.7,
+    "Nike CZ8105-100 [shoes]": 1797805684.2,
+    "Puma 397330-08 [shoes]": 1797805680.0,
+    "Nike CW4292-664": 1797805669.1,
+    "Nike FD0736-004 [shoes]": 1797805664.9,
+    "Dickies 874 Original Flex [pants]": 1797805660.8,
+    "Dickies 874 Original Flex Work [pants]": 1797805658.9,
+    "Nike DM0211-101 [shoes]": 1797805625.1,
+    "New Balance BB650RCK [shoes]": 1797805612.5,
     "Nike DX7882-479 [top]": 1797650866.1,
     "Nike NSW TWSTD TOP SC": 1797650864.0,
     "Nike DV8216-532": 1797650862.1,
@@ -6851,19 +6861,6 @@
     "Nike MLB AC DF [shorts]": 1797434835.3,
     "Nike MLB AC DF Short [shorts]": 1797434833.3,
     "Nike MLB Colorblocked Fleece [shorts]": 1797434831.3,
-    "Nike MLB Colorblocked Fleece Short [shorts]": 1797434829.3,
-    "Nike Mid-Rise Pleated Skirt [skirt]": 1797434827.3,
-    "Nike Mid-Rise Pleated Skirt Chalk [skirt]": 1797434825.2,
-    "Puma T7 FOR FANBASE MESH [shorts]": 1797434823.1,
-    "Nike Tank Top Ambush": 1797434821.2,
-    "Puma Run Favorite Tapered [pants]": 1797434819.2,
-    "Nike Leggings da running a [pants]": 1797434817.1,
-    "adidas FIGC OG KRYSZTAŁOWA [top]": 1797434815.0,
-    "Nike NSW RIB JRSY": 1797434813.1,
-    "Nike NSW RIB JRSY LS": 1797434811.1,
-    "Puma Double Knit Jogger [pants]": 1797434809.0,
-    "Nike Jersey Bra Sport-Bralette Dry-Fit Technologie [jersey]": 1797434807.0,
-    "Nike Kurzarm-Kleid Logo-Print Baumwoll-Kleid [dress]": 1797434804.9,
-    "Vans OG Chukka Boot [shoes]": 1797434802.9
+    "Nike MLB Colorblocked Fleece Short [shorts]": 1797434829.3
   }
 }
