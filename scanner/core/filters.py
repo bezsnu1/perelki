@@ -41,6 +41,21 @@ def passes_price_caps(offer: Offer, rules: dict) -> bool:
     return offer.total_cost_pln <= rules["max_total_cost_pln"]
 
 
+def passes_price_error_caps(offer: Offer, rules: dict) -> bool:
+    """Podwyzszony limit ceny wylacznie dla duzych bledow cenowych (np. kurtka 1400 -> 260 zl)."""
+    pe_caps = rules.get("price_error_max_price_pln") or {"apparel": 450.0, "footwear": 500.0}
+    cap = float(pe_caps.get("footwear", 500.0) if offer.category == "footwear" else pe_caps.get("apparel", 450.0))
+    if offer.price_pln > cap:
+        return False
+    max_total = float(rules.get("price_error_max_total_cost_pln", 550.0))
+    return offer.total_cost_pln <= max_total
+
+
+def is_high_ticket_price_error(offer: Offer, rules: dict) -> bool:
+    pe_bypass = float(rules.get("price_error_bypass_min_discount_pct", 75.0))
+    return offer.discount_pct >= pe_bypass and passes_price_error_caps(offer, rules)
+
+
 def _mult(value: float, offer: Offer) -> float:
     return round(value / offer.total_cost_pln, 2) if offer.total_cost_pln else 0.0
 
@@ -51,7 +66,7 @@ def classify(offer: Offer, vinted_median: float | None, vinted_offers: int,
     """Zwraca (tier, profit, multiplier, verified, note).
     tier: VERIFIED | PRICE_ERROR | MEGA_DEAL | MARKET | '' (odrzucenie).
     profit/multiplier = 0 znaczy "nieznany" (brak danych do wyceny)."""
-    if not passes_price_caps(offer, rules):
+    if not passes_price_caps(offer, rules) and not is_high_ticket_price_error(offer, rules):
         return "", 0.0, 0.0, False, "powyzej limitu ceny"
     disc = offer.discount_pct
     min_profit = rules["min_profit_pln"]
@@ -64,7 +79,10 @@ def classify(offer: Offer, vinted_median: float | None, vinted_offers: int,
     # znizki byla sprawdzana przed Vinted. Zysk min. 50 zl obowiazuje zawsze,
     # gdy da sie go policzyc. Bez danych Vinted (chmura) zostaja reguly 1-3.
     if vinted_median is not None:
-        return _classify_vinted(offer, vinted_median, vinted_offers, watchlist_match, rules)
+        return _classify_vinted(
+            offer, vinted_median, vinted_offers, watchlist_match, rules,
+            market_median=market_median, market_stores=market_stores,
+        )
 
     has_market = market_median is not None and market_stores >= 2
     # Gorna granica zysku bez Vinted. Uzywany towar na Vinted rzadko idzie
@@ -119,7 +137,7 @@ def classify(offer: Offer, vinted_median: float | None, vinted_offers: int,
                 if watchlist_match:
                     note += "; popularny model: " + watchlist_match
                 return "MEGA_DEAL", m_profit, m_mult, False, note + omnibus_note
-        elif watchlist_match:
+        elif watchlist_match and mode == "cloud":
             return "MEGA_DEAL", 0.0, 0.0, False, (
                 "mega deal: znizka %.0f%%, popularny model: %s - sprawdz Vinted przed kupnem"
                 % (disc, watchlist_match)) + omnibus_note
@@ -137,17 +155,32 @@ def classify(offer: Offer, vinted_median: float | None, vinted_offers: int,
 
 
 def _classify_vinted(offer: Offer, vinted_median: float, vinted_offers: int,
-                     watchlist_match: str, rules: dict) -> tuple[str, float, float, bool, str]:
-    """Resale zweryfikowany Vinted (w praktyce lokalnie)."""
+                     watchlist_match: str, rules: dict,
+                     market_median: float | None = None,
+                     market_stores: int = 0) -> tuple[str, float, float, bool, str]:
+    """Resale zweryfikowany Vinted (w praktyce lokalnie).
+    Jesli >=2 inne sklepy sprzedaja ten sam model taniej niz mediana Vinted,
+    sufitem wyceny odsprzedazy jest mediana sklepow (nikt nie zaplaci drozej na Vinted)."""
     if vinted_offers < rules["min_vinted_offers"]:
         return "", 0.0, 0.0, False, "brak popytu: tylko %d ofert na Vinted" % vinted_offers
-    p = profit_pln(offer, vinted_median)
-    mult = _mult(vinted_median, offer)
+    has_lower_market = (
+        market_median is not None and market_stores >= 2 and market_median < vinted_median
+    )
+    eff_ref = market_median if has_lower_market else vinted_median
+    p = profit_pln(offer, eff_ref)
+    mult = _mult(eff_ref, offer)
     if p is not None and p >= rules["min_profit_pln"] and mult >= rules["min_resale_multiplier"]:
         note = "zweryfikowane Vinted: mediana %.0f zl (%d ofert)" % (vinted_median, vinted_offers)
+        if has_lower_market:
+            note += "; ograniczone mediana %d sklepow %.0f zl" % (market_stores, market_median)
         if watchlist_match:
             note += "; popularny model: " + watchlist_match
         return "VERIFIED", p, mult, True, note
+    if has_lower_market:
+        return "", p or 0.0, mult, False, (
+            "za maly zysk po ograniczeniu mediana %d sklepow %.0f zl (Vinted %.0f zl, zysk %.0f zl)"
+            % (market_stores, market_median, vinted_median, p or 0.0)
+        )
     return "", p or 0.0, mult, False, "za maly zysk po Vinted (%.0f zl)" % (p or 0.0)
 
 
@@ -197,11 +230,15 @@ def classify_bundle_2x(offer: Offer, vinted_ref: float | None, vinted_offers: in
     if vinted_ref is not None:
         if vinted_offers < rules["min_vinted_offers"]:
             return 0.0, 0.0, False, ""
-        p, m = bundle_metrics(offer, vinted_ref)
+        has_lower_market = market_median is not None and market_stores >= 2 and market_median < vinted_ref
+        eff_ref = market_median if has_lower_market else vinted_ref
+        p, m = bundle_metrics(offer, eff_ref)
         bundle_mult = min(min_mult, 1.40)
         if p >= min_profit and m >= bundle_mult:
             note = (f"paczka 2 szt. (wysylka na pol -> koszt {offer.bundle_2x_cost_pln:.0f} zl): "
                     f"Vinted Nowe P25 {vinted_ref:.0f} zl ({vinted_offers} ofert)")
+            if has_lower_market:
+                note += f"; ograniczone mediana {market_stores} sklepow {market_median:.0f} zl"
             if watchlist_match:
                 note += "; popularny model: " + watchlist_match
             return p, m, True, note
@@ -328,7 +365,9 @@ def is_silent_price_anomaly_candidate(offer: Offer, market_median: float | None,
                                       rules: dict) -> bool:
     """Czy oferta z 0% znizki (bez przekreslonej ceny) ma podejrzanie niska cene
     wobec innych sklepow albo nalezy do tanich hitow Watchlisty do sprawdzenia na Vinted."""
-    if not passes_price_caps(offer, rules):
+    within_std = passes_price_caps(offer, rules)
+    within_pe = passes_price_error_caps(offer, rules)
+    if not within_std and not within_pe:
         return False
     min_profit = float(rules.get("min_profit_pln", 50.0))
     min_mult = float(rules.get("silent_error_min_vinted_multiplier", 1.8))
@@ -337,9 +376,11 @@ def is_silent_price_anomaly_candidate(offer: Offer, market_median: float | None,
         imp = market_implied_discount_pct(offer, market_median)
         m_profit = round(market_median * RESALE_HAIRCUT - offer.total_cost_pln, 2)
         m_mult = _mult(market_median, offer)
-        if imp >= min_mkt_disc and m_profit >= min_profit and m_mult >= min_mult:
+        pe_mkt_disc = float(rules.get("silent_error_price_error_discount_pct", 65.0))
+        req_disc = min_mkt_disc if within_std else pe_mkt_disc
+        if imp >= req_disc and m_profit >= min_profit and m_mult >= min_mult:
             return True
-    if watchlist_match:
+    if within_std and watchlist_match:
         wl_caps = rules.get("silent_error_watchlist_max_price_pln") or {}
         wl_cap = float(wl_caps.get("footwear", 170.0) if offer.category == "footwear" else wl_caps.get("apparel", 130.0))
         if offer.price_pln <= wl_cap:
@@ -353,7 +394,10 @@ def classify_silent_anomaly(offer: Offer, vinted_median: float | None, vinted_of
     """Klasyfikacja ofert z 0% znizki (bez metki promocji).
     Pokazuje oferte TYLKO gdy cena jest podejrzanie niska wobec Vinted (Nowe P25)
     albo mediany z >=2 innych sklepow."""
-    if not passes_price_caps(offer, rules):
+    within_std = passes_price_caps(offer, rules)
+    pe_mkt_disc_pre = float(rules.get("silent_error_price_error_discount_pct", 65.0))
+    imp_pre = market_implied_discount_pct(offer, market_median) if (market_median is not None and market_stores >= 2) else 0.0
+    if not within_std and not (passes_price_error_caps(offer, rules) and imp_pre >= pe_mkt_disc_pre):
         return "", 0.0, 0.0, False, "0% znizki: powyzej limitu ceny"
     min_profit = float(rules.get("min_profit_pln", 50.0))
     min_mult = float(rules.get("silent_error_min_vinted_multiplier", 1.8))
@@ -366,17 +410,21 @@ def classify_silent_anomaly(offer: Offer, vinted_median: float | None, vinted_of
     if vinted_median is not None:
         if vinted_offers < int(rules.get("min_vinted_offers", 3)):
             return "", 0.0, 0.0, False, f"0% znizki: brak popytu na Vinted ({vinted_offers} ofert)"
-        p = profit_pln(offer, vinted_median)
-        mult = _mult(vinted_median, offer)
+        has_lower_market = has_market and market_median < vinted_median
+        eff_ref = market_median if has_lower_market else vinted_median
+        p = profit_pln(offer, eff_ref)
+        mult = _mult(eff_ref, offer)
         if p is not None and p >= min_profit and mult >= min_mult:
             note = f"cichy blad cenowy (0% znizki): Vinted Nowe P25 {vinted_median:.0f} zl ({vinted_offers} ofert)"
-            if has_market and imp >= min_mkt_disc:
+            if has_lower_market:
+                note += f"; ograniczone mediana {market_stores} sklepow {market_median:.0f} zl"
+            elif has_market and imp >= min_mkt_disc:
                 note += "; -%.0f%% wobec %d sklepow (%.0f zl)" % (imp, market_stores, market_median)
             if watchlist_match:
                 note += "; popularny model: " + watchlist_match
             return "VERIFIED", p, mult, True, note
         return "", p or 0.0, mult, False, (
-            f"0% znizki: cena nie jest podejrzanie niska wobec Vinted ({vinted_median:.0f} zl, mnoznik {mult:.2f}x)"
+            f"0% znizki: cena nie jest podejrzanie niska wobec Vinted ({eff_ref:.0f} zl, mnoznik {mult:.2f}x)"
         )
 
     # 2. Bez Vinted: TYLKO gdy >=2 inne sklepy sprzedaja wyraznie drozej (min. -50% i >=1.8x)

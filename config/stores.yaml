@@ -29,7 +29,7 @@ stores:
   connector: html
   currency: EUR
   shipping_to_pl: 5.0
-  enabled: true
+  enabled: false  # SportSpar zmienil silnik (Nuxt/Shopify 403, stare URL 404 -> 0 ofert)
   max_pages: 4
 - id: sportspar_adidas
   name: SportSpar — adidas Outlet (DE/UE)
@@ -37,7 +37,7 @@ stores:
   connector: html
   currency: EUR
   shipping_to_pl: 5.0
-  enabled: true
+  enabled: false  # SportSpar zmienil silnik (Nuxt/Shopify 403, stare URL 404 -> 0 ofert)
   max_pages: 4
 - id: sportspar_nike
   name: SportSpar — Nike Outlet (DE/UE)
@@ -45,7 +45,7 @@ stores:
   connector: html
   currency: EUR
   shipping_to_pl: 5.0
-  enabled: true
+  enabled: false  # SportSpar zmienil silnik (Nuxt/Shopify 403, stare URL 404 -> 0 ofert)
   max_pages: 2
 - id: sportspar_puma
   name: SportSpar — Puma Outlet (DE/UE)
@@ -53,7 +53,7 @@ stores:
   connector: html
   currency: EUR
   shipping_to_pl: 5.0
-  enabled: true
+  enabled: false  # SportSpar zmienil silnik (Nuxt/Shopify 403, stare URL 404 -> 0 ofert)
   max_pages: 3
 - id: sportspar_asics
   name: SportSpar — Asics Outlet (DE/UE)
@@ -61,7 +61,7 @@ stores:
   connector: html
   currency: EUR
   shipping_to_pl: 5.0
-  enabled: true
+  enabled: false  # SportSpar zmienil silnik (Nuxt/Shopify 403, stare URL 404 -> 0 ofert)
   max_pages: 2
 - id: sportspar_salomon
   name: SportSpar — Salomon Outlet (DE/UE)
@@ -69,7 +69,7 @@ stores:
   connector: html
   currency: EUR
   shipping_to_pl: 5.0
-  enabled: true
+  enabled: false  # SportSpar zmienil silnik (Nuxt/Shopify 403, stare URL 404 -> 0 ofert)
   max_pages: 2
 - id: outlet46_adidas
   name: Outlet46 — adidas (DE/UE)
@@ -190,7 +190,7 @@ stores:
   connector: html
   currency: PLN
   shipping_to_pl: 12.0
-  enabled: false
+  enabled: true
   max_pages: 4
 - id: riccardo_promocje
   name: Riccardo — Promocje
@@ -1362,7 +1362,7 @@ stores:
   connector: html
   currency: EUR
   shipping_to_pl: 5.0
-  enabled: true
+  enabled: false  # SportSpar zmienil silnik (Nuxt/Shopify 403, stare URL 404 -> 0 ofert)
   max_pages: 2
 - id: sportspar_timberland
   name: SportSpar - Timberland Outlet (DE/UE)
@@ -1370,7 +1370,7 @@ stores:
   connector: html
   currency: EUR
   shipping_to_pl: 5.0
-  enabled: true
+  enabled: false  # SportSpar zmienil silnik (Nuxt/Shopify 403, stare URL 404 -> 0 ofert)
   max_pages: 2
 - id: sportspar_converse
   name: SportSpar - Converse Outlet (DE/UE)
@@ -1378,7 +1378,7 @@ stores:
   connector: html
   currency: EUR
   shipping_to_pl: 5.0
-  enabled: true
+  enabled: false  # SportSpar zmienil silnik (Nuxt/Shopify 403, stare URL 404 -> 0 ofert)
   max_pages: 2
 - id: sportspar_vans
   name: SportSpar - Vans Outlet (DE/UE)
@@ -1386,7 +1386,7 @@ stores:
   connector: html
   currency: EUR
   shipping_to_pl: 5.0
-  enabled: true
+  enabled: false  # SportSpar zmienil silnik (Nuxt/Shopify 403, stare URL 404 -> 0 ofert)
   max_pages: 2
 - id: blackboxstore_sale
   name: Black Box Store - Sale (IT/UE)
@@ -1966,7 +1966,7 @@ stores:
   connector: html
   currency: EUR
   shipping_to_pl: 5.0
-  enabled: true
+  enabled: false  # SportSpar zmienil silnik (Nuxt/Shopify 403, stare URL 404 -> 0 ofert)
   max_pages: 2
 - id: sportspar_herren_schuhe
   name: SportSpar — Herrenschuhe (DE/UE)
@@ -1974,7 +1974,7 @@ stores:
   connector: html
   currency: EUR
   shipping_to_pl: 5.0
-  enabled: true
+  enabled: false  # SportSpar zmienil silnik (Nuxt/Shopify 403, stare URL 404 -> 0 ofert)
   max_pages: 2
 - id: sportspar_damen_schuhe
   name: SportSpar — Damenschuhe (DE/UE)
@@ -1982,7 +1982,7 @@ stores:
   connector: html
   currency: EUR
   shipping_to_pl: 5.0
-  enabled: true
+  enabled: false  # SportSpar zmienil silnik (Nuxt/Shopify 403, stare URL 404 -> 0 ofert)
   max_pages: 2
 - id: sportspar_herren_jacken
   name: SportSpar — Herren Jacken (DE/UE)
@@ -1990,7 +1990,7 @@ stores:
   connector: html
   currency: EUR
   shipping_to_pl: 5.0
-  enabled: true
+  enabled: false  # SportSpar zmienil silnik (Nuxt/Shopify 403, stare URL 404 -> 0 ofert)
   max_pages: 2
 - id: sportspar_herren_hoodies
   name: SportSpar — Herren Pullover & Hoodies (DE/UE)
@@ -1998,7 +1998,7 @@ stores:
   connector: html
   currency: EUR
   shipping_to_pl: 5.0
-  enabled: true
+  enabled: false  # SportSpar zmienil silnik (Nuxt/Shopify 403, stare URL 404 -> 0 ofert)
   max_pages: 2
 - id: sportspar_herren_hosen
   name: SportSpar — Herren Hosen (DE/UE)
@@ -2006,7 +2006,7 @@ stores:
   connector: html
   currency: EUR
   shipping_to_pl: 5.0
-  enabled: true
+  enabled: false  # SportSpar zmienil silnik (Nuxt/Shopify 403, stare URL 404 -> 0 ofert)
   max_pages: 2
 - id: sportspar_herren_shirts
   name: SportSpar — Herren T-Shirts (DE/UE)
@@ -2014,7 +2014,7 @@ stores:
   connector: html
   currency: EUR
   shipping_to_pl: 5.0
-  enabled: true
+  enabled: false  # SportSpar zmienil silnik (Nuxt/Shopify 403, stare URL 404 -> 0 ofert)
   max_pages: 2
 - id: sportspar_damen_jacken
   name: SportSpar — Damen Jacken (DE/UE)
@@ -2022,7 +2022,7 @@ stores:
   connector: html
   currency: EUR
   shipping_to_pl: 5.0
-  enabled: true
+  enabled: false  # SportSpar zmienil silnik (Nuxt/Shopify 403, stare URL 404 -> 0 ofert)
   max_pages: 1
 - id: sportspar_damen_hosen
   name: SportSpar — Damen Hosen (DE/UE)
@@ -2030,7 +2030,7 @@ stores:
   connector: html
   currency: EUR
   shipping_to_pl: 5.0
-  enabled: true
+  enabled: false  # SportSpar zmienil silnik (Nuxt/Shopify 403, stare URL 404 -> 0 ofert)
   max_pages: 1
 - id: sportspar_damen_shirts
   name: SportSpar — Damen Shirts (DE/UE)
@@ -2038,7 +2038,7 @@ stores:
   connector: html
   currency: EUR
   shipping_to_pl: 5.0
-  enabled: true
+  enabled: false  # SportSpar zmienil silnik (Nuxt/Shopify 403, stare URL 404 -> 0 ofert)
   max_pages: 1
 - id: sportspar_helly
   name: SportSpar — Helly Hansen Outlet (DE/UE)
@@ -2046,7 +2046,7 @@ stores:
   connector: html
   currency: EUR
   shipping_to_pl: 5.0
-  enabled: true
+  enabled: false  # SportSpar zmienil silnik (Nuxt/Shopify 403, stare URL 404 -> 0 ofert)
   max_pages: 1
 - id: outlet46_sport
   name: Outlet46 — Sport Sale (DE/UE)
@@ -2734,7 +2734,7 @@ stores:
   connector: html
   currency: EUR
   shipping_to_pl: 5.0
-  enabled: true
+  enabled: false  # SportSpar zmienil silnik (Nuxt/Shopify 403, stare URL 404 -> 0 ofert)
   max_pages: 1
 - id: footlocker_pl_m_clothing
   name: Foot Locker PL — Odzież Męska (katalog + błędy)
@@ -2833,3 +2833,57 @@ stores:
   shipping_to_pl: 12.0
   enabled: true
   max_pages: 2
+
+- id: space23_abbigliamento_outlet
+  name: Space23 — Outlet Odziez (IT/UE)
+  connector: shopify
+  url: https://www.space23.it/collections/abbigliamento-outlet
+  currency: EUR
+  shipping_to_pl: 55.0
+  max_pages: 2
+  enabled: true
+
+- id: space23_abbigliamento_sales
+  name: Space23 — Wyprzedaz Odziez (IT/UE)
+  connector: shopify
+  url: https://www.space23.it/collections/abbigliamento-sales
+  currency: EUR
+  shipping_to_pl: 55.0
+  max_pages: 2
+  enabled: true
+
+- id: welcomesk8_all
+  name: Welcome Skateboarding — Sale (ES/UE)
+  connector: shopify
+  url: https://welcomesk8.com/collections/all
+  currency: EUR
+  shipping_to_pl: 55.0
+  max_pages: 2
+  enabled: true
+
+- id: rufusmacba_all
+  name: Rufus Macba — Sale (ES/UE)
+  connector: shopify
+  url: https://rufusmacba.com/collections/all
+  currency: EUR
+  shipping_to_pl: 55.0
+  max_pages: 2
+  enabled: true
+
+- id: avenuestore_sale
+  name: Avenue Store — Sale (BE/UE)
+  connector: shopify
+  url: https://www.avenuestore.be/collections/sale
+  currency: EUR
+  shipping_to_pl: 50.0
+  max_pages: 2
+  enabled: true
+
+- id: stoy_sale
+  name: Stoy — Sale (DK/UE)
+  connector: shopify
+  url: https://www.stoy.com/collections/sale
+  currency: DKK
+  shipping_to_pl: 55.0
+  max_pages: 2
+  enabled: true

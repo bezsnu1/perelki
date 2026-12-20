@@ -310,7 +310,7 @@ def _load_fresh_local_picks(path: str, blocked_or_missing_ids: set[str], max_age
 def run(base: str, mode: str = "cloud", batch: int = 0, batches: int = 1,
         offline: bool = False, dry_run: bool = False,
         out_dir: str = "data", site_dir: str = "site",
-        max_stores: int | None = None) -> dict:
+        max_stores: int | None = None, fast_only: bool = False) -> dict:
     t_start = time.time()
     stage_timings: dict[str, float] = {}
     rules = load_rules(base)
@@ -321,6 +321,8 @@ def run(base: str, mode: str = "cloud", batch: int = 0, batches: int = 1,
     fx.update(live_fx)
     fx["PLN"] = 1.0
     stores = load_stores(base, mode)
+    if fast_only:
+        stores = [dict(s, max_pages=1) for s in stores if s.get("connector") == "shopify"]
     if max_stores:
         stores = stores[:max_stores]
     if batches > 1:
@@ -504,6 +506,7 @@ def run(base: str, mode: str = "cloud", batch: int = 0, batches: int = 1,
             if has_reg_disc or has_code_disc:
                 disc_by_store[o.store_id] += 1
                 if not (F.passes_price_caps(o, rules)
+                        or F.is_high_ticket_price_error(o, rules)
                         or F.passes_code_candidate(o, demand_lbl, rules)
                         or _is_extended_candidate(o, demand_lbl, rules)):
                     continue
@@ -531,7 +534,7 @@ def run(base: str, mode: str = "cloud", batch: int = 0, batches: int = 1,
         stage_timings["filter_match_s"] = round(time.perf_counter() - t_filter, 2)
         # 6.5. Dociaganie podstron produktow HTML (rozmiary + SKU + Omnibus) dla top kandydatow.
         t_html = time.perf_counter()
-        if not offline and cands:
+        if not offline and cands and not fast_only:
             html_limit = int(rules.get("html_enrich_limit", 28))
             summary["html_enriched"] = _enrich_html_candidates(cands, html_limit)
             cands = [d for d in cands if not d.offer.out_of_stock and not M.only_kids_sizes(d.offer.sizes, d.offer.category)]
@@ -595,7 +598,7 @@ def run(base: str, mode: str = "cloud", batch: int = 0, batches: int = 1,
         for d in cands:
             o = d.offer
             demand_lbl = d.watchlist_match or d.rising_match
-            d.size_status = M.size_liquidity(o.sizes, o.category)
+            d.size_status = M.size_liquidity(o.sizes, o.category, title=f"{o.title} {o.url}")
             fresh, prev = db.record_price(o.store_id, o.title, o.price_pln, persist=not dry_run)
             d.fresh_drop = fresh
             d.prev_price_pln = prev
@@ -679,6 +682,25 @@ def run(base: str, mode: str = "cloud", batch: int = 0, batches: int = 1,
             if pk not in seen_product:
                 seen_product.add(pk)
                 unique.append(d)
+
+        # Drugi szybki przebieg HTML tylko dla finalistow bez rozmiarow (np. Eastend/Sportano,
+        # ktorzy nie zmiescili sie w limicie 28 kandydatow przed klasyfikacja).
+        if not offline and unique:
+            missing_sizes = [d for d in unique if not d.offer.sizes]
+            if missing_sizes:
+                extra_enriched = _enrich_html_candidates(missing_sizes, limit=min(20, len(missing_sizes)))
+                summary["html_enriched"] += extra_enriched
+                filtered_unique: list[Deal] = []
+                for d in unique:
+                    if d.offer.out_of_stock or M.only_kids_sizes(d.offer.sizes, d.offer.category):
+                        continue
+                    if d.offer.sizes:
+                        d.size_status = M.size_liquidity(
+                            d.offer.sizes, d.offer.category, title=f"{d.offer.title} {d.offer.url}"
+                        )
+                    filtered_unique.append(d)
+                unique = filtered_unique
+                unique.sort(key=_rank_key)
 
         # Deduplikacja okazji pod automatyczny "Strzal z kodem"
         code_cands.sort(key=_rank_key)

@@ -40,6 +40,8 @@ def main():
             "--site", os.path.join(BASE, "site")]
     if "--dry-run" in sys.argv:
         args.append("--dry-run")
+    if "--fast" in sys.argv:
+        args.append("--fast")
     print("v3 local: wszystkie sklepy PL + Europa (jak chmura) + sklepy tylko z polskiego IP"
           " + weryfikacja Vinted. Odswieza cennik Vinted (Nowe P25 -> data/vinted_prices.json) i buduje Kokpit. Czas: ok. 2-4 min.", flush=True)
     r = subprocess.run([sys.executable, "-m", "scanner"] + args, cwd=BASE)

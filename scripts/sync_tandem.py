@@ -1,4 +1,4 @@
-"""Synchronizacja Darmowego Tandemu (uruchamiana automatycznie co godzine przez rutyne OpenBot):
+r"""Synchronizacja Darmowego Tandemu (uruchamiana automatycznie co godzine przez rutyne OpenBot):
 1. Odpala lokalny skan w C:\perelki-v3 (sklepy PL+UE + polskie IP + Strzal z kodem + Vinted PL Nowe P25).
 2. Aktualizuje data/vinted_prices.json, sent_alerts.json, scanner_brain.json i local_picks.json.
 3. Kopiuje lekkie pliki danych do C:\pv3-deploy i wysyla na GitHub z [skip ci].
@@ -15,7 +15,16 @@ import sys
 import time
 
 SRC = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-DEPLOY = os.environ.get("PERELKI_DEPLOY_DIR", r"C:\pv3-deploy")
+def _default_deploy_dir() -> str:
+    env_dir = os.environ.get("PERELKI_DEPLOY_DIR")
+    if env_dir:
+        return env_dir
+    if os.name == "nt" and os.path.isdir(os.path.join(r"C:\pv3-deploy", ".git")):
+        return r"C:\pv3-deploy"
+    return SRC
+
+
+DEPLOY = _default_deploy_dir()
 CO_AUTHOR = "Co-authored-by: OpenBot <335604065+openbotgit[bot]@users.noreply.github.com>"
 DEDUP_DAYS = 7
 
@@ -67,7 +76,10 @@ def main() -> int:
     t_total = time.perf_counter()
     # 1. Lokalny skan (laduje .env jesli istnieje, aktualizuje vinted_prices.json, local_picks.json i site)
     t_scan = time.perf_counter()
-    scan_rc = subprocess.run([sys.executable, os.path.join(SRC, "scripts", "run_local.py"), "--once"], cwd=SRC).returncode
+    scan_cmd = [sys.executable, os.path.join(SRC, "scripts", "run_local.py"), "--once"]
+    if "--fast" in sys.argv:
+        scan_cmd.append("--fast")
+    scan_rc = subprocess.run(scan_cmd, cwd=SRC).returncode
     local_scan_s = round(time.perf_counter() - t_scan, 2)
     if scan_rc not in (0, 3):
         print(json.dumps({"ok": False, "stage": "local_scan", "rc": scan_rc}, ensure_ascii=False))
@@ -101,11 +113,13 @@ def main() -> int:
             return 2
         os.makedirs(os.path.join(DEPLOY, "data"), exist_ok=True)
         copied = []
+        same_repo = os.path.abspath(DEPLOY) == os.path.abspath(SRC)
         for fname in ("vinted_prices.json", "sent_alerts.json", "scanner_brain.json", "local_picks.json"):
             sp = os.path.join(SRC, "data", fname)
             dp = os.path.join(DEPLOY, "data", fname)
             if os.path.exists(sp):
-                shutil.copy2(sp, dp)
+                if not same_repo:
+                    shutil.copy2(sp, dp)
                 copied.append(f"data/{fname}")
         if copied:
             _run(["git", "add"] + copied, DEPLOY)
@@ -135,7 +149,7 @@ def main() -> int:
                     print(json.dumps({"ok": False, "stage": "git_push", "err": (ps.stderr or ps.stdout)[-300:]}, ensure_ascii=False))
                     return 2
     else:
-        git_note = "brak repo C:\\pv3-deploy"
+        git_note = f"brak repo git w {DEPLOY}"
 
     git_sync_s = round(time.perf_counter() - t_git, 2)
     total_s = round(time.perf_counter() - t_total, 2)

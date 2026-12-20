@@ -160,5 +160,98 @@ class BrainHygieneRegressionTest(unittest.TestCase):
             self.assertEqual(brain.match_rising_model("adidas Taekwondo Mei Black", "adidas", "footwear"), "adidas Taekwondo Mei")
 
 
+class AuditFixesRegressionTest(unittest.TestCase):
+    def test_bare_us_and_womens_shoe_sizes_marked_extreme(self):
+        # Black Box Store podaje gole rozmiary US bez prefiksu "US"
+        self.assertEqual(M.size_liquidity(["4.5"], "footwear", title="Acg Rufus men"), "extreme")
+        self.assertEqual(
+            M.size_liquidity(["3.5", "4.5", "5", "5.5"], "footwear", title="Adidas Campus 00s W Crystal White"),
+            "extreme",
+        )
+        self.assertEqual(
+            M.size_liquidity(["6"], "footwear", title="Jordan Air Jordan 1 Low Panda women"),
+            "extreme",
+        )
+        # Prawidlowe chodliwe rozmiary US i jawne UK nadal przechodza jako good
+        self.assertEqual(M.size_liquidity(["6.5", "8"], "footwear", title="Nike Dunk Low men"), "good")
+        self.assertEqual(M.size_liquidity(["UK 5", "UK 6"], "footwear", title="Nike Dunk Low men"), "good")
+
+    def test_vinted_profit_capped_by_lower_market_median(self):
+        from scanner.core import filters as F
+        from scanner.models import Offer
+
+        rules = {
+            "min_profit_pln": 50.0,
+            "min_resale_multiplier": 1.5,
+            "max_price_pln": {"apparel": 150.0, "footwear": 200.0},
+            "max_total_cost_pln": 250.0,
+            "mega_deal_discount_pct": 60.0,
+            "price_error_discount_pct": 80.0,
+            "min_vinted_offers": 3,
+        }
+        # Ben-G Blazer: Vinted 602 zl (3 oferty), ale 3 sklepy sprzedaja za 210.50 zl -> odrzucone
+        blazer = Offer(
+            store_id="beng", store_name="Ben-G", title="Nike SB Zoom Blazer Mid Welcome",
+            brand="Nike", url="https://ben-g.nl/p", price_pln=179.11,
+            original_price_pln=447.84, shipping_pln=67.18, category="footwear",
+        )
+        tier, _, _, _, note = F.classify(blazer, 601.9, 3, 210.5, 3, "", rules, "local")
+        self.assertEqual(tier, "")
+        self.assertIn("ograniczeniu", note)
+
+        # Gdy po ograniczeniu mediana sklepow nadal daje >=50 zl i >=1.5x, zysk liczymy z nizszej kwoty
+        good = Offer(
+            store_id="ee", store_name="Eastend", title="Converse Chuck 70",
+            brand="Converse", url="https://eastend.pl/p", price_pln=80.0,
+            original_price_pln=300.0, shipping_pln=10.0, category="footwear",
+        )
+        tier2, profit2, _, ver2, note2 = F.classify(good, 300.0, 5, 200.0, 3, "", rules, "local")
+        self.assertEqual(tier2, "VERIFIED")
+        self.assertTrue(ver2)
+        self.assertEqual(profit2, 90.0)
+        self.assertIn("ograniczone mediana", note2)
+
+    def test_local_mode_blocks_zero_profit_mega_deal_without_vinted_or_market(self):
+        from scanner.core import filters as F
+        from scanner.models import Offer
+
+        rules = {
+            "min_profit_pln": 50.0,
+            "min_resale_multiplier": 1.5,
+            "max_price_pln": {"apparel": 150.0, "footwear": 200.0},
+            "max_total_cost_pln": 250.0,
+            "mega_deal_discount_pct": 60.0,
+            "price_error_discount_pct": 80.0,
+            "min_vinted_offers": 3,
+        }
+        o = Offer(
+            store_id="ss", store_name="SportSpar", title="PUMA SUEDE Classic XXI",
+            brand="Puma", url="https://sportspar.de/p", price_pln=100.0,
+            original_price_pln=300.0, shipping_pln=22.0, category="footwear",
+        )
+        self.assertEqual(F.classify(o, None, 0, None, 0, "Puma Suede", rules, "local")[0], "")
+        self.assertEqual(F.classify(o, None, 0, None, 0, "Puma Suede", rules, "cloud")[0], "MEGA_DEAL")
+
+    def test_vinted_sku_price_caps_inflated_model_fallback(self):
+        with tempfile.TemporaryDirectory() as td:
+            vc = V.VintedChecker(os.path.join(td, "v.db"), mode="local", max_queries=10, min_offers=3)
+
+            def fake_get_prices(q, kind=""):
+                vc.queries_used += 1
+                vc._last_hit_source = "live"
+                if "HQ3483-104" in q:
+                    return (295.6, 1)
+                return (540.36, 5)
+
+            vc.get_prices = fake_get_prices  # type: ignore[method-assign]
+            try:
+                res = vc.lookup("Nike", "Nike Dunk Low Black Toe Bicoastal", kind="shoes", style_code="HQ3483-104")
+                self.assertIsNotNone(res)
+                self.assertEqual(res[0], 295.6)
+                self.assertEqual(res[1], 5)
+            finally:
+                vc.close()
+
+
 if __name__ == "__main__":
     unittest.main()

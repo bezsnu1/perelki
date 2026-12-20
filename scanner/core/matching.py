@@ -321,7 +321,17 @@ def clean_size_token(raw: str) -> str:
     return s
 
 
-def _shoe_eu_estimate(token: str) -> float | None:
+_WOMENS_HINT_RE = re.compile(
+    r"(?:^|[\s\-_/])(?:women|womens|wmns|damski[eh]?|damska|damen|w)(?:[\s\-_/]|$)",
+    re.I,
+)
+
+
+def _is_womens_footwear(text: str) -> bool:
+    return bool(text and _WOMENS_HINT_RE.search(text))
+
+
+def _shoe_eu_estimate(token: str, women: bool = False) -> float | None:
     t = token.strip().upper().replace(",", ".")
     m_eu = _EU_SHOE_RE.match(t)
     if m_eu:
@@ -333,13 +343,18 @@ def _shoe_eu_estimate(token: str) -> float | None:
     if m_uk:
         val = float(m_uk.group(1))
         if 3.0 <= val <= 14.0:
-            # Jawne US jest o ~1.5 rozmiaru mniejsze niz UK (np. US 5 = EU 37.5, UK 7 = EU 40.5)
-            offset = 32.5 if t.startswith("US") else 33.5
+            # Jawne UK jest o ~1.5 rozmiaru wieksze niz US. Gola liczba bez prefiksu
+            # (np. Black Box Store Shopify: "4.5", "6") to najczesciej US, wiec
+            # traktujemy ja konserwatywnie jako US (dla damskich US -> +31.0).
+            if t.startswith("UK"):
+                offset = 32.5 if women else 33.5
+            else:
+                offset = 31.0 if women else 32.5
             return round(val + offset, 1)
     return None
 
 
-def size_liquidity(sizes: list[str], category: str = "apparel") -> str:
+def size_liquidity(sizes: list[str], category: str = "apparel", title: str = "") -> str:
     """Ocena plynnosci rozmiarowki do szybkiej odsprzedazy na Vinted:
     - 'unknown': sklep nie podal rozmiarow
     - 'extreme': same skrajne/trudne rozmiary (<37.5, >46, XXS, 3XL+)
@@ -359,8 +374,9 @@ def size_liquidity(sizes: list[str], category: str = "apparel") -> str:
             uniq = [t for t in uniq if not (t.isdigit() and int(t) < 34)]
             if not uniq:
                 return "unknown"
+        women = _is_womens_footwear(title)
         for tok in uniq:
-            eu = _shoe_eu_estimate(tok)
+            eu = _shoe_eu_estimate(tok, women=women)
             if eu is None:
                 continue
             recognized += 1

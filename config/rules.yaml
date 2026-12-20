@@ -10,6 +10,11 @@ max_total_cost_pln: 250.0
 # Alert "mega deal" / blad cenowy bez Vinted: tylko przy takiej znizce i oznaczony.
 mega_deal_discount_pct: 60.0
 price_error_discount_pct: 80.0
+price_error_bypass_min_discount_pct: 75.0
+price_error_max_price_pln:
+  apparel: 450.0
+  footwear: 500.0
+price_error_max_total_cost_pln: 550.0
 # Buty max 30% alertow (poza bledami cenowymi). Liczone od odziezy z alertem:
 # wysylanej teraz i wyslanej wczesniej, ktora sklep nadal pokazuje
 # (7 ciuchow -> max 3 buty). Gdy w przebiegu nie ma zadnej odziezy, buty

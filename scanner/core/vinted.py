@@ -987,6 +987,7 @@ class VintedChecker:
 
         hint_for_sku = variants[-1] if variants else (extra[0] if extra else build_query(brand, title))
         best, best_q, best_src = None, "", ""
+        sku_price_cap: float | None = None
         live_attempts = 0
         max_live_per_item = 2
         for q in queries:
@@ -1012,13 +1013,20 @@ class VintedChecker:
                 src = "live_sku"
             elif src == "live":
                 src = "live_model"
-            if best is None or res[1] > best[1]:
-                best, best_q, best_src = res, q, src
-            if res[1] >= self.min_offers:
+            # Jesli dokladne zapytanie po SKU zwrocilo 1..(min_offers-1) realnych ofert,
+            # szerszy fallback po nazwie modelu nie moze zawyzyc ceny ponad dokladny SKU.
+            if q == sku_query and res[1] > 0:
+                sku_price_cap = res[0]
+            eff_res = res
+            if sku_price_cap is not None and q != sku_query and res[0] > sku_price_cap:
+                eff_res = (sku_price_cap, res[1])
+            if best is None or eff_res[1] > best[1]:
+                best, best_q, best_src = eff_res, q, src
+            if eff_res[1] >= self.min_offers:
                 if q == sku_query:
                     self.stats["sku_hits"] += 1
                 elif self.brain is not None and base_sig and q != base_sig:
-                    self.brain.remember_query_alias(self._key(base_sig, kind), q, res[1])
+                    self.brain.remember_query_alias(self._key(base_sig, kind), q, eff_res[1])
                 break
         self.last_query = best_q
         self.last_source = best_src
