@@ -29,13 +29,12 @@ class MagentoParserTest(unittest.TestCase):
     def test_parses_whitelisted_brands_only(self):
         offers = html_conn.parse_page(_fixture(), STORE, {"PLN": 1.0})
         brands = sorted({o.brand for o in offers})
-        self.assertEqual(brands, ["Patagonia", "The North Face", "adidas"])
-        # Arcteryx nie jest na whiteliscie marek - nie moze przejsc.
-        self.assertFalse(any("Arcteryx" in o.title for o in offers))
+        self.assertEqual(brands, ["Arc'teryx", "Patagonia", "The North Face", "adidas"])
+        self.assertTrue(any(o.brand == "Arc'teryx" for o in offers))
 
     def test_prices_and_links_are_real(self):
         offers = html_conn.parse_page(_fixture(), STORE, {"PLN": 1.0})
-        self.assertEqual(len(offers), 3)
+        self.assertEqual(len(offers), 4)
         for o in offers:
             self.assertGreater(o.price_pln, 0)
             self.assertTrue(o.url.startswith("https://8a.pl/"))
@@ -66,7 +65,7 @@ class MagentoParserTest(unittest.TestCase):
             offers, problem = html_conn.fetch_store(STORE, {"PLN": 1.0}, max_pages=3)
         self.assertIsNone(problem)
         self.assertEqual(len(calls), 3)
-        self.assertEqual(len(offers), 9)
+        self.assertEqual(len(offers), 12)
 
     def test_fetch_store_reports_http_error(self):
         with mock.patch.object(html_conn, "fetch", lambda *a, **k: (500, "")):

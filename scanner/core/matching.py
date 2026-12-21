@@ -23,6 +23,17 @@ from urllib.parse import urlparse
 # Kanoniczna marka -> aliasy (po normalizacji: male litery, bez ogonkow/umlautow).
 BRAND_ALIASES: dict[str, list[str]] = {
     "Nike": ["nike"],
+    "Reebok": ["reebok"], "Under Armour": ["under armour", "under armor"],
+    "Champion": ["champion"], "Tommy Hilfiger": ["tommy hilfiger","tommy jeans"],
+    "Calvin Klein": ["calvin klein"], "Gant": ["gant"], "Hugo Boss": ["hugo boss","boss","hugo"],
+    "Fred Perry": ["fred perry"], "Superdry": ["superdry"], "Ellesse": ["ellesse"],
+    "Napapijri": ["napapijri"], "Diesel": ["diesel"], "Guess": ["guess"],
+    "Fila": ["fila"], "Kappa": ["kappa"], "Umbro": ["umbro"], "Gymshark": ["gymshark"],
+    "Lyle & Scott": ["lyle scott","lyle and scott"], "EA7": ["ea7","emporio armani"],
+    "Pepe Jeans": ["pepe jeans"], "G-Star RAW": ["g star raw","g star"], "Mizuno": ["mizuno"],
+    "Jack Wolfskin": ["jack wolfskin"], "Arc'teryx": ["arc teryx","arcteryx"],
+    "New Era": ["new era"], "4F": ["4f"],
+    "Saucony": ["saucony"],
     "Jordan": ["air jordan", "jordan"],
     "adidas": ["adidas"],
     "New Balance": ["new balance", "newbalance"],

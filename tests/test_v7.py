@@ -1,0 +1,165 @@
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import patch
+from scanner import value7, radar7, history7, engine7, page7, sources7
+from scanner.models import Offer
+from scanner.connectors import outlets
+
+BASE=Path(__file__).resolve().parents[1]
+CFG,STORES=sources7.config(BASE,'local')
+def offer():
+    return Offer('t','Test','Nike Bluza czarna DD1234-010','Nike','https://shop.pl/bluza',50,200,sizes=['M','L'])
+def listings():
+    return [dict(id=str(n),brand='Nike',title=offer().title,size='M',price=p,condition='Nowy z metką')
+            for n,p in enumerate([120,130,950])]
+
+class VintedTest(unittest.TestCase):
+    def test_exact(self):
+        self.assertEqual(value7.groups(offer(),listings()),{'tag':[125,3,'M']})
+    def test_wrong_variant_color_brand_size_and_condition(self):
+        for changed in [dict(title='Nike Bluza DD1234-100'),dict(title='Nike Bluza czarna'),
+                     dict(title='Nike Bluza DD1234-010 biała'),dict(brand='Puma'),
+                     dict(title='Nike Bluza czarna DD1234-010 DD1234-200'),
+                     dict(size='XL'),dict(size='L'),dict(condition='Bardzo dobry'),dict(id='0')]:
+            with self.subTest(changed=changed):
+                rows=listings()
+                rows[1].update(changed)
+                self.assertEqual(value7.groups(offer(),rows),{})
+    def test_used_is_not_a_promise(self):
+        quotes=value7.groups(offer(),[dict(r,condition='Bardzo dobry') for r in listings()])
+        self.assertIn('used',quotes)
+        self.assertIsNone(value7.economics(50,50,.1,quotes)['profit'])
+    def test_price(self):
+        self.assertEqual(value7.economics(50,50,.1,{})['needed'],112)
+        self.assertEqual(value7.economics(100,50,.1,{})['needed'],167)
+        self.assertEqual(value7.economics(62,50,.1,{'tag':[125,3,'M']})['profit'],50.5)
+    def test_no_fake_mandm_sku(self):
+        o=offer()
+        o.title='adidas Bluza'
+        o.brand='adidas'
+        o.url='https://www.mandm.com/pl/pl/product/AB1234'
+        self.assertFalse(value7.code(o))
+    def test_refusal_stops_calls(self):
+        db=history7.connect(':memory:')
+        self.addCleanup(db.close)
+        d={'sku':'DD1234010','quotes':{}}
+        with patch.object(value7,'fetch',return_value=(403,'')) as request:
+            for now in [100000,100005]:
+                value7.lookup(db,[(offer(),d)]*3,3,now,0)
+            self.assertEqual(request.call_count,1)
+            self.assertFalse(d['quotes'])
+
+class HistoryTest(unittest.TestCase):
+    def setUp(self):
+        self.db=history7.connect(':memory:')
+        self.addCleanup(self.db.close)
+    def test_currency_and_size(self):
+        o=offer()
+        o.raw_price=12
+        o.currency='EUR'
+        self.assertFalse(history7.track(self.db,[o],10000))
+        o.price_pln=51
+        self.assertEqual(history7.track(self.db,[o],10500)[id(o)]['drop'],0)
+        self.assertEqual(self.db.execute('select count(*) from prices').fetchone()[0],2)
+        o.sizes=['XL']
+        o.raw_price=3
+        o.price_pln=12
+        self.assertFalse(history7.track(self.db,[o],10600))
+        o.sizes=['M']
+        h=history7.track(self.db,[o],10700)[id(o)]
+        self.assertEqual((h['drop'],h['drop_size'],h['prev']),(75,'M',48))
+    def test_marketing_link_is_same_but_color_is_distinct(self):
+        key=history7.url_key
+        self.assertEqual(key(offer().url),key(offer().url+'?utm_source=summer'))
+        self.assertNotEqual(key(offer().url),key(offer().url+'?color=black'))
+    def test_radar_without_vinted(self):
+        o=offer()
+        o.original_price_pln=None
+        self.assertTrue(radar7.classify(o,{'drop':75},None,None,CFG)['radar'])
+        self.assertIsNone(radar7.classify(o,{},None,None,CFG))
+    def test_shoes_need_extraordinary_price(self):
+        o=offer()
+        o.category='footwear'
+        o.price_pln=55
+        self.assertIsNone(radar7.classify(o,{},None,None,CFG))
+        self.assertIsNotNone(radar7.classify(o,{},220,None,CFG))
+
+class FeedsTest(unittest.TestCase):
+    def test_partial_list_and_confirmed_removal(self):
+        item=dict(id='x',store_id='shop',shoe=False,score=1,target_ok=False,radar=False,cost=50,stamp=1000)
+        full=engine7.snapshot('laptop',False,[item],[],1000,{})
+        fast=engine7.snapshot('server',True,[],[dict(id='shop',status='ok')],1100,full)
+        self.assertEqual(engine7.combine([fast,full],1120),[item])
+        failed=engine7.snapshot('server',True,[],[dict(id='shop',status='blocked')],1100,full)
+        self.assertEqual(failed['items'],[item])
+        sold=engine7.snapshot('server',True,[],[],1200,fast,['x'])
+        self.assertFalse(engine7.combine([sold,full],1210))
+        self.assertFalse(engine7.combine([full],23000))
+        new=engine7.snapshot('laptop',False,[dict(item,stamp=1300,cost=100)],[],1300,full)
+        self.assertEqual(engine7.combine([new,sold,full],1301)[0]['cost'],100)
+    def test_fast_reuses_quote_only_for_matching_variant_and_new_cost(self):
+        old=dict(id='a',shoe=False,score=10,radar=False,sku='DD1234010',title='Nike',brand='Nike',sizes=['L'],
+                 shipping_unknown=False,cost=50,goal=50,stamp=1000,quotes={'tag':[150,4,'L']},quote_at=990)
+        newer=dict(old,stamp=1100,cost=90,quotes={})
+        def merged():
+            return engine7.combine([dict(format=7,items=[old,newer])],1200)[0]
+        self.assertEqual(merged()['profit'],45)
+        self.assertFalse(merged()['target_ok'])
+        newer['sizes']=['S']
+        self.assertIsNone(merged()['profit'])
+        newer.update(sizes=['L'],sku='DD1234200')
+        self.assertIsNone(merged()['profit'])
+    def test_page_escape(self):
+        with tempfile.TemporaryDirectory() as d:
+            page7.render([],dict(CFG,manual={'</script><script>':'#'}),d,10)
+            self.assertNotIn('</script><script>',Path(d,'index.html').read_text('utf8'))
+    def test_mandm(self):
+        source='<a href="/pl/pl/product/AB1234" title="adidas Bluza" data-mm-id="product-description-A">Current 45,99 zł Cena det. 200 zł Poprzednio 75 zł</a>'
+        o=list(outlets.parse(source,STORES['v7_mm_0'],{'PLN':1}))[0]
+        self.assertEqual((o.price_pln,o.original_price_pln,o.list_previous),(45.99,200,75))
+    def test_euro_shipping_on_pln_product(self):
+        from scanner.pipeline import load_rules
+        db=history7.connect(':memory:')
+        self.addCleanup(db.close)
+        o=offer()
+        o.store_id='v7_ree_0'
+        o.brand='Reebok'
+        o.title='Reebok Bluza męska'
+        o.url='https://www.reebok.eu/pl-pl/products/bluza'
+        d=radar7.evaluate([o],{},STORES,CFG,load_rules(str(BASE)),db,{'PLN':1,'EUR':4},1000,0,online=False)[0][0]
+        self.assertEqual(d['fee'],23.96)
+    def test_catalog_alone_vs_recent_price(self):
+        o=offer()
+        o.original_price_pln=400
+        o.list_previous=55
+        self.assertFalse(radar7.classify(o,{},None,None,CFG)['radar'])
+    def test_photo_tied_to_its_product(self):
+        from scanner.connectors.html import listing_photos
+        from urllib.parse import quote
+        raw='{"id":2,"name":"Nike","product_parent_id":4,"price_gross":1100,"link":"/abc","gallery":["images/51/52/shirt.jpg"]}'
+        mapping=listing_photos(quote(raw),'sklep.sizeer.com')
+        self.assertIn('offer-2/',mapping['/abc'])
+        self.assertFalse(listing_photos(quote(raw),'random.pl'))
+        self.assertFalse(listing_photos(quote(raw.replace('images/51/52/shirt.jpg','https://random.pl/logo')),'sklep.sizeer.com'))
+    def test_spar(self):
+        source='<a href="/products/x" class="sp-card__image-container"><a class="sp-card__title-link">adidas Shirt</a><span class="sp-price-tag__sr-only">9,99 €</span><del>70 €</del>'
+        o=list(outlets.parse(source,STORES['v7_ss_0'],{'EUR':4}))[0]
+        self.assertEqual((o.price_pln,o.raw_price,o.shipping_pln),(39.96,9.99,20))
+    def test_offline_scan_has_no_automatic_profit(self):
+        from scanner.pipeline import load_rules
+        st=STORES['v7_mm_0']
+        o=offer()
+        o.store_id=st['id']
+        o.url='https://www.mandm.com/pl/pl/product/X'
+        db=history7.connect(':memory:')
+        self.addCleanup(db.close)
+        def run():
+            return radar7.evaluate([o],{},STORES,CFG,load_rules(str(BASE)),db,{'PLN':1},1000,0,online=False)[0]
+        d=run()[0]
+        self.assertIsNone(d['profit'])
+        self.assertEqual(d['cost'],70)
+        o.sizes=['L']
+        self.assertEqual(run()[0]['id'],d['id'])
+        o.title='Nike bluza dla dzieci'
+        self.assertFalse(run())

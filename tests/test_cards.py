@@ -65,7 +65,10 @@ CASES = {
           "PLN", 140.0, None, None, "apparel", []),
          ("Nike Spodnie dla dzieci Park 20 Fleece Pant CW6909 063 EUR XS OUTLET",
           "https://desportivo.pl/nike-spodnie-dla-dzieci-park-20-fleece-pant-cw6909-063-eur-xs-outlet",
-          "PLN", 110.0, None, None, "apparel", [])]),
+          "PLN", 110.0, None, None, "apparel", []),
+         ("Kappa Buty dla dzieci halowe Kickoff K Junior 260509K 1522 EUR 33",
+          "https://desportivo.pl/kappa-buty-dla-dzieci-halowe-kickoff-k-junior-260509k-1522-eur-33",
+          "PLN", 99.0, None, None, "footwear", [])]),
     "outlet46_adidas": (
         {"id": "outlet46_adidas", "name": "Outlet46", "currency": "EUR", "shipping_to_pl": 16.99,
          "url": "https://www.outlet46.de/marken-online-outlet/adidas-im-outlet/"},
@@ -143,7 +146,7 @@ class CardParsersTest(unittest.TestCase):
     def test_brands_outside_whitelist_are_dropped(self):
         # Kazdy wycinek z 3 kartami ma jedna karte marki spoza listy.
         for store_id in ("ataf_odziez", "basketzone_wyprzedaz", "rgol_odziez_lifestyle",
-                         "selectshop_wyprzedaz", "desportivo_outlet"):
+                         "selectshop_wyprzedaz"):
             with self.subTest(sklep=store_id):
                 path = os.path.join(BASE, "tests", "fixtures", f"cards_{store_id}.html")
                 with open(path, encoding="utf-8") as f:

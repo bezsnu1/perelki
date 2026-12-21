@@ -1,0 +1,216 @@
+"""Publiczne listy produktów. Każdy odczyt zachowuje lokalną walutę sklepu."""
+import json
+import re
+from html import unescape
+from urllib.parse import urljoin, urlsplit, parse_qs
+
+from ..http import fetch
+from ..core import matching as M
+from ..models import Offer
+
+
+def text(s):
+    return ' '.join(unescape(re.sub('<[^>]+>', ' ', s)).split())
+
+
+def find(pattern, s, default=''):
+    m = re.search(pattern, s, re.I | re.S)
+    return unescape(m[1]).strip() if m else default
+
+
+def attr(s, key):
+    return find(r'\b' + key + r'="([^"]*)"', s)
+
+
+def number(x):
+    return float(str(x or 0).replace('\xa0', '').replace(' ', '').replace(',', '.'))
+
+
+def image(s):
+    tag = find(r'(<img\b[^>]+>)', s)
+    src = attr(tag, 'src')
+    if src.startswith('/_next/image'):
+        return parse_qs(urlsplit(src).query).get('url', [''])[0]
+    return src
+
+
+def walk(obj):
+    if isinstance(obj, dict):
+        yield obj
+        for child in obj.values():
+            yield from walk(child)
+    elif isinstance(obj, list):
+        for child in obj:
+            yield from walk(child)
+
+
+def next_data(body):
+    return json.loads(re.search(r'<script[^>]+id="__NEXT_DATA__"[^>]*>(.*?)</script>', body, re.S)[1])
+
+
+def mandm(body):
+    links = list(re.finditer(r'<a\b[^>]*data-mm-id="product-description-[^"]+"[^>]*>', body))
+    prev = 0
+    for i, link in enumerate(links):
+        a = link[0]
+        chunk = body[link.end():links[i+1].start() if i+1 < len(links) else link.end()+4500]
+        photo = image('<img '+body[prev:link.start()].rsplit('<img ', 1)[-1])
+        prev = link.end()
+        label = text(chunk[:4000])
+        price = find(r'Current\s+([\d ,]+)\s*zł', label)
+        if price and attr(a, 'href').startswith('/pl/pl/product/'):
+            yield dict(title=attr(a, 'title'), url=attr(a, 'href'), price=price,
+                       orig=find(r'Cena det\.\s+([\d ,]+)\s*zł', label), img=photo,
+                       previous=find(r'Poprzednio\s+([\d ,]+)\s*zł', label))
+
+
+def spar(body):
+    for chunk in re.split(r'(?=<a href="/products/[^"]+" class="sp-card__image-container")', body)[1:]:
+        chunk = chunk[:18000]
+        title = text(find(r'class="sp-card__title-link"[^>]*>(.*?)</a>', chunk))
+        price = find(r'sp-price-tag__sr-only">([\d.,]+)\s*€', chunk)
+        if title and price:
+            sz = find(r'pointer-events:none;">([\dXSML.]+)</span>', chunk)
+            yield dict(title=title, url=attr(chunk, 'href'), price=price, sizes=[sz] if sz else [],
+                       orig=find(r'<del>([\d.,]+)\s*€', chunk), img=image(chunk))
+
+
+def otrium(body):
+    for p in walk(next_data(body)):
+        if not p.get('slug') or 'regular_price' not in p or (p.get('currency') or {}).get('code') != 'PLN':
+            continue
+        if not p.get('available_sizes'):
+            continue
+        brand = p['brand']['name']
+        yield dict(title=brand+' '+p['name'], vendor=brand, url='/product/'+p['slug'],
+                   price=p['price'], orig=p['regular_price'], img=p.get('thumbnail'),
+                   sizes=[s.replace('int-', '').upper() for s in p['available_sizes']])
+
+
+def teams(body):
+    for a, inner in re.findall(r'(<a [^>]+class="product-box-item[^>]+>)(.*?)</a>', body, re.S):
+        if not attr(a, 'href').startswith('/p/') or 'zł' not in inner:
+            continue
+        title = text(find(r'class="[^"]*product-box-name[^"]*"[^>]*>(.*?)</', inner))
+        name = attr(a, 'data-name')
+        if not title or name not in title:
+            title = attr(a, 'data-brand')+' '+name
+        yield dict(title=title, vendor=attr(a, 'data-brand'), url=attr(a, 'href'),
+                   price=attr(a, 'data-price'), orig=find(r'<del[^>]*>([\d ,.]+)\s*zł', inner),
+                   low=find(r'Ostatnia najniższa cena\s*([\d ,.]+)\s*zł', text(inner)),
+                   sizes=text(find(r'product-box-sizes[^>]*>(.*?)</div>', inner)).split(),
+                   img=image(inner), sku=attr(a, 'data-id'), ptype=attr(a, 'data-category'))
+
+
+def converse(body):
+    for chunk in body.split('data-card-key="')[1:]:
+        sl = chunk.split('"')[0]
+        title = attr(find(r'(<img [^>]*>)', chunk), 'alt')
+        m = re.search(r'RRP:\s*([\d., ]+) zł\s*([\d., ]+) PLN\s*\*?\s*([\d., ]+) PLN', text(chunk[:12000]))
+        if m and title and sl:
+            yield dict(title=title, vendor='Converse', url='/'+sl, price=m[3], orig=m[1],
+                       img=image(chunk), sku=sl.split('-')[-1])
+
+
+def puma(body):
+    links = {k+'_'+v: href for href, k, v in re.findall(
+        r'href="(/pl/pl/pd/[^"?]+/(\d+)\?swatch=(\d+))"', body)}
+    for entry in walk(next_data(body)):
+        for val in entry.values():
+            if not isinstance(val, str) or '"productSearchHit":' not in val:
+                continue
+            for hit in val.split('"productSearchHit":')[1:]:
+                obj, _ = json.JSONDecoder().raw_decode(hit.lstrip())
+                if not obj:
+                    continue
+                v = obj.get('variantProduct') or {}
+                key = v.get('id')
+                if key not in links or not v.get('orderable'):
+                    continue
+                price = v['productPrice']
+                yield dict(title='Puma '+v['name']+' '+v['colorName'], vendor='Puma', sku=key,
+                           url=links[key], price=price.get('salePrice') or price['price'],
+                           orig=price['price'], img=v.get('preview'),
+                           ptype=obj['masterProduct'].get('productDivision',''))
+
+
+def limango(body):
+    for block in body.split('</article>'):
+        link = find(r'(<a [^>]+data-testid="product-card-wrapper"[^>]+>)', block)
+        if not link or not attr(link,'href').startswith('/shop/'):
+            continue
+        label = text(block[block.index(link):] if link in block else block[-5000:])
+        vals = re.findall(r'(\d+(?:[,.]\d\d)?)\s*zł',label)
+        if len(vals)!=2 or 'Cena producenta' not in label or 'Tylko z family' in label:
+            continue
+        yield dict(title=attr(link,'aria-label'), url=attr(link,'href'), price=vals[0],
+                   orig=vals[1], img=image(block[block.find('data-testid="product-card-wrapper"'):]))
+
+
+PARSERS = dict(limango=limango, mandm=mandm, sportspar=spar, otrium=otrium, teams=teams,
+               converse=converse, puma=puma)
+
+
+def parse(body, store, fx):
+    url = store['url']
+    cur = store['currency']
+    rate = fx[cur]
+    seen = set()
+    for row in PARSERS[store['connector']](body):
+        title = row['title'].strip()
+        brand = M.brand_of(title, row.get('vendor',''))
+        link = urljoin(url, row['url'])
+        if (not brand or not title or link in seen or link == url or
+                urlsplit(link).netloc != urlsplit(url).netloc or not link.startswith('https://')):
+            continue
+        try:
+            raw = number(row['price'])
+            price, orig, low, prev = [round(number(row.get(k))*rate, 2) for k in ('price','orig','low','previous')]
+        except ValueError:
+            continue
+        if not 0 < price < 100000:
+            continue
+        seen.add(link)
+        pt = row.get('ptype','')
+        offer = Offer(store['id'],store['name'],title,brand,link,price,orig if orig>price else None,
+                      currency=cur, raw_price=raw, shipping_pln=round(store['shipping_to_pl']*rate,2),
+                      image=urljoin(url,row['img']) if row.get('img') else '', sizes=row.get('sizes',[]),
+                      category=M.category_of(title,pt), sku=row.get('sku',''), ptype=pt,
+                      omnibus_pln=low or None)
+        offer.list_previous = prev or None
+        yield offer
+
+
+def fetch_store(store, fx, max_pages=1):
+    status, body = fetch(store['url'])
+    if status != 200:
+        return [], str(status)
+    return list(parse(body,store,fx)), None
+
+
+def verify(offer, kind, rate):
+    """Potwierdzenie podstrony dla najważniejszych ofert. Nie zgadujemy rozmiarów."""
+    status, body = fetch(offer.url, timeout=10, use_cache=False)
+    if status != 200:
+        return str(status)
+    if kind == 'mandm':
+        block = find(r'(<select[^>]+id="selectSku".*?</select>)', body)
+        sizes = [v.split('/')[-1] for attrs,v in re.findall(r'<option([^>]*?value="([^"]+)"[^>]*)>',block)
+                 if 'disabled' not in attrs and v]
+        raw = find(r'Current</dt>\s*<dd>([\d.,\s]+)zł', body)
+        if not raw or not block:
+            return 'unknown'
+        if not sizes:
+            return 'sold'
+    elif kind == 'sportspar':
+        raw = find(r'sp-price-tag__sr-only">([\d.,]+)\s*€', body)
+        sizes = [text(inner) for attrs,inner in re.findall(r'<button([^>]*)>(.{0,400}?)</button>',body,re.S)
+                 if 'option-tile-text__text' in inner and 'disabled' not in attrs]
+        if not raw or not sizes:
+            return 'unknown'
+    else:
+        return 'unknown'
+    if abs(number(raw)*rate-offer.price_pln) > .02:
+        return 'changed'
+    offer.sizes = sizes
+    return 'confirmed'

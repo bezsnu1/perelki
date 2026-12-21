@@ -346,4 +346,5 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    from run_v7 import main as run_v7
+    raise SystemExit(run_v7(sync=True))

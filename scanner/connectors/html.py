@@ -158,6 +158,22 @@ def _score(offers: list[Offer]) -> tuple[int, int]:
     return sum(1 for o in offers if o.original_price_pln), len(offers)
 
 
+def listing_photos(body,host):
+    """Łącz zdjęcie z dokładnym adresem karty. Nie korzystaj z kolejności kafelków."""
+    from urllib.parse import unquote
+    if host not in ('sklep.sizeer.com','jdsports.pl'):
+        return {}
+    decoded=unquote(body)
+    result={}
+    for m in re.finditer(r'\{"id":(\d+),"name":"[^{}]{0,520}?"product_parent_id":\d+,[^{}]{0,370}?"link":"(/[^"]+)","gallery":\["([^"]+)"',decoded):
+        ident,link,img=m.groups()
+        if host=='sklep.sizeer.com' and re.fullmatch(r'images/[\w/-]+\.(?:jpg|jpeg|png|webp)',img):
+            result[link]=f'https://{host}/api/images/offer-{ident}/seo/gallery_455_455/thumbnails/{img}'
+        elif host=='jdsports.pl' and img.startswith('https://i1.adis.ws/i/jpl/'):
+            result[link]=img
+    return result
+
+
 def parse_page(body: str, store: dict, fx: dict, page_url: str | None = None) -> list[Offer]:
     """Najpierw parsery platform; wygrywa ten z najwieksza liczba ofert
     z cena przed obnizka (potem z najwieksza liczba ofert). Gdy zaden nic
@@ -226,6 +242,12 @@ def fetch_store(store: dict, fx: dict, max_pages: int = 1) -> tuple[list[Offer],
                 break  # pierwsze strony sa - dalsza strona to nie awaria sklepu
             return offers, f"HTTP {status} (strona {page})"
         page_offers = parse_page(body, store, fx, page_url=url)
+        if page_offers:
+            from urllib.parse import urlsplit
+            photos=listing_photos(body,urlsplit(url).hostname)
+            for product in page_offers:
+                if not product.image and photos:
+                    product.image=photos.get(urlsplit(product.url).path,'')
         if not page_offers:
             break
         offers.extend(page_offers)

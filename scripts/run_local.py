@@ -50,4 +50,5 @@ def main():
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    from run_v7 import main as run_v7
+    raise SystemExit(run_v7(sync='--fast' in sys.argv and os.environ.get('PERELKI_SYNC_FAST')=='1'))

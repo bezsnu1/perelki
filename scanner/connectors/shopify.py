@@ -148,7 +148,7 @@ def fetch_store(store: dict, fx: dict, max_pages: int = 2) -> tuple[list[Offer],
     inny tekst = blad (HTTP != 200, zly JSON). Pipeline liczy to uczciwie."""
     offers: list[Offer] = []
     listing = store["url"].split("?")[0].rstrip("/")
-    root = _root(listing)
+    root = _root(listing) + store.get("locale_path", "")
     cfg_cur = (store.get("currency") or "PLN").upper()
     active_cur = (
         detect_active_currency(root, cfg_cur, fx)

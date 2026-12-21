@@ -38,7 +38,7 @@ class BrandTest(unittest.TestCase):
 
     def test_foreign_vendor_needs_brand_at_start(self):
         # Kappa z "Nike" w opisie to nadal Kappa.
-        self.assertEqual(M.brand_of("Kappa Banda x Nike Air look", "Kappa"), "")
+        self.assertEqual(M.brand_of("Kappa Banda x Nike Air look", "Kappa"), "Kappa")
         self.assertEqual(M.brand_of("Nike Dunk Low Retro", "Sklep XYZ"), "Nike")
 
     def test_whole_words_only(self):

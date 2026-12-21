@@ -1,0 +1,206 @@
+"""Oddzielny ranking okazji i odsprzedaży. Rabat katalogowy nie jest wyceną."""
+import re
+import statistics
+import time
+from urllib.parse import urlsplit
+from collections import defaultdict, Counter
+from concurrent.futures import ThreadPoolExecutor
+from .core import matching as M
+from .core.vinted import store_kind, build_query
+from .models import vinted_search_url
+from .history7 import url_key, uid, sizes
+from . import value7
+from .connectors import outlets, html
+
+BRAND_SHOPS = {'adidas.pl','nike.com','reebok.eu','puma.com','newbalance.pl','converse.pl'}
+BAD = re.compile(r'\b(?:niemowl\w*|kinder\w*|madchen\w*|jungen\w*|chlopie\w*|dziewcz\w*|dziec\w*|junior\w*|kids?|boys?|girls?|baby|infant|toddler|youth|bambin[oa]|enfant|juniores|socks?|rekawiczki|bikini|kapielowki|slipy|majtki|bielizna|plecak|czapka|skarpety|boxer|backpack|underwear|bra|biustonosz|leggingsy dzieciece)\b')
+CLOTH = re.compile(r'\b(?:tee|t ?shirt\w*|koszul\w*|jack\w*|kurt\w*|spodn\w*|legg\w*|tights?|jogger\w*|dres\w*|hood\w*|sweat\w*|shorts?|szorty|pants?|shirts?|pol[o]|top|bluz\w*|polar\w*|fleece|swet\w*|jeans|tracksuit|kamizel\w*|west[e]|hose|trouser\w*|crewneck|crew|windbreaker|pullover|bomber)\b')
+SHOE = re.compile(r'\b(?:shoes?|schuh\w*|obuwie|buty|sneakers\w*|klapki|boots?|sandaly|trampki|korki|trainers|adidasy|laczki)\b')
+
+
+def eligible(o,store,blacklist):
+    u=urlsplit(o.url)
+    if (u.scheme!='https' or u.username or not u.path.strip('/') or M.domain_of(o.url)!=M.domain_of(store['url'])
+            or url_key(o.url)==url_key(store['url']) or o.out_of_stock or not 1<=o.price_pln<100000):
+        return False
+    label=M.norm(o.title+' '+o.ptype)
+    if BAD.search(label) or M.junk_reason(o.title,o.ptype,blacklist,o.url):
+        return False
+    if SHOE.search(label):
+        o.category='footwear'
+    if o.category=='apparel' and not (CLOTH.search(label) or M.is_apparel_text(o.title)):
+        return False
+    return not M.only_kids_sizes(o.sizes,o.category)
+
+
+def pct(old, price):
+    return round(100*(1-price/old),1) if old and old>0 else None
+
+
+def classify(o, hist, market, variant, cfg):
+    """Sygnały niezależne od Vinted. Porównujemy obserwacje tego samego wariantu."""
+    price=o.price_pln
+    disc=o.discount_pct
+    shoe=o.category=='footwear'
+    signals=[]
+    drop=hist.get('drop',0)
+    market_drop=pct(market,price) or 0
+    size_drop=pct(variant,price) or 0
+    low=pct(o.omnibus_pln,price)
+    if drop>=45:
+        signals.append('Nagły spadek')
+    if market_drop>=50:
+        signals.append('Taniej niż w innych sklepach')
+    if size_drop>=55:
+        signals.append('Różnica rozmiarów')
+    if low is not None and low>=50:
+        signals.append('Poniżej minimum sklepu')
+    if (hist.get('low_drop') or 0)>=35 and drop>0:
+        signals.append('Nowe minimum')
+    if o.promo_price_pln and 0<o.promo_price_pln<price and o.promo_discount_pct>=60:
+        signals.append('Sprawdź kod')
+    alarm=drop>=60 or market_drop>=65 or size_drop>=65 or (disc>=80 and (low is None or low>=50))
+    prior=getattr(o,'list_previous',None)
+    if prior and (pct(prior,price) or 0)<35 and max(drop,market_drop,size_drop,(low or 0))<50:
+        alarm=False
+    if shoe:
+        if max(disc,drop,market_drop,size_drop) < cfg['shoe_min_discount'] or price>250:
+            return None
+        if low is not None and low<40 and max(drop,market_drop,size_drop)<60:
+            return None
+    elif price>cfg['apparel_max'] and not (alarm and price<=150):
+        return None
+    if not signals and disc<55 and not alarm:
+        return None
+    if alarm and not signals:
+        signals.append('Głęboka przecena katalogowa')
+    score=(30 if o.brand in cfg['priority'] else 0)+(15 if o.brand in ('Nike','Jordan','adidas') else 0)
+    score+=min(100,max(0,disc,drop,market_drop,size_drop))*.55
+    score+=15*(drop>=45)+15*(market_drop>=50)+10*(size_drop>=55)
+    if prior and (pct(prior,price) or 0)<25:
+        score-=15
+    if low is not None and low<15:
+        score-=20
+    if not shoe and price<=70:
+        score+=8
+    if not shoe and re.search(r'\b(?:hood\w*|bluz\w*|tee|t ?shirt\w*|sweat\w*|jogger\w*|dres\w*|fleece|spodn\w*|kurt\w*)\b',M.norm(o.title)):
+        score+=10
+    if re.search(r'\b(?:replica|replic[ak]|trikot|jersey|club kit|teamwear)\b',M.norm(o.title)):
+        score-=10
+    return dict(signals=signals,radar=alarm,score=round(score,1))
+
+
+def rank(d):
+    return (d['shoe'],not d['target_ok'],-d['score'],not d['radar'],d['cost'],d['id'])
+
+
+def verify(pairs, stores, fx, fast):
+    buckets=defaultdict(list)
+    for o,d in pairs:
+        conn=stores[o.store_id]['connector']
+        if conn in ('mandm','sportspar') or (conn=='html' and not fast and o.currency=='PLN'):
+            buckets[d['domain']].append((o,d))
+    def visit(group):
+        for i,(o,d) in enumerate(group):
+            if i:
+                time.sleep(1)
+            kind=stores[o.store_id]['connector']
+            try:
+                if kind=='html':
+                    html.enrich_product_page(o,timeout=6)
+                    state='sold' if o.out_of_stock else 'unknown'
+                else:
+                    state=outlets.verify(o,kind,fx[o.currency])
+                d['check']=state
+                if state in ('403','429','401'):
+                    break
+            except (ValueError,TypeError,KeyError,IndexError):
+                d['check']='unknown'
+    with ThreadPoolExecutor(max_workers=5) as pool:
+        list(pool.map(visit,[g[:(4 if fast else 10)] for g in list(buckets.values())[:10]]))
+
+
+def evaluate(offers, histories, stores, cfg, rules, db, fx, now, budget, fast=False, online=True):
+    bl=M.compile_blacklist(rules['blacklist_substrings'],rules['blacklist_words'],rules.get('blacklist_exceptions',[]))
+    market=defaultdict(dict)
+    variants=defaultdict(list)
+    keep=[]
+    for o in offers:
+        store=stores[o.store_id]
+        if not eligible(o,store,bl):
+            continue
+        dom=M.domain_of(o.url)
+        c=value7.code(o)
+        if c:
+            key=(o.brand,c,o.category)
+            market[key][dom]=min(o.price_pln,market[key].get(dom,float('inf')))
+        if sizes(o):
+            variants[url_key(o.url)].append(o)
+        keep.append((o,dom,c))
+    multiplicity=Counter(url_key(o.url) for o,_,_ in keep)
+    pairs=[]
+    for o,dom,c in keep:
+        other=[p for k,p in market.get((o.brand,c,o.category),{}).items() if k!=dom] if c else []
+        median=round(statistics.median(other),2) if len(other)>=2 else None
+        others=[p.price_pln for p in variants[url_key(o.url)] if p is not o and
+                set(sizes(p)).isdisjoint(sizes(o)) and c and c==value7.code(p)]
+        hist=histories.get(id(o),{})
+        variant=min(others,default=None)
+        cand=classify(o,hist,median,variant,cfg)
+        if not cand:
+            continue
+        key=url_key(o.url)
+        if multiplicity[key]>1:
+            key+='|'+'|'.join(sizes(o))
+        pairs.append((o,dict(cand,id=uid(key),domain=dom,store_id=o.store_id,brand=o.brand,
+              title=o.title,url=o.url,price=o.price_pln,original=o.original_price_pln,
+              previous=getattr(o,'list_previous',None),history=hist,market=median,competitors=len(other),
+              variant=variant,shoe=o.category=='footwear',quotes={},check='unknown',stamp=now,
+              seller='Sklep marki' if dom in BRAND_SHOPS else ('Deklaracja sklepu' if dom=='mandm.com' else 'Sprawdź sprzedawcę'),
+              promo=o.promo_code,promo_price=o.promo_price_pln,promo_min=o.promo_min_cart_pln)))
+    pairs.sort(key=lambda t:(t[1]['shoe'],-t[1]['score']))
+    if online:
+        verify(pairs,stores,fx,fast)
+    valid=[]
+    rejected=[]
+    for o,d in pairs:
+        if d['check'] in ('sold','changed'):
+            rejected.append(d['id'])
+            continue
+        if M.only_kids_sizes(o.sizes,o.category):
+            continue
+        st=stores[o.store_id]
+        free=st.get('free_from')
+        threshold=round(free*fx[st['currency']],2) if free else None
+        base_fee=round(st.get('shipping_to_pl',0)*fx[st.get('shipping_currency') or st['currency']],2)
+        free_shipping=bool(threshold and o.price_pln>=threshold)
+        fee=0 if free_shipping else base_fee
+        token=sizes(o)
+        discount=classify(o,d['history'],d['market'],d['variant'],cfg)
+        if not discount:
+            continue
+        d.update(discount)
+        d.update(sku=value7.code(o),
+                 sizes=token,discount=o.discount_pct,omnibus=o.omnibus_pln,fee=fee,free=threshold,
+                 cost=round(o.price_pln+fee,2),image=o.image,query=value7.search(o),
+                 broader=build_query(o.brand,o.title),shipping_unknown=not fee and not free_shipping,
+                 vinted=vinted_search_url(value7.search(o),False,store_kind(o.title,o.category)))
+        valid.append((o,d))
+    stats=value7.lookup(db,valid,budget if online else 0,now,rules['vinted']['min_interval_seconds'])
+    items=[]
+    for o,d in valid:
+        goal=cfg['shoe_min_profit'] if d['shoe'] else cfg['target']
+        d.update(value7.economics(d['cost'],goal,cfg['buffer'],d['quotes']))
+        d['goal']=goal
+        if d['shipping_unknown']:
+            d['profit']=None
+        d['target_ok']=d['profit'] is not None and d['profit']>=goal and bool(d['sizes'])
+        if d['shoe'] and d['profit'] is not None and not d['target_ok']:
+            continue
+        d['score']+=10*(d['check']=='confirmed')+7*bool(set(d['sizes'])&{'S','M','L','XL'})-10*(not d['sizes'])
+        if d['target_ok']:
+            d['score']+=min(d['profit'],150)*.2
+        d['score']-=12*d['shipping_unknown']+min(24,d['fee']*.4)
+        items.append(d)
+    stats['_rejected']=rejected
+    return sorted(items,key=rank),stats

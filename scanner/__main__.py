@@ -15,7 +15,7 @@ def main():
     ap.add_argument("--batch", type=int, default=0)
     ap.add_argument("--batches", type=int, default=1)
     ap.add_argument("--max-stores", type=int, default=None)
-    ap.add_argument("--fast", action="store_true", help="szybki skan bledow cenowych (tylko Shopify/JSON, 1 strona)")
+    ap.add_argument("--fast", action="store_true", help="szybki skan bledow cenowych (wybrane działy, pierwsza strona)")
     ap.add_argument("--out", default="data")
     ap.add_argument("--site", default="site")
     ap.add_argument("--test-telegram", action="store_true", help="wyslij tylko wiadomosc testowa")
@@ -38,6 +38,12 @@ def main():
         render(deals, args.site, "demo/offline", demo=True)
         print(f"OFFLINE demo: wygenerowano strone z {len(deals)} przykladowych ofert -> {args.site}/index.html")
         return 0
+    if args.batches==1 and not args.batch:
+        from .engine7 import run as run7
+        node='cloud' if args.mode=='cloud' else ('laptop' if os.name=='nt' else 'server')
+        result=run7(base,args.out,args.site,node,fast=args.fast,dry=args.dry_run,limit=args.max_stores)
+        print(json.dumps(result,indent=2,ensure_ascii=False))
+        return 0 if result['stores_ok'] else 2
     from .pipeline import run
     res = run(base, mode=args.mode, batch=args.batch, batches=args.batches,
               offline=False, dry_run=args.dry_run, out_dir=args.out,
