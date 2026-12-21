@@ -21,7 +21,8 @@ img{max-width:100%;height:100%;object-fit:contain;mix-blend-mode:multiply}.tag{p
 .small,small{font-size:12px;color:#54665f}.name{font-size:15px;line-height:1.4;font-weight:680;min-height:42px;overflow-wrap:anywhere}
 a{color:#08634b;text-decoration:none}.name a{color:inherit}a:hover{text-decoration:underline}
 .big{font-weight:780;font-size:23px;letter-spacing:-.7px}del{color:#68756f;margin-left:6px}.goal{border-radius:8px;background:#eff5ee;padding:9px;font-size:14px}
-.positive{background:#def5b9}.actions{margin-top:auto;padding-top:5px;flex-wrap:nowrap}.actions>*{flex:1;text-align:center;padding:9px 5px}
+.positive{background:#def5b9}.actions{margin-top:auto;padding-top:5px;flex-wrap:nowrap;gap:6px}.actions>*{flex:1;text-align:center;padding:9px 4px;font-size:13.5px;white-space:nowrap}
+.check{display:flex;flex-wrap:wrap;gap:5px;align-items:center;font-size:12px;color:#54665f;padding-top:2px}.check a{padding:3px 7px;border-radius:6px;background:#eff5f1;color:#08634b;font-weight:600;white-space:nowrap}.check a:hover{background:#dfeee5;text-decoration:none}
 summary{cursor:pointer;font-size:13px;font-weight:650}details{font-size:13px;overflow-wrap:anywhere}details p{margin:6px 0}footer{margin:30px 0 55px;display:grid;gap:15px}
 footer details,.empty{background:white;border:1px solid #ddd;border-radius:12px;padding:16px}.basket{display:grid;gap:12px;padding:16px}
 .basket a{display:block;border-top:1px solid #eee;padding:10px 0}.more{display:block;margin:20px auto}.muted{color:#64756b}button[hidden]{display:none}
@@ -47,13 +48,37 @@ const data=/*SNAPSHOT*/null;
 const $=id=>document.getElementById(id);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function safe(url){try{let u=new URL(url);return u.protocol==='https:'&&!u.username&&!u.password?esc(u.href):''}catch{return ''}}
-const link=(url,txt,cls='')=>'<a rel="noopener noreferrer" target="_blank" class="'+cls+'" href="'+safe(url)+'">'+esc(txt)+'</a>';
+const link=(url,txt,cls='',tip='')=>'<a rel="noopener noreferrer" target="_blank" class="'+cls+'"'+(tip?' title="'+esc(tip)+'"':'')+' href="'+safe(url)+'">'+esc(txt)+'</a>';
 const cash=v=>v==null?'?':Number(v).toLocaleString('pl-PL',{maximumFractionDigits:2})+' zł';
 const date=t=>new Date(t*1000).toLocaleString('pl-PL',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit',timeZone:'Europe/Warsaw'});
 const now=()=>Math.floor(Date.now()/1000);
 const names={app:'Ubrania',target:'Szacunek ≥ celu',hot:'Radar',verified:'Sprawdzona karta',codes:'Z kodem',shoe:'Buty ≥75%',cart:'Koszyki'};
 let view='app',limit=24,rows=data.items;
 const query=(q)=>'https://www.vinted.pl/catalog?search_text='+encodeURIComponent(q);
+function fmtSku(brand,sku){
+ const s=String(sku||'').trim().toUpperCase();
+ if(!s||s.includes('-'))return s;
+ if((brand==='Nike'||brand==='Jordan')&&/^[A-Z0-9]{9}$/.test(s))return s.slice(0,-3)+'-'+s.slice(-3);
+ if(brand==='Puma'&&/^\d{8}$/.test(s))return s.slice(0,-2)+'-'+s.slice(-2);
+ if(brand==='Under Armour'&&/^\d{10}$/.test(s))return s.slice(0,-3)+'-'+s.slice(-3);
+ return s;
+}
+function nameQuery(d,sku){
+ let t=String(d.title||'').replace(/[|/]+/g,' ');
+ for(let code of [d.sku,sku].filter(Boolean))t=t.replace(new RegExp('\\b'+code.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\b','ig'),' ');
+ t=t.replace(/\(\s*\)/g,' ').replace(/\s+/g,' ').trim();
+ const words=[],seen=new Set();
+ for(let w of t.split(' ')){const k=w.toLowerCase();if(k.length>2&&seen.has(k))continue;seen.add(k);words.push(w);}
+ t=words.join(' ');
+ if(d.brand&&!t.toLowerCase().includes(d.brand.toLowerCase()))t=d.brand+' '+t;
+ if(t.length>78)t=t.slice(0,78).replace(/\s+\S*$/,'').trim();
+ return t||d.broader||d.brand||'';
+}
+const gShop=q=>'https://www.google.com/search?udm=28&hl=pl&gl=pl&q='+encodeURIComponent(q);
+const gWeb=q=>'https://www.google.com/search?hl=pl&gl=pl&q='+encodeURIComponent(q);
+const gLens=u=>{try{let x=new URL(u);return x.protocol==='https:'&&!x.username&&!x.password?'https://lens.google.com/uploadbyurl?url='+encodeURIComponent(x.href):''}catch{return ''}};
+const ceneoUrl=q=>'https://www.ceneo.pl/;szukaj-'+encodeURIComponent(q).replace(/%20/g,'+');
+const allegroUrl=q=>'https://allegro.pl/listing?string='+encodeURIComponent(q);
 const priceText=d=>d.shipping_unknown?'od '+cash(d.price)+' + dostawa':cash(d.cost)+' z dostawą';
 function opts(id,label,values){
  let old=$(id).value;$(id).replaceChildren(new Option(label,''));
@@ -69,6 +94,14 @@ function reference(d){
 }
 function card(d){
  const x=d.history, img=safe(d.image), signal=d.signals.join(' · '), flag=d.target_ok?'Szacunek ≥ celu':signal||'Przecena';
+ const sku=fmtSku(d.brand,d.sku), codeQ=sku?(d.brand+' '+sku).trim():'', nameQ=nameQuery(d,sku), mainQ=codeQ||nameQ, lens=gLens(d.image);
+ const checks=[
+  sku?link(gWeb(codeQ+' cena'),'Kod','', 'Google: '+codeQ+' cena'):'',
+  link(gWeb(nameQ+' cena'),'Nazwa','', 'Google: '+nameQ+' cena'),
+  lens?link(lens,'Foto','', 'Google Obiektyw ze zdjęcia produktu'):'',
+  link(ceneoUrl(mainQ),'Ceneo','', 'Ceneo: '+mainQ),
+  link(allegroUrl(mainQ),'Allegro','', 'Allegro: '+mainQ)
+ ].filter(Boolean).join('');
  const notes=Object.entries(d.quotes).map(([k,v])=>({tag:'Nowe z metką',no_tag:'Nowe bez metki',used:'Bardzo dobry'}[k]+' '+cash(v[0])+' · '+String(v[2])+' ('+Number(v[1])+')')).join(' · ');
  return '<article><a class="photo" href="'+safe(d.url)+'" target="_blank" rel="noopener"><span class="tag '+(d.radar&&!d.target_ok?'hot':'')+'">'+esc(flag.split(' · ')[0])+'</span>'+
  (img?'<img loading="lazy" decoding="async" alt="'+esc(d.brand)+'" src="'+img+'">':'<br><br><br>'+esc(d.brand))+'</a><div class="info">'+
@@ -78,11 +111,11 @@ function card(d){
  '<div class="goal '+(d.target_ok?'positive':'')+'">'+(d.profit!=null?'Szac. wynik <b>'+cash(d.profit)+'</b> · '+esc(Object.entries(d.quotes).find(([k,v])=>k!=='used'&&v[0]===d.ref)?.[1][2])+'<br>':'')+'Wystaw za '+(d.shipping_unknown?'min. ':'')+'<b>'+cash(d.needed)+'</b> dla +'+cash(d.goal)+'</div>'+
  (x.drop>0?'<b>Spadek o '+Number(x.drop)+'% z '+cash(x.prev)+' · '+esc(x.drop_size)+'</b>':'')+
  (d.promo_price?'<div>Kod '+esc(d.promo||'w koszyku')+' · '+cash(d.promo_price)+(d.promo_min?' od '+cash(d.promo_min):'')+' · sprawdź</div>':'')+
- '<details><summary>Ceny i porównania</summary><p>'+esc(d.seller)+' · '+esc(d.sku||'bez pewnego kodu')+'</p>'+
+ '<details><summary>Ceny i porównania</summary><p>'+esc(d.seller)+' · '+esc(sku||'bez pewnego kodu')+'</p>'+
  '<p>'+esc(signal)+'</p><p>'+(d.previous?'Poprzednio w sklepie '+cash(d.previous)+'<br>':'')+(d.omnibus?'Minimum podane przez sklep '+cash(d.omnibus)+'<br>':'')+
  (x.low30?'Nasze wcześniejsze minimum (do 30 dni) '+cash(x.low30)+'<br>':'Brak wcześniejszej ceny<br>')+
  (d.market?'Mediana '+Number(d.competitors)+' innych sklepów '+cash(d.market):'')+'</p><p>'+esc(notes||'Brak wystarczającej próbki Vinted')+(notes?' · '+date(d.quote_at):'')+'</p>'+
- link(query(d.broader),'Vinted po nazwie')+'</details><div class="actions">'+link(d.url,'Sklep ↗','btn shop')+link(d.vinted,'Vinted ↗','btn')+'</div></div></article>'
+ link(query(d.broader),'Vinted po nazwie')+'</details><div class="actions">'+link(d.url,'Sklep ↗','btn shop')+link(d.vinted,'Vinted ↗','btn')+link(gShop(mainQ),'Google ↗','btn','Google Zakupy: '+mainQ)+'</div><div class="check"><span>Cena:</span>'+checks+'</div></div></article>'
 }
 function baskets(list){
  let m=new Map(),output=[];

@@ -113,7 +113,12 @@ class FeedsTest(unittest.TestCase):
     def test_page_escape(self):
         with tempfile.TemporaryDirectory() as d:
             page7.render([],dict(CFG,manual={'</script><script>':'#'}),d,10)
-            self.assertNotIn('</script><script>',Path(d,'index.html').read_text('utf8'))
+            html=Path(d,'index.html').read_text('utf8')
+            self.assertNotIn('</script><script>',html)
+            self.assertIn('https://www.google.com/search?udm=28&hl=pl&gl=pl&q=',html)
+            self.assertIn('https://lens.google.com/uploadbyurl?url=',html)
+            self.assertIn('https://www.ceneo.pl/;szukaj-',html)
+            self.assertIn('https://allegro.pl/listing?string=',html)
     def test_mandm(self):
         source='<a href="/pl/pl/product/AB1234" title="adidas Bluza" data-mm-id="product-description-A">Current 45,99 zł Cena det. 200 zł Poprzednio 75 zł</a>'
         o=list(outlets.parse(source,STORES['v7_mm_0'],{'PLN':1}))[0]
