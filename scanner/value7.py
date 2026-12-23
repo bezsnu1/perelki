@@ -237,12 +237,18 @@ NEUTRAL_COLOR_RE = re.compile(
     r'navy|granat\w*|dark\s*blue|dunkelblau|white|weiss|bial\w*|cream|ecru|off\s*white|ivory|sail|'
     r'beige|bezow\w*|sand|khaki|olive|oliwkow\w*|dark\s*green|forest|brown|brazow\w*|stone|ash)\b'
 )
+WHITE_COLOR_RE = re.compile(r'\b(?:white|weiss|bial\w*|cloud\s*white|ivory|ecru)\b')
 LOUD_COLOR_RE = re.compile(
     r'\b(?:neon|fluorescent|volt|lime|limonk\w*|orange|pomarancz\w*|impact\s*orange|solar|'
     r'yellow|zolt\w*|gelb|pink|rozow\w*|magenta|fuchsia|coral|turquoise|turkus\w*|violet|purple|fiolet\w*)\b'
 )
-CORE_LIQUID_SIZES = {'M', 'L', 'XL', '30', '31', '32', '33', '34', '36', 'W30', 'W32', 'W34', '40', '41', '42', '42.5', '43', '44', '44.5', '45'}
-EXTREME_ONLY_SIZES = {'3XS', '2XS', 'XXS', 'XS', '3XL', '4XL', '5XL', 'XXXL'}
+SLIM_NICHE_RE = re.compile(
+    r'\b(?:turtleneck|golf|mock\s*neck|slim\s*fit|tight\s*fit|bodycon|crop(?:ped)?\s*top|cropped|'
+    r'seamless|ribbed|fitted|thermal|base\s*layer)\b'
+)
+CORE_LIQUID_SIZES = {'M', 'L', 'XL', '30', '31', '32', '33', '34', '36', 'W30', 'W31', 'W32', 'W33', 'W34', 'W36', '40', '41', '42', '42.5', '43', '44', '44.5', '45'}
+SMALL_BORDER_SIZES = {'S', '28', '29', 'W28', 'W29', '38', '39'}
+EXTREME_ONLY_SIZES = {'3XS', '2XS', 'XXS', 'XS', '24', '25', '26', '27', '3XL', '4XL', '5XL', 'XXXL'}
 
 
 def match_whitelist(brand, title, garment):
@@ -263,53 +269,64 @@ def color_tier_of(title):
 
 
 def liquidity_profile(brand, title, garment, gender, sizes_list, cost, est_mid, age_h=None, is_rss=False, has_drop=False):
-    """Ocenia jak szybko rzecz faktycznie zejdzie na Vinted PL (0-100) + ROI% + ocena A/B/C."""
+    """Ocenia jak szybko rzecz faktycznie zejdzie na Vinted PL (0-100) + ROI% + ocena A/B/C.
+    Skalibrowane bez saturacji na 100: odroznia hity M-XL od bialych spodni W24 czy obcislych topow."""
+    t_norm = M.norm(title)
     hype_line, _ = match_whitelist(brand, title, garment)
     ctier = color_tier_of(title)
     sz = {str(s).upper().split('/')[0] for s in (sizes_list or []) if s}
-    has_core = bool(sz & CORE_LIQUID_SIZES)
-    has_s = 'S' in sz or bool(sz & {'28', '29', 'W28', 'W29', '38', '39'})
-    only_extreme = bool(sz) and not has_core and not has_s
-    score = 45
+    core_hits = len(sz & CORE_LIQUID_SIZES)
+    small_hits = len(sz & SMALL_BORDER_SIZES)
+    only_extreme = bool(sz) and core_hits == 0 and small_hits == 0
+    is_slim_niche = bool(SLIM_NICHE_RE.search(t_norm))
+    white_pants = garment == 'pants' and bool(WHITE_COLOR_RE.search(t_norm))
+    score = 38
     if brand in TOP_SPORT_BRANDS:
-        score += 14
+        score += 11
     elif brand in PREMIUM_BRANDS:
-        score += 12
+        score += 9
     if hype_line:
-        score += 22
-    if ctier == 'neutral':
-        score += 10
-    elif ctier == 'loud' and not hype_line:
-        score -= 16
-    if has_core:
-        score += 14
-    elif has_s:
-        score += 5
-    elif only_extreme:
-        score -= 26
-    elif not sz and not is_rss:
+        score += 18
+    if white_pants:
         score -= 8
-    if garment in ('hoodie', 'jacket', 'pants', 'shoe'):
+    elif ctier == 'neutral':
         score += 8
+    elif ctier == 'loud' and not hype_line:
+        score -= 18
+    if is_slim_niche:
+        score -= 15
+    if core_hits >= 2:
+        score += 15
+    elif core_hits == 1:
+        score += 9
+    elif small_hits > 0:
+        score += 2
+    elif only_extreme:
+        score -= 28
+    elif not sz and not is_rss:
+        score -= 10
+    if garment in ('hoodie', 'jacket', 'pants', 'shoe'):
+        score += 6
     elif garment in ('tee', 'shorts'):
-        score -= 4
+        score -= 5
     if gender in ('m', 'u') and garment in ('hoodie', 'jacket', 'pants'):
-        score += 5
+        score += 7
+    elif gender == 'w' and core_hits == 0 and not hype_line:
+        score -= 5
     if has_drop:
-        score += 10
+        score += 9
     if age_h is not None:
         if age_h <= 6:
-            score += 10
+            score += 7
         elif age_h >= 168 and not has_drop:
             score -= 16
-    score = max(0, min(100, int(round(score))))
+    score = max(0, min(98, int(round(score))))
     roi_pct = int(round(100.0 * est_mid / cost)) if cost and cost > 0 else 0
-    # Klasa A: realnie warta kupna (wysoka plynnosc, dobry zysk lub ROI, nie zalezaly lezak, nie skrajny rozmiar)
     stale = age_h is not None and age_h >= 240 and not has_drop
-    if (not only_extreme and not stale and score >= 68 and
+    if (not only_extreme and not stale and not is_slim_niche and score >= 66 and
             ((est_mid >= 50 and roi_pct >= 40) or (est_mid >= 35 and roi_pct >= 70 and hype_line) or (is_rss and est_mid >= 35))):
         grade = 'A'
-    elif not only_extreme and score >= 52 and (est_mid >= 35 or (est_mid >= 22 and roi_pct >= 50)):
+    elif not only_extreme and score >= 50 and (est_mid >= 35 or (est_mid >= 22 and roi_pct >= 50)):
         grade = 'B'
     else:
         grade = 'C'

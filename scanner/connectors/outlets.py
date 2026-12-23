@@ -337,6 +337,15 @@ def verify(offer, kind, rate):
         if abs(number(raw)*rate-offer.price_pln) > 1.5:
             return 'changed'
         return 'confirmed' if sizes else 'unknown'
+    elif kind == 'limango':
+        from .html import _extract_embedded_platform_sizes
+        sizes = _extract_embedded_platform_sizes(body, offer.category)
+        if sizes:
+            offer.sizes = sizes
+            return 'confirmed'
+        if 'sizeOptionOutOfStock' in body and not sizes:
+            return 'sold'
+        return 'unknown'
     else:
         return 'unknown'
     if abs(number(raw)*rate-offer.price_pln) > .02:

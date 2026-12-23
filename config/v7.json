@@ -1474,7 +1474,7 @@
     {
       "id": "v7_o46_4",
       "name": "Outlet46",
-      "url": "https://www.outlet46.de/marken/puma/?sorting=sorting.price.asc",
+      "url": "https://www.outlet46.de/marken-online-outlet/puma-im-outlet/?sorting=sorting.price.asc",
       "connector": "outlet46",
       "currency": "EUR",
       "shipping_to_pl": 16.99,
@@ -1485,12 +1485,82 @@
     {
       "id": "v7_o46_5",
       "name": "Outlet46",
-      "url": "https://www.outlet46.de/marken/the-north-face/?sorting=sorting.price.asc",
+      "url": "https://www.outlet46.de/marken-online-outlet/nike-im-outlet/?sorting=sorting.discount.desc",
       "connector": "outlet46",
       "currency": "EUR",
       "shipping_to_pl": 16.99,
       "enabled": true,
       "max_pages": 2,
+      "fast": false
+    },
+    {
+      "id": "v7_o46_6",
+      "name": "Outlet46",
+      "url": "https://www.outlet46.de/marken-online-outlet/adidas-im-outlet/?sorting=sorting.discount.desc",
+      "connector": "outlet46",
+      "currency": "EUR",
+      "shipping_to_pl": 16.99,
+      "enabled": true,
+      "max_pages": 2,
+      "fast": false
+    },
+    {
+      "id": "v7_mm_adi_hood",
+      "name": "MandM adidas Bluzy",
+      "url": "https://www.mandm.com/pl/pl/shop/meskie/bluzy-dresowe-i-z-kapturem/adidas?sort=pricelowhigh",
+      "connector": "mandm",
+      "currency": "PLN",
+      "shipping_to_pl": 20,
+      "free_from": 475.01,
+      "enabled": true,
+      "max_pages": 1,
+      "fast": false
+    },
+    {
+      "id": "v7_mm_men_jkt",
+      "name": "MandM Kurtki Męskie",
+      "url": "https://www.mandm.com/pl/pl/shop/meskie/kurtki-i-plaszcze/markdownseuro?sort=pricelowhigh",
+      "connector": "mandm",
+      "currency": "PLN",
+      "shipping_to_pl": 20,
+      "free_from": 475.01,
+      "enabled": true,
+      "max_pages": 1,
+      "fast": false
+    },
+    {
+      "id": "v7_ss_adi_best",
+      "name": "SportSpar adidas Bestsellery",
+      "url": "https://www.sportspar.de/collections/adidas?sort_by=best-selling",
+      "connector": "sportspar",
+      "currency": "EUR",
+      "shipping_to_pl": 5,
+      "free_from": 100,
+      "enabled": true,
+      "max_pages": 2,
+      "fast": false
+    },
+    {
+      "id": "v7_sr_adi_best",
+      "name": "SportRabat adidas Bestsellery",
+      "url": "https://sportrabat.pl/collections/adidas?sort_by=best-selling",
+      "connector": "sportspar",
+      "currency": "PLN",
+      "shipping_to_pl": 25,
+      "free_from": 500,
+      "enabled": true,
+      "max_pages": 2,
+      "fast": false
+    },
+    {
+      "id": "v7_rss_dea_hot",
+      "name": "Dealabs.com Hot",
+      "url": "https://www.dealabs.com/rss/hot",
+      "connector": "deals_rss",
+      "currency": "EUR",
+      "shipping_to_pl": 0,
+      "enabled": true,
+      "max_pages": 1,
       "fast": false
     },
     {

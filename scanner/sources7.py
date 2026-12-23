@@ -18,25 +18,30 @@ def config(base,mode,fast=False):
         dom=domain_of(s['url'])
         if s['id']=='footlocker_pl_sale_m_shoes':
             s=dict(s,url='https://www.footlocker.pl/category/sale/men/shoes.html')
-        if dom in ('picksport.de','outlet46.de','asphaltgold.com','sportrabat.pl','ubierzsie.com','booztlet.com','overkillshop.com','nakedcph.com','rezetstore.com','vereinsexpress.de','bergzeit.pl','teamsport-philipp.de'):
-            s['shipping_to_pl']={'picksport.de':5.99,'outlet46.de':16.99,'asphaltgold.com':4.95,
-                                 'sportrabat.pl':25,'ubierzsie.com':9,'booztlet.com':29,
-                                 'overkillshop.com':9.9,'nakedcph.com':15,'rezetstore.com':12,
-                                 'vereinsexpress.de':9.9,'bergzeit.pl':19,'teamsport-philipp.de':9.9}[dom]
+        KNOWN_SHIP = {
+            'picksport.de': 5.99, 'outlet46.de': 16.99, 'asphaltgold.com': 4.95,
+            'sportrabat.pl': 25, 'ubierzsie.com': 9, 'booztlet.com': 29,
+            'overkillshop.com': 9.9, 'nakedcph.com': 15, 'rezetstore.com': 12,
+            'vereinsexpress.de': 9.9, 'bergzeit.pl': 19, 'teamsport-philipp.de': 9.9,
+            'sklep.sizeer.com': 14.99, 'limango.pl': 15.95, '50style.pl': 9.99,
+            'jdsports.pl': 14.99, 'sportano.pl': 12.99, 'eastend.pl': 12.99,
+            'pepegi.eu': 12.99, 'selectshop.pl': 12.0, 'bludshop.com': 12.99,
+            'californiaskateshop.pl': 14.99, 'butysportowe.pl': 12.99, 'r-gol.com': 12.99,
+        }
+        KNOWN_FREE = {
+            'asphaltgold.com': 140, 'overkillshop.com': 150, 'bergzeit.pl': 299,
+            'sportrabat.pl': 500, 'ubierzsie.com': 300, 'sklep.sizeer.com': 250,
+            '50style.pl': 180, 'jdsports.pl': 250, 'sportano.pl': 150,
+            'eastend.pl': 250, 'pepegi.eu': 200,
+        }
+        if dom in KNOWN_SHIP:
+            s=dict(s,shipping_to_pl=KNOWN_SHIP[dom])
+            if dom in KNOWN_FREE and not s.get('free_from'):
+                s['free_from']=KNOWN_FREE[dom]
             if dom=='outlet46.de':
                 s=dict(s,connector='outlet46')
             if dom=='picksport.de' and 'order=' not in s['url'] and any(k in s['id'] for k in ('70_90','50_70','herren','damen')):
                 s=dict(s,url=s['url']+('&' if '?' in s['url'] else '?')+'order=price-asc')
-            if dom=='asphaltgold.com':
-                s['free_from']=140
-            elif dom=='overkillshop.com':
-                s['free_from']=150
-            elif dom=='bergzeit.pl':
-                s['free_from']=299
-            elif dom=='sportrabat.pl':
-                s['free_from']=500
-            elif dom=='ubierzsie.com':
-                s['free_from']=300
         if fast:
             if not (s.get('fast')
                     or re.search('picksport_70|picksport_50|picksport_herren_shirts|nike_pl_bluzy|nike_pl_dresy|sizeer_nike_wyp|sizeer_adidas_wyp|eastend_|pepegi_m_|desportivo_outlet',s['id'])):

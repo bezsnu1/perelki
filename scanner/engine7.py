@@ -210,13 +210,24 @@ def run(base,out,site,node,fast=False,offline_data=None,limit=None,dry=False,liv
         db.execute("DELETE FROM limits WHERE domain!='vinted.pl' AND until>?",(stamp+7200,))
     blocked={d for d, in db.execute('SELECT domain FROM limits WHERE until>?',(stamp,))}
     # 3-poziomowy harmonogram (self-healing ROI):
-    # - Tier 1 (fast): wyselekcjonowane szybkie outlety co 10 min
-    # - Tier 2 (co godzine): wszystkie outlety v7_* + sklepy dajace okazje
-    # - Tier 3 (co 6h): wolne/puste sklepy ze starszego stores.yaml (zero_streak >= 2)
+    # - Tier 1 (fast): wyselekcjonowane szybkie outlety + RSS co 10-15 min
+    # - Tier 2 (co godzine): wszystkie outlety v7_* + chronione kluczowe sklepy PL/EU + sklepy dajace okazje
+    # - Tier 3 (co 6h): wolne/puste mniejsze sklepy ze starszego stores.yaml (zero_streak >= 2)
+    PROTECTED_DOMAINS = {
+        'sklep.sizeer.com', '50style.pl', 'jdsports.pl', 'nike.com', 'eastend.pl',
+        'sportano.pl', 'picksport.de', 'outlet46.de', 'pepegi.eu', 'limango.pl',
+        'asphaltgold.com', 'overkillshop.com', 'slamjam.com', 'en.afew-store.com',
+        'sneakersnstuff.com', 'nakedcph.com', 'rezetstore.com', 'ubierzsie.com',
+        'baskets-store.com', 'selectshop.pl', 'californiaskateshop.pl', 'r-gol.com',
+    }
     run_tier3 = (int(time.strftime('%H', time.localtime(stamp))) % 6 == 0)
     tier3_skip = set()
     if not fast and offline_data is None and limit is None and not run_tier3:
-        tier3_skip = {sid for sid, in db.execute('SELECT store_id FROM store_roi WHERE zero_streak>=2') if not sid.startswith('v7_')}
+        tier3_skip = {
+            sid for sid, in db.execute('SELECT store_id FROM store_roi WHERE zero_streak>=2')
+            if not sid.startswith('v7_') and domain_of(stores[sid]['url']) not in PROTECTED_DOMAINS
+            and sid in stores
+        }
     todo=[s for s in stores.values() if domain_of(s['url']) not in blocked and s['id'] not in tier3_skip][:limit]
     report=[]
     for s in stores.values():

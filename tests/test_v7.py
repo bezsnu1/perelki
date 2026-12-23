@@ -315,3 +315,23 @@ class FeedsTest(unittest.TestCase):
         self.assertEqual(len(oo),1)
         self.assertEqual((oo[0].brand,oo[0].price_pln,oo[0].original_price_pln,oo[0].promo_code,oo[0].sizes),('adidas',103.0,329.0,'EXTRA25',['M','L','XL']))
         self.assertEqual((oo[0].source_type,oo[0].merchant,oo[0].hot_temp),('rss','adidas',142))
+    def test_v11_platform_sizes_hype_40pct_and_calibrated_liquidity(self):
+        from scanner.connectors import html as html_conn
+        # 1. Magento 2 (Sportano) extracts ONLY isInStock=true sizes
+        mag='{"id":"316","options":[{"id":"1","label":"S","products":["1"],"isInStock":false},{"id":"2","label":"M","products":["2"],"isInStock":true},{"id":"3","label":"L","products":["3"],"isInStock":true}]}'
+        self.assertEqual(html_conn._extract_embedded_platform_sizes(mag),['M','L'])
+        # 2. MIG/Nuxt URL-encoded size_eu (Sizeer / JD Sports)
+        from urllib.parse import quote
+        mig=quote('{"slug":"size_eu","values":[{"id":1,"name":"M","settings":[]},{"id":2,"name":"L","settings":[]}]}')
+        self.assertEqual(html_conn._extract_embedded_platform_sizes(mig),['M','L'])
+        # 3. Limango excludes OutOfStock buttons
+        lim='<button class="_x_sizeOption">L</button><button class="_x_sizeOption _x_sizeOptionOutOfStock">S</button>'
+        self.assertEqual(html_conn._extract_embedded_platform_sizes(lim),['L'])
+        # 4. Whitelisted hype line passes at -45% discount (e.g. Nike Tech Fleece / Solo Swoosh)
+        o_tf=Offer('t','T','Nike Tech Fleece Hoodie Black','Nike','https://x.pl/tf',165,300,sizes=['M','L'])
+        self.assertIsNotNone(radar7.classify(o_tf,{},None,None,CFG))
+        # 5. Calibrated liquidity: men's black M+L hoodie > women's white W24-W28 jeans
+        liq_m=value7.liquidity_profile('Nike','Nike Solo Swoosh Hoodie Black','hoodie','m',['M','L'],130,90,age_h=1)
+        liq_w=value7.liquidity_profile('Carhartt WIP','Spodnie damskie białe Carhartt WIP Pierce Pant','pants','w',['24','25','26','28'],60,140,age_h=1)
+        self.assertGreater(liq_m['liquidity'],liq_w['liquidity'])
+        self.assertLessEqual(liq_m['liquidity'],98)

@@ -22,7 +22,7 @@ BAD = re.compile(
     r'compression|sporttight\w*|tights?|leggings?|leggins\w*|capri|radlerhose|bluzk\w*|b ware|'
     r'trainingsmatte|fitnessmatte|high visibility|hi ?vis|sicherheitsweste|warnweste|'
     r'odblaskow\w*|trainingsleibchen|leibchen|znacznik\w*|szalik|komin|opaska|getry|'
-    r'ochraniacz\w*|poncho|maseczk\w*|short sleeve hood\w*|122 128|128 137|137 147|147 158|158 170)\b'
+    r'ochraniacz\w*|poncho|maseczk\w*|short sleeve hood\w*|badeschlappen|klapki|flip ?flop\w*|122 128|128 137|137 147|147 158|158 170)\b'
 )
 SHORT_SLEEVE_HOODIE_RE = re.compile(r'(?:bluz\w*.{0,45}krotki\w*\s+rekaw\w*|krotki\w*\s+rekaw\w*.{0,45}bluz\w*)')
 CLOTH = re.compile(r'\b(?:tee|t ?shirt\w*|koszul\w*|jack\w*|kurt\w*|spodn\w*|jogger\w*|dres\w*|hood\w*|sweatshirt\w*|shorts?|szorty|pants?|shirts?|pol[o]|top|bluz(?:a|y|e|ie|o)?|polar\w*|fleece|swet\w*|jeans|tracksuit|kamizel\w*|west[e]|hose|trouser\w*|crewneck|windbreaker|pullover|bomber)\b')
@@ -123,7 +123,8 @@ def classify(o, hist, market, variant, cfg):
         signals.append('Okazja społeczności')
         if o.promo_code:
             signals.append('Kod: ' + o.promo_code)
-    if not signals and disc<55 and not alarm:
+    min_disc = 40 if hype_label else 55
+    if not signals and disc < min_disc and not alarm:
         return None
     if alarm and not signals:
         signals.append('Głęboka przecena katalogowa')
@@ -154,12 +155,12 @@ def verify(pairs, stores, fx, fast):
     buckets=defaultdict(list)
     for o,d in pairs:
         conn=stores[o.store_id]['connector']
-        if conn in ('mandm','sportspar','outlet46') or (conn=='html' and (not fast or d['domain'] in ('eastend.pl','picksport.de','snipes.pl','jdsports.pl','selectshop.pl'))):
+        if conn in ('mandm','sportspar','outlet46','limango') or (conn=='html' and (not fast or d['domain'] in ('eastend.pl','picksport.de','snipes.pl','jdsports.pl','sklep.sizeer.com','50style.pl','sportano.pl','pepegi.eu','selectshop.pl'))):
             buckets[d['domain']].append((o,d))
     def visit(group):
         for i,(o,d) in enumerate(group):
             if i:
-                time.sleep(0.6)
+                time.sleep(0.45)
             kind=stores[o.store_id]['connector']
             try:
                 if kind=='html':
@@ -172,8 +173,8 @@ def verify(pairs, stores, fx, fast):
                     break
             except (ValueError,TypeError,KeyError,IndexError):
                 d['check']='unknown'
-    with ThreadPoolExecutor(max_workers=8) as pool:
-        list(pool.map(visit,[g[:(10 if fast else 24)] for g in list(buckets.values())[:22]]))
+    with ThreadPoolExecutor(max_workers=10) as pool:
+        list(pool.map(visit,[g[:(10 if fast else 26)] for g in list(buckets.values())[:30]]))
 
 
 def evaluate(offers, histories, stores, cfg, rules, db, fx, now, budget, fast=False, online=True):

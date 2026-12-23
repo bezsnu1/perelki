@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="pl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Perełki v10 · Radar resellerski</title>
+<title>Perełki v11 · Radar resellerski</title>
 <meta name="referrer" content="no-referrer">
 <style>
 *{box-sizing:border-box}body{margin:0;background:#f4f6f2;color:#142c28;font:15px/1.45 system-ui,-apple-system,sans-serif;padding-bottom:88px}
@@ -25,7 +25,10 @@ input{flex:1;min-width:170px}.row select{max-width:205px}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,298px),1fr));gap:15px}
 article{overflow:hidden;background:#fff;border-radius:16px;border:1px solid #dbe3dd;display:flex;flex-direction:column;transition:box-shadow .15s}
 article:hover{box-shadow:0 6px 20px rgba(15,58,49,.08)}
-article.grade-a{border-color:#84c9a8}
+.health-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px;margin-top:8px}
+.hcard{background:#f7faf8;border:1px solid #dbe4de;border-radius:10px;padding:9px 11px;font-size:12.5px;display:flex;justify-content:space-between;align-items:center;gap:6px;cursor:pointer}
+.hcard:hover{border-color:#07684f;background:#eef7f2}.hcard b{color:#0f3a31}.hcard .ga{background:#dff6bc;color:#143b29;font-weight:750;padding:1px 6px;border-radius:5px;font-size:11px}
+article.has-vinted{border:2px solid #059669}
 .photo-wrap{position:relative}.photo{display:block;position:relative;background:#eef1ed;height:210px;text-align:center;padding:8px}
 img{max-width:100%;height:100%;object-fit:contain;mix-blend-mode:multiply}
 .tag{position:absolute;top:10px;left:10px;z-index:1;background:#daf7ae;color:#184732;padding:4px 9px;border-radius:7px;font-size:11.5px;font-weight:750}
@@ -68,7 +71,7 @@ footer{margin:28px 0 40px;display:grid;gap:12px}footer details,.empty{background
 @media(max-width:640px){header{padding-top:12px;padding-bottom:12px}.hero{padding:15px}.grid{gap:11px}.photo{height:185px}.row input{flex-basis:100%}.row select{flex:1 1 44%;max-width:100%}nav{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px}nav button{white-space:nowrap}button,.btn{min-height:40px}.name{min-height:0}.dock{bottom:8px;padding:10px 12px}}
 </style></head>
 <body>
-<header><div class="logo"><i>◆</i> Perełki<small>v10</small></div><div id="clock" class="pulse"></div></header>
+<header><div class="logo"><i>◆</i> Perełki<small>v11</small></div><div id="clock" class="pulse"></div></header>
 <main>
 <div class="hero">
   <div><h1>Radar resellerski · Warte kupna na Vinted</h1><p>Biała lista modeli (Tech Fleece, Solo Swoosh, Firebird, Carhartt WIP, TNF), okazje z kodami RSS i ocena płynności. Kliknij <b>👍/👎</b>, żeby uczyć skaner swojego gustu.</p></div>
@@ -98,6 +101,7 @@ footer{margin:28px 0 40px;display:grid;gap:12px}footer details,.empty{background
   <p><b>Zakładka „⚡ Świeże &lt; 4 h”</b> to tryb snajperski: pokazuje tylko nowości i nagłe spadki cen z ostatnich 4 godzin, zanim rozmiary M–XL znikną ze sklepów.</p>
   <p><b>Zakładka „🔥 Okazje z kodami”</b> zbiera na bieżąco oferty społeczności z Pepper.pl, MyDealz.de i Dealabs.com wraz z wyłapanym kodem rabatowym do skopiowania jednym kliknięciem.</p>
   <p><b>Przyciski 👍 / 👎</b> zapisują Twoje preferencje w przeglądarce: 👎 ukrywa ofertę i obniża ocenę podobnych fasonów, a 👍 zapisuje i podbija ulubioną linię.</p></details>
+  <details id="healthPanel"><summary>📡 Zdrowie sklepów i skuteczność źródeł (kliknij sklep, żeby przefiltrować)</summary><div id="healthNodes" class="small" style="margin:6px 0"></div><div id="healthGrid" class="health-grid"></div></details>
   <details><summary>Sklepy do ręcznego sprawdzenia</summary><p id="manual"></p></details>
   <details><summary>Ostatnie skany</summary><p id="nodes"></p></details>
 </footer>
@@ -124,12 +128,13 @@ let view='worth',sub='all',garmentSel='',genderSel='',onlyLiquid=true,onlyNikeAd
 const TABS={worth:'🎯 Warte kupna',fresh:'⚡ Świeże < 4 h',rss:'🔥 Okazje z kodami',drops:'📉 Spadki z historii',cart:'🛒 Paczki i Koszyk',all:'📦 Cały katalog'};
 const SUBS={all:'Wszystkie ubrania',pack:'Do paczki (+20–45 zł)',hot:'Radar',saved:'Zapisane ★',codes:'Z kodem',shoe:'👟 Buty (hype)'};
 const LIQ=new Set(['S','M','L','XL','28','29','30','31','32','33','34','36','38','39','40','41','42','42.5','43','44','44.5','45','46']);
+const CORE_LIQ=new Set(['M','L','XL','30','31','32','33','34','36','W30','W32','W34','40','41','42','42.5','43','44','44.5','45']);
 const TOP_SPORT=new Set(['Nike','Jordan','adidas']);
 const BANDS_TOP={tee:[50,72,105,25],shorts:[55,82,115,30],pants:[105,145,195,50],hoodie:[115,160,215,50],jacket:[165,240,340,70],shoe:[165,225,310,80],other:[65,95,135,35]};
 const PREM=new Set(['Carhartt WIP','The North Face','Ralph Lauren','Patagonia','Salomon','Lacoste','Tommy Hilfiger','Calvin Klein',"Levi's",'Dickies','Hugo Boss','Diesel','Napapijri','Helly Hansen','Stüssy',"Arc'teryx",'Champion','Lyle & Scott','Fred Perry','Gant','EA7','Timberland','Jordan']);
 const BANDS={tee0:[40,58,80,25],tee1:[70,100,145,35],shorts0:[45,70,95,25],shorts1:[80,115,160,40],pants0:[90,125,165,50],pants1:[135,185,250,50],hoodie0:[95,135,175,50],hoodie1:[150,205,280,50],jacket0:[145,210,290,70],jacket1:[220,310,450,70],shoe0:[145,195,260,80],shoe1:[200,280,390,80],other0:[55,80,115,30],other1:[90,130,185,45]};
 const GLABELS={hoodie:'Bluza',pants:'Spodnie',jacket:'Kurtka',tee:'Koszulka',shorts:'Spodenki',shoe:'Buty',other:'Odzież'};
-const BAD_CLIENT=/\b(y nk|b nk|g nk|b fl|g fl|jr|yth|youth|kids?|junior|dziec\w*|mlodziez\w*|crew [136]p|skarp\w*|socks?|baselayer|kompresyjn\w*|sporttight\w*|tights?|leggings?|leggins\w*|capri|radlerhose|bluzk\w*|b ware|high visibility|hi ?vis|sicherheitsweste|warnweste|odblaskow\w*|badehose|schwimm\w*|rashguard|leibchen|znacznik\w*|short sleeve hood\w*|122[- ]128|128[- ]137|137[- ]147|147[- ]158|158[- ]170)\b/;
+const BAD_CLIENT=/\b(y nk|b nk|g nk|b fl|g fl|jr|yth|youth|kids?|junior|dziec\w*|mlodziez\w*|crew [136]p|skarp\w*|socks?|baselayer|kompresyjn\w*|sporttight\w*|tights?|leggings?|leggins\w*|capri|radlerhose|bluzk\w*|b ware|high visibility|hi ?vis|sicherheitsweste|warnweste|odblaskow\w*|badehose|schwimm\w*|rashguard|leibchen|znacznik\w*|short sleeve hood\w*|badeschlappen|klapki|flip ?flop\w*|122[- ]128|128[- ]137|137[- ]147|147[- ]158|158[- ]170)\b/;
 const SHORT_SLEEVE_HOOD=/(bluz\w*.{0,45}krotki\w*\s+rekaw\w*|krotki\w*\s+rekaw\w*.{0,45}bluz\w*)/;
 const KIDS_SZ=/(122|128|137|140|147|152|158|164|170|\bCM\b|\bYTH\b|\bJR\b)/i;
 
@@ -299,7 +304,7 @@ function card(d){
  ].filter(Boolean).join('');
  const altsHtml=(d.alts&&d.alts.length)?'<p>Też w: '+d.alts.map(a=>link(a.url,a.domain+' ('+cash(a.price)+')')).join(', ')+'</p>':'';
  const genderLbl={m:'Męskie',w:'Damskie',u:'Unisex'}[inferGender(d)];
- return '<article class="'+(d.buy_grade==='A'?'grade-a':'')+'"><div class="photo-wrap"><a class="photo" href="'+safe(d.url)+'" target="_blank" rel="noopener"><span class="tag '+tagCls+'">'+esc(tagTxt)+'</span>'+ageBadge(d)+
+ return '<article class="'+(vl&&vl.low?'has-vinted':(d.buy_grade==='A'?'grade-a':''))+'"><div class="photo-wrap"><a class="photo" href="'+safe(d.url)+'" target="_blank" rel="noopener"><span class="tag '+tagCls+'">'+esc(tagTxt)+'</span>'+ageBadge(d)+
  (img?'<img loading="lazy" decoding="async" alt="'+esc(d.brand)+'" src="'+img+'">':'<br><br><br>'+esc(d.brand))+'</a>'+
  '<div class="pinbar"><button type="button" class="pin'+(isLiked?' liked':'')+'" data-like="'+esc(d.id)+'" title="Kupiłbym (podbij podobne)">👍</button><button type="button" class="pin" data-dislike="'+esc(d.id)+'" title="Śmieć (ukryj i obniż podobne)">👎</button><button type="button" class="pin'+(isSaved?' saved':'')+'" data-save="'+esc(d.id)+'" title="'+(isSaved?'Usuń z zapisanych':'Zapisz')+'">★</button></div></div>'+
  '<div class="info"><div class="meta"><span>'+esc(GLABELS[m.g])+' · '+genderLbl+' · '+esc(d.merchant||d.domain)+'</span><span>'+date(d.stamp)+'</span></div>'+
@@ -459,8 +464,14 @@ function refresh(){
  opts('size','Rozmiar',clean.flatMap(d=>d.sizes||[]));
  $('clock').textContent='Ostatnie dane '+date(data.stamp)+(now()-data.stamp>7200?' · sprawdź aktualność':'');
  $('nodes').textContent=Object.entries(data.nodes).map(([n,t])=>n.replace('laptop','Komputer').replace('cloud','GitHub').replace('server','Serwer').replace('-fast',' szybki').replace('-full',' pełny')+' '+date(t)).join(' • ');
+ if(data.health){
+  const hn=Object.entries(data.health.nodes||{}).map(([k,v])=>k.replace('laptop','Komputer').replace('cloud','GitHub').replace('server','Serwer')+': '+(v.ok??'?')+'/'+(v.total??'?')+' sklepów OK · '+(v.offers??0)+' ofert'+(v.sec?' · '+v.sec+'s':'')+(v.statuses?.tier3_skip?' (Tier3 pominięto: '+v.statuses.tier3_skip+')':'')).join(' | ');
+  $('healthNodes').textContent=hn;
+  $('healthGrid').innerHTML=(data.health.top_domains||[]).map(x=>'<div class="hcard" data-pick-store="'+esc(x.domain)+'"><div><b>'+esc(x.domain)+'</b><div class="small">'+x.active+' aktywnych</div></div>'+(x.grade_a?'<span class="ga">'+x.grade_a+'× kl. A</span>':'')+'</div>').join('');
+ }
  draw();
 }
+$('healthGrid').onclick=e=>{let c=e.target.closest('[data-pick-store]');if(c){$('store').value=c.dataset.pickStore;view='all';sub='all';limit=24;draw();window.scrollTo({top:0,behavior:'smooth'})}};
 $('tabs').onclick=e=>{let b=e.target.closest('button');if(b){view=b.dataset.k;limit=24;draw()}};
 $('subtabs').onclick=e=>{let b=e.target.closest('button');if(b){sub=b.dataset.sub;limit=24;draw()}};
 $('quick').onclick=e=>{

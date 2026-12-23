@@ -27,7 +27,24 @@ from ..models import Offer
 PAGE_SIZE = 250
 _CART_CURRENCY_CACHE: dict[str, tuple[float, str]] = {}
 _CART_LOCK = threading.Lock()
-_CART_TTL = 1800.0  # 30 min w pamieci procesu
+_CART_TTL = 43200.0  # 12 h w pamieci procesu
+# Wszystkie sklepy Shopify wspoldziela globalny limit IP (CDN 23.227.38.x):
+# maksymalnie 2 rownolegle zapytania i odstep min. 0.55 s eliminuje masowe bany HTTP 429.
+_SHOPIFY_SEM = threading.Semaphore(2)
+_SHOPIFY_PACE_LOCK = threading.Lock()
+_SHOPIFY_LAST_REQ = 0.0
+_SHOPIFY_MIN_GAP = 0.55
+
+
+def _shopify_fetch(url: str, *, timeout: float = 12.0, accept_json: bool = True, retries: int = 1, fresh_ttl: float = 0.0):
+    global _SHOPIFY_LAST_REQ
+    with _SHOPIFY_SEM:
+        with _SHOPIFY_PACE_LOCK:
+            wait = _SHOPIFY_MIN_GAP - (time.monotonic() - _SHOPIFY_LAST_REQ)
+            if wait > 0:
+                time.sleep(wait)
+            _SHOPIFY_LAST_REQ = time.monotonic()
+        return fetch(url, timeout=timeout, accept_json=accept_json, retries=retries, fresh_ttl=fresh_ttl)
 
 
 def _root(url: str) -> str:
@@ -63,7 +80,7 @@ def detect_active_currency(root: str, configured_cur: str, fx: dict) -> str:
         if cached and now - cached[0] < _CART_TTL:
             return cached[1] or cfg
     live_cur = ""
-    st, body = fetch(f"{root}/cart.js", timeout=6.0, accept_json=True, retries=0, fresh_ttl=43200.0)
+    st, body = _shopify_fetch(f"{root}/cart.js", timeout=6.0, accept_json=True, retries=0, fresh_ttl=43200.0)
     if st == 200 and body and '"currency"' in body:
         try:
             cand = str(json.loads(body).get("currency") or "").upper()
@@ -160,7 +177,7 @@ def fetch_store(store: dict, fx: dict, max_pages: int = 2) -> tuple[list[Offer],
     while page <= max(1, max_pages):
         url = f"{listing}/products.json?limit={PAGE_SIZE}&page={page}"
         t_req = time.monotonic()
-        status, body = fetch(url, accept_json=True)
+        status, body = _shopify_fetch(url, accept_json=True, fresh_ttl=1200.0)
         elapsed = time.monotonic() - t_req
         if is_blocked(status):
             return offers, str(status)

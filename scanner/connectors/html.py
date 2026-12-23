@@ -272,8 +272,16 @@ _RADIO_SIZE_ATTR_RE = re.compile(
 _DATA_SIZE_RE = re.compile(
     r'data-(?:size|variant-size|option-value)=["\']([^"\']{1,24})["\']', re.I
 )
+_CLASS_SIZE_TAG_RE = re.compile(
+    r'<(?:button|label|span|div|li|a)\b([^>]*\bclass="[^"]*(?:sizeoption|__size|\bsize(?:s|[-_][a-z]+)?)[^"]*"[^>]*)>\s*([^<]{1,18}?)\s*</',
+    re.I,
+)
+_MAGENTO_SIZE_OPT_RE = re.compile(
+    r'\{"id":"[^"]+","label":"([^"]{1,16})","products":\[[^\]]*\][^}]*"isInStock":(true|false)\}',
+    re.I,
+)
 _UNAVAIL_RE = re.compile(
-    r'disabled|niedost|brak|wyprzed|ausverkauft|vergriffen|sold\s*out|out\s*of\s*stock|unavailable',
+    r'disabled|niedost|brak|wyprzed|ausverkauft|vergriffen|sold\s*out|out\s*of\s*stock|outofstock|unavailable|inactive|is--empty',
     re.I,
 )
 _PLACEHOLDER_SIZE_RE = re.compile(
@@ -363,7 +371,63 @@ def is_out_of_stock(body: str, category: str = "") -> bool:
     radio_avail, radio_total = _extract_radio_sizes(body, category)
     if radio_total >= 2 and not radio_avail:
         return True
+    mag_opts = _MAGENTO_SIZE_OPT_RE.findall(body)
+    if len(mag_opts) >= 2 and not any(st.lower() == "true" for _, st in mag_opts):
+        return True
     return False
+
+
+def _extract_embedded_platform_sizes(body: str, category: str = "") -> list[str]:
+    """Wyciaga dostepne rozmiary dla Magento 2 (Sportano/Martes/8a), MIG/Nuxt (Sizeer/JD Sports)
+    oraz kafelkow rozmiarow z klasa size (50style/Pepegi/Limango)."""
+    from urllib.parse import unquote
+    # A. Magento 2 (Sportano, Martes, 8a): jawna flaga isInStock per rozmiar
+    mag_opts = _MAGENTO_SIZE_OPT_RE.findall(body or "")
+    if mag_opts:
+        avail = []
+        for lbl, st in mag_opts:
+            if st.lower() != "true":
+                continue
+            tok = lbl.split("(", 1)[0].strip()
+            if _accept_size_token(tok, category):
+                avail.append(tok)
+        if avail and not _is_quantity_sequence(avail):
+            return list(dict.fromkeys(avail))
+    # B. MIG/Nuxt URL-encoded JSON (Sizeer, JD Sports PL): size_eu -> values (stringi lub obiekty z name)
+    idx = (body or "").find("size_eu%22")
+    if idx != -1:
+        frag = unquote(body[idx : idx + 12000])
+        m_vals = re.search(r'"values"\s*:\s*\[', frag)
+        if m_vals:
+            try:
+                arr, _ = json.JSONDecoder().raw_decode(frag[m_vals.end() - 1 :])
+            except ValueError:
+                arr = []
+            vals = []
+            for entry in arr if isinstance(arr, list) else []:
+                if isinstance(entry, str):
+                    tok = entry.strip()
+                elif isinstance(entry, dict):
+                    if entry.get("is_available") is False or entry.get("available") is False or entry.get("quantity") == 0:
+                        continue
+                    tok = str(entry.get("name") or "").strip()
+                else:
+                    continue
+                if _accept_size_token(tok, category):
+                    vals.append(tok)
+            if vals and not _is_quantity_sequence(vals):
+                return list(dict.fromkeys(vals))
+    # C. Kafelki rozmiarow z klasa size (50style, Pepegi, Limango)
+    cls_vals = []
+    for attrs, inner in _CLASS_SIZE_TAG_RE.findall(body or ""):
+        if _UNAVAIL_RE.search(attrs):
+            continue
+        tok = re.sub(r"\s+", " ", htmlmod.unescape(inner)).strip()
+        if _accept_size_token(tok, category):
+            cls_vals.append(tok)
+    if cls_vals and not _is_quantity_sequence(cls_vals):
+        return list(dict.fromkeys(cls_vals))
+    return []
 
 
 def parse_product_page_details(body: str, title: str = "", url: str = "", category: str = "") -> tuple[list[str], str, float | None]:
@@ -409,6 +473,10 @@ def parse_product_page_details(body: str, title: str = "", url: str = "", catego
         radio_vals, _ = _extract_radio_sizes(body, category)
         if radio_vals:
             sizes = radio_vals
+
+    # 2b. Platformy Magento 2 (Sportano), MIG/Nuxt (Sizeer/JD) i kafelki klasowe (50style/Pepegi/Limango)
+    if not sizes:
+        sizes = _extract_embedded_platform_sizes(body, category)
 
     # 3. Atrybuty data-size (np. polskie sklepy z kafelkami rozmiarow)
     if not sizes:
