@@ -187,7 +187,7 @@ def combine(feeds,now,reserve=.1):
         if live_lens and d.get('id') in live_lens:
             ll=live_lens[d['id']]
             if isinstance(ll,dict) and -300<=now-int(ll.get('stamp') or 0)<=259200:
-                if (ll.get('low') or 0)>0 or ll.get('sku'):
+                if (ll.get('low') or 0)>0 or (ll.get('median') or 0)>0 or ll.get('sku'):
                     d['lens_live']=ll
                     if ll.get('sku') and not d.get('sku'):
                         d['sku']=ll['sku']
@@ -196,6 +196,15 @@ def combine(feeds,now,reserve=.1):
                     if (ll.get('median') or 0)>0 and not d.get('market'):
                         d['market']=ll['median']
                         d['competitors']=max(d.get('competitors') or 0, int(ll.get('count') or 0))
+                    anchor=ll.get('p25') or ll.get('low') or ll.get('median') or 0
+                    med=ll.get('median') or anchor
+                    if anchor>0:
+                        ceil_p=round(min(anchor*0.90, med*0.82))
+                        bc=d.get('basket_cost') or d.get('cost') or d.get('price') or 0
+                        if bc>0 and (ceil_p*(1-reserve)-bc)<25:
+                            d['lens_trap']=True
+                            d['buy_grade']='C'
+                            d['verdict']='tight'
         merged.append(d)
     return sorted(merged,key=radar7.rank)
 

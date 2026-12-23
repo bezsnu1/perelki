@@ -266,7 +266,7 @@ _NON_SIZE_SELECT_RE = re.compile(
 _OPT_RE = re.compile(r'<option\b([^>]*)>(.*?)</option>', re.I | re.S)
 _RADIO_INPUT_RE = re.compile(r'<input\b[^>]*\btype=["\']radio["\'][^>]*>', re.I)
 _RADIO_SIZE_ATTR_RE = re.compile(
-    r'\b(?:title|data-size|data-variant-size|aria-label)=["\']([^"\']{1,32})["\']',
+    r'\b(?:title|data-size|data-variant-size|data-user-value|aria-label)=["\']([^"\']{1,32})["\']',
     re.I,
 )
 _DATA_SIZE_RE = re.compile(

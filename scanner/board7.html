@@ -128,7 +128,7 @@ const likedIds=loadSet('perelki10_liked'), dislikedTokens=loadObj('perelki10_dis
 let view='worth',sub='all',garmentSel='',genderSel='',onlyLiquid=true,onlyNikeAdi=false,onlyHype=false,onlyVinted=false,onlyLens=false,limit=24,rows=data.items;
 
 const TABS={worth:'🎯 Warte kupna',fresh:'⚡ Świeże < 4 h',rss:'🔥 Okazje z kodami',drops:'📉 Spadki z historii',cart:'🛒 Paczki i Koszyk',all:'📦 Cały katalog'};
-const SUBS={all:'Wszystkie ubrania',pack:'Do paczki (+20–45 zł)',hot:'Radar',saved:'Zapisane ★',codes:'Z kodem',shoe:'👟 Buty (hype)'};
+const SUBS={all:'Wszystkie ubrania',pack:'Do paczki (+20–45 zł)',hot:'Radar',saved:'Zapisane ★',codes:'Z kodem',traps:'⚠️ Pułapki Lens',shoe:'👟 Buty (hype)'};
 const LIQ=new Set(['S','M','L','XL','28','29','30','31','32','33','34','36','38','39','40','41','42','42.5','43','44','44.5','45','46']);
 const CORE_LIQ=new Set(['M','L','XL','30','31','32','33','34','36','W30','W32','W34','40','41','42','42.5','43','44','44.5','45']);
 const TOP_SPORT=new Set(['Nike','Jordan','adidas']);
@@ -429,7 +429,7 @@ function draw(){
 
  if(view==='all'){
   $('subtabs').hidden=false;
-  const subM={all:d=>!d.shoe,pack:d=>!d.shoe&&calcMode(d,mode).verdict==='basket',hot:d=>d.radar,saved:d=>savedIds.has(d.id)||likedIds.has(d.id),codes:d=>Boolean(d.promo||d.promo_price),shoe:d=>d.shoe};
+  const subM={all:d=>!d.shoe,pack:d=>!d.shoe&&calcMode(d,mode).verdict==='basket',hot:d=>d.radar,saved:d=>savedIds.has(d.id)||likedIds.has(d.id),codes:d=>Boolean(d.promo||d.promo_price),traps:d=>calcMode(d,mode).lensTrap,shoe:d=>d.shoe};
   $('subtabs').innerHTML=Object.entries(SUBS).map(([k,v])=>'<button class="pill'+(k===sub?' on':'')+'" data-sub="'+k+'">'+v+' <span>'+all.filter(subM[k]).length+'</span></button>').join('');
  }else{$('subtabs').hidden=true}
 
@@ -454,7 +454,7 @@ function draw(){
  else if(view==='drops')a=all.filter(d=>(d.history?.drop||0)>=15);
  else if(view==='cart')a=all;
  else{
-  const subM={all:d=>!d.shoe,pack:d=>!d.shoe&&calcMode(d,mode).verdict==='basket',hot:d=>d.radar,saved:d=>savedIds.has(d.id)||likedIds.has(d.id),codes:d=>Boolean(d.promo||d.promo_price),shoe:d=>d.shoe};
+  const subM={all:d=>!d.shoe,pack:d=>!d.shoe&&calcMode(d,mode).verdict==='basket',hot:d=>d.radar,saved:d=>savedIds.has(d.id)||likedIds.has(d.id),codes:d=>Boolean(d.promo||d.promo_price),traps:d=>calcMode(d,mode).lensTrap,shoe:d=>d.shoe};
   a=all.filter(subM[sub]);
  }
 

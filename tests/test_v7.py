@@ -349,3 +349,6 @@ class FeedsTest(unittest.TestCase):
         q_tx=build_query('adidas','adidas Mężczyźni kurtka polarowa terrex xperior climawarm Semi Impact Orange')
         self.assertIn('terrex',q_tx.lower())
         self.assertIn('xperior',q_tx.lower())
+        # 9. Shoper data-user-value radiogroup size extraction (XWearFactory)
+        shoper='<input type="radio" name="option_26" value="106" data-user-value="M"><input type="radio" name="option_26" value="107" data-user-value="L">'
+        self.assertEqual(html_conn._extract_radio_sizes(shoper)[0],['M','L'])
