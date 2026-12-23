@@ -6,8 +6,8 @@ function extractPerelkiMarket(brandWord, srcDom, isShop) {
   const idx = isShop ? 0 : txt.indexOf('Dopasowania wizualne');
   const sec = idx >= 0 ? txt.slice(idx, idx + 11000) : txt.slice(0, 11000);
   const lines = sec.split(/\n+/).map(s => s.trim()).filter(Boolean);
-  const trustedRx = /zalando|modivo|answear|boozt|about you|decathlon|allegro|amazon|adidas|nike|r-gol|supersklep|50\s*style|sizeer|martes|intersport|8a|eobuwie|jd\s*sports|footshop|dickies|champion|levi|carhartt/i;
-  const noiseRx = /dzieci|junior|kids|chłopięc|dziewczęc|128|140|152|164|używan|pre-owned|second\s*hand|pepper|rabatex|fruit of the loom|stedman|jhk|sinsay|shein/i;
+  const trustedRx = /zalando|modivo|answear|boozt|about you|decathlon|allegro|amazon|adidas|nike|r-gol|supersklep|50\s*style|sizeer|martes|intersport|sportano|butyjana|11teamsports|basketzone|eastend|8a|eobuwie|jd\s*sports|footshop|dickies|champion|levi|carhartt/i;
+  const noiseRx = /dzieci|junior|kids|chłopięc|dziewczęc|128|140|152|164|używan|pre-owned|second\s*hand|pepper|rabatex|vinted|olx|allegro\s*lokalnie|temu|aliexpress|fruit of the loom|stedman|jhk|sinsay|shein/i;
   const brandHits = [], allHits = [];
   const seen = new Set();
   for (let i = 0; i < lines.length; i++) {

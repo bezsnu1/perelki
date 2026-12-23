@@ -178,6 +178,17 @@ def combine(feeds,now,reserve=.1):
             d['target_ok']=d['profit'] is not None and d['profit']>=d['goal']
             if d['shoe'] and d['profit'] is not None and not d['target_ok']:
                 continue
+        if (d.get('buy_grade') is None or d.get('liquidity') is None) and d.get('brand') and d.get('title') and d.get('price'):
+            g_type=d.get('garment') or value7.garment_of(d.get('title',''), '', 'footwear' if d.get('shoe') else 'apparel')
+            real=value7.market_realism(g_type, d.get('brand',''), d.get('title',''), d.get('price',0), d.get('fee',0), d.get('free'), bool(d.get('shipping_unknown')), reserve)
+            d.update(real)
+            fs=d.get('first_seen') or (d.get('history') or {}).get('first_seen') or d.get('stamp') or now
+            ah=round(max(0, now-fs)/3600.0, 1)
+            hd=bool((d.get('history') or {}).get('drop', 0) >= 20)
+            liq=value7.liquidity_profile(d.get('brand',''), d.get('title',''), g_type, d.get('gender','u'), d.get('sizes') or [], real['basket_cost'], real['est_mid'], age_h=ah, is_rss=(d.get('source_type')=='rss'), has_drop=hd, is_local=(d.get('source_type')=='local'))
+            if liq['buy_grade']=='A' and (radar7.KIT_RE.search(radar7.M.norm(d.get('title',''))) or (not d.get('sizes') and d.get('source_type')!='rss')):
+                liq['buy_grade']='B'
+            d.update(liq, first_seen=fs, age_h=ah)
         if live_lens and d.get('id') in live_lens:
             ll=live_lens[d['id']]
             if isinstance(ll,dict) and -300<=now-int(ll.get('stamp') or 0)<=259200:
@@ -205,9 +216,9 @@ def combine(feeds,now,reserve=.1):
                             d['lens_trap']=True
                             d['buy_grade']='C'
                             d['verdict']='tight'
-                        elif bc>0 and lens_profit is not None and lens_profit>=40:
+                        elif bc>0 and lens_profit is not None and lens_profit>=(35 if d.get('brand') in ('Nike','Jordan','adidas') else 40):
                             d['lens_verified']=True
-                            if d.get('buy_grade')!='A' and (d.get('liquidity') or 0)>=60:
+                            if d.get('buy_grade')!='A' and (d.get('liquidity') or 0)>=(54 if d.get('brand') in ('Nike','Jordan','adidas') else 60):
                                 d['buy_grade']='A'
         if live_vinted:
             for lk in (d.get('sku'), d.get('query'), d.get('id')):
@@ -272,7 +283,8 @@ def run(base,out,site,node,fast=False,offline_data=None,limit=None,dry=False,liv
         'sneakersnstuff.com', 'nakedcph.com', 'rezetstore.com', 'ubierzsie.com',
         'baskets-store.com', 'selectshop.pl', 'californiaskateshop.pl', 'r-gol.com',
         'basketzone.pl', 'adrenaline.pl', 'xwearfactory.pl', '11teamsports.pl',
-        'desportivo.pl', 'streetstyle24.pl', 'sklepmartes.pl',
+        'desportivo.pl', 'streetstyle24.pl', 'sklepmartes.pl', 'intersport.pl',
+        'butyjana.pl', 'butysportowe.pl', 'allegrolokalnie.pl', 'olx.pl',
     }
     run_tier3 = (int(time.strftime('%H', time.localtime(stamp))) % 6 == 0)
     tier3_skip = set()

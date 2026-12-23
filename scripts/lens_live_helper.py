@@ -13,9 +13,10 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from scanner import engine7, value7
 
+_HERO_BRANDS = {"Nike", "Jordan", "adidas"}
 _PRIORITY_BRANDS = {
-    "Nike", "Jordan", "adidas", "Carhartt WIP", "The North Face",
-    "Dickies", "Patagonia", "Ralph Lauren", "Levi's", "New Balance", "Salomon", "Champion",
+    "Carhartt WIP", "The North Face", "Dickies", "Patagonia", "Ralph Lauren",
+    "Levi's", "New Balance", "Salomon", "Champion",
 }
 # Sklepy, ktorych CDN czesto blokuje bezpośrednie pobieranie obrazka przez Googlebot (uploadbyurl)
 _CDN_BLOCKED_DOMAINS = {"50style.pl", "sklep.sizeer.com", "jdsports.pl", "butysportowe.pl"}
@@ -57,9 +58,9 @@ def _is_worth_candidate(it: dict) -> bool:
         return False
     if it.get("buy_grade") == "A":
         return True
-    if it.get("source_type") == "rss" and (it.get("est_mid") or 0) >= 30:
+    if it.get("source_type") in ("rss", "local") and (it.get("est_mid") or 0) >= 30:
         return True
-    return it.get("buy_grade") == "B" and (it.get("est_mid") or 0) >= 45 and (it.get("liquidity") or 0) >= 56
+    return it.get("buy_grade") == "B" and (it.get("est_mid") or 0) >= (35 if it.get("brand") in _HERO_BRANDS else 45) and (it.get("liquidity") or 0) >= (50 if it.get("brand") in _HERO_BRANDS else 56)
 
 
 def coverage_status(max_age_s: int = 86400) -> dict:
@@ -67,16 +68,25 @@ def coverage_status(max_age_s: int = 86400) -> dict:
     existing = _load_lens(ROOT / "data" / "lens_live.json", now)
     items = _load_combined_items(now)
     worth = [it for it in items if _is_worth_candidate(it)]
+    na_worth = [it for it in worth if it.get("brand") in _HERO_BRANDS]
     verified = 0
+    na_verified = 0
     traps = sum(1 for it in items if it.get("lens_trap"))
     pending = []
     for it in worth:
         rec = existing.get(it["id"])
-        if rec and now - int(rec.get("stamp") or 0) < max_age_s and (rec.get("low") or 0) > 0:
+        is_ok = bool(rec and now - int(rec.get("stamp") or 0) < max_age_s and (rec.get("low") or 0) > 0)
+        if is_ok:
             verified += 1
+            if it.get("brand") in _HERO_BRANDS:
+                na_verified += 1
         else:
             pending.append(dict(id=it["id"], brand=it.get("brand"), domain=it.get("domain"), price=it.get("price"), title=it.get("title", "")[:50]))
+    pending.sort(key=lambda x: (0 if x.get("brand") in _HERO_BRANDS else 1))
     return dict(
+        nike_adidas_total=len(na_worth),
+        nike_adidas_verified=na_verified,
+        nike_adidas_pending=len(na_worth) - na_verified,
         worth_total=len(worth),
         worth_verified=verified,
         worth_pending=len(pending),
@@ -88,12 +98,13 @@ def coverage_status(max_age_s: int = 86400) -> dict:
 
 
 def pick_candidates(top_n: int = 20, max_age_s: int = 86400) -> list[dict]:
-    """Wybiera w pierwszej kolejnosci 100% niezweryfikowanych ofert z 'Warte kupna' (klasa A/B),
-    a dopiero potem najlepsze kolejne oferty. Zwraca tryb 'lens' (po zdjeciu) lub 'shopping_sku' (fallback)."""
+    """Wybiera w pierwszej kolejnosci 100% ofert Nike/Jordan/adidas z 'Warte kupna',
+    potem pozostale 'Warte kupna' i najlepsze klasy A/B."""
     now = int(time.time())
     existing = _load_lens(ROOT / "data" / "lens_live.json", now)
     items = _load_combined_items(now)
     items.sort(key=lambda it: (
+        0 if (it.get("brand") in _HERO_BRANDS and it.get("source_type") != "local") else (1 if it.get("brand") in _HERO_BRANDS else 2),
         0 if _is_worth_candidate(it) else 1,
         0 if it.get("buy_grade") == "A" else 1,
         0 if it.get("brand") in _PRIORITY_BRANDS else 1,

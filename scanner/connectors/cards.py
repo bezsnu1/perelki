@@ -887,7 +887,95 @@ def parse_footlocker(body: str, store: dict, fx: dict, base_url: str) -> list[Of
     return offers
 
 
+# --- Intersport PL (czysty JSON w data-row='...', pelne SKU i rozmiary) -------
+INTER_ROW_RE = re.compile(r"data-row='(\{.*?\})'", re.S)
+
+
+def parse_intersport(body: str, store: dict, fx: dict, base_url: str) -> list[Offer]:
+    offers: list[Offer] = []
+    seen: set[str] = set()
+    for m in INTER_ROW_RE.finditer(body or ""):
+        try:
+            row = json.loads(htmlmod.unescape(m.group(1)))
+        except ValueError:
+            continue
+        if not isinstance(row, dict):
+            continue
+        href = str(row.get("url_path") or "").strip()
+        title = str(row.get("name") or "").strip()
+        if not href or not title:
+            continue
+        if not href.startswith(("/", "http")):
+            href = "/" + href
+        if href in seen:
+            continue
+        seen.add(href)
+        reg = num(row.get("price"))
+        promo = num(row.get("price_promo"))
+        if promo > 0 and (reg <= 0 or promo < reg):
+            price, orig = promo, (reg if reg > promo else None)
+        else:
+            price, orig = reg, None
+        if price <= 0:
+            continue
+        raw_sz = str(row.get("sizes_str") or "")
+        sz = [s.strip() for s in raw_sz.split() if s.strip() and s.strip().lower() != "uni"]
+        img = str(row.get("obrazekURLOrig") or "")
+        if not img and row.get("picture"):
+            img = "https://www.intersport.pl/media/catalog/product/" + str(row["picture"]).lstrip("/")
+        vendor = str(row.get("manufacturer_name") or "").strip()
+        sku = str(row.get("sku") or row.get("relation_code") or "").strip()
+        o = make_offer(
+            store, fx, base_url, title=title, href=href, price=price,
+            orig=orig, vendor=vendor, sizes=sz, image=img, sku=sku,
+        )
+        if o:
+            offers.append(o)
+    return offers
+
+
+# --- Modivo.pl (SSR Nuxt <li data-product-card="...">) ------------------------
+MODIVO_CARD_RE = re.compile(r'<li\b[^>]*data-product-card="\d+"[^>]*>(.*?)</li>', re.I | re.S)
+MODIVO_HREF_RE = re.compile(r'<a\b[^>]*href="(/p/[^"]+)"', re.I)
+MODIVO_ALT_RE = re.compile(r'<img\b[^>]*alt="([^"]{4,180})"', re.I)
+MODIVO_IMG_RE = re.compile(r'(?:src|srcset)="(https://img\.modivo\.cloud/[^"\s]+)"', re.I)
+MODIVO_PRICE_RE = re.compile(r'(\d[\d\s\xa0]*,\d{2})\s*(?:<[^>]+>\s*)*zł', re.I)
+
+
+def parse_modivo(body: str, store: dict, fx: dict, base_url: str) -> list[Offer]:
+    offers: list[Offer] = []
+    seen: set[str] = set()
+    for m in MODIVO_CARD_RE.finditer(body or ""):
+        card = m.group(1)
+        href = _first(MODIVO_HREF_RE, card)
+        if not href or href in seen:
+            continue
+        seen.add(href)
+        title = text(_first(MODIVO_ALT_RE, card))
+        if not title:
+            continue
+        # Modivo potrafi podwoic marke w alt ("Nike Nike Bluza ...")
+        title = re.sub(r'^([A-Za-z0-9&\']+)\s+\1\b', r'\1', title, flags=re.I)
+        p_idx = card.find("product-price")
+        p_chunk = card[p_idx:] if p_idx >= 0 else card
+        vals = [num(x) for x in MODIVO_PRICE_RE.findall(p_chunk)]
+        vals = [v for v in vals if 5 <= v < 5000]
+        if not vals:
+            continue
+        price = min(vals)
+        orig = max(vals) if len(vals) >= 2 and max(vals) > price * 1.01 else None
+        o = make_offer(
+            store, fx, base_url, title=title, href=href, price=price,
+            orig=orig, image=_first(MODIVO_IMG_RE, card),
+        )
+        if o:
+            offers.append(o)
+    return offers
+
+
 PARSERS = [
+    (parse_intersport, re.compile(r"data-row='\{\"product_id\":", re.I)),
+    (parse_modivo, re.compile(r'data-product-card="0"', re.I)),
     (parse_footlocker, re.compile(r'data-testid="ProductPrice"', re.I)),
     (parse_shopware6, re.compile(r'class="[^"]*\bproduct-box\b', re.I)),
     (parse_nike_next, re.compile(r'"productGroupings"', re.I)),

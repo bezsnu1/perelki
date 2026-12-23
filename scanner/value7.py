@@ -182,10 +182,14 @@ MODEL_WHITELIST = (
     ('Nike', 'Nike Club Fleece', re.compile(r'\b(?:club\s*fleece|sportswear\s*club|phoenix\s*fleece)\b'), {
         'hoodie': (130, 170, 220, 50), 'pants': (120, 160, 205, 50), 'shorts': (75, 100, 130, 30),
     }),
-    ('Nike', 'Nike Hype Sneakers', re.compile(r'\b(?:dunk|air\s*force\s*1|af1|air\s*max\s*(?:90|95|97|1|plus|tn))\b'), {
+    ('Nike', 'Nike Sportswear / Dri-FIT', re.compile(r'\b(?:nsw|sportswear|futura|repeat|therma\s*fit|dri\s*fit\s*(?:academy|strike|park|standard|challenger))\b'), {
+        'hoodie': (120, 160, 210, 45), 'pants': (110, 150, 195, 45),
+        'jacket': (170, 235, 315, 65), 'shorts': (60, 85, 115, 30), 'tee': (55, 78, 110, 25),
+    }),
+    ('Nike', 'Nike Hype Sneakers', re.compile(r'\b(?:dunk|air\s*force\s*1|af1|air\s*max\s*(?:90|95|97|1|plus|tn)|p[\s-]*6000|vomero)\b'), {
         'shoe': (270, 360, 470, 100),
     }),
-    ('Jordan', 'Jordan Essentials / Flight', re.compile(r'\b(?:flight|essential|brooklyn|fleece|retro|jumpman|chicago|varsity)\b'), {
+    ('Jordan', 'Jordan Essentials / Flight', re.compile(r'\b(?:flight|essential|brooklyn|fleece|retro|jumpman|chicago|varsity|sport|mvp)\b'), {
         'hoodie': (165, 220, 290, 55), 'pants': (145, 195, 255, 50),
         'jacket': (230, 310, 420, 75), 'tee': (75, 105, 140, 30), 'shoe': (290, 390, 520, 110),
     }),
@@ -202,6 +206,10 @@ MODEL_WHITELIST = (
     ('adidas', 'adidas Originals / Adicolor', re.compile(r'\b(?:adicolor|originals|trefoil)\b'), {
         'hoodie': (145, 195, 255, 50), 'pants': (135, 180, 235, 50),
         'jacket': (190, 255, 340, 65), 'tee': (65, 90, 125, 30), 'shorts': (75, 105, 140, 30),
+    }),
+    ('adidas', 'adidas 3-Stripes / Tiro / All SZN', re.compile(r'\b(?:3\s*stripes|3s\b|all\s*szn|future\s*icons|tiro\s*(?:23|24|25|26)|entrada\s*(?:22|24|26)|condivo|essentials)\b'), {
+        'hoodie': (120, 160, 210, 45), 'pants': (110, 150, 195, 45),
+        'jacket': (165, 225, 300, 60), 'shorts': (55, 80, 110, 25), 'tee': (50, 72, 100, 25),
     }),
     ('adidas', 'adidas Classics Sneakers', re.compile(r'\b(?:samba|gazelle|spezial|handball|campus\s*00s|sl\s*72)\b'), {
         'shoe': (260, 340, 440, 95),
@@ -287,9 +295,16 @@ def color_tier_of(title):
     return 'other'
 
 
-def liquidity_profile(brand, title, garment, gender, sizes_list, cost, est_mid, age_h=None, is_rss=False, has_drop=False):
+TIER2_STREET_BRANDS = {
+    'Carhartt WIP', 'The North Face', 'Ralph Lauren', 'Patagonia', 'Salomon',
+    'Dickies', "Levi's", 'New Balance', 'Stüssy', "Arc'teryx", 'Lacoste',
+    'Tommy Hilfiger', 'Calvin Klein',
+}
+
+
+def liquidity_profile(brand, title, garment, gender, sizes_list, cost, est_mid, age_h=None, is_rss=False, has_drop=False, is_local=False):
     """Ocenia jak szybko rzecz faktycznie zejdzie na Vinted PL (0-100) + ROI% + ocena A/B/C.
-    Skalibrowane bez saturacji na 100: odroznia hity M-XL od bialych spodni W24 czy kurtek EU 32 (XXS)."""
+    Priorytet rynkowy: Nike, Jordan i adidas rotuja najszybciej; niszowe marki dostaja nizsza plynnosc."""
     t_norm = M.norm(title)
     hype_line, _ = match_whitelist(brand, title, garment)
     ctier = color_tier_of(title)
@@ -302,11 +317,13 @@ def liquidity_profile(brand, title, garment, gender, sizes_list, cost, est_mid, 
     white_pants = garment == 'pants' and bool(WHITE_COLOR_RE.search(t_norm))
     score = 38
     if brand in TOP_SPORT_BRANDS:
-        score += 11
-    elif brand in PREMIUM_BRANDS:
-        score += 9
-    if hype_line:
         score += 18
+    elif brand in TIER2_STREET_BRANDS:
+        score += 7
+    else:
+        score -= 8
+    if hype_line:
+        score += 16
     if white_pants:
         score -= 8
     elif ctier == 'neutral':
@@ -343,10 +360,18 @@ def liquidity_profile(brand, title, garment, gender, sizes_list, cost, est_mid, 
     score = max(0, min(98, int(round(score))))
     roi_pct = int(round(100.0 * est_mid / cost)) if cost and cost > 0 else 0
     stale = age_h is not None and age_h >= 240 and not has_drop
-    if (not only_extreme and not stale and not is_slim_niche and score >= 66 and
-            ((est_mid >= 50 and roi_pct >= 40) or (est_mid >= 35 and roi_pct >= 70 and hype_line) or (is_rss and est_mid >= 35))):
+    hero = brand in TOP_SPORT_BRANDS
+    if is_local:
+        if hero and not only_extreme and not is_slim_niche and score >= 62 and est_mid >= 45 and roi_pct >= 45:
+            grade = 'A'
+        elif hero and not only_extreme and score >= 48 and est_mid >= 25:
+            grade = 'B'
+        else:
+            grade = 'C'
+    elif (not only_extreme and not stale and not is_slim_niche and score >= (62 if hero else 68) and
+            ((est_mid >= (42 if hero else 52) and roi_pct >= (35 if hero else 45)) or (est_mid >= 32 and roi_pct >= 65 and hype_line) or (is_rss and est_mid >= 30))):
         grade = 'A'
-    elif not only_extreme and score >= 50 and (est_mid >= 35 or (est_mid >= 22 and roi_pct >= 50)):
+    elif not only_extreme and score >= (48 if hero else 54) and (est_mid >= (30 if hero else 38) or (est_mid >= 22 and roi_pct >= 50)):
         grade = 'B'
     else:
         grade = 'C'

@@ -238,9 +238,102 @@ def teamsport(body):
             yield dict(title=full, vendor=vendor, url=href, price=cur, orig=orig, img='')
 
 
+_LOCAL_JUNK_RE = re.compile(
+    r'\b(?:bulk|hurt\w*|paczka\s+ubra\w*|zestaw\s+ubra\w*|mix\s+ubra\w*|wyprzedaz\s+szafy|'
+    r'replika\w*|1:1|podrob\w*|fejk\w*|fake|losow\w*|mystery|kupie|zamienie|poszukuje|'
+    r'uzywan\w*|noszon\w*|uszkodz\w*|plam[ay]|dziur\w*|sprane|vintage|jak\s+now\w*|'
+    r'raz\s+zaloz\w*|stan\s+bdb|stan\s+bardzo\w*|stan\s+dobr\w*|stan\s+idealn\w*)\b', re.I
+)
+_LOCAL_NEW_RE = re.compile(r'\b(?:now[aeiy]|z\s+metk\w*|metk[aiy]|nwt|deadstock|fabrycznie)\b', re.I)
+_LOCAL_SIZE_EXPLICIT_RE = re.compile(r'(?:rozm(?:iar)?|r\.|size)\s*[:.]?\s*(XXS|XS|S|M|L|XL|XXL|2XL|3XL)(?![A-Za-z0-9-])', re.I)
+_LOCAL_SIZE_BARE_RE = re.compile(r'(?<![A-Za-z0-9-])(XXS|XS|S|M|L|XL|XXL|2XL|3XL)(?![A-Za-z0-9-])')
+
+
+def _extract_local_size(title):
+    m = _LOCAL_SIZE_EXPLICIT_RE.search(title or '')
+    if m:
+        return [m.group(1).upper()]
+    # Pomijamy kody typu M NK CLUB (M przed NK oznacza Men, nie rozmiar!)
+    cleaned = re.sub(r'\b[MW]\s+NK\b', ' ', title or '', flags=re.I)
+    m2 = _LOCAL_SIZE_BARE_RE.search(cleaned)
+    return [m2.group(1).upper()] if m2 else []
+
+
+def olx(body):
+    m = re.search(r'window\.__PRERENDERED_STATE__\s*=\s*"(.*?)";', body or '', re.S)
+    if not m:
+        return
+    try:
+        data = json.loads(json.loads('"' + m.group(1) + '"'))
+    except ValueError:
+        return
+    ads = ((data.get('listing') or {}).get('listing') or {}).get('ads') or []
+    for a in ads:
+        if not isinstance(a, dict):
+            continue
+        title = (a.get('title') or '').strip()
+        href = (a.get('url') or '').strip()
+        nt = M.norm(title)
+        if not title or not href or _LOCAL_JUNK_RE.search(nt) or not _LOCAL_NEW_RE.search(nt):
+            continue
+        params = {p.get('key'): (p.get('normalizedValue') or p.get('value') or '') for p in (a.get('params') or []) if isinstance(p, dict)}
+        if str(params.get('state', '')).lower() != 'new':
+            continue
+        pr = ((a.get('price') or {}).get('regularPrice') or {}).get('value')
+        try:
+            price = float(pr)
+        except (TypeError, ValueError):
+            continue
+        if not 25 <= price <= 450:
+            continue
+        raw_sz = str(params.get('size', '')).strip().upper()
+        sz = [raw_sz] if raw_sz and raw_sz != 'OTHER' else _extract_local_size(title)
+        photos = a.get('photos') or []
+        img = photos[0] if photos and isinstance(photos[0], str) else ''
+        vendor = str(params.get('fashionbrand') or '').strip()
+        yield dict(title=title, vendor=vendor, url=href, price=price, orig='', img=img,
+                   sizes=sz, source_type='local', merchant='OLX · Nowe')
+
+
+def allegro_local(body):
+    for m in re.finditer(r'<script[^>]*application/ld\+json[^>]*>(.*?)</script>', body or '', re.S | re.I):
+        try:
+            data = json.loads(m.group(1).strip())
+        except ValueError:
+            continue
+        entries = data.get('itemListElement') if isinstance(data, dict) else []
+        if not isinstance(entries, list):
+            continue
+        for entry in entries:
+            p = entry.get('item') if isinstance(entry, dict) and isinstance(entry.get('item'), dict) else entry
+            if not isinstance(p, dict) or p.get('@type') != 'Product':
+                continue
+            title = unescape(str(p.get('name') or '')).strip()
+            off = p.get('offers') or {}
+            if isinstance(off, list):
+                off = off[0] if off else {}
+            href = str(off.get('url') or p.get('url') or '').strip()
+            if not title or not href:
+                continue
+            nt = M.norm(title)
+            if _LOCAL_JUNK_RE.search(nt) or not _LOCAL_NEW_RE.search(nt):
+                continue
+            try:
+                price = number(off.get('price'))
+            except ValueError:
+                continue
+            if not 25 <= price <= 450:
+                continue
+            img = p.get('image') or ''
+            if isinstance(img, list):
+                img = img[0] if img else ''
+            yield dict(title=title, vendor='', url=href, price=price, orig='', img=str(img),
+                       sizes=_extract_local_size(title), source_type='local', merchant='Allegro Lokalnie · Nowe')
+
+
 PARSERS = dict(limango=limango, mandm=mandm, sportspar=spar, otrium=otrium, teams=teams,
                converse=converse, puma=puma, booztlet=booztlet, outlet46=outlet46,
-               bergzeit=bergzeit, teamsport=teamsport)
+               bergzeit=bergzeit, teamsport=teamsport, olx=olx, allegro_local=allegro_local)
 
 
 def parse(body, store, fx):
@@ -270,6 +363,10 @@ def parse(body, store, fx):
                       category=M.category_of(title,pt), sku=row.get('sku',''), ptype=pt,
                       omnibus_pln=low or None)
         offer.list_previous = prev or None
+        if row.get('source_type'):
+            offer.source_type = row['source_type']
+        if row.get('merchant'):
+            offer.merchant = row['merchant']
         yield offer
 
 

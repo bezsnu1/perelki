@@ -22,7 +22,7 @@ BAD = re.compile(
     r'compression|sporttight\w*|tights?|leggings?|leggins\w*|capri|radlerhose|bluzk\w*|b ware|'
     r'trainingsmatte|fitnessmatte|high visibility|hi ?vis|sicherheitsweste|warnweste|'
     r'odblaskow\w*|trainingsleibchen|leibchen|znacznik\w*|szalik|komin|opaska|getry|'
-    r'ochraniacz\w*|poncho|maseczk\w*|short sleeve hood\w*|badeschlappen|klapki|flip ?flop\w*|122 128|128 137|137 147|147 158|158 170)\b'
+    r'ochraniacz\w*|poncho|maseczk\w*|short sleeve hood\w*|badeschlappen|klapki|flip ?flop\w*|spodnic\w*|skirt|sukienk\w*|dress|122 128|128 137|137 147|147 158|158 170)\b'
 )
 SHORT_SLEEVE_HOODIE_RE = re.compile(r'(?:bluz\w*.{0,45}krotki\w*\s+rekaw\w*|krotki\w*\s+rekaw\w*.{0,45}bluz\w*)')
 CLOTH = re.compile(r'\b(?:tee|t ?shirt\w*|koszul\w*|jack\w*|kurt\w*|spodn\w*|jogger\w*|dres\w*|hood\w*|sweatshirt\w*|shorts?|szorty|pants?|shirts?|pol[o]|top|bluz(?:a|y|e|ie|o)?|polar\w*|fleece|swet\w*|jeans|tracksuit|kamizel\w*|west[e]|hose|trouser\w*|crewneck|windbreaker|pullover|bomber)\b')
@@ -31,7 +31,7 @@ KIDS_SZ_RE = re.compile(r'(?:122|128|137|140|147|152|158|164|170|\bCM\b|\bYTH\b|
 MEN_RE = re.compile(r'\b(?:mesk\w*|mezczyzn\w*|herren|men|mens|homme|uomo|hombre|dla niego)\b')
 WOMEN_RE = re.compile(r'\b(?:damsk\w*|kobiet\w*|damen|women|womens|femme|donna|mujer|dla niej)\b')
 LIQUID_SIZES = {'S','M','L','XL','28','29','30','31','32','33','34','36','38','39','40','41','42','43','44','45','46'}
-KIT_RE = re.compile(r'\b(?:replica|replic[ak]|trikot|jersey|club kit|teamwear|heimtrikot|auswarts|auswartstrikot|domow[ae]|wyjazdow[ae]|spanien|spain|deutschland|dfb|fef|arsenal|chelsea|bayern|juventus|barcelona|real madrid|inter milan|ac milan|manchester)\b')
+KIT_RE = re.compile(r'\b(?:replica|replic[ak]|trikot|jersey|club kit|teamwear|heimtrikot|auswarts|auswartstrikot|domow[ae]|wyjazdow[ae]|spanien|spain|deutschland|dfb|fef|ffr|rugby|arsenal|chelsea|bayern|juventus|barcelona|real madrid|atletico|madryt|psg|liverpool|borussia|bvb|legia|inter milan|ac milan|manchester)\b')
 
 
 def gender_of(o, store_url=''):
@@ -98,7 +98,12 @@ def classify(o, hist, market, variant, cfg):
     prior=getattr(o,'list_previous',None)
     if prior and (pct(prior,price) or 0)<35 and max(drop,market_drop,size_drop,(low or 0))<50:
         alarm=False
-    is_rss = getattr(o, 'source_type', '') == 'rss'
+    src_type = getattr(o, 'source_type', 'store')
+    is_rss = src_type == 'rss'
+    is_local = src_type == 'local'
+    is_hero = o.brand in ('Nike', 'Jordan', 'adidas')
+    if is_local and not is_hero:
+        return None
     g_type = value7.garment_of(o.title, o.ptype, o.category)
     hype_label, wl_band = value7.match_whitelist(o.brand, o.title, g_type)
     if shoe:
@@ -106,6 +111,8 @@ def classify(o, hist, market, variant, cfg):
         if is_rss:
             if price > max(220, shoe_cap):
                 return None
+        elif is_local:
+            return None
         else:
             if max(disc,drop,market_drop,size_drop) < cfg['shoe_min_discount'] or price > shoe_cap:
                 return None
@@ -113,24 +120,38 @@ def classify(o, hist, market, variant, cfg):
                 return None
     else:
         prem=o.brand in value7.PREMIUM_BRANDS or bool(hype_label or value7.HYPE_SUBLINE_RE.search(M.norm(o.title)))
-        cap={'jacket':175,'hoodie':135 if prem else 115,'pants':125 if prem else 105,
-             'shorts':95 if prem else 75,'tee':85 if prem else 65}.get(g_type,cfg['apparel_max'])
-        if wl_band:
-            cap = max(cap, round(wl_band[1] * 0.62))
-        if price>cap and not (alarm and price<=max(150,cap+30)):
-            return None
+        if is_local:
+            cap={'jacket':150,'hoodie':110,'pants':100,'shorts':55,'tee':45}.get(g_type,95)
+            if price > cap:
+                return None
+        else:
+            cap={'jacket':185 if is_hero else 175,'hoodie':140 if (prem or is_hero) else 115,
+                 'pants':130 if (prem or is_hero) else 105,'shorts':95 if prem else 75,'tee':85 if prem else 65}.get(g_type,cfg['apparel_max'])
+            if wl_band:
+                cap = max(cap, round(wl_band[1] * 0.64))
+            if price>cap and not (alarm and price<=max(150,cap+30)):
+                return None
     if is_rss:
         signals.append('Okazja społeczności')
         if o.promo_code:
             signals.append('Kod: ' + o.promo_code)
-    min_disc = 40 if hype_label else 55
+    elif is_local:
+        signals.append('Nowe lokalnie (sprawdź metkę)')
+    hero_steal_price = is_hero and not shoe and (
+        (g_type == 'hoodie' and price <= 105) or (g_type == 'pants' and price <= 95) or
+        (g_type == 'jacket' and price <= 145) or (g_type in ('tee', 'shorts') and price <= 55)
+    )
+    if is_hero:
+        min_disc = 25 if hero_steal_price else 35
+    else:
+        min_disc = 42 if hype_label else 56
     if not signals and disc < min_disc and not alarm:
         return None
     if alarm and not signals:
         signals.append('Głęboka przecena katalogowa')
-    score=(30 if o.brand in cfg['priority'] else 0)+(24 if o.brand in ('Nike','Jordan','adidas') else 0)
+    score=(26 if o.brand in cfg['priority'] else 0)+(38 if is_hero else 0)
     score+=22 if hype_label else 0
-    score+=18 if is_rss else 0
+    score+=18 if is_rss else (12 if is_local else 0)
     score+=min(100,max(0,disc,drop,market_drop,size_drop))*.55
     score+=18*(drop>=25)+10*(drop>=45)+15*(market_drop>=50)+10*(size_drop>=55)
     if prior and (pct(prior,price) or 0)<25:
@@ -143,17 +164,19 @@ def classify(o, hist, market, variant, cfg):
         score+=10
     if KIT_RE.search(M.norm(o.title)):
         score-=28
-    return dict(signals=signals,radar=alarm or is_rss,score=round(score,1))
+    return dict(signals=signals,radar=alarm or is_rss or is_local,score=round(score,1))
 
 
 def rank(d):
     grade_ord = {'A': 0, 'B': 1, 'C': 2}.get(d.get('buy_grade'), 2)
-    return (d['shoe'],not d['target_ok'],grade_ord,-d['score'],not d['radar'],d['cost'],d['id'])
+    hero_ord = 0 if d.get('brand') in ('Nike', 'Jordan', 'adidas') else 1
+    return (d['shoe'],not d['target_ok'],hero_ord,grade_ord,-d['score'],not d['radar'],d['cost'],d['id'])
 
 
-_VERIFY_TOP_BRANDS = {
-    'Nike', 'Jordan', 'adidas', 'Carhartt WIP', 'The North Face',
-    'Dickies', 'Patagonia', 'Ralph Lauren', 'Salomon', 'New Balance', "Levi's", 'Champion',
+_HERO_BRANDS = {'Nike', 'Jordan', 'adidas'}
+_VERIFY_TOP_BRANDS = _HERO_BRANDS | {
+    'Carhartt WIP', 'The North Face', 'Dickies', 'Patagonia', 'Ralph Lauren',
+    'Salomon', 'New Balance', "Levi's", 'Champion',
 }
 
 
@@ -161,12 +184,12 @@ def verify(pairs, stores, fx, fast):
     buckets=defaultdict(list)
     for o,d in pairs:
         conn=stores[o.store_id]['connector']
-        if conn in ('mandm','sportspar','outlet46','limango') or (conn=='html' and (not fast or d['domain'] in ('eastend.pl','picksport.de','snipes.pl','jdsports.pl','sklep.sizeer.com','50style.pl','sportano.pl','pepegi.eu','selectshop.pl','sklepmartes.pl'))):
+        if conn in ('mandm','sportspar','outlet46','limango') or (conn=='html' and (not fast or d['domain'] in ('eastend.pl','picksport.de','snipes.pl','jdsports.pl','sklep.sizeer.com','50style.pl','sportano.pl','pepegi.eu','selectshop.pl','sklepmartes.pl','r-gol.com','butysportowe.pl','butyjana.pl','xwearfactory.pl','basketzone.pl'))):
             buckets[d['domain']].append((o,d))
     for dom, grp in buckets.items():
         grp.sort(key=lambda t: (
             t[1]['shoe'],
-            0 if t[1]['brand'] in _VERIFY_TOP_BRANDS else 1,
+            0 if t[1]['brand'] in _HERO_BRANDS else (1 if t[1]['brand'] in _VERIFY_TOP_BRANDS else 2),
             -t[1]['score'],
         ))
     def visit(group):
@@ -274,6 +297,7 @@ def evaluate(offers, histories, stores, cfg, rules, db, fx, now, budget, fast=Fa
             d['brand'], d['title'], g_type, d['gender'], d['sizes'],
             real['basket_cost'], real['est_mid'], age_h=age_h,
             is_rss=(d.get('source_type') == 'rss'), has_drop=has_drop,
+            is_local=(d.get('source_type') == 'local'),
         )
         # Nigdy klasa A dla strojow klubowych/reprezentacji (DFB, Bayern itp.) ani ofert bez potwierdzonych rozmiarow (poza RSS).
         if liq['buy_grade'] == 'A' and (KIT_RE.search(M.norm(d['title'])) or (not d['sizes'] and d.get('source_type') != 'rss')):

@@ -186,7 +186,10 @@ class FeedsTest(unittest.TestCase):
         self.assertEqual(radar7.gender_of(o_w),'w')
         # 4. Curated fast scan excludes old shoe shopify stores
         _,fast_stores=sources7.config(BASE,'local',fast=True)
-        self.assertLess(len(fast_stores),70)
+        self.assertLess(len(fast_stores),105)
+        self.assertIn('v7_inter_bluzy',fast_stores)
+        self.assertIn('v7_alok_nike_bluza',fast_stores)
+        self.assertIn('v7_rss_pep_nike',fast_stores)
         self.assertIn('v7_mm_0',fast_stores)
         self.assertIn('v7_sr_0',fast_stores)
         self.assertIn('v7_ub_0',fast_stores)
@@ -398,3 +401,55 @@ class FeedsTest(unittest.TestCase):
         self.assertIn('50style.pl',lens_live_helper._CDN_BLOCKED_DOMAINS)
         st_lens=lens_live_helper.coverage_status()
         self.assertIn('coverage_pct',st_lens)
+    def test_v14_nike_adidas_parsers_and_priority(self):
+        from scanner.connectors import cards, outlets
+        import json as _json
+        fx={'PLN':1.0,'EUR':4.28}
+        # 1. Intersport JSON data-row parser
+        inter_html="""<div data-product_id="1" data-row='{"product_id":"1","name":"Bluza męska Nike Club Fleece BV2654","sku":"196_NIKE_BV2654-010","price":"299.99","price_promo":"119.99","manufacturer_name":"Nike","url_path":"bluza-nike-bv2654.html","sizes_str":"S M L XL","obrazekURLOrig":"https://www.intersport.pl/img/1.jpg"}'></div>"""
+        st_i={'id':'v7_inter_bluzy','name':'Intersport','url':'https://www.intersport.pl/odziez/bluzy/wyprzedaz/','currency':'PLN','shipping_to_pl':12.99}
+        oi=cards.parse_intersport(inter_html,st_i,fx,st_i['url'])
+        self.assertEqual(len(oi),1)
+        self.assertEqual((oi[0].brand,oi[0].price_pln,oi[0].original_price_pln,oi[0].sizes),('Nike',119.99,299.99,['S','M','L','XL']))
+        # 2. Modivo card parser
+        mod_html='<li data-product-card="0" class="product-list-item"><a href="/p/nike-bluza-czarny-1"><img src="https://img.modivo.cloud/p/1.jpg" alt="Nike Nike Bluza Club Fleece Czarny"></a><div class="product-price"><span>129,99 zł</span><span>259,99 zł</span></div></li>'
+        st_m={'id':'mod','name':'Modivo','url':'https://modivo.pl/c/nike','currency':'PLN','shipping_to_pl':9.99}
+        om=cards.parse_modivo(mod_html,st_m,fx,st_m['url'])
+        self.assertEqual(len(om),1)
+        self.assertEqual((om[0].brand,om[0].price_pln,om[0].original_price_pln,om[0].title),('Nike',129.99,259.99,'Nike Bluza Club Fleece Czarny'))
+        # 3. OLX new-only parser rejects used/vintage/bulk
+        olx_payload={'listing':{'listing':{'ads':[
+            {'title':'Bluza Nike Club czarna nowa','url':'https://www.olx.pl/d/oferta/1.html','price':{'regularPrice':{'value':75}},'params':[{'key':'state','normalizedValue':'new'},{'key':'size','normalizedValue':'l'},{'key':'fashionbrand','normalizedValue':'nike'}],'photos':['https://olxcdn.com/1.jpg']},
+            {'title':'Bluza Nike vintage retro','url':'https://www.olx.pl/d/oferta/2.html','price':{'regularPrice':{'value':75}},'params':[{'key':'state','normalizedValue':'new'},{'key':'size','normalizedValue':'m'}],'photos':[]},
+            {'title':'Bluza Nike uzywana','url':'https://www.olx.pl/d/oferta/3.html','price':{'regularPrice':{'value':50}},'params':[{'key':'state','normalizedValue':'used'}],'photos':[]},
+        ]}}}
+        olx_body='window.__PRERENDERED_STATE__ = ' + _json.dumps(_json.dumps(olx_payload)) + ';'
+        st_o={'id':'v7_olx_nike_bluza','name':'OLX','url':'https://www.olx.pl/moda/','connector':'olx','currency':'PLN','shipping_to_pl':11.99}
+        oo=list(outlets.parse(olx_body,st_o,fx))
+        self.assertEqual(len(oo),1)
+        self.assertEqual((oo[0].brand,oo[0].price_pln,oo[0].sizes,getattr(oo[0],'source_type','')),('Nike',75.0,['L'],'local'))
+        # 4. Allegro Lokalnie parser requires new-with-tags & extracts size
+        al_ld={'@type':'ItemList','itemListElement':[
+            {'item':{'@type':'Product','name':'Nike Sportswear bluza czarna M CZ8336-063 nowa z metką','image':'https://a.allegroimg.com/1.jpg','offers':{'price':'65','url':'https://allegrolokalnie.pl/oferta/1'}}},
+            {'item':{'@type':'Product','name':'Nike bluza uzywana M','offers':{'price':'40','url':'https://allegrolokalnie.pl/oferta/2'}}},
+        ]}
+        al_body=f'<script type="application/ld+json">{_json.dumps(al_ld)}</script>'
+        st_a={'id':'v7_alok_nike_bluza','name':'Allegro Lokalnie','url':'https://allegrolokalnie.pl/oferty/q/nike','connector':'allegro_local','currency':'PLN','shipping_to_pl':10.99}
+        oa=list(outlets.parse(al_body,st_a,fx))
+        self.assertEqual(len(oa),1)
+        self.assertEqual((oa[0].brand,oa[0].sizes,getattr(oa[0],'source_type','')),('Nike',['M'],'local'))
+        # 5. Nike/adidas priority in liquidity & classify (accepts -38% Nike hoodie & local Nike hoodie)
+        liq_nike=value7.liquidity_profile('Nike','Nike Bluza Club Fleece czarna','hoodie','m',['M','L'],85,75)
+        liq_umbro=value7.liquidity_profile('Umbro','Umbro Bluza czarna','hoodie','m',['M','L'],85,75)
+        self.assertGreater(liq_nike['liquidity'],liq_umbro['liquidity']+15)
+        cfg,_=sources7.config(BASE,'local',False)
+        o_n38=Offer('t','T','Nike Bluza męska czarna','Nike','https://x.pl/1',99,160,sizes=['M','L'])
+        self.assertIsNotNone(radar7.classify(o_n38,{},None,None,cfg))
+        self.assertIsNotNone(radar7.classify(oa[0],{},None,None,cfg))
+        # 6. combine() backfills liquidity & buy_grade for older peer feed items
+        peer={'format':7,'node':'server','fast':False,'stamp':1000,'removed':{},'items':[
+            {'id':'p1','store_id':'s','brand':'Nike','title':'Nike SB Bluza czarna','url':'https://x.pl/1','price':80.0,'fee':12.0,'free':200.0,'cost':92.0,'shoe':False,'sizes':['M','L'],'radar':True,'score':80,'stamp':1000,'target_ok':False,'shipping_unknown':False,'history':{},'quotes':{},'signals':[]}
+        ]}
+        comb=engine7.combine([peer],1050)
+        self.assertIn(comb[0]['buy_grade'],('A','B'))
+        self.assertGreater(comb[0]['liquidity'],60)

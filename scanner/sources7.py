@@ -29,6 +29,8 @@ def config(base,mode,fast=False):
             'californiaskateshop.pl': 14.99, 'butysportowe.pl': 12.99, 'r-gol.com': 12.99,
             'sklepmartes.pl': 12.0, 'adrenaline.pl': 12.99, 'desportivo.pl': 12.0,
             'streetstyle24.pl': 11.99, 'basketzone.pl': 9.9, 'xwearfactory.pl': 14.99,
+            'intersport.pl': 12.99, 'modivo.pl': 9.99, 'butyjana.pl': 11.99,
+            'runcolors.pl': 12.99, 'allegrolokalnie.pl': 10.99, 'olx.pl': 11.99,
         }
         KNOWN_FREE = {
             'asphaltgold.com': 140, 'overkillshop.com': 150, 'bergzeit.pl': 299,
@@ -36,7 +38,8 @@ def config(base,mode,fast=False):
             '50style.pl': 180, 'jdsports.pl': 250, 'sportano.pl': 150,
             'eastend.pl': 250, 'pepegi.eu': 200, 'sklepmartes.pl': 200,
             'adrenaline.pl': 250, 'desportivo.pl': 200, 'streetstyle24.pl': 200,
-            'basketzone.pl': 300, 'xwearfactory.pl': 250,
+            'basketzone.pl': 300, 'xwearfactory.pl': 250, 'intersport.pl': 349,
+            'modivo.pl': 199, 'butyjana.pl': 200, 'runcolors.pl': 250,
         }
         if dom in KNOWN_SHIP:
             s=dict(s,shipping_to_pl=KNOWN_SHIP[dom])
