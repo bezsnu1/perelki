@@ -247,9 +247,9 @@ class FeedsTest(unittest.TestCase):
         o_jkt=Offer(st['id'],'MandM','The North Face Kurtka męska','The North Face','https://www.mandm.com/pl/pl/product/J',145,550,sizes=['M','L'])
         self.assertIsNotNone(radar7.classify(o_jkt,{},None,None,CFG))
     def test_v9_parsers_dickies_sku_nike_adidas_tier_and_peer_history(self):
-        # 1. Dickies SKU (for SportSpar/SportRabat dedupe)
-        o_dk=Offer('t','T','Dickies Okemo GPX Herren Sweatshirt 36235-67594','Dickies','https://x.pl/1',53,200,sizes=['M'])
-        self.assertEqual(value7.code(o_dk),'3623567594')
+        # 1. Dickies SKU (prawdziwy kod DK0A*, bez wewnętrznego numeru artykułu SportSpar 36235-67594)
+        o_dk=Offer('t','T','Dickies Okemo GPX Herren Sweatshirt DK0A4XT6BLK1','Dickies','https://x.pl/1',53,200,sizes=['M'])
+        self.assertEqual(value7.code(o_dk),'DK0A4XT6BLK1')
         # 2. Nike/adidas high-liquidity tier: 85 zl Nike hoodie is hit50 in basket!
         r_nk=value7.market_realism('hoodie','Nike','Nike Sportswear Club Hoodie',85,20,400,False)
         self.assertEqual(r_nk['verdict'],'hit50')
@@ -374,3 +374,8 @@ class FeedsTest(unittest.TestCase):
         self.assertIn('product_list_order=price',stores['sportano_nike_wyp']['url'])
         self.assertIn('order=product.price.asc',stores['eastend_adidas']['url'])
         self.assertEqual(stores['sklepmartes_wyprzedaz_odziez']['shipping_to_pl'],12.0)
+        # 5. Dickies rejects SportSpar internal 10-digit code, RSS ignores EUR price as jacket size
+        self.assertEqual(value7.codes('Dickies','36235-67594'),set())
+        self.assertEqual(value7.codes('Dickies','DK0A4XT6BLK1'),{'DK0A4XT6BLK1'})
+        from scanner.connectors import deals_rss
+        self.assertEqual(deals_rss._extract_sizes('Adidas Jacke (Größe XS & S) 45€ statt 90€','','jackets'),['XS','S'])

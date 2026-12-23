@@ -78,7 +78,10 @@ def _parse_money(raw: str, default_cur: str) -> tuple[float | None, str]:
     return None, default_cur
 
 
-def _extract_sizes(title: str, desc_text: str) -> list[str]:
+_SIZE_MONEY_RE = re.compile(r'\d+(?:[.,]\d+)?\s*(?:€|eur|zł|pln|£|gbp|%)', re.I)
+
+
+def _extract_sizes(title: str, desc_text: str, category: str = "") -> list[str]:
     blob = title + " " + desc_text[:400]
     found: list[str] = []
     m_rng = _SIZE_RANGE_RE.search(blob)
@@ -89,8 +92,11 @@ def _extract_sizes(title: str, desc_text: str) -> list[str]:
             if ia <= ib:
                 found.extend(_SIZE_RANGE_ORDER[ia : ib + 1])
     for seg in _SIZE_LIST_RE.findall(blob):
-        for tok in _SIZE_TOK_RE.findall(seg):
+        seg_clean = _SIZE_MONEY_RE.sub(" ", seg)
+        for tok in _SIZE_TOK_RE.findall(seg_clean):
             t = tok.upper().replace(",", ".")
+            if t[0].isdigit() and category != "footwear":
+                continue
             if t not in found:
                 found.append(t)
     return found[:12]
@@ -164,8 +170,8 @@ def parse_rss(body: str, store: dict, fx: dict) -> list[Offer]:
         if m_img:
             img = unescape(m_img.group(1)).strip()
         promo = _extract_promo(raw_title, desc_text)
-        sizes = _extract_sizes(raw_title, desc_text)
         cat = M.category_of(raw_title, _tag(block, "category"))
+        sizes = _extract_sizes(raw_title, desc_text, cat)
         title_clean = raw_title[:160]
         seen.add(link)
         offer = Offer(

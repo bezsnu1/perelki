@@ -543,7 +543,7 @@ if(location.hostname==='bezsnu1.github.io'){
   if(document.hidden||busy)return;
   busy=true;
   try{
-   const names=['server-fast','server-full','laptop-full','laptop-fast','cloud-full'];
+   const names=['server-fast','server-full','laptop-full','cloud-full'];
    await Promise.allSettled(names.map(async n=>{
     const r=await fetch('https://raw.githubusercontent.com/bezsnu1/perelki/main/data/feeds7/'+n+'.json',{cache:'no-cache',credentials:'omit'});
     if(!r.ok)return;const f=await r.json();

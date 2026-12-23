@@ -28,7 +28,7 @@ CODES = {
     'Asics':r'\d{4}[A-Z]\d{3}',
     'Lacoste':r'(?:TH|SH|PH|BH|XH|CH|EF|PF|SF)\d{4}',
     'Lyle & Scott':r'(?:TS|ML|JK|SH|KN)\d{3,4}[A-Z]{1,3}(?:-[A-Z0-9]{2,5})?',
-    'Dickies':r'(?:\d{5}[- ]\d{5}|DK0A[A-Z0-9]{4,8})',
+    'Dickies':r'DK0A[A-Z0-9]{4,8}',
     'Levi\'s':r'(?:A\d{4}|\d{5})[- ]?\d{4}',
     'Champion':r'2[012]\d{4}',
     'Ellesse':r'SH[A-Z]\d{5}',
