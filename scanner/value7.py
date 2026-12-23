@@ -144,7 +144,13 @@ HYPE_SUBLINE_RE = re.compile(
     r'pierce|single knee|double knee|detroit|nuptse|drew peak|denali|better sweater|synchilla|'
     r'torrentshell|874|eisenhower|half ?zip|samba|gazelle|spezial|campus|dunk|air force|9060|2002r|xt-?6)\b'
 )
-# Kolejnosc ma znaczenie: shorts przed pants, a pants przed hoodie (zeby "Fleece Pant" nie wpadal jako bluza!).
+BRAND_JEANS_STRIP_RE = re.compile(r'\b(?:calvin klein|tommy|pepe|armani|trussardi|versace|hilfiger)\s+jeans\b')
+QUARTER_ZIP_FLEECE_RE = re.compile(r'\b(?:quarter\s*zip|1/4\s*zip|half\s*zip|glacier|polar|fleece)\b')
+REAL_JACKET_RE = re.compile(r'\b(?:kurtk\w*|plaszcz\w*|jacke\w*|jacket\w*|coat|parka|windbreaker|bomber|anorak|softshell|puchow\w*|down|puffer|shell)\b')
+BOTTOMS_RE = re.compile(r'\b(?:spodn\w*|jogger\w*|pants?|hose\w*|trouser\w*|shorts?|szort\w*|spodenk\w*)\b')
+SWEATER_VEST_RE = re.compile(r'\b(?:sweater\s*vest|bezrekaw\w*\s+dzianin\w*|kamizelk\w*\s+dzianin\w*)\b')
+# Kolejnosc ma znaczenie: shorts przed pants, pants przed hoodie (zeby "Fleece Pant" nie wpadal jako bluza!),
+# ale "Calvin Klein Jeans T-Shirt" i "Quarter-Zip Fleece" / "Sweater Vest" maja wlasne reguly.
 GARMENT_RULES = (
     ('jacket', re.compile(r'\b(?:kurtk\w*|plaszcz\w*|jacke\w*|jacket\w*|coat|parka|windbreaker|bomber|anorak|softshell|kamizel\w*|bezrekaw\w*|gilet|vest|weste|puchow\w*)\b')),
     ('shorts', re.compile(r'\b(?:szort\w*|spodenk\w*|shorts?|bermud\w*)\b')),
@@ -367,7 +373,12 @@ VINTED_BANDS = {
 def garment_of(title, ptype='', category='apparel'):
     if category == 'footwear':
         return 'shoe'
-    t = M.norm(title + ' ' + ptype)
+    t_title = BRAND_JEANS_STRIP_RE.sub(' ', M.norm(title))
+    if SWEATER_VEST_RE.search(t_title):
+        return 'hoodie'
+    if QUARTER_ZIP_FLEECE_RE.search(t_title) and not REAL_JACKET_RE.search(t_title) and not BOTTOMS_RE.search(t_title):
+        return 'hoodie'
+    t = t_title + ' ' + BRAND_JEANS_STRIP_RE.sub(' ', M.norm(ptype))
     for kind, pat in GARMENT_RULES:
         if pat.search(t):
             return kind

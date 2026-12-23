@@ -28,23 +28,43 @@ PAGE_SIZE = 250
 _CART_CURRENCY_CACHE: dict[str, tuple[float, str]] = {}
 _CART_LOCK = threading.Lock()
 _CART_TTL = 43200.0  # 12 h w pamieci procesu
-# Wszystkie sklepy Shopify wspoldziela globalny limit IP (CDN 23.227.38.x):
-# maksymalnie 2 rownolegle zapytania i odstep min. 0.55 s eliminuje masowe bany HTTP 429.
-_SHOPIFY_SEM = threading.Semaphore(2)
+# Wszystkie sklepy Shopify wspoldziela globalny limit IP (~20 zapytan/min na CDN Shopify):
+# 1 watek + odstep 2.6 s + bezpiecznik po 2 kolejnych 429 chroni przed masowym banem 100 sklepow.
+_SHOPIFY_SEM = threading.Semaphore(1)
 _SHOPIFY_PACE_LOCK = threading.Lock()
 _SHOPIFY_LAST_REQ = 0.0
-_SHOPIFY_MIN_GAP = 0.55
+_SHOPIFY_MIN_GAP = 2.6
+_SHOPIFY_429_STREAK = 0
+_SHOPIFY_TRIPPED_UNTIL = 0.0
 
 
-def _shopify_fetch(url: str, *, timeout: float = 12.0, accept_json: bool = True, retries: int = 1, fresh_ttl: float = 0.0):
-    global _SHOPIFY_LAST_REQ
+def reset_shopify_circuit() -> None:
+    global _SHOPIFY_429_STREAK, _SHOPIFY_TRIPPED_UNTIL
+    with _SHOPIFY_PACE_LOCK:
+        _SHOPIFY_429_STREAK = 0
+        _SHOPIFY_TRIPPED_UNTIL = 0.0
+
+
+def _shopify_fetch(url: str, *, timeout: float = 12.0, accept_json: bool = True, retries: int = 0, fresh_ttl: float = 0.0):
+    global _SHOPIFY_LAST_REQ, _SHOPIFY_429_STREAK, _SHOPIFY_TRIPPED_UNTIL
     with _SHOPIFY_SEM:
         with _SHOPIFY_PACE_LOCK:
-            wait = _SHOPIFY_MIN_GAP - (time.monotonic() - _SHOPIFY_LAST_REQ)
+            now_m = time.monotonic()
+            if now_m < _SHOPIFY_TRIPPED_UNTIL:
+                return "shopify_budget", ""
+            wait = _SHOPIFY_MIN_GAP - (now_m - _SHOPIFY_LAST_REQ)
             if wait > 0:
                 time.sleep(wait)
             _SHOPIFY_LAST_REQ = time.monotonic()
-        return fetch(url, timeout=timeout, accept_json=accept_json, retries=retries, fresh_ttl=fresh_ttl)
+        st, body = fetch(url, timeout=timeout, accept_json=accept_json, retries=retries, fresh_ttl=fresh_ttl)
+        with _SHOPIFY_PACE_LOCK:
+            if st == 429:
+                _SHOPIFY_429_STREAK += 1
+                if _SHOPIFY_429_STREAK >= 2:
+                    _SHOPIFY_TRIPPED_UNTIL = time.monotonic() + 180.0
+            elif st == 200:
+                _SHOPIFY_429_STREAK = 0
+        return st, body
 
 
 def _root(url: str) -> str:
@@ -160,25 +180,25 @@ def parse_products(
     return offers
 
 
-def fetch_store(store: dict, fx: dict, max_pages: int = 2) -> tuple[list[Offer], str | None]:
+def fetch_store(store: dict, fx: dict, max_pages: int = 1) -> tuple[list[Offer], str | None]:
     """Zwraca (oferty, problem). problem: None = OK, '401'/'403'/'429' = blokada,
     inny tekst = blad (HTTP != 200, zly JSON). Pipeline liczy to uczciwie."""
     offers: list[Offer] = []
     listing = store["url"].split("?")[0].rstrip("/")
     root = _root(listing) + store.get("locale_path", "")
     cfg_cur = (store.get("currency") or "PLN").upper()
-    active_cur = (
-        detect_active_currency(root, cfg_cur, fx)
-        if store.get("check_cart_currency", True) and "example" not in root
-        else cfg_cur
-    )
+    # Pomijamy /cart.js dla standardowych sklepow EUR/PLN, aby nie podwajac zapytan do CDN Shopify.
+    need_cart = store.get("check_cart_currency") is True and cfg_cur not in ("EUR", "PLN", "CZK") and "example" not in root
+    active_cur = detect_active_currency(root, cfg_cur, fx) if need_cart else cfg_cur
     note = None
     page = 1
     while page <= max(1, max_pages):
         url = f"{listing}/products.json?limit={PAGE_SIZE}&page={page}"
         t_req = time.monotonic()
-        status, body = _shopify_fetch(url, accept_json=True, fresh_ttl=1200.0)
+        status, body = _shopify_fetch(url, accept_json=True, fresh_ttl=1800.0)
         elapsed = time.monotonic() - t_req
+        if status == "shopify_budget":
+            return offers, "shopify_budget"
         if is_blocked(status):
             return offers, str(status)
         if status == 404 and page == 1 and listing != root and "/collections/" in listing:

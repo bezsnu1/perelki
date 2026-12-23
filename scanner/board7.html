@@ -148,7 +148,9 @@ function isCleanItem(d){
 }
 function inferGarment(d){
  if(d.shoe)return 'shoe';
- const t=' '+fold(d.title);
+ const t=' '+fold(d.title).replace(/\b(calvin klein|tommy|pepe|armani|trussardi|versace|hilfiger)\s+jeans\b/g,' ');
+ if(/\b(sweater\s*vest|bezrekaw\w*\s+dzianin\w*|kamizelk\w*\s+dzianin\w*)\b/.test(t))return 'hoodie';
+ if(/\b(quarter\s*zip|1\/4\s*zip|half\s*zip|glacier|polar|fleece)\b/.test(t)&&!/\b(kurtk\w*|plaszcz\w*|jacke\w*|jacket\w*|coat|parka|windbreaker|bomber|anorak|softshell|puchow\w*|down|puffer|shell|spodn\w*|jogger\w*|pants?|hose\w*|trouser\w*|shorts?|szort\w*|spodenk\w*)\b/.test(t))return 'hoodie';
  if(/\b(kurtk\w*|plaszcz\w*|jacke\w*|jacket\w*|coat|parka|windbreaker|bomber|anorak|softshell|kamizel\w*|bezrekaw\w*|gilet|vest|weste|puchow\w*)\b/.test(t))return 'jacket';
  if(/\b(szort\w*|spodenk\w*|shorts?|bermud\w*)\b/.test(t))return 'shorts';
  if(/\b(spodn\w*|jogger\w*|jeans\w*|track ?pant\w*|tracksuit|hose\w*|trouser\w*|pants?|chinos?|cargo)\b/.test(t))return 'pants';

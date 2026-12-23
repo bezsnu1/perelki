@@ -263,6 +263,9 @@ def evaluate(offers, histories, stores, cfg, rules, db, fx, now, budget, fast=Fa
             real['basket_cost'], real['est_mid'], age_h=age_h,
             is_rss=(d.get('source_type') == 'rss'), has_drop=has_drop,
         )
+        # Nigdy klasa A dla strojow klubowych/reprezentacji (DFB, Bayern itp.) ani ofert bez potwierdzonych rozmiarow (poza RSS).
+        if liq['buy_grade'] == 'A' and (KIT_RE.search(M.norm(d['title'])) or (not d['sizes'] and d.get('source_type') != 'rss')):
+            liq['buy_grade'] = 'B'
         d.update(liq, first_seen=first_seen, age_h=age_h)
         d['goal']=goal
         if d['shipping_unknown']:

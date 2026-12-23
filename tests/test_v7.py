@@ -338,3 +338,8 @@ class FeedsTest(unittest.TestCase):
         # 6. EU size 32 on a women's jacket is XXS (extreme small -> Grade C, NEVER Grade A!)
         liq_xxs=value7.liquidity_profile('adidas','Kurtka damska adidas Adicolor','jacket','w',['32'],86,140,age_h=1)
         self.assertEqual(liq_xxs['buy_grade'],'C')
+        # 7. Brand-name "Jeans" (Calvin Klein Jeans T-Shirt) -> tee, Sweater Vest & Glacier Quarter-Zip -> hoodie!
+        self.assertEqual(value7.garment_of('Calvin Klein Jeans Damskie t-shirt z prążkowanej bawełny'),'tee')
+        self.assertEqual(value7.garment_of('DICKIES BEZRĘKAWNIK SLAYDEN SWEATER VEST'),'hoodie')
+        self.assertEqual(value7.garment_of('The North Face GLACIER QUARTER-ZIP FLEECE','jackets'),'hoodie')
+        self.assertEqual(value7.garment_of('NRG Solo Swoosh Fleece Pant'),'pants')

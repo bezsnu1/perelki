@@ -225,17 +225,61 @@ def run(base,out,site,node,fast=False,offline_data=None,limit=None,dry=False,liv
     if not fast and offline_data is None and limit is None and not run_tier3:
         tier3_skip = {
             sid for sid, in db.execute('SELECT store_id FROM store_roi WHERE zero_streak>=2')
-            if not sid.startswith('v7_') and domain_of(stores[sid]['url']) not in PROTECTED_DOMAINS
-            and sid in stores
+            if not sid.startswith('v7_') and sid in stores and domain_of(stores[sid]['url']) not in PROTECTED_DOMAINS
         }
-    todo=[s for s in stores.values() if domain_of(s['url']) not in blocked and s['id'] not in tier3_skip][:limit]
+    # Rotacja sklepow Shopify (max 18 na lokalny skan, priorytet dla top 18 outletow EU i najstarszych):
+    # chroni globalny limit IP Shopify przed masowym 429 i daje staly doplyw swiezych ofert.
+    TOP_SHOPIFY = {
+        'asphaltgold.com', 'overkillshop.com', 'slamjam.com', 'en.afew-store.com',
+        'ubierzsie.com', 'sneakersnstuff.com', 'nakedcph.com', 'rezetstore.com',
+        'baskets-store.com', 'oneblockdown.it', 'patta.nl', 'freshcotton.com',
+        'caliroots.com', 'titus.de', 'footdistrict.com', 'urbanstaroma.com',
+        'dope-factory.com', 'urbanexcess.com',
+    }
+    shopify_skip = set()
+    if offline_data is None and limit is None and node == 'laptop':
+        last_runs = dict(db.execute('SELECT store_id, last_run FROM store_roi').fetchall())
+        sh_cands = [
+            s for s in stores.values()
+            if s.get('connector') == 'shopify' and domain_of(s['url']) not in blocked and s['id'] not in tier3_skip
+        ]
+        # Po max 1 sklepie na domene Shopify w jednym przebiegu (najwazniejsze domeny najpierw, potem najdawniej skanowane).
+        sh_cands.sort(key=lambda s: (
+            0 if domain_of(s['url']) in TOP_SHOPIFY else 1,
+            last_runs.get(s['id'], 0),
+            s['id'],
+        ))
+        chosen_doms = set()
+        kept_sh = set()
+        sh_cap = 6 if fast else 18
+        for s in sh_cands:
+            d = domain_of(s['url'])
+            if d in chosen_doms:
+                continue
+            chosen_doms.add(d)
+            kept_sh.add(s['id'])
+            if len(kept_sh) >= sh_cap:
+                break
+        shopify_skip = {s['id'] for s in sh_cands if s['id'] not in kept_sh}
+    todo=[]
+    for s in stores.values():
+        if domain_of(s['url']) in blocked or s['id'] in tier3_skip or s['id'] in shopify_skip:
+            continue
+        if node == 'laptop' and s.get('connector') == 'shopify':
+            s = dict(s, max_pages=1)
+        todo.append(s)
+    todo = todo[:limit]
     report=[]
     for s in stores.values():
         if domain_of(s['url']) in blocked:
             report.append(dict(id=s['id'],status='cooldown',offers=0))
         elif s['id'] in tier3_skip:
             report.append(dict(id=s['id'],status='tier3_skip',offers=0))
+        elif s['id'] in shopify_skip:
+            report.append(dict(id=s['id'],status='shopify_rotate',offers=0))
     try:
+        from .connectors import shopify as shopify_conn
+        shopify_conn.reset_shopify_circuit()
         if offline_data is None:
             http.configure_cache(str(out/'cache7.db'))
             rates=fetch_rates()
@@ -248,7 +292,9 @@ def run(base,out,site,node,fast=False,offline_data=None,limit=None,dry=False,liv
         all_offers=[]
         cooldown_s=2700 if fast else 7200
         for s,(oo,error,secs) in zip(todo,results,strict=True):
-            if str(error) in ('401','403','429'):
+            if str(error) == 'shopify_budget':
+                state='shopify_rotate'
+            elif str(error) in ('401','403','429'):
                 state='blocked'
                 db.execute("INSERT OR REPLACE INTO limits VALUES(?,?)",(domain_of(s['url']),stamp+cooldown_s))
             elif oo:
