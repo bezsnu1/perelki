@@ -195,12 +195,20 @@ def combine(feeds,now,reserve=.1):
                     anchor=ll.get('p25') or ll.get('low') or ll.get('median') or 0
                     med=ll.get('median') or anchor
                     if anchor>0:
-                        ceil_p=round(min(anchor*0.90, med*0.82))
+                        # Google Lens jako glowne zrodlo prawdy: realna cena odsprzedazy na Vinted PL to ok. 75-82% ceny w normalnych sklepach
+                        ceil_p=round(min(anchor*0.86, med*0.78))
                         bc=d.get('basket_cost') or d.get('cost') or d.get('price') or 0
-                        if bc>0 and (ceil_p*(1-reserve)-bc)<25:
+                        d['lens_resale']=ceil_p
+                        lens_profit=round(ceil_p*(1-reserve)-bc, 2) if bc>0 else None
+                        d['lens_profit']=lens_profit
+                        if bc>0 and lens_profit is not None and lens_profit<25:
                             d['lens_trap']=True
                             d['buy_grade']='C'
                             d['verdict']='tight'
+                        elif bc>0 and lens_profit is not None and lens_profit>=40:
+                            d['lens_verified']=True
+                            if d.get('buy_grade')!='A' and (d.get('liquidity') or 0)>=60:
+                                d['buy_grade']='A'
         if live_vinted:
             for lk in (d.get('sku'), d.get('query'), d.get('id')):
                 if lk and lk in live_vinted:
@@ -209,7 +217,8 @@ def combine(feeds,now,reserve=.1):
                         d['vinted_live']=lv
                         vm=lv.get('median') or lv.get('low') or 0
                         bc=d.get('basket_cost') or d.get('cost') or d.get('price') or 0
-                        if vm>0 and bc>0 and int(lv.get('count') or 0)>=3 and (vm*(1-reserve)-bc)<20:
+                        # Vinted jest sygnalem pomocniczym: oznacza pulapke tylko przy duzej probie (>=10 ofert) bez potwierdzenia Lens
+                        if not d.get('lens_verified') and vm>0 and bc>0 and int(lv.get('count') or 0)>=10 and (vm*(1-reserve)-bc)<20:
                             d['vinted_trap']=True
                             d['buy_grade']='C'
                             d['verdict']='tight'

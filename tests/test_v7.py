@@ -394,3 +394,7 @@ class FeedsTest(unittest.TestCase):
             ]}),'utf8')
             engine7._ingest_peer_history(db,Path(td),None,'cloud-full',1100)
             self.assertEqual(db.execute('SELECT count(*) FROM prices').fetchone()[0],1)
+        # 8. v13 Lens-first coverage_status & CDN-blocked domain fallback
+        self.assertIn('50style.pl',lens_live_helper._CDN_BLOCKED_DOMAINS)
+        st_lens=lens_live_helper.coverage_status()
+        self.assertIn('coverage_pct',st_lens)

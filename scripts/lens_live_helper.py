@@ -1,4 +1,5 @@
-"""Pomocnik do wybierania TOP ofert ze zdjeciem do weryfikacji w Google Lens oraz zapisu data/lens_live.json."""
+"""Pomocnik Google Lens-first: wybiera 100% ofert z 'Warte kupna' do weryfikacji,
+raportuje pokrycie (--status) i bezpiecznie scala wyniki do data/lens_live.json."""
 from __future__ import annotations
 
 import argparse
@@ -11,6 +12,13 @@ import time
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from scanner import engine7, value7
+
+_PRIORITY_BRANDS = {
+    "Nike", "Jordan", "adidas", "Carhartt WIP", "The North Face",
+    "Dickies", "Patagonia", "Ralph Lauren", "Levi's", "New Balance", "Salomon", "Champion",
+}
+# Sklepy, ktorych CDN czesto blokuje bezpośrednie pobieranie obrazka przez Googlebot (uploadbyurl)
+_CDN_BLOCKED_DOMAINS = {"50style.pl", "sklep.sizeer.com", "jdsports.pl", "butysportowe.pl"}
 
 
 def _clean_sku(sku: str, brand: str = "") -> str:
@@ -32,24 +40,61 @@ def _load_lens(path: Path, now: int) -> dict:
         return {}
     return {
         k: v for k, v in raw.items()
-        if isinstance(v, dict) and now - int(v.get("stamp") or 0) <= 259200
+        if isinstance(v, dict) and -300 <= now - int(v.get("stamp") or 0) <= 259200
     }
 
 
-_PRIORITY_BRANDS = {
-    "Nike", "Jordan", "adidas", "Carhartt WIP", "The North Face",
-    "Dickies", "Patagonia", "Ralph Lauren", "Levi's", "New Balance", "Salomon",
-}
-
-
-def pick_candidates(top_n: int = 18, max_age_s: int = 43200) -> list[dict]:
-    now = int(time.time())
-    lens_path = ROOT / "data" / "lens_live.json"
-    existing = _load_lens(lens_path, now)
+def _load_combined_items(now: int) -> list[dict]:
     feeds_dir = ROOT / "data" / "runtime7" / "feeds7"
+    if not feeds_dir.exists() or not list(feeds_dir.glob("*.json")):
+        feeds_dir = ROOT / "data" / "feeds7"
     feeds = [json.loads(p.read_text(encoding="utf-8")) for p in sorted(feeds_dir.glob("*.json"))]
-    items = engine7.combine(feeds, now)
+    return engine7.combine(feeds, now)
+
+
+def _is_worth_candidate(it: dict) -> bool:
+    if it.get("lens_trap") or it.get("shoe"):
+        return False
+    if it.get("buy_grade") == "A":
+        return True
+    if it.get("source_type") == "rss" and (it.get("est_mid") or 0) >= 30:
+        return True
+    return it.get("buy_grade") == "B" and (it.get("est_mid") or 0) >= 45 and (it.get("liquidity") or 0) >= 56
+
+
+def coverage_status(max_age_s: int = 86400) -> dict:
+    now = int(time.time())
+    existing = _load_lens(ROOT / "data" / "lens_live.json", now)
+    items = _load_combined_items(now)
+    worth = [it for it in items if _is_worth_candidate(it)]
+    verified = 0
+    traps = sum(1 for it in items if it.get("lens_trap"))
+    pending = []
+    for it in worth:
+        rec = existing.get(it["id"])
+        if rec and now - int(rec.get("stamp") or 0) < max_age_s and (rec.get("low") or 0) > 0:
+            verified += 1
+        else:
+            pending.append(dict(id=it["id"], brand=it.get("brand"), domain=it.get("domain"), price=it.get("price"), title=it.get("title", "")[:50]))
+    return dict(
+        worth_total=len(worth),
+        worth_verified=verified,
+        worth_pending=len(pending),
+        coverage_pct=round(100 * verified / len(worth), 1) if worth else 100.0,
+        lens_db_total=len(existing),
+        traps_caught=traps,
+        pending_sample=pending[:15],
+    )
+
+
+def pick_candidates(top_n: int = 20, max_age_s: int = 86400) -> list[dict]:
+    """Wybiera w pierwszej kolejnosci 100% niezweryfikowanych ofert z 'Warte kupna' (klasa A/B),
+    a dopiero potem najlepsze kolejne oferty. Zwraca tryb 'lens' (po zdjeciu) lub 'shopping_sku' (fallback)."""
+    now = int(time.time())
+    existing = _load_lens(ROOT / "data" / "lens_live.json", now)
+    items = _load_combined_items(now)
     items.sort(key=lambda it: (
+        0 if _is_worth_candidate(it) else 1,
         0 if it.get("buy_grade") == "A" else 1,
         0 if it.get("brand") in _PRIORITY_BRANDS else 1,
         -(it.get("liquidity") or 0),
@@ -57,27 +102,35 @@ def pick_candidates(top_n: int = 18, max_age_s: int = 43200) -> list[dict]:
     ))
     cands = []
     seen_img = set()
-    per_brand_dom: dict[tuple[str, str], int] = {}
     for it in items:
-        if it.get("buy_grade") not in ("A", "B"):
+        if it.get("buy_grade") not in ("A", "B") or it.get("lens_trap"):
+            continue
+        rec = existing.get(it["id"])
+        if rec and now - int(rec.get("stamp") or 0) < max_age_s and (rec.get("low") or 0) > 0:
             continue
         img = (it.get("image") or "").strip()
-        if not img.startswith("https://") or img in seen_img:
+        dom = (it.get("domain") or "").lower()
+        sku = (it.get("sku") or "").strip()
+        mode = "lens"
+        if dom in _CDN_BLOCKED_DOMAINS or not img.startswith("https://"):
+            if sku:
+                mode = "shopping_sku"
+            elif not img.startswith("https://"):
+                continue
+        if img and img in seen_img and mode == "lens":
             continue
-        prev = existing.get(it["id"])
-        if prev and now - int(prev.get("stamp") or 0) < max_age_s and (prev.get("low") or 0) > 0:
-            continue
-        bd = (it.get("brand", ""), it.get("domain", ""))
-        if per_brand_dom.get(bd, 0) >= 2:
-            continue
-        per_brand_dom[bd] = per_brand_dom.get(bd, 0) + 1
-        seen_img.add(img)
+        if img:
+            seen_img.add(img)
         cands.append(dict(
             key=it["id"],
+            mode=mode,
             brand=it.get("brand", ""),
-            domain=it.get("domain", ""),
+            domain=dom,
+            sku=sku,
+            query=(it.get("brand", "") + " " + sku).strip() if sku else (it.get("query") or it.get("title", "")[:55]),
             price=it.get("price"),
             img=img,
+            worth=_is_worth_candidate(it),
             title=it.get("title", "")[:60],
         ))
         if len(cands) >= top_n:
@@ -107,10 +160,13 @@ def merge_results(payload_json: str) -> int:
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--pick", type=int, default=0)
+    ap.add_argument("--status", action="store_true")
     ap.add_argument("--merge", type=str, default="")
     ap.add_argument("--merge-file", type=str, default="")
     args = ap.parse_args()
-    if args.pick:
+    if args.status:
+        print(json.dumps(coverage_status(), ensure_ascii=False, indent=2))
+    elif args.pick:
         print(json.dumps(pick_candidates(args.pick), ensure_ascii=False, indent=2))
     elif args.merge_file:
         raw = Path(args.merge_file).read_text(encoding="utf-8")
