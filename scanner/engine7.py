@@ -168,7 +168,7 @@ def combine(feeds,now,reserve=.1):
             for lk in (d.get('sku'), d.get('query'), d.get('id')):
                 if lk and lk in live_vinted:
                     lv=live_vinted[lk]
-                    if isinstance(lv,dict) and 0<=now-int(lv.get('stamp') or 0)<=172800 and (lv.get('low') or 0)>0:
+                    if isinstance(lv,dict) and -300<=now-int(lv.get('stamp') or 0)<=172800 and (lv.get('low') or 0)>0:
                         d['vinted_live']=lv
                         break
         merged.append(d)
