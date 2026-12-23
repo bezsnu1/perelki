@@ -23,9 +23,11 @@ def uid(key):
 
 
 def connect(path):
-    db = sqlite3.connect(path, timeout=30)
+    db = sqlite3.connect(path, timeout=60)
     db.executescript("""
     PRAGMA journal_mode=WAL;
+    PRAGMA synchronous=NORMAL;
+    PRAGMA busy_timeout=60000;
     CREATE TABLE IF NOT EXISTS product(id INTEGER PRIMARY KEY, ref TEXT UNIQUE, url TEXT, title TEXT,
       currency TEXT, size TEXT, last INTEGER, changed INTEGER, seen INTEGER);
     CREATE TABLE IF NOT EXISTS prices(id INTEGER, stamp INTEGER, cents INTEGER, PRIMARY KEY(id,stamp)) WITHOUT ROWID;

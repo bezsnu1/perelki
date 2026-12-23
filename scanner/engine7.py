@@ -172,11 +172,12 @@ def run(base,out,site,node,fast=False,offline_data=None,limit=None,dry=False,liv
     cfg,stores=config(base,mode,fast)
     rules=load_rules(str(base))
     db=history7.connect(':memory:' if dry else out/'history7.db')
-    db.execute('CREATE TABLE IF NOT EXISTS store_roi(store_id TEXT PRIMARY KEY,last_hits INTEGER,last_run INTEGER,zero_streak INTEGER)')
     stamp=int(started)
     fx=rules['fallback_rates'].copy()
-    # Krótszy cooldown sklepów (2h) zamiast 12h, aby szybki skan nie dusił pełnego skanu serwera.
-    db.execute("DELETE FROM limits WHERE domain!='vinted.pl' AND until>?",(stamp+7200,))
+    # Krótszy cooldown sklepów (2h) zamiast 12h i natychmiastowy commit przed siecią (brak blokady SQLite!).
+    with db:
+        db.execute('CREATE TABLE IF NOT EXISTS store_roi(store_id TEXT PRIMARY KEY,last_hits INTEGER,last_run INTEGER,zero_streak INTEGER)')
+        db.execute("DELETE FROM limits WHERE domain!='vinted.pl' AND until>?",(stamp+7200,))
     blocked={d for d, in db.execute('SELECT domain FROM limits WHERE until>?',(stamp,))}
     # 3-poziomowy harmonogram (self-healing ROI):
     # - Tier 1 (fast): wyselekcjonowane szybkie outlety co 10 min
