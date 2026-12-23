@@ -301,7 +301,7 @@ def fetch_store(store, fx, max_pages=1):
 
 def verify(offer, kind, rate):
     """Potwierdzenie podstrony dla najważniejszych ofert. Nie zgadujemy rozmiarów."""
-    status, body = fetch(offer.url, timeout=10, use_cache=False)
+    status, body = fetch(offer.url, timeout=10, use_cache=(kind == 'limango'), fresh_ttl=3600.0 if kind == 'limango' else 0.0)
     if status != 200:
         return str(status)
     if kind == 'mandm':

@@ -246,9 +246,20 @@ SLIM_NICHE_RE = re.compile(
     r'\b(?:turtleneck|golf|mock\s*neck|slim\s*fit|tight\s*fit|bodycon|crop(?:ped)?\s*top|cropped|'
     r'seamless|ribbed|fitted|thermal|base\s*layer)\b'
 )
-CORE_LIQUID_SIZES = {'M', 'L', 'XL', '30', '31', '32', '33', '34', '36', 'W30', 'W31', 'W32', 'W33', 'W34', 'W36', '40', '41', '42', '42.5', '43', '44', '44.5', '45'}
-SMALL_BORDER_SIZES = {'S', '28', '29', 'W28', 'W29', '38', '39'}
-EXTREME_ONLY_SIZES = {'3XS', '2XS', 'XXS', 'XS', '24', '25', '26', '27', '3XL', '4XL', '5XL', 'XXXL'}
+CORE_LIQUID_APPAREL = {'M', 'L', 'XL', '38', '40', '42', '48', '50', '52', '54'}
+SMALL_BORDER_APPAREL = {'S', '36', '46'}
+CORE_LIQUID_PANTS = {'M', 'L', 'XL', '30', '31', '32', '33', '34', '36', 'W30', 'W31', 'W32', 'W33', 'W34', 'W36', '38', '40', '42'}
+SMALL_BORDER_PANTS = {'S', '28', '29', 'W28', 'W29'}
+CORE_LIQUID_SHOES = {'40', '40.5', '41', '41.5', '42', '42.5', '43', '43.5', '44', '44.5', '45'}
+SMALL_BORDER_SHOES = {'38', '38.5', '39', '39.5', '45.5', '46'}
+
+
+def size_tiers_for(garment):
+    if garment == 'shoe':
+        return CORE_LIQUID_SHOES, SMALL_BORDER_SHOES
+    if garment == 'pants':
+        return CORE_LIQUID_PANTS, SMALL_BORDER_PANTS
+    return CORE_LIQUID_APPAREL, SMALL_BORDER_APPAREL
 
 
 def match_whitelist(brand, title, garment):
@@ -270,13 +281,14 @@ def color_tier_of(title):
 
 def liquidity_profile(brand, title, garment, gender, sizes_list, cost, est_mid, age_h=None, is_rss=False, has_drop=False):
     """Ocenia jak szybko rzecz faktycznie zejdzie na Vinted PL (0-100) + ROI% + ocena A/B/C.
-    Skalibrowane bez saturacji na 100: odroznia hity M-XL od bialych spodni W24 czy obcislych topow."""
+    Skalibrowane bez saturacji na 100: odroznia hity M-XL od bialych spodni W24 czy kurtek EU 32 (XXS)."""
     t_norm = M.norm(title)
     hype_line, _ = match_whitelist(brand, title, garment)
     ctier = color_tier_of(title)
     sz = {str(s).upper().split('/')[0] for s in (sizes_list or []) if s}
-    core_hits = len(sz & CORE_LIQUID_SIZES)
-    small_hits = len(sz & SMALL_BORDER_SIZES)
+    core_set, small_set = size_tiers_for(garment)
+    core_hits = len(sz & core_set)
+    small_hits = len(sz & small_set)
     only_extreme = bool(sz) and core_hits == 0 and small_hits == 0
     is_slim_niche = bool(SLIM_NICHE_RE.search(t_norm))
     white_pants = garment == 'pants' and bool(WHITE_COLOR_RE.search(t_norm))

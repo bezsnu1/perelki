@@ -335,3 +335,6 @@ class FeedsTest(unittest.TestCase):
         liq_w=value7.liquidity_profile('Carhartt WIP','Spodnie damskie białe Carhartt WIP Pierce Pant','pants','w',['24','25','26','28'],60,140,age_h=1)
         self.assertGreater(liq_m['liquidity'],liq_w['liquidity'])
         self.assertLessEqual(liq_m['liquidity'],98)
+        # 6. EU size 32 on a women's jacket is XXS (extreme small -> Grade C, NEVER Grade A!)
+        liq_xxs=value7.liquidity_profile('adidas','Kurtka damska adidas Adicolor','jacket','w',['32'],86,140,age_h=1)
+        self.assertEqual(liq_xxs['buy_grade'],'C')

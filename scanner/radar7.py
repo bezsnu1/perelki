@@ -270,8 +270,9 @@ def evaluate(offers, histories, stores, cfg, rules, db, fx, now, budget, fast=Fa
         d['target_ok']=d['profit'] is not None and d['profit']>=goal and bool(d['sizes'])
         if d['shoe'] and d['profit'] is not None and not d['target_ok']:
             continue
-        sz_set=set(d['sizes'])
-        has_liquid=bool(sz_set&LIQUID_SIZES)
+        sz_set={str(s).upper().split('/')[0] for s in d['sizes'] if s}
+        core_set, small_set = value7.size_tiers_for(g_type)
+        has_liquid=bool(sz_set&(core_set|small_set))
         only_extreme=bool(sz_set) and not has_liquid
         d['score']+=10*(d['check']=='confirmed')+9*has_liquid-18*only_extreme-10*(not sz_set and d.get('source_type')!='rss')
         d['score']+=24*(real['verdict']=='hit50')+6*(real['verdict']=='basket')-26*(real['verdict']=='tight')
