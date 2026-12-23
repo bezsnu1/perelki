@@ -22,6 +22,8 @@ def config(base,mode,fast=False):
             s['shipping_to_pl']={'picksport.de':5.99,'outlet46.de':16.99,'asphaltgold.com':4.95,
                                  'sportrabat.pl':25,'ubierzsie.com':9,'booztlet.com':29,
                                  'overkillshop.com':9.9,'nakedcph.com':15,'rezetstore.com':12,'vereinsexpress.de':9.9}[dom]
+            if dom=='picksport.de' and 'order=' not in s['url'] and any(k in s['id'] for k in ('70_90','50_70','herren','damen')):
+                s=dict(s,url=s['url']+('&' if '?' in s['url'] else '?')+'order=price-asc')
             if dom=='asphaltgold.com':
                 s['free_from']=140
             elif dom=='overkillshop.com':

@@ -221,3 +221,28 @@ class FeedsTest(unittest.TestCase):
         self.assertEqual(value7.garment_of('NIKE Summerized Destroyer Herren Jacke'),'jacket')
         self.assertEqual(value7.garment_of('adidas Hyperglam Shorts'),'shorts')
         self.assertEqual(value7.garment_of('Nike Sportswear Club T-Shirt'),'tee')
+        # Regresje v8: Crewneck T-Shirt / bluzka NIE moga wpasc jako bluza (hoodie)!
+        self.assertEqual(value7.garment_of('Champion Crewneck T-Shirt'),'tee')
+        self.assertEqual(value7.garment_of('Calvin Klein SS MICRO LOGO CREWNECK TEE'),'tee')
+        self.assertEqual(value7.garment_of('ID Basketball Damska bluzka z siateczki'),'tee')
+    def test_v8_blocks_kids_socks_tights_and_fake_boss(self):
+        from scanner.pipeline import load_rules
+        bl=radar7.M.compile_blacklist(load_rules(str(BASE))['blacklist_substrings'],load_rules(str(BASE))['blacklist_words'],[])
+        st=STORES['v7_mm_0']
+        for title,sz in [
+            ('Nike Y NK FLC PARK20 PO HOODIE',['(122-128','(128-137']),
+            ('ADIDAS B FL PT SPODNIE DRESOWE',['M']),
+            ('Everyday Elevated Crew 1P x Union',['M','L']),
+            ('NIKE Sporttight Herren Trainings-Hose',['M']),
+            ('ADIDAS DAMEN TIGHTS OPT CON CAPRI',['M']),
+            ('PUMA LIGA Baselayer Short Tight',['M']),
+            ('ID Basketball Damska bluzka z siateczki',['M']),
+        ]:
+            o=Offer(st['id'],'MandM',title,'Nike','https://www.mandm.com/pl/pl/product/X',40,200,sizes=sz)
+            self.assertFalse(radar7.eligible(o,st,bl),msg=f'Should reject: {title}')
+        # False Hugo Boss on thebossshop.dk
+        o_boss=Offer('t','Boss','The Boss Push Zip Hood - Black','Hugo Boss','https://thebossshop.dk/products/x',80,250,sizes=['M'])
+        self.assertFalse(radar7.eligible(o_boss,{'url':'https://thebossshop.dk/collections/sale'},bl))
+        # Jackets up to 175 zl are now allowed!
+        o_jkt=Offer(st['id'],'MandM','The North Face Kurtka męska','The North Face','https://www.mandm.com/pl/pl/product/J',145,550,sizes=['M','L'])
+        self.assertIsNotNone(radar7.classify(o_jkt,{},None,None,CFG))

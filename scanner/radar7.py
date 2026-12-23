@@ -13,9 +13,10 @@ from . import value7
 from .connectors import outlets, html
 
 BRAND_SHOPS = {'adidas.pl','nike.com','reebok.eu','puma.com','newbalance.pl','converse.pl'}
-BAD = re.compile(r'\b(?:niemowl\w*|kinder\w*|madchen\w*|jungen\w*|chlopie\w*|dziewcz\w*|dziec\w*|junior\w*|kids?|boys?|girls?|baby|infant|toddler|youth|bambin[oa]|enfant|juniores|socks?|rekawiczki|bikini|kapielowki|slipy|majtki|bielizna|plecak|czapka|skarpety|boxer|backpack|underwear|bra|biustonosz|leggingsy dzieciece)\b')
-CLOTH = re.compile(r'\b(?:tee|t ?shirt\w*|koszul\w*|jack\w*|kurt\w*|spodn\w*|legg\w*|tights?|jogger\w*|dres\w*|hood\w*|sweat\w*|shorts?|szorty|pants?|shirts?|pol[o]|top|bluz\w*|polar\w*|fleece|swet\w*|jeans|tracksuit|kamizel\w*|west[e]|hose|trouser\w*|crewneck|crew|windbreaker|pullover|bomber)\b')
+BAD = re.compile(r'\b(?:niemowl\w*|kinder\w*|jugend\w*|madchen\w*|jungen\w*|chlopie\w*|dziewcz\w*|dziec\w*|mlodziez\w*|junior\w*|kids?|boys?|girls?|baby|infant|toddler|youth|yth|bambin[oa]|enfant|juniores|y nk|b nk|g nk|b fl|g fl|jr|socks?|skarp\w*|crew 1p|crew 3p|crew 6p|3 pack|6 pack|rekawiczki|bikini|kapielowki|slipy|majtki|bielizna|plecak|czapka|boxer|backpack|underwear|bra|biustonosz|baselayer|base layer|kompresyjn\w*|compression|sporttight\w*|tights?|leggings?|capri|radlerhose|bluzk\w*|b ware|trainingsmatte|fitnessmatte|122 128|128 137|137 147|147 158|158 170)\b')
+CLOTH = re.compile(r'\b(?:tee|t ?shirt\w*|koszul\w*|jack\w*|kurt\w*|spodn\w*|jogger\w*|dres\w*|hood\w*|sweatshirt\w*|shorts?|szorty|pants?|shirts?|pol[o]|top|bluz(?:a|y|e|ie|o)?|polar\w*|fleece|swet\w*|jeans|tracksuit|kamizel\w*|west[e]|hose|trouser\w*|crewneck|windbreaker|pullover|bomber)\b')
 SHOE = re.compile(r'\b(?:shoes?|schuh\w*|obuwie|buty|sneakers\w*|klapki|boots?|sandaly|trampki|korki|trainers|adidasy|laczki)\b')
+KIDS_SZ_RE = re.compile(r'(?:122|128|137|140|147|152|158|164|170|\bCM\b|\bYTH\b|\bJR\b)', re.I)
 MEN_RE = re.compile(r'\b(?:mesk\w*|mezczyzn\w*|herren|men|mens|homme|uomo|hombre|dla niego)\b')
 WOMEN_RE = re.compile(r'\b(?:damsk\w*|kobiet\w*|damen|women|womens|femme|donna|mujer|dla niej)\b')
 LIQUID_SIZES = {'S','M','L','XL','28','29','30','31','32','33','34','36','38','39','40','41','42','43','44','45','46'}
@@ -35,11 +36,17 @@ def gender_of(o, store_url=''):
 
 def eligible(o,store,blacklist):
     u=urlsplit(o.url)
-    if (u.scheme!='https' or u.username or not u.path.strip('/') or M.domain_of(o.url)!=M.domain_of(store['url'])
+    dom=M.domain_of(o.url)
+    if (u.scheme!='https' or u.username or not u.path.strip('/') or dom!=M.domain_of(store['url'])
             or url_key(o.url)==url_key(store['url']) or o.out_of_stock or not 1<=o.price_pln<100000):
+        return False
+    # Duński skateshop thebossshop.dk sprzedaje własną linię "The Boss" (to nie Hugo Boss).
+    if dom=='thebossshop.dk' and o.brand=='Hugo Boss' and 'hugo' not in M.norm(o.title):
         return False
     label=M.norm(o.title+' '+o.ptype)
     if BAD.search(label) or M.junk_reason(o.title,o.ptype,blacklist,o.url):
+        return False
+    if o.sizes and any(KIDS_SZ_RE.search(str(s)) for s in o.sizes):
         return False
     if SHOE.search(label):
         o.category='footwear'
@@ -85,8 +92,13 @@ def classify(o, hist, market, variant, cfg):
             return None
         if low is not None and low<40 and max(drop,market_drop,size_drop)<60:
             return None
-    elif price>cfg['apparel_max'] and not (alarm and price<=150):
-        return None
+    else:
+        g_type=value7.garment_of(o.title,o.ptype,o.category)
+        prem=o.brand in value7.PREMIUM_BRANDS or bool(value7.HYPE_SUBLINE_RE.search(M.norm(o.title)))
+        cap={'jacket':175,'hoodie':135 if prem else 115,'pants':125 if prem else 105,
+             'shorts':95 if prem else 75,'tee':85 if prem else 65}.get(g_type,cfg['apparel_max'])
+        if price>cap and not (alarm and price<=max(150,cap+30)):
+            return None
     if not signals and disc<55 and not alarm:
         return None
     if alarm and not signals:
@@ -133,8 +145,8 @@ def verify(pairs, stores, fx, fast):
                     break
             except (ValueError,TypeError,KeyError,IndexError):
                 d['check']='unknown'
-    with ThreadPoolExecutor(max_workers=5) as pool:
-        list(pool.map(visit,[g[:(4 if fast else 10)] for g in list(buckets.values())[:10]]))
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        list(pool.map(visit,[g[:(6 if fast else 18)] for g in list(buckets.values())[:14]]))
 
 
 def evaluate(offers, histories, stores, cfg, rules, db, fx, now, budget, fast=False, online=True):

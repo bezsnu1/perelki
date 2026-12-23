@@ -137,10 +137,10 @@ PREMIUM_BRANDS = {
 HYPE_SUBLINE_RE = re.compile(r'\b(?:tech fleece|acg|nike sb|firebird|originals|terrex|reverse weave|premium|gore ?tex)\b')
 GARMENT_RULES = (
     ('jacket', re.compile(r'\b(?:kurtk\w*|plaszcz\w*|jacke\w*|jacket\w*|coat|parka|windbreaker|bomber|anorak|softshell|kamizel\w*|bezrekaw\w*|gilet|vest|weste|puchow\w*)\b')),
-    ('hoodie', re.compile(r'\b(?:bluz\w*|hood\w*|sweat\w*|polar\w*|fleece|swet\w*|pullover|crewneck|crew|cardigan|kardigan|track ?top)\b')),
-    ('pants', re.compile(r'\b(?:spodn\w*|jogger\w*|jeans\w*|dres\w*|track ?pant\w*|tracksuit|hose\w*|trouser\w*|pants?|chinos?|cargo|legg\w*|tights?)\b')),
     ('shorts', re.compile(r'\b(?:szort\w*|spodenk\w*|shorts?|bermud\w*)\b')),
-    ('tee', re.compile(r'\b(?:koszul\w*|t ?shirt\w*|tee|polo|top|tank|longsleeve|singlet|jersey|trikot)\b')),
+    ('tee', re.compile(r'\b(?:koszul\w*|t ?shirt\w*|tee|polo|bluzk\w*|top|tank|longsleeve|singlet|jersey|trikot)\b')),
+    ('hoodie', re.compile(r'\b(?:bluz(?:a|y|e|ie|o)?|hood\w*|sweatshirt\w*|polar\w*|fleece|swet\w*|pullover|crewneck|crew neck|cardigan|kardigan|track ?top)\b')),
+    ('pants', re.compile(r'\b(?:spodn\w*|jogger\w*|jeans\w*|dres\w*|track ?pant\w*|tracksuit|hose\w*|trouser\w*|pants?|chinos?|cargo)\b')),
 )
 # Orientacyjne przedzialy Vinted PL (low, mid, high, realny_cel_zysku) skalibrowane z data/vinted_prices.json.
 VINTED_BANDS = {
