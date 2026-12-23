@@ -453,3 +453,32 @@ class FeedsTest(unittest.TestCase):
         comb=engine7.combine([peer],1050)
         self.assertIn(comb[0]['buy_grade'],('A','B'))
         self.assertGreater(comb[0]['liquidity'],60)
+    def test_v15_pure_lens_confidence_and_sku_first(self):
+        from scripts import lens_live_helper
+        # 1. Clean SKU formatting for Google Shopping SKU-first queries
+        self.assertEqual(lens_live_helper._fmt_sku_query('Nike','FZ4081222'),'Nike FZ4081-222')
+        self.assertEqual(lens_live_helper._fmt_sku_query('Jordan','FN5842457'),'Jordan FN5842-457')
+        self.assertEqual(lens_live_helper._fmt_sku_query('adidas','JY1337'),'adidas JY1337')
+        # 2. Low-confidence Lens entry must NOT trap or promote an item; high-confidence trusted Lens drives profit
+        orig_loader=engine7._load_lens_live
+        try:
+            engine7._load_lens_live=lambda:{
+                'low1':{'low':90,'p25':95,'median':260,'count':2,'confidence':'low','stamp':1040},
+                'ok1':{'low':140,'p25':190,'median':250,'trusted_count':4,'trusted_p25':195,'trusted_med':245,'count':12,'confidence':'high','stamp':1040},
+                'trap1':{'low':95,'p25':105,'median':120,'trusted_count':3,'trusted_p25':105,'trusted_med':120,'count':10,'confidence':'high','stamp':1040},
+            }
+            feed={'format':7,'node':'laptop','fast':False,'stamp':1050,'removed':{},'items':[
+                {'id':'low1','store_id':'s','brand':'Nike','title':'Nike Bluza czarna','url':'https://x.pl/1','price':80.0,'fee':10.0,'free':200.0,'cost':90.0,'basket_cost':82.5,'shoe':False,'sizes':['M','L'],'radar':True,'score':80,'stamp':1050,'target_ok':False,'shipping_unknown':False,'buy_grade':'B','liquidity':70,'history':{},'quotes':{},'signals':[]},
+                {'id':'ok1','store_id':'s','brand':'adidas','title':'adidas Bluza czarna','url':'https://x.pl/2','price':80.0,'fee':10.0,'free':200.0,'cost':90.0,'basket_cost':82.5,'shoe':False,'sizes':['M','L'],'radar':True,'score':80,'stamp':1050,'target_ok':False,'shipping_unknown':False,'buy_grade':'B','liquidity':70,'history':{},'quotes':{},'signals':[]},
+                {'id':'trap1','store_id':'s','brand':'adidas','title':'adidas Bluza szara','url':'https://x.pl/3','price':90.0,'fee':10.0,'free':200.0,'cost':100.0,'basket_cost':92.5,'shoe':False,'sizes':['M','L'],'radar':True,'score':80,'stamp':1050,'target_ok':False,'shipping_unknown':False,'buy_grade':'A','liquidity':75,'history':{},'quotes':{},'signals':[]},
+            ]}
+            by_id={it['id']:it for it in engine7.combine([feed],1060)}
+            self.assertTrue(by_id['low1'].get('lens_low_conf'))
+            self.assertFalse(by_id['low1'].get('lens_trap'))
+            self.assertFalse(by_id['low1'].get('lens_verified'))
+            self.assertTrue(by_id['ok1'].get('lens_verified'))
+            self.assertEqual(by_id['ok1'].get('buy_grade'),'A')
+            self.assertTrue(by_id['trap1'].get('lens_trap'))
+            self.assertEqual(by_id['trap1'].get('buy_grade'),'C')
+        finally:
+            engine7._load_lens_live=orig_loader

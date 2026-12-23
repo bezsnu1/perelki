@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="pl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Perełki v14 · Radar Nike &amp; adidas + Google Lens</title>
+<title>Perełki v15 · Radar Nike &amp; adidas · Wycena Google Lens</title>
 <meta name="referrer" content="no-referrer">
 <style>
 *{box-sizing:border-box}body{margin:0;background:#f4f6f2;color:#142c28;font:15px/1.45 system-ui,-apple-system,sans-serif;padding-bottom:88px}
@@ -58,6 +58,7 @@ a{color:#08634b;text-decoration:none}.name a{color:inherit}a:hover{text-decorati
 .v-hit50{background:#dff6bc;color:#143b29}.v-basket{background:#fff6d6;color:#5a3e00}.v-tight{background:#fdecea;color:#6e211b}
 .vinted-live{border-radius:8px;background:#ecfdf5;border:1px solid #a7f3d0;padding:6px 9px;font-size:12px;color:#065f46}
 .lens-live{border-radius:8px;background:#eef2ff;border:1px solid #c7d2fe;padding:6px 9px;font-size:12px;color:#312e81}
+.lens-live.warn{background:#fffbeb;border-color:#fde68a;color:#92400e}
 .lens-live.trap{background:#fef2f2;border-color:#fecaca;color:#991b1b}
 .promo-pill{display:inline-flex;align-items:center;gap:5px;background:#fff7ed;border:1px dashed #ea580c;color:#9a3412;padding:3px 8px;border-radius:7px;font-size:12px;font-weight:700;cursor:pointer;width:fit-content}
 .badge{display:inline-block;font-size:11px;font-weight:760;padding:2px 7px;border-radius:5px;margin-right:5px;vertical-align:1px}
@@ -77,10 +78,10 @@ footer{margin:28px 0 40px;display:grid;gap:12px}footer details,.empty{background
 @media(max-width:640px){header{padding-top:12px;padding-bottom:12px}.hero{padding:15px}.grid{gap:11px}.photo{height:185px}.row input{flex-basis:100%}.row select{flex:1 1 44%;max-width:100%}nav{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px}nav button{white-space:nowrap}button,.btn{min-height:40px}.name{min-height:0}.dock{bottom:8px;padding:10px 12px}}
 </style></head>
 <body>
-<header><div class="logo"><i>◆</i> Perełki<small>v14</small></div><div id="clock" class="pulse"></div></header>
+<header><div class="logo"><i>◆</i> Perełki<small>v15</small></div><div id="clock" class="pulse"></div></header>
 <main>
 <div class="hero">
-  <div><h1>Radar Nike, Jordan &amp; adidas · Wycena po Google Lens</h1><p>Główna zakładka skupia się na najszybciej rotujących markach (<b>Nike, Jordan, adidas</b>) z polskich i unijnych outletów, RSS oraz ogłoszeń <b>Nowe z metką</b> (Allegro Lokalnie, OLX). Pozostałe marki czekają obok w <b>🎯 Inne marki</b>.</p></div>
+  <div><h1>Radar Nike, Jordan &amp; adidas · Czysta wycena z Google Lens</h1><p>Wycena pochodzi wyłącznie z porównania cen w polskich sklepach przez <b>Google Lens / kod SKU</b> (Vinted całkowicie oddzielone, dostępne tylko jako ręczny przycisk <b>Vinted ↗</b>). Fałszywe przeceny wpadają automatycznie do <b>Pułapek</b>.</p></div>
   <div class="kpis" id="kpis"></div>
 </div>
 <nav id="tabs" aria-label="Główny widok"></nav>
@@ -102,11 +103,10 @@ footer{margin:28px 0 40px;display:grid;gap:12px}footer details,.empty{background
 <div class="grid" id="grid"></div>
 <button id="more" class="more" hidden>Pokaż więcej</button>
 <footer>
-  <details><summary>Jak działa Perełki v14 (Nike &amp; adidas First, Google Lens i okazje lokalne)</summary>
-  <p><b>Zakładka „🔥 Nike &amp; adidas”</b> to główny widok: zbiera wyłącznie najchętniej kupowane na Vinted PL marki (<b>Nike, Jordan, adidas</b>) z polskich i unijnych outletów, RSS oraz ogłoszeń „Nowe z metką”. Oferty potwierdzone przez <b>Google Lens</b> mają złotą ramkę i lądują na samej górze.</p>
-  <p><b>Zakładka „🏷️ Lokalne (Nowe)”</b> skanuje <b>Allegro Lokalnie</b> i <b>OLX</b> (tylko stan „Nowe” / „Nowa z metką” w okazyjnych cenach). Zawsze sprawdź metki i profil sprzedawcy przed zakupem.</p>
-  <p><b>Zakładka „🎯 Inne marki”</b> zbiera perełki pozostałych dobrych marek (Carhartt WIP, The North Face, Dickies, Ralph Lauren, Levi's, Champion), żeby nie zaśmiecały głównej listy Nike i adidas.</p>
-  <p><b>Weryfikacja Google Lens:</b> Skaner automatycznie porównuje ceny TOP ofert z innymi polskimi sklepami przez Google Lens i odrzuca fałszywe przeceny do „📦 Cały katalog → ⚠️ Pułapki”.</p></details>
+  <details><summary>Jak działa Perełki v15 (Czysty system Google Lens + SKU, zero przekłamań z Vinted)</summary>
+  <p><b>Czysta wycena z Google Lens:</b> Skaner porównuje ceny tego samego modelu w zaufanych polskich sklepach (Zalando, Modivo, adidas, Nike, Sizeer, 50Style, Intersport, Martes, R-GOL, Allegro). Jeśli oferta ma kod producenta (SKU), najpierw szuka dokładnie po kodzie; jeśli nie ma kodu, dopasowuje po zdjęciu i odrzuca zamienniki fast-fashion oraz inne typy ubrań.</p>
+  <p><b>Poziom pewności (Wysoka / Średnia / Słaba):</b> Tylko dopasowania o wysokiej lub średniej pewności (min. 3 sklepy i spójne ceny) dostają złotą odznakę <b>✅ Pewne z Lens</b> albo trafiają do <b>⚠️ Pułapek</b>. Słabe dopasowania są wyraźnie oznaczone do ręcznego kliknięcia <b>📷 Foto ↗</b>.</p>
+  <p><b>Vinted całkowicie oddzielone:</b> Ceny z Vinted nie wpływają na zysk ani na pułapki, bo potrafią być przekłamane. Przycisk <b>Vinted ↗</b> na karcie służy wyłącznie do szybkiego podglądu ręcznego.</p></details>
   <details id="healthPanel"><summary>📡 Zdrowie sklepów i skuteczność źródeł (kliknij sklep, żeby przefiltrować)</summary><div id="healthNodes" class="small" style="margin:6px 0"></div><div id="healthGrid" class="health-grid"></div></details>
   <details><summary>Sklepy do ręcznego sprawdzenia</summary><p id="manual"></p></details>
   <details><summary>Ostatnie skany</summary><p id="nodes"></p></details>
@@ -129,10 +129,10 @@ function saveObj(k,o){try{localStorage.setItem(k,JSON.stringify(o))}catch{}}
 const hiddenIds=loadSet('perelki7_hidden'),savedIds=loadSet('perelki7_saved'),cartIds=loadSet('perelki8_cart');
 const blockedBrands=loadSet('perelki9_blk_brands'),blockedStores=loadSet('perelki9_blk_stores');
 const likedIds=loadSet('perelki10_liked'), dislikedTokens=loadObj('perelki10_disliked');
-let view='na',sub='all',garmentSel='',genderSel='',onlyLiquid=true,onlyNikeAdi=false,onlyHype=false,onlyVinted=false,onlyLens=false,limit=24,rows=data.items;
+let view='na',sub='all',garmentSel='',genderSel='',onlyLiquid=true,onlyNikeAdi=false,onlyHype=false,onlyLensOk=false,onlyLens=false,limit=24,rows=data.items;
 
 const TABS={na:'🔥 Nike & adidas',local:'🏷️ Lokalne (Nowe)',other:'🎯 Inne marki',fresh:'⚡ Świeże < 4 h',rss:'🔥 Okazje RSS',drops:'📉 Spadki',cart:'🛒 Paczki',all:'📦 Cały katalog'};
-const SUBS={all:'Wszystkie ubrania',pack:'Do paczki (+20–45 zł)',hot:'Radar',saved:'Zapisane ★',codes:'Z kodem',traps:'⚠️ Pułapki (Lens/Vinted)',shoe:'👟 Buty (hype)'};
+const SUBS={all:'Wszystkie ubrania',pack:'Do paczki (+20–45 zł)',hot:'Radar',saved:'Zapisane ★',codes:'Z kodem',traps:'⚠️ Pułapki (Lens)',shoe:'👟 Buty (hype)'};
 const LIQ=new Set(['S','M','L','XL','28','29','30','31','32','33','34','36','38','39','40','41','42','42.5','43','44','44.5','45','46']);
 const CORE_LIQ=new Set(['M','L','XL','30','31','32','33','34','36','W30','W32','W34','40','41','42','42.5','43','44','44.5','45']);
 const TOP_SPORT=new Set(['Nike','Jordan','adidas']);
@@ -198,24 +198,24 @@ function calcMode(d,mode){
  const bFee=d.source_type==='rss'?0:(isLocal?(d.fee||10.99):(d.basket_fee!=null?d.basket_fee:(d.shipping_unknown?0:(d.free&&effPrice*4>=d.free?0:Math.round((d.fee||0)*25)/100))));
  const fee=mode==='basket'?bFee:(d.source_type==='rss'?0:(d.fee||0));
  const cost=Math.round((effPrice+fee)*100)/100;
- const liveRef=d.vinted_live&&(d.vinted_live.median||d.vinted_live.low)>0?(d.vinted_live.median||d.vinted_live.low):null;
  const ll=d.lens_live&&((d.lens_live.low||0)>0||(d.lens_live.median||0)>0)?d.lens_live:null;
- // Google Lens jako glowne zrodlo prawdy: realna cena odsprzedazy na Vinted PL = ok. 78-86% ceny w normalnych sklepach
- const lensAnchor=ll?(ll.p25||ll.low||ll.median):null;
- const lensCeil=ll?Math.round(Math.min(lensAnchor*0.86,(ll.median||lensAnchor)*0.78)):null;
- // Gdy mamy Google Lens, to Lens wyznacza glowna cene referencyjna (Vinted tylko jako podpowiedz pomocnicza)
- let refMid=lensCeil||liveRef||b[1];
- const lensTrap=Boolean(lensCeil&&cost>0&&(lensCeil*(1-data.reserve)-cost)<25);
- const lensOk=Boolean(lensCeil&&!lensTrap&&cost>0&&(lensCeil*(1-data.reserve)-cost)>=35);
- const vintedTrap=Boolean(!lensOk&&liveRef&&cost>0&&(d.vinted_live?.count||0)>=10&&(liveRef*(1-data.reserve)-cost)<20);
- const anyTrap=lensTrap||vintedTrap;
+ // Czysta wycena z Google Lens (Vinted calkowicie oddzielone): priorytet zaufanych polskich sklepow + poziom pewnosci
+ const tCnt=ll?(ll.trusted_count||0):0;
+ const lensAnchor=ll?((tCnt>=2&&ll.trusted_p25>0?ll.trusted_p25:null)||ll.p25||ll.low||ll.median):null;
+ const lensMed=ll?((tCnt>=2&&ll.trusted_med>0?ll.trusted_med:null)||ll.median||lensAnchor):null;
+ const lensConf=ll?(ll.confidence||((ll.count>=3&&lensAnchor>0&&lensMed/lensAnchor<=2.2)?'medium':'low')):null;
+ const lensReliable=Boolean(ll&&lensAnchor>0&&(lensConf==='high'||lensConf==='medium'));
+ const lensCeil=ll&&lensAnchor>0?Math.round(Math.min(lensAnchor*0.80,lensMed*0.74)):null;
+ let refMid=lensReliable?lensCeil:b[1];
+ const lensTrap=Boolean(lensReliable&&cost>0&&(lensCeil*(1-data.reserve)-cost)<25);
+ const lensOk=Boolean(lensReliable&&!lensTrap&&cost>0&&(lensCeil*(1-data.reserve)-cost)>=35);
+ const anyTrap=lensTrap;
  const estMid=Math.round((refMid*(1-data.reserve)-cost)*100)/100;
- const dualOk=Boolean(lensOk&&liveRef&&!vintedTrap&&estMid>=30);
  const roi=cost>0?Math.round(100*estMid/cost):0;
  const neededCat=Math.ceil((cost+(estMid>=target?target:catGoal))/(1-data.reserve)-1e-8);
  const verdict=anyTrap?'tight':(estMid>=target?'hit50':estMid>=20?'basket':'tight');
  const liq=Math.max(0,Math.min(100,(d.liquidity!=null?d.liquidity:55)-userPenalty(d)+(likedIds.has(d.id)?12:0)-(anyTrap?30:0)+(lensOk?8:0)));
- return {g,b,effPrice,extra,catGoal,target,fee,cost,estMid,roi,neededCat,verdict,liq,lensCeil,lensTrap,lensOk,vintedTrap,anyTrap,dualOk,hype:d.hype_line||(hype?'Seria Hype':'')};
+ return {g,b,effPrice,extra,catGoal,target,fee,cost,estMid,roi,neededCat,verdict,liq,lensAnchor,lensMed,lensConf,lensReliable,lensCeil,lensTrap,lensOk,anyTrap,hype:d.hype_line||(hype?'Seria Hype':'')};
 }
 const LIQ_APPAREL=new Set(['S','M','L','XL','36','38','40','42','46','48','50','52','54']);
 const LIQ_PANTS=new Set(['S','M','L','XL','28','29','30','31','32','33','34','36','W28','W29','W30','W31','W32','W33','W34','W36','38','40','42']);
@@ -228,7 +228,7 @@ function isWorthBuying(d,mode){
  if(d.shoe&&!m.hype)return false;
  if(ah>=240&&!hasDrop&&d.source_type!=='rss'&&d.source_type!=='local')return false;
  if(d.source_type==='local')return hero&&m.estMid>=Math.min(m.target,30)&&m.liq>=48&&(!onlyLiquid||hasLiquid(d));
- if(d.buy_grade==='A'||m.lensOk||m.dualOk)return m.estMid>=Math.min(m.target,hero?28:35)&&m.liq>=(hero?50:56);
+ if(d.buy_grade==='A'||m.lensOk)return m.estMid>=Math.min(m.target,hero?28:35)&&m.liq>=(hero?50:56);
  if(d.source_type==='rss')return m.estMid>=Math.min(m.target,30)&&m.liq>=48;
  if(hero)return m.estMid>=Math.min(m.target,38)&&m.liq>=52&&(!onlyLiquid||hasLiquid(d));
  return m.verdict==='hit50'&&m.liq>=58&&(!onlyLiquid||hasLiquid(d));
@@ -318,16 +318,16 @@ function card(d){
  const isRss=d.source_type==='rss', isLocal=d.source_type==='local';
  const tagTxt=x.drop>=15?'Spadek −'+Math.round(x.drop)+'%':(isLocal?'🏷️ Lokalne · Nowe':(isRss?(d.hot_temp?'🔥 '+d.hot_temp+'° RSS':'🔥 RSS Okazja'):(m.hype?'⚡ '+m.hype:(d.radar?'Radar':GLABELS[m.g]))));
  const tagCls=x.drop>=15?'drop-tag':(isLocal?'local-tag':(isRss?'rss-tag':(m.hype?'hype-tag':(d.radar?'hot':''))));
- const vBadge=m.verdict==='hit50'?'<span class="badge b-hit50">+'+Math.round(m.estMid)+' zł · ROI '+m.roi+'%</span>':m.verdict==='basket'?'<span class="badge b-basket">Paczka +'+Math.round(m.estMid)+' zł</span>':'<span class="badge b-tight">Słaba marża</span>';
+ const vBadge=m.lensTrap?'<span class="badge b-tight">Pułapka Lens</span>':(m.lensReliable?(m.verdict==='hit50'?'<span class="badge b-hit50">+'+Math.round(m.estMid)+' zł · ROI '+m.roi+'%</span>':m.verdict==='basket'?'<span class="badge b-basket">Paczka +'+Math.round(m.estMid)+' zł</span>':'<span class="badge b-tight">Słaba marża</span>'):'<span class="badge '+(m.verdict==='hit50'?'b-hit50':'b-basket')+'">Szacunek ~+'+Math.round(m.estMid)+' zł</span>');
  const histTrail=x.drop>=15?'<div class="small"><b>📉 Historia: było '+cash(x.prev)+' → teraz '+cash(d.price)+' (−'+Number(x.drop)+'%)</b></div>':(x.low30?'<div class="small">📊 Min. 30 dni w historii: '+cash(x.low30)+'</div>':'');
- const realismLine=m.verdict==='tight'?'Wystaw '+cash(m.neededCat)+' (typowe Vinted: '+m.b[0]+'–'+m.b[2]+' zł)':(m.lensCeil?'Realnie Vinted z Lens: <b>~'+cash(m.lensCeil)+'</b> (wystaw '+cash(m.neededCat)+')':'Vinted PL: <b>'+m.b[0]+'–'+m.b[2]+' zł</b> (wystaw '+cash(m.neededCat)+')');
- const vl=d.vinted_live;
- const vintedLiveHtml=vl&&vl.low?'<div class="vinted-live">ℹ️ <b>Podgląd Vinted (pomocniczo):</b> od '+cash(vl.low)+(vl.median?' · med. '+cash(vl.median):'')+(vl.count?' · '+vl.count+' ofert':'')+(vl.avg_likes?' · śr. '+vl.avg_likes+' ❤️':'')+'</div>':'';
+ const realismLine=m.lensTrap?'Inne sklepy sprzedają za tanio (realna odsprzedaż ~<b>'+cash(m.lensCeil)+'</b>)':(m.lensReliable?'Wycena z Lens: sprzedaż ~<b>'+cash(m.lensCeil)+'</b> (próg +'+m.target+' zł: '+cash(m.neededCat)+')':'Kategoria '+m.b[0]+'–'+m.b[2]+' zł (czeka na Google Lens · kliknij 📷 Foto)');
  const ll=d.lens_live;
  const lensStores=ll&&Array.isArray(ll.stores)&&ll.stores.length?' ('+ll.stores.slice(0,3).map(s=>esc(s.store)+' '+cash(s.price)).join(', ')+')':'';
- const lensLiveHtml=ll&&(ll.low||ll.median)?'<div class="lens-live'+(m.lensTrap?' trap':'')+'">'+(m.lensTrap?'⚠️ <b>Pułapka cenowa (Google Lens):</b> inne sklepy mają już od '+cash(ll.p25||ll.low)+lensStores:'🔍 <b>Google Lens (inne sklepy):</b> od '+cash(ll.p25||ll.low)+(ll.median?' · med. '+cash(ll.median):'')+lensStores)+(ll.sku?' · SKU: <b>'+esc(ll.sku)+'</b>':'')+'</div>':'';
+ const confLbl=m.lensConf==='high'?'Wysoka pewność':(m.lensConf==='medium'?'Średnia pewność':'Słabe dopasowanie');
+ const modeLbl=ll&&ll.source==='shopping_sku'?'po SKU':'po foto';
+ const lensLiveHtml=ll&&(ll.low||ll.median)?'<div class="lens-live'+(m.lensTrap?' trap':(!m.lensReliable?' warn':''))+'">'+(m.lensTrap?'⚠️ <b>Pułapka cenowa (Lens · '+modeLbl+'):</b> sklepy PL mają już od '+cash(m.lensAnchor)+lensStores:(!m.lensReliable?'🔍 <b>Lens ('+confLbl+' · '+(ll.count||0)+' ofert):</b> ok. '+cash(m.lensAnchor)+lensStores+' · kliknij 📷 Foto':'🔍 <b>Sklepy PL (Lens · '+confLbl+' · '+modeLbl+'):</b> od '+cash(m.lensAnchor)+(m.lensMed?' · med. '+cash(m.lensMed):'')+lensStores))+(ll.sku?' · SKU: <b>'+esc(ll.sku)+'</b>':'')+'</div>':'';
  const promoHtml=d.promo?'<button type="button" class="promo-pill" data-copy-code="'+esc(d.promo)+'" title="Kliknij, aby skopiować kod">📋 Kod: '+esc(d.promo)+(d.promo_price?' → '+cash(d.promo_price):'')+'</button>':'';
- const hypeChips='<div class="hype-row">'+(m.lensOk?'<span class="dual-chip">✅ Potwierdzone Lens</span>':'')+(d.hype_line?'<span class="hype-chip">⚡ '+esc(d.hype_line)+'</span>':'')+'<span class="liq-chip'+(m.liq<55?' low':'')+'">Płynność '+m.liq+'/100</span>'+(d.color_tier==='neutral'?'<span class="liq-chip">Neutralny kolor</span>':'')+(sku?'<button type="button" class="sku-copy" data-copy-code="'+esc(sku)+'" title="Kopiuj kod producenta">📋 '+esc(sku)+'</button>':'')+'</div>';
+ const hypeChips='<div class="hype-row">'+(m.lensOk?'<span class="dual-chip">✅ Pewne z Lens'+(m.lensConf==='high'?' ★':'')+'</span>':'')+(d.hype_line?'<span class="hype-chip">⚡ '+esc(d.hype_line)+'</span>':'')+'<span class="liq-chip'+(m.liq<55?' low':'')+'">Płynność '+m.liq+'/100</span>'+(d.color_tier==='neutral'?'<span class="liq-chip">Neutralny kolor</span>':'')+(sku?'<button type="button" class="sku-copy" data-copy-code="'+esc(sku)+'" title="Kopiuj kod producenta">📋 '+esc(sku)+'</button>':'')+'</div>';
  const checks=[
   sku?link(gWeb(codeQ+' cena'),'Kod','','Google: '+codeQ+' cena'):'',
   link(gShop(mainQ),'Zakupy','','Google Zakupy: '+mainQ),
@@ -337,14 +337,14 @@ function card(d){
  ].filter(Boolean).join('');
  const altsHtml=(d.alts&&d.alts.length)?'<p>Też w: '+d.alts.map(a=>link(a.url,a.domain+' ('+cash(a.price)+')')).join(', ')+'</p>':'';
  const genderLbl={m:'Męskie',w:'Damskie',u:'Unisex'}[inferGender(d)];
- return '<article class="'+(m.lensOk?'dual-ok':(vl&&vl.low?'has-vinted':(d.buy_grade==='A'?'grade-a':'')))+'"><div class="photo-wrap"><a class="photo" href="'+safe(d.url)+'" target="_blank" rel="noopener"><span class="tag '+tagCls+'">'+esc(tagTxt)+'</span>'+ageBadge(d)+
+ return '<article class="'+(m.lensOk?'dual-ok':(d.buy_grade==='A'?'grade-a':''))+'"><div class="photo-wrap"><a class="photo" href="'+safe(d.url)+'" target="_blank" rel="noopener"><span class="tag '+tagCls+'">'+esc(tagTxt)+'</span>'+ageBadge(d)+
  (img?'<img loading="lazy" decoding="async" alt="'+esc(d.brand)+'" src="'+img+'">':'<br><br><br>'+esc(d.brand))+'</a>'+
  '<div class="pinbar"><button type="button" class="pin'+(isLiked?' liked':'')+'" data-like="'+esc(d.id)+'" title="Kupiłbym (podbij podobne)">👍</button><button type="button" class="pin" data-dislike="'+esc(d.id)+'" title="Śmieć (ukryj i obniż podobne)">👎</button><button type="button" class="pin'+(isSaved?' saved':'')+'" data-save="'+esc(d.id)+'" title="'+(isSaved?'Usuń z zapisanych':'Zapisz')+'">★</button></div></div>'+
  '<div class="info"><div class="meta"><span>'+esc(GLABELS[m.g])+' · '+genderLbl+' · '+esc(d.merchant||d.domain)+'</span><span>'+date(d.stamp)+'</span></div>'+
  hypeChips+
  '<div class="name">'+link(d.url,d.title)+'</div>'+
  '<div class="price-row"><span class="big">'+(d.domain==='limango.pl'?'od ':'')+cash(m.effPrice)+'</span>'+(m.extra?'<del>'+cash(d.price)+'</del>':(d.original?'<del>'+cash(d.original)+'</del><span class="disc">−'+Number(d.discount)+'%</span>':''))+'</div>'+
- '<div class="small">'+modeText(d,m)+'</div>'+promoHtml+sizePills(d.sizes,isRss,m.g)+histTrail+lensLiveHtml+vintedLiveHtml+
+ '<div class="small">'+modeText(d,m)+'</div>'+promoHtml+sizePills(d.sizes,isRss,m.g)+histTrail+lensLiveHtml+
  '<div class="goal v-'+m.verdict+'">'+vBadge+realismLine+'</div>'+
  '<details><summary>Szczegóły, kody i blokowanie</summary><p>'+esc(d.seller)+' · '+esc(sku||'brak kodu producenta')+'</p>'+
  (d.market?'<p>Mediana '+Number(d.competitors)+' sklepów: '+cash(d.market)+'</p>':'')+altsHtml+
@@ -423,13 +423,13 @@ function draw(){
  const visible=clean.filter(d=>((view==='all'&&sub==='saved')||(!hiddenIds.has(d.id)&&!blockedBrands.has(d.brand)&&!blockedStores.has(d.domain))));
  const worthList=visible.filter(d=>isWorthBuying(d,mode));
  const naWorth=worthList.filter(d=>TOP_SPORT.has(d.brand)&&d.source_type!=='local');
- const otherWorth=worthList.filter(d=>!TOP_SPORT.has(d.brand)&&d.source_type!=='local');
- const naLens=naWorth.filter(d=>d.lens_live&&(d.lens_live.low||d.lens_live.median)).length;
+ const naLensOk=naWorth.filter(d=>calcMode(d,mode).lensOk).length;
  const localCount=visible.filter(d=>d.source_type==='local'&&TOP_SPORT.has(d.brand)&&!calcMode(d,mode).anyTrap).length;
- $('kpis').innerHTML='<div class="kpi"><b>'+naWorth.length+'</b><span>🔥 Nike / adidas</span></div><div class="kpi"><b>'+naLens+'/'+naWorth.length+'</b><span>🔍 Lens Nike/adi</span></div><div class="kpi"><b>'+localCount+'</b><span>🏷️ Nowe lokalnie</span></div><div class="kpi"><b>'+otherWorth.length+'</b><span>🎯 Inne marki</span></div>';
+ const lensTraps=visible.filter(d=>calcMode(d,mode).lensTrap).length;
+ $('kpis').innerHTML='<div class="kpi"><b>'+naWorth.length+'</b><span>🔥 Nike / adidas</span></div><div class="kpi"><b>'+naLensOk+'/'+naWorth.length+'</b><span>✅ Pewne z Lens</span></div><div class="kpi"><b>'+localCount+'</b><span>🏷️ Nowe lokalnie</span></div><div class="kpi"><b>'+lensTraps+'</b><span>⚠️ Pułapki (Lens)</span></div>';
 
  const q=fold($('search').value).replace(/[-_]/g,'').trim().split(/\s+/).filter(Boolean);
- let all=visible.filter(d=>calcMode(d,mode).effPrice<=+$('budget').value&&(!onlyNikeAdi||TOP_SPORT.has(d.brand))&&(!onlyHype||Boolean(calcMode(d,mode).hype))&&(!onlyVinted||Boolean(d.vinted_live&&d.vinted_live.low))&&(!onlyLens||Boolean(d.lens_live&&(d.lens_live.low||d.lens_live.median)))&&(!genderSel||inferGender(d)===genderSel)&&(!garmentSel||inferGarment(d)===garmentSel)&&(!$('brand').value||$('brand').value===d.brand)&&(!$('store').value||$('store').value===d.domain)&&(!$('size').value||(d.sizes||[]).includes($('size').value))&&q.every(s=>fold([d.title,d.sku,d.brand,d.domain,d.merchant,d.hype_line,d.promo].join(' ')).replace(/[-_]/g,'').includes(s)));
+ let all=visible.filter(d=>calcMode(d,mode).effPrice<=+$('budget').value&&(!onlyNikeAdi||TOP_SPORT.has(d.brand))&&(!onlyHype||Boolean(calcMode(d,mode).hype))&&(!onlyLensOk||calcMode(d,mode).lensOk)&&(!onlyLens||Boolean(d.lens_live&&(d.lens_live.low||d.lens_live.median)))&&(!genderSel||inferGender(d)===genderSel)&&(!garmentSel||inferGarment(d)===garmentSel)&&(!$('brand').value||$('brand').value===d.brand)&&(!$('store').value||$('store').value===d.domain)&&(!$('size').value||(d.sizes||[]).includes($('size').value))&&q.every(s=>fold([d.title,d.sku,d.brand,d.domain,d.merchant,d.hype_line,d.promo].join(' ')).replace(/[-_]/g,'').includes(s)));
  if($('size').value)all=all.map(d=>estimate(d,d,$('size').value));
 
  const tabCounts={
@@ -457,8 +457,8 @@ function draw(){
   '<span class="pill-sep"></span>'+
   '<button class="pill'+(onlyNikeAdi?' on':'')+'" id="naBtn">Nike / adidas</button>'+
   '<button class="pill'+(onlyHype?' on':'')+'" id="hypeBtn">⚡ Biała lista</button>'+
-  '<button class="pill'+(onlyVinted?' on':'')+'" id="vintedBtn">✅ Z ceną Vinted</button>'+
-  '<button class="pill'+(onlyLens?' on':'')+'" id="lensBtn">🔍 Z ceną Lens</button>'+
+  '<button class="pill'+(onlyLensOk?' on':'')+'" id="lensOkBtn">✅ Tylko pewne z Lens</button>'+
+  '<button class="pill'+(onlyLens?' on':'')+'" id="lensBtn">🔍 Z danymi Lens</button>'+
   '<button class="pill'+(onlyLiquid?' on':'')+'" id="liqBtn">'+(onlyLiquid?'✓ Tylko S–XL':'Wszystkie rozmiary')+'</button>';
 
  const totalHidden=hiddenIds.size+blockedBrands.size+blockedStores.size+Object.keys(dislikedTokens).length;
@@ -522,7 +522,7 @@ $('quick').onclick=e=>{
  let s=e.target.closest('[data-sex]');if(s){genderSel=genderSel===s.dataset.sex?'':s.dataset.sex;limit=24;draw();return}
  if(e.target.id==='naBtn'){onlyNikeAdi=!onlyNikeAdi;limit=24;draw();return}
  if(e.target.id==='hypeBtn'){onlyHype=!onlyHype;limit=24;draw();return}
- if(e.target.id==='vintedBtn'){onlyVinted=!onlyVinted;limit=24;draw();return}
+ if(e.target.id==='lensOkBtn'){onlyLensOk=!onlyLensOk;limit=24;draw();return}
  if(e.target.id==='lensBtn'){onlyLens=!onlyLens;limit=24;draw();return}
  if(e.target.id==='liqBtn'){onlyLiquid=!onlyLiquid;limit=24;draw()}
 };
@@ -543,7 +543,7 @@ $('grid').onclick=e=>{
 $('unhide').onclick=()=>{hiddenIds.clear();blockedBrands.clear();blockedStores.clear();for(let k of Object.keys(dislikedTokens))delete dislikedTokens[k];saveSet('perelki7_hidden',hiddenIds);saveSet('perelki9_blk_brands',blockedBrands);saveSet('perelki9_blk_stores',blockedStores);saveObj('perelki10_disliked',dislikedTokens);draw()};
 $('more').onclick=()=>{limit+=24;draw()};
 for(let id of ['search','buyMode','extraDisc','minProfit','brand','store','size','budget','order'])$(id).oninput=()=>{limit=24;draw()};
-$('reset').onclick=()=>{document.querySelectorAll('select').forEach(x=>x.selectedIndex=0);$('minProfit').value='50';$('extraDisc').value='0';$('search').value='';garmentSel='';genderSel='';onlyLiquid=true;onlyNikeAdi=false;onlyHype=false;onlyVinted=false;onlyLens=false;view='na';sub='all';limit=24;draw()};
+$('reset').onclick=()=>{document.querySelectorAll('select').forEach(x=>x.selectedIndex=0);$('minProfit').value='50';$('extraDisc').value='0';$('search').value='';garmentSel='';genderSel='';onlyLiquid=true;onlyNikeAdi=false;onlyHype=false;onlyLensOk=false;onlyLens=false;view='na';sub='all';limit=24;draw()};
 $('manual').innerHTML=Object.entries(data.links).map(([k,v])=>link(v,k)).join(' · ');
 refresh();
 if(location.hostname==='bezsnu1.github.io'){

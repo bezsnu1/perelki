@@ -128,7 +128,6 @@ def combine(feeds,now,reserve=.1):
     priced={}
     removed={}
     peer_h=_merge_peer_history(rows,feeds)
-    live_vinted=_load_vinted_live()
     live_lens=_load_lens_live()
     for feed in feeds:
         if feed.get('format')!=7:
@@ -200,14 +199,21 @@ def combine(feeds,now,reserve=.1):
                             d['sku']=str(ll['sku']).strip().upper()
                             d['query']=(d.get('brand','')+' '+d['sku']).strip()
                             d['vinted']=vinted_search_url(d['query'],False)
-                    if (ll.get('median') or 0)>0 and not d.get('market'):
-                        d['market']=ll['median']
+                    # Priorytet dla zaufanych polskich sklepow; wycena i pulapki tylko dla pewnosci high/medium
+                    t_cnt=int(ll.get('trusted_count') or 0)
+                    anchor=(ll.get('trusted_p25') if t_cnt>=2 and (ll.get('trusted_p25') or 0)>0 else None) or ll.get('p25') or ll.get('low') or ll.get('median') or 0
+                    med=(ll.get('trusted_med') if t_cnt>=2 and (ll.get('trusted_med') or 0)>0 else None) or ll.get('median') or anchor
+                    conf=ll.get('confidence')
+                    if not conf:
+                        cnt=int(ll.get('count') or 0)
+                        conf='medium' if (cnt>=3 and anchor>0 and med/anchor<=2.2) else 'low'
+                    d['lens_confidence']=conf
+                    if med>0 and not d.get('market'):
+                        d['market']=med
                         d['competitors']=max(d.get('competitors') or 0, int(ll.get('count') or 0))
-                    anchor=ll.get('p25') or ll.get('low') or ll.get('median') or 0
-                    med=ll.get('median') or anchor
-                    if anchor>0:
-                        # Google Lens jako glowne zrodlo prawdy: realna cena odsprzedazy na Vinted PL to ok. 75-82% ceny w normalnych sklepach
-                        ceil_p=round(min(anchor*0.86, med*0.78))
+                    if anchor>0 and conf in ('high','medium'):
+                        # Czysta wycena z Google Lens (bez Vinted): realna cena odsprzedazy to ~74-80% ceny w polskich sklepach
+                        ceil_p=round(min(anchor*0.80, med*0.74))
                         bc=d.get('basket_cost') or d.get('cost') or d.get('price') or 0
                         d['lens_resale']=ceil_p
                         lens_profit=round(ceil_p*(1-reserve)-bc, 2) if bc>0 else None
@@ -220,20 +226,8 @@ def combine(feeds,now,reserve=.1):
                             d['lens_verified']=True
                             if d.get('buy_grade')!='A' and (d.get('liquidity') or 0)>=(54 if d.get('brand') in ('Nike','Jordan','adidas') else 60):
                                 d['buy_grade']='A'
-        if live_vinted:
-            for lk in (d.get('sku'), d.get('query'), d.get('id')):
-                if lk and lk in live_vinted:
-                    lv=live_vinted[lk]
-                    if isinstance(lv,dict) and -300<=now-int(lv.get('stamp') or 0)<=172800 and (lv.get('low') or 0)>0:
-                        d['vinted_live']=lv
-                        vm=lv.get('median') or lv.get('low') or 0
-                        bc=d.get('basket_cost') or d.get('cost') or d.get('price') or 0
-                        # Vinted jest sygnalem pomocniczym: oznacza pulapke tylko przy duzej probie (>=10 ofert) bez potwierdzenia Lens
-                        if not d.get('lens_verified') and vm>0 and bc>0 and int(lv.get('count') or 0)>=10 and (vm*(1-reserve)-bc)<20:
-                            d['vinted_trap']=True
-                            d['buy_grade']='C'
-                            d['verdict']='tight'
-                        break
+                    elif anchor>0:
+                        d['lens_low_conf']=True
         merged.append(d)
     return sorted(merged,key=radar7.rank)
 
