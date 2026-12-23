@@ -148,6 +148,7 @@ const fold=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u03
 function isCleanItem(d){
  if(d.domain==='thebossshop.dk'&&d.brand==='Hugo Boss'&&!fold(d.title).includes('hugo'))return false;
  const f=fold(d.title);
+ if(d.source_type==='local'&&!/\b(nike|jordan|adidas)\b/.test(f))return false;
  if(BAD_CLIENT.test(f)||SHORT_SLEEVE_HOOD.test(f))return false;
  if((d.sizes||[]).some(s=>KIDS_SZ.test(String(s))))return false;
  return true;

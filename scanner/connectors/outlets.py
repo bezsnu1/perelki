@@ -276,6 +276,8 @@ def olx(body):
         nt = M.norm(title)
         if not title or not href or _LOCAL_JUNK_RE.search(nt) or not _LOCAL_NEW_RE.search(nt):
             continue
+        if M.brand_of(title, '') not in ('Nike', 'Jordan', 'adidas'):
+            continue
         params = {p.get('key'): (p.get('normalizedValue') or p.get('value') or '') for p in (a.get('params') or []) if isinstance(p, dict)}
         if str(params.get('state', '')).lower() != 'new':
             continue
