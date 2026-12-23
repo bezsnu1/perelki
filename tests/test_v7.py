@@ -352,3 +352,25 @@ class FeedsTest(unittest.TestCase):
         # 9. Shoper data-user-value radiogroup size extraction (XWearFactory)
         shoper='<input type="radio" name="option_26" value="106" data-user-value="M"><input type="radio" name="option_26" value="107" data-user-value="L">'
         self.assertEqual(html_conn._extract_radio_sizes(shoper)[0],['M','L'])
+    def test_v12_lens_sku_sort_and_magento_jsonconfig(self):
+        from scanner.connectors import html as html_conn
+        from scripts import lens_live_helper
+        # 1. Windbreaker/track pants classified as pants, not jacket
+        self.assertEqual(value7.garment_of('adidas UNISEX SPORTSWEAR CITY TECH WINDBREAKER PANTS'),'pants')
+        # 2. Levi's and Champion real SKUs accepted; 9-digit store IDs rejected by Lens helper
+        self.assertEqual(value7.codes("Levi's",'A7364-0001'),{'A73640001'})
+        self.assertEqual(value7.codes('Champion','221809'),{'221809'})
+        self.assertEqual(lens_live_helper._clean_sku('112357210','Converse'),'')
+        self.assertEqual(lens_live_helper._clean_sku('112349189',"Levi's"),'')
+        self.assertEqual(lens_live_helper._clean_sku('JW5085','adidas'),'JW5085')
+        self.assertEqual(lens_live_helper._clean_sku('221809','Champion'),'221809')
+        # 3. Standard Magento 2 jsonConfig (SklepMartes) extracts only sizes with non-empty products[]
+        martes='"jsonConfig":{"attributes":{"153":{"id":"153","code":"size","label":"Rozmiar","options":[{"id":"1","label":"S","products":["101"]},{"id":"2","label":"M","products":[]},{"id":"3","label":"L","products":["103"]}]}}}'
+        self.assertEqual(html_conn._extract_embedded_platform_sizes(martes),['S','L'])
+        # 4. Price-asc sorting and shipping applied to Polish Nike/adidas giants
+        _,stores=sources7.config(Path(__file__).resolve().parents[1],'local',False)
+        self.assertIn('sort=price_asc',stores['sizeer_nike_wyp']['url'])
+        self.assertIn('sort=price_asc',stores['jdsports_nike_odziez']['url'])
+        self.assertIn('product_list_order=price',stores['sportano_nike_wyp']['url'])
+        self.assertIn('order=product.price.asc',stores['eastend_adidas']['url'])
+        self.assertEqual(stores['sklepmartes_wyprzedaz_odziez']['shipping_to_pl'],12.0)

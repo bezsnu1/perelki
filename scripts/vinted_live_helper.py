@@ -78,9 +78,14 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--pick", type=int, default=0, help="Wypisz TOP N kandydatow jako JSON")
     ap.add_argument("--merge", type=str, default="", help="Scal JSON wynikow z przegladarki do data/vinted_live.json")
+    ap.add_argument("--merge-file", type=str, default="", help="Scal plik JSON wynikow do data/vinted_live.json")
     args = ap.parse_args()
     if args.pick:
         print(json.dumps(pick_candidates(args.pick), ensure_ascii=False, indent=2))
+    elif args.merge_file:
+        raw = Path(args.merge_file).read_text(encoding="utf-8")
+        n = merge_results(raw)
+        print(json.dumps({"merged": n}))
     elif args.merge:
         n = merge_results(args.merge)
         print(json.dumps({"merged": n}))

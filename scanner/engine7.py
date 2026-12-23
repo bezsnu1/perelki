@@ -3,10 +3,11 @@ from collections import Counter
 import json
 import os
 from pathlib import Path
+import re
 import tempfile
 import time
 from urllib.parse import urlsplit
-from . import http, history7, radar7
+from . import http, history7, radar7, value7
 from .core.matching import domain_of
 from .pipeline import _fetch_all, fetch_rates, load_rules
 from .sources7 import config, discover
@@ -177,22 +178,17 @@ def combine(feeds,now,reserve=.1):
             d['target_ok']=d['profit'] is not None and d['profit']>=d['goal']
             if d['shoe'] and d['profit'] is not None and not d['target_ok']:
                 continue
-        if live_vinted:
-            for lk in (d.get('sku'), d.get('query'), d.get('id')):
-                if lk and lk in live_vinted:
-                    lv=live_vinted[lk]
-                    if isinstance(lv,dict) and -300<=now-int(lv.get('stamp') or 0)<=172800 and (lv.get('low') or 0)>0:
-                        d['vinted_live']=lv
-                        break
         if live_lens and d.get('id') in live_lens:
             ll=live_lens[d['id']]
             if isinstance(ll,dict) and -300<=now-int(ll.get('stamp') or 0)<=259200:
                 if (ll.get('low') or 0)>0 or (ll.get('median') or 0)>0 or ll.get('sku'):
                     d['lens_live']=ll
                     if ll.get('sku') and not d.get('sku'):
-                        d['sku']=ll['sku']
-                        d['query']=(d.get('brand','')+' '+ll['sku']).strip()
-                        d['vinted']=vinted_search_url(d['query'],False)
+                        valid_sku=value7.codes(d.get('brand',''),str(ll['sku']))
+                        if valid_sku or (d.get('brand','') not in value7.CODES and not re.fullmatch(r'\d{8,}',str(ll['sku']).strip())):
+                            d['sku']=str(ll['sku']).strip().upper()
+                            d['query']=(d.get('brand','')+' '+d['sku']).strip()
+                            d['vinted']=vinted_search_url(d['query'],False)
                     if (ll.get('median') or 0)>0 and not d.get('market'):
                         d['market']=ll['median']
                         d['competitors']=max(d.get('competitors') or 0, int(ll.get('count') or 0))
@@ -205,6 +201,19 @@ def combine(feeds,now,reserve=.1):
                             d['lens_trap']=True
                             d['buy_grade']='C'
                             d['verdict']='tight'
+        if live_vinted:
+            for lk in (d.get('sku'), d.get('query'), d.get('id')):
+                if lk and lk in live_vinted:
+                    lv=live_vinted[lk]
+                    if isinstance(lv,dict) and -300<=now-int(lv.get('stamp') or 0)<=172800 and (lv.get('low') or 0)>0:
+                        d['vinted_live']=lv
+                        vm=lv.get('median') or lv.get('low') or 0
+                        bc=d.get('basket_cost') or d.get('cost') or d.get('price') or 0
+                        if vm>0 and bc>0 and int(lv.get('count') or 0)>=3 and (vm*(1-reserve)-bc)<20:
+                            d['vinted_trap']=True
+                            d['buy_grade']='C'
+                            d['verdict']='tight'
+                        break
         merged.append(d)
     return sorted(merged,key=radar7.rank)
 
@@ -254,7 +263,7 @@ def run(base,out,site,node,fast=False,offline_data=None,limit=None,dry=False,liv
         'sneakersnstuff.com', 'nakedcph.com', 'rezetstore.com', 'ubierzsie.com',
         'baskets-store.com', 'selectshop.pl', 'californiaskateshop.pl', 'r-gol.com',
         'basketzone.pl', 'adrenaline.pl', 'xwearfactory.pl', '11teamsports.pl',
-        'desportivo.pl', 'streetstyle24.pl',
+        'desportivo.pl', 'streetstyle24.pl', 'sklepmartes.pl',
     }
     run_tier3 = (int(time.strftime('%H', time.localtime(stamp))) % 6 == 0)
     tier3_skip = set()
@@ -263,14 +272,13 @@ def run(base,out,site,node,fast=False,offline_data=None,limit=None,dry=False,liv
             sid for sid, in db.execute('SELECT store_id FROM store_roi WHERE zero_streak>=2')
             if not sid.startswith('v7_') and sid in stores and domain_of(stores[sid]['url']) not in PROTECTED_DOMAINS
         }
-    # Rotacja sklepow Shopify (max 18 na lokalny skan, priorytet dla top 18 outletow EU i najstarszych):
+    # Rotacja sklepow Shopify (max 18 na lokalny skan, priorytet dla top 15 outletow EU i najstarszych):
     # chroni globalny limit IP Shopify przed masowym 429 i daje staly doplyw swiezych ofert.
     TOP_SHOPIFY = {
         'asphaltgold.com', 'overkillshop.com', 'slamjam.com', 'en.afew-store.com',
         'ubierzsie.com', 'sneakersnstuff.com', 'nakedcph.com', 'rezetstore.com',
         'baskets-store.com', 'oneblockdown.it', 'patta.nl', 'freshcotton.com',
-        'caliroots.com', 'titus.de', 'footdistrict.com', 'urbanstaroma.com',
-        'dope-factory.com', 'urbanexcess.com',
+        'caliroots.com', 'footdistrict.com', 'urbanexcess.com',
     }
     shopify_skip = set()
     if offline_data is None and limit is None and node == 'laptop':

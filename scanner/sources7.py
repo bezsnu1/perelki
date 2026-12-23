@@ -27,12 +27,16 @@ def config(base,mode,fast=False):
             'jdsports.pl': 14.99, 'sportano.pl': 12.99, 'eastend.pl': 12.99,
             'pepegi.eu': 12.99, 'selectshop.pl': 12.0, 'bludshop.com': 12.99,
             'californiaskateshop.pl': 14.99, 'butysportowe.pl': 12.99, 'r-gol.com': 12.99,
+            'sklepmartes.pl': 12.0, 'adrenaline.pl': 12.99, 'desportivo.pl': 12.0,
+            'streetstyle24.pl': 11.99, 'basketzone.pl': 9.9, 'xwearfactory.pl': 14.99,
         }
         KNOWN_FREE = {
             'asphaltgold.com': 140, 'overkillshop.com': 150, 'bergzeit.pl': 299,
             'sportrabat.pl': 500, 'ubierzsie.com': 300, 'sklep.sizeer.com': 250,
             '50style.pl': 180, 'jdsports.pl': 250, 'sportano.pl': 150,
-            'eastend.pl': 250, 'pepegi.eu': 200,
+            'eastend.pl': 250, 'pepegi.eu': 200, 'sklepmartes.pl': 200,
+            'adrenaline.pl': 250, 'desportivo.pl': 200, 'streetstyle24.pl': 200,
+            'basketzone.pl': 300, 'xwearfactory.pl': 250,
         }
         if dom in KNOWN_SHIP:
             s=dict(s,shipping_to_pl=KNOWN_SHIP[dom])
@@ -42,11 +46,17 @@ def config(base,mode,fast=False):
                 s=dict(s,connector='outlet46')
             if dom=='picksport.de' and 'order=' not in s['url'] and any(k in s['id'] for k in ('70_90','50_70','herren','damen')):
                 s=dict(s,url=s['url']+('&' if '?' in s['url'] else '?')+'order=price-asc')
+            if dom in ('sklep.sizeer.com','50style.pl','jdsports.pl') and 'sort=' not in s['url'] and any(k in s['url'].lower() for k in ('wyprzedaz','promo','do-100')):
+                s=dict(s,url=s['url']+('&' if '?' in s['url'] else '?')+'sort=price_asc')
+            if dom=='sportano.pl' and 'product_list_order=' not in s['url'] and any(k in s['url'].lower() for k in ('wyprzedaz','promocj')):
+                s=dict(s,url=s['url']+('&' if '?' in s['url'] else '?')+'product_list_order=price')
+            if dom=='eastend.pl' and 'order=' not in s['url'] and '/brand/' in s['url'].lower():
+                s=dict(s,url=s['url']+('&' if '?' in s['url'] else '?')+'order=product.price.asc')
         if dom=='nike.com' and 'sortBy=' not in s['url'] and '/w/' in s['url']:
             s=dict(s,url=s['url']+('&' if '?' in s['url'] else '?')+'sortBy=priceAsc')
         if fast:
             if not (s.get('fast')
-                    or re.search('picksport_70|picksport_50|picksport_herren_shirts|nike_pl_bluzy|nike_pl_dresy|sizeer_nike_wyp|sizeer_adidas_wyp|eastend_|pepegi_m_|desportivo_outlet',s['id'])):
+                    or re.search('picksport_70|picksport_50|picksport_herren_shirts|nike_pl_bluzy|nike_pl_dresy|sizeer_nike_wyp|sizeer_adidas_wyp|jdsports_nike_odziez|jdsports_adidas_odziez|sportano_nike_wyp|sportano_adidas_wyp|sklepmartes_wyprzedaz_odziez|eastend_nike|eastend_adidas|pepegi_m_bluzy|pepegi_m_kurtki|desportivo_outlet',s['id'])):
                 continue
             s['max_pages']=1
         if s['id'] in stores:

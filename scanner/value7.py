@@ -29,6 +29,8 @@ CODES = {
     'Lacoste':r'(?:TH|SH|PH|BH|XH|CH|EF|PF|SF)\d{4}',
     'Lyle & Scott':r'(?:TS|ML|JK|SH|KN)\d{3,4}[A-Z]{1,3}(?:-[A-Z0-9]{2,5})?',
     'Dickies':r'(?:\d{5}[- ]\d{5}|DK0A[A-Z0-9]{4,8})',
+    'Levi\'s':r'(?:A\d{4}|\d{5})[- ]?\d{4}',
+    'Champion':r'2[012]\d{4}',
     'Ellesse':r'SH[A-Z]\d{5}',
     'Fila':r'F[A-Z]{2}\d{4}',
     'Kappa':r'3[01][A-Z0-9]{5}',
@@ -376,6 +378,8 @@ def garment_of(title, ptype='', category='apparel'):
     t_title = BRAND_JEANS_STRIP_RE.sub(' ', M.norm(title))
     if SWEATER_VEST_RE.search(t_title):
         return 'hoodie'
+    if re.search(r'\b(?:windbreaker|track|shell|rain|fleece)\s+(?:pants?|trouser\w*|spodn\w*|jogger\w*|hose\w*)\b', t_title):
+        return 'pants'
     if re.search(r'\b(?:quarter\s*zip|1/4\s*zip|half\s*zip|glacier)\b', t_title) and not BOTTOMS_RE.search(t_title):
         return 'hoodie'
     if QUARTER_ZIP_FLEECE_RE.search(t_title) and not REAL_JACKET_RE.search(t_title) and not BOTTOMS_RE.search(t_title):

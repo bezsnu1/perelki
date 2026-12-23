@@ -381,7 +381,7 @@ def _extract_embedded_platform_sizes(body: str, category: str = "") -> list[str]
     """Wyciaga dostepne rozmiary dla Magento 2 (Sportano/Martes/8a), MIG/Nuxt (Sizeer/JD Sports)
     oraz kafelkow rozmiarow z klasa size (50style/Pepegi/Limango)."""
     from urllib.parse import unquote
-    # A. Magento 2 (Sportano, Martes, 8a): jawna flaga isInStock per rozmiar
+    # A. Magento 2 (Sportano): jawna flaga isInStock per rozmiar
     mag_opts = _MAGENTO_SIZE_OPT_RE.findall(body or "")
     if mag_opts:
         avail = []
@@ -389,6 +389,22 @@ def _extract_embedded_platform_sizes(body: str, category: str = "") -> list[str]
             if st.lower() != "true":
                 continue
             tok = lbl.split("(", 1)[0].strip()
+            if _accept_size_token(tok, category):
+                avail.append(tok)
+        if avail and not _is_quantity_sequence(avail):
+            return list(dict.fromkeys(avail))
+    # A2. Standardowe Magento 2 jsonConfig (SklepMartes, 8a): options z niepusta lista products
+    m_jc = re.search(r'"code"\s*:\s*"(?:size|rozmiar|size_clothes|size_shoes)"[^\{\[]{0,180}"options"\s*:\s*\[', body or "", re.I)
+    if m_jc:
+        try:
+            arr, _ = json.JSONDecoder().raw_decode((body or "")[m_jc.end() - 1 :])
+        except ValueError:
+            arr = []
+        avail = []
+        for opt in arr if isinstance(arr, list) else []:
+            if not isinstance(opt, dict) or not opt.get("products"):
+                continue
+            tok = str(opt.get("label") or "").split("(", 1)[0].strip()
             if _accept_size_token(tok, category):
                 avail.append(tok)
         if avail and not _is_quantity_sequence(avail):

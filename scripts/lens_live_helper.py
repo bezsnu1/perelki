@@ -4,12 +4,23 @@ from __future__ import annotations
 import argparse
 import json
 from pathlib import Path
+import re
 import sys
 import time
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from scanner import engine7
+from scanner import engine7, value7
+
+
+def _clean_sku(sku: str, brand: str = "") -> str:
+    s = str(sku or "").strip().upper()
+    if not s or re.fullmatch(r"\d{8,}", s):
+        return ""
+    if brand and brand in value7.CODES:
+        hits = value7.codes(brand, s)
+        return s if hits else ""
+    return s
 
 
 def _load_lens(path: Path, now: int) -> dict:
@@ -65,6 +76,8 @@ def merge_results(payload_json: str) -> int:
     for k, v in incoming.items():
         if not isinstance(v, dict):
             continue
+        if v.get("sku"):
+            v["sku"] = _clean_sku(v["sku"], v.get("brand", ""))
         if (v.get("low") or 0) > 0 or v.get("sku"):
             v["stamp"] = now
             existing[k] = v
@@ -77,9 +90,13 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--pick", type=int, default=0)
     ap.add_argument("--merge", type=str, default="")
+    ap.add_argument("--merge-file", type=str, default="")
     args = ap.parse_args()
     if args.pick:
         print(json.dumps(pick_candidates(args.pick), ensure_ascii=False, indent=2))
+    elif args.merge_file:
+        raw = Path(args.merge_file).read_text(encoding="utf-8")
+        print(json.dumps({"merged": merge_results(raw)}))
     elif args.merge:
         print(json.dumps({"merged": merge_results(args.merge)}))
     else:
