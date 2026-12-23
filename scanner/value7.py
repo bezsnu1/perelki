@@ -128,6 +128,73 @@ def economics(cost, target, reserve, quotes):
                 needed=math.ceil((cost+target)/(1-reserve)-1e-8))
 
 
+PREMIUM_BRANDS = {
+    'Carhartt WIP', 'The North Face', 'Ralph Lauren', 'Patagonia', 'Salomon', 'Lacoste',
+    'Tommy Hilfiger', 'Calvin Klein', "Levi's", 'Dickies', 'Hugo Boss', 'Diesel',
+    'Napapijri', 'Helly Hansen', 'Stüssy', "Arc'teryx", 'Champion', 'Lyle & Scott',
+    'Fred Perry', 'Gant', 'EA7', 'Timberland', 'Jordan',
+}
+HYPE_SUBLINE_RE = re.compile(r'\b(?:tech fleece|acg|nike sb|firebird|originals|terrex|reverse weave|premium|gore ?tex)\b')
+GARMENT_RULES = (
+    ('jacket', re.compile(r'\b(?:kurtk\w*|plaszcz\w*|jacke\w*|jacket\w*|coat|parka|windbreaker|bomber|anorak|softshell|kamizel\w*|bezrekaw\w*|gilet|vest|weste|puchow\w*)\b')),
+    ('hoodie', re.compile(r'\b(?:bluz\w*|hood\w*|sweat\w*|polar\w*|fleece|swet\w*|pullover|crewneck|crew|cardigan|kardigan|track ?top)\b')),
+    ('pants', re.compile(r'\b(?:spodn\w*|jogger\w*|jeans\w*|dres\w*|track ?pant\w*|tracksuit|hose\w*|trouser\w*|pants?|chinos?|cargo|legg\w*|tights?)\b')),
+    ('shorts', re.compile(r'\b(?:szort\w*|spodenk\w*|shorts?|bermud\w*)\b')),
+    ('tee', re.compile(r'\b(?:koszul\w*|t ?shirt\w*|tee|polo|top|tank|longsleeve|singlet|jersey|trikot)\b')),
+)
+# Orientacyjne przedzialy Vinted PL (low, mid, high, realny_cel_zysku) skalibrowane z data/vinted_prices.json.
+VINTED_BANDS = {
+    ('tee', False): (40, 58, 80, 25),
+    ('tee', True): (70, 100, 145, 35),
+    ('shorts', False): (45, 70, 95, 25),
+    ('shorts', True): (80, 115, 160, 40),
+    ('pants', False): (90, 125, 165, 50),
+    ('pants', True): (135, 185, 250, 50),
+    ('hoodie', False): (95, 135, 175, 50),
+    ('hoodie', True): (150, 205, 280, 50),
+    ('jacket', False): (145, 210, 290, 70),
+    ('jacket', True): (220, 310, 450, 70),
+    ('shoe', False): (145, 195, 260, 80),
+    ('shoe', True): (200, 280, 390, 80),
+    ('other', False): (55, 80, 115, 30),
+    ('other', True): (90, 130, 185, 45),
+}
+
+
+def garment_of(title, ptype='', category='apparel'):
+    if category == 'footwear':
+        return 'shoe'
+    t = M.norm(title + ' ' + ptype)
+    for kind, pat in GARMENT_RULES:
+        if pat.search(t):
+            return kind
+    return 'other'
+
+
+def market_realism(garment, brand, title, price, fee, free_threshold, shipping_unknown, reserve=0.1):
+    """Realna oplacalnosc odsprzedazy na Vinted PL (pojedynczo i w paczce 4 szt.)."""
+    premium = brand in PREMIUM_BRANDS or bool(HYPE_SUBLINE_RE.search(M.norm(title)))
+    low, mid, high, cat_goal = VINTED_BANDS.get((garment, premium), VINTED_BANDS[('other', False)])
+    if shipping_unknown:
+        basket_fee = 0.0
+    elif free_threshold and price * 4 >= free_threshold:
+        basket_fee = 0.0
+    else:
+        basket_fee = round(fee / 4.0, 2)
+    basket_cost = round(price + basket_fee, 2)
+    est_mid = round(mid * (1 - reserve) - basket_cost, 2)
+    est_high = round(high * (1 - reserve) - basket_cost, 2)
+    if est_mid >= 50:
+        verdict = 'hit50'
+    elif est_mid >= 20:
+        verdict = 'basket'
+    else:
+        verdict = 'tight'
+    return dict(garment=garment, cat_goal=cat_goal, band=[low, mid, high],
+                basket_fee=basket_fee, basket_cost=basket_cost,
+                est_mid=est_mid, est_high=est_high, verdict=verdict)
+
+
 def lookup(db, candidates, budget, now, interval=1.5):
     """Jedno wspólne wyszukanie stanu i rozmiaru. Bez ponawiania po odmowie."""
     blocked = db.execute("SELECT 1 FROM limits WHERE domain='vinted.pl' AND until>?",(now,)).fetchone()

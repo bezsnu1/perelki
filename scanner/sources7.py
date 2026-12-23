@@ -18,11 +18,14 @@ def config(base,mode,fast=False):
         dom=domain_of(s['url'])
         if s['id']=='footlocker_pl_sale_m_shoes':
             s=dict(s,url='https://www.footlocker.pl/category/sale/men/shoes.html')
-        if dom in ('picksport.de','outlet46.de','asphaltgold.com','sportrabat.pl','ubierzsie.com','booztlet.com'):
+        if dom in ('picksport.de','outlet46.de','asphaltgold.com','sportrabat.pl','ubierzsie.com','booztlet.com','overkillshop.com','nakedcph.com','rezetstore.com','vereinsexpress.de'):
             s['shipping_to_pl']={'picksport.de':5.99,'outlet46.de':16.99,'asphaltgold.com':4.95,
-                                 'sportrabat.pl':25,'ubierzsie.com':9,'booztlet.com':29}[dom]
+                                 'sportrabat.pl':25,'ubierzsie.com':9,'booztlet.com':29,
+                                 'overkillshop.com':9.9,'nakedcph.com':15,'rezetstore.com':12,'vereinsexpress.de':9.9}[dom]
             if dom=='asphaltgold.com':
                 s['free_from']=140
+            elif dom=='overkillshop.com':
+                s['free_from']=150
             elif dom=='sportrabat.pl':
                 s['free_from']=500
             elif dom=='ubierzsie.com':

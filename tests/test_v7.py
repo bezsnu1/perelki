@@ -200,3 +200,24 @@ class FeedsTest(unittest.TestCase):
         c_drop=radar7.classify(good,{'drop':35},None,None,CFG)
         self.assertIn('Spadek w historii',c_drop['signals'])
         self.assertGreater(c_drop['score'],c_good['score'])
+    def test_vinted_realism_and_basket_economics(self):
+        # Spodenki adidas za 35 zl + 22 zl dostawy: pojedynczo drogo, ale w paczce 4 szt. realne jako dokladka!
+        r_shorts=value7.market_realism('shorts','adidas','adidas Hyperglam Shorts',35,22,425,False)
+        self.assertEqual(r_shorts['verdict'],'basket')
+        self.assertEqual(r_shorts['basket_fee'],5.5)
+        self.assertGreaterEqual(r_shorts['est_mid'],20)
+        # Spodenki adidas za 65 zl: za drogo nawet w paczce -> tight
+        r_exp_shorts=value7.market_realism('shorts','adidas','adidas Shorts',65,22,425,False)
+        self.assertEqual(r_exp_shorts['verdict'],'tight')
+        # Bluza adidas Originals za 89 zl lub spodnie Carhartt WIP za 55 zl -> hit50!
+        r_hood=value7.market_realism('hoodie','adidas','adidas Originals bluza z kapturem',89,20,475,False)
+        self.assertEqual(r_hood['verdict'],'hit50')
+        r_car=value7.market_realism('pants','Carhartt WIP','Carhartt WIP Rebel Pant',55,15,300,False)
+        self.assertEqual(r_car['verdict'],'hit50')
+        self.assertGreater(r_car['est_mid'],100)
+        # Garment detection
+        self.assertEqual(value7.garment_of('adidas Bluza z kapturem'),'hoodie')
+        self.assertEqual(value7.garment_of('Carhartt WIP spodnie jeansowe'),'pants')
+        self.assertEqual(value7.garment_of('NIKE Summerized Destroyer Herren Jacke'),'jacket')
+        self.assertEqual(value7.garment_of('adidas Hyperglam Shorts'),'shorts')
+        self.assertEqual(value7.garment_of('Nike Sportswear Club T-Shirt'),'tee')

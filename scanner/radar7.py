@@ -210,6 +210,9 @@ def evaluate(offers, histories, stores, cfg, rules, db, fx, now, budget, fast=Fa
     for o,d in valid:
         goal=cfg['shoe_min_profit'] if d['shoe'] else cfg['target']
         d.update(value7.economics(d['cost'],goal,cfg['buffer'],d['quotes']))
+        g_type=value7.garment_of(o.title,o.ptype,o.category)
+        real=value7.market_realism(g_type,d['brand'],d['title'],d['price'],d['fee'],d['free'],d['shipping_unknown'],cfg['buffer'])
+        d.update(real)
         d['goal']=goal
         if d['shipping_unknown']:
             d['profit']=None
@@ -220,9 +223,10 @@ def evaluate(offers, histories, stores, cfg, rules, db, fx, now, budget, fast=Fa
         has_liquid=bool(sz_set&LIQUID_SIZES)
         only_extreme=bool(sz_set) and not has_liquid
         d['score']+=10*(d['check']=='confirmed')+9*has_liquid-18*only_extreme-10*(not sz_set)
+        d['score']+=24*(real['verdict']=='hit50')+6*(real['verdict']=='basket')-26*(real['verdict']=='tight')
         if d['target_ok']:
             d['score']+=min(d['profit'],150)*.2
-        d['score']-=12*d['shipping_unknown']+min(24,d['fee']*.4)
+        d['score']-=12*d['shipping_unknown']+min(16,real['basket_fee']*.5)
         items.append(d)
     stats['_rejected']=rejected
     return sorted(items,key=rank),stats
