@@ -138,14 +138,184 @@ PREMIUM_BRANDS = {
     'Napapijri', 'Helly Hansen', 'Stüssy', "Arc'teryx", 'Champion', 'Lyle & Scott',
     'Fred Perry', 'Gant', 'EA7', 'Timberland', 'Jordan',
 }
-HYPE_SUBLINE_RE = re.compile(r'\b(?:tech fleece|acg|nike sb|firebird|originals|terrex|reverse weave|premium|gore ?tex)\b')
+HYPE_SUBLINE_RE = re.compile(
+    r'\b(?:tech fleece|solo ?swoosh|club fleece|phoenix fleece|acg|nike sb|firebird|beckenbauer|'
+    r'adicolor|originals|z\.?n\.?e|terrex|reverse weave|premium|gore ?tex|chase|american script|'
+    r'pierce|single knee|double knee|detroit|nuptse|drew peak|denali|better sweater|synchilla|'
+    r'torrentshell|874|eisenhower|half ?zip|samba|gazelle|spezial|campus|dunk|air force|9060|2002r|xt-?6)\b'
+)
+# Kolejnosc ma znaczenie: shorts przed pants, a pants przed hoodie (zeby "Fleece Pant" nie wpadal jako bluza!).
 GARMENT_RULES = (
     ('jacket', re.compile(r'\b(?:kurtk\w*|plaszcz\w*|jacke\w*|jacket\w*|coat|parka|windbreaker|bomber|anorak|softshell|kamizel\w*|bezrekaw\w*|gilet|vest|weste|puchow\w*)\b')),
     ('shorts', re.compile(r'\b(?:szort\w*|spodenk\w*|shorts?|bermud\w*)\b')),
+    ('pants', re.compile(r'\b(?:spodn\w*|jogger\w*|jeans\w*|dresow\w*\s+spodn\w*|track ?pant\w*|tracksuit|hose\w*|trouser\w*|pants?|chinos?|cargo)\b')),
     ('tee', re.compile(r'\b(?:koszul\w*|t ?shirt\w*|tee|polo|bluzk\w*|top|tank|longsleeve|singlet|jersey|trikot)\b')),
     ('hoodie', re.compile(r'\b(?:bluz(?:a|y|e|ie|o)?|hood\w*|sweatshirt\w*|polar\w*|fleece|swet\w*|pullover|crewneck|crew neck|cardigan|kardigan|track ?top)\b')),
-    ('pants', re.compile(r'\b(?:spodn\w*|jogger\w*|jeans\w*|dres\w*|track ?pant\w*|tracksuit|hose\w*|trouser\w*|pants?|chinos?|cargo)\b')),
 )
+
+# Biala lista konkretnych serii i modeli z realnymi przedzialami Vinted PL (low, mid, high, cel_zysku).
+MODEL_WHITELIST = (
+    ('Nike', 'Nike Tech Fleece', re.compile(r'\btech\s*fleece\b'), {
+        'hoodie': (210, 275, 355, 70), 'pants': (185, 240, 305, 60),
+        'jacket': (240, 315, 420, 80), 'shorts': (115, 155, 200, 45),
+    }),
+    ('Nike', 'Nike Solo Swoosh', re.compile(r'\bsolo\s*swoosh\b'), {
+        'hoodie': (190, 245, 315, 65), 'pants': (175, 230, 295, 60),
+        'jacket': (240, 310, 400, 75), 'tee': (85, 115, 155, 35),
+    }),
+    ('Nike', 'Nike ACG', re.compile(r'\b(?:acg|all conditions gear)\b'), {
+        'jacket': (260, 360, 500, 90), 'hoodie': (195, 260, 340, 65),
+        'pants': (185, 245, 325, 60), 'shorts': (105, 145, 190, 40), 'tee': (90, 125, 170, 35),
+    }),
+    ('Nike', 'Nike SB', re.compile(r'\bnike\s*sb\b|\bsb\s+(?:hood|fleece|jacket|pant|tee|crew|icon)'), {
+        'hoodie': (155, 205, 275, 55), 'jacket': (210, 285, 385, 75),
+        'pants': (145, 195, 255, 55), 'tee': (75, 105, 145, 30), 'shoe': (250, 340, 450, 95),
+    }),
+    ('Nike', 'Nike Club Fleece', re.compile(r'\b(?:club\s*fleece|sportswear\s*club|phoenix\s*fleece)\b'), {
+        'hoodie': (130, 170, 220, 50), 'pants': (120, 160, 205, 50), 'shorts': (75, 100, 130, 30),
+    }),
+    ('Nike', 'Nike Hype Sneakers', re.compile(r'\b(?:dunk|air\s*force\s*1|af1|air\s*max\s*(?:90|95|97|1|plus|tn))\b'), {
+        'shoe': (270, 360, 470, 100),
+    }),
+    ('Jordan', 'Jordan Essentials / Flight', re.compile(r'\b(?:flight|essential|brooklyn|fleece|retro|jumpman|chicago|varsity)\b'), {
+        'hoodie': (165, 220, 290, 55), 'pants': (145, 195, 255, 50),
+        'jacket': (230, 310, 420, 75), 'tee': (75, 105, 140, 30), 'shoe': (290, 390, 520, 110),
+    }),
+    ('adidas', 'adidas Firebird / Beckenbauer', re.compile(r'\b(?:firebird|beckenbauer|sst\s*track)\b'), {
+        'hoodie': (165, 220, 285, 55), 'jacket': (175, 230, 300, 60), 'pants': (155, 205, 265, 55),
+    }),
+    ('adidas', 'adidas Z.N.E.', re.compile(r'\bz\.?n\.?e\.?\b'), {
+        'hoodie': (160, 215, 280, 55), 'pants': (140, 185, 240, 50), 'jacket': (185, 245, 320, 65),
+    }),
+    ('adidas', 'adidas Terrex', re.compile(r'\bterrex\b'), {
+        'jacket': (230, 315, 430, 80), 'hoodie': (165, 220, 290, 55),
+        'pants': (165, 225, 295, 60), 'shoe': (230, 310, 420, 90),
+    }),
+    ('adidas', 'adidas Originals / Adicolor', re.compile(r'\b(?:adicolor|originals|trefoil)\b'), {
+        'hoodie': (145, 195, 255, 50), 'pants': (135, 180, 235, 50),
+        'jacket': (190, 255, 340, 65), 'tee': (65, 90, 125, 30), 'shorts': (75, 105, 140, 30),
+    }),
+    ('adidas', 'adidas Classics Sneakers', re.compile(r'\b(?:samba|gazelle|spezial|handball|campus\s*00s|sl\s*72)\b'), {
+        'shoe': (260, 340, 440, 95),
+    }),
+    ('Carhartt WIP', 'Carhartt WIP Chase / Script', re.compile(r'\b(?:chase|american\s*script|vista|nelson|hooded\s*sweat)\b'), {
+        'hoodie': (195, 260, 340, 70), 'tee': (95, 130, 175, 40),
+        'pants': (175, 230, 300, 60), 'shorts': (115, 155, 205, 45),
+    }),
+    ('Carhartt WIP', 'Carhartt WIP Detroit / Active', re.compile(r'\b(?:detroit|active\s*jacket|nimbus|michigan|chore|santa\s*fe)\b'), {
+        'jacket': (320, 440, 600, 110),
+    }),
+    ('Carhartt WIP', 'Carhartt WIP Work Pants', re.compile(r'\b(?:pierce|single\s*knee|double\s*knee|rebel|simple\s*pant|newel|brandon|aviation|cargo)\b'), {
+        'pants': (175, 235, 310, 65),
+    }),
+    ('The North Face', 'TNF Nuptse / Mountain / Gore-Tex', re.compile(r'\b(?:nuptse|himalayan|mountain\s*jacket|gore\s*tex|1996|denali|mcmurdo)\b'), {
+        'jacket': (380, 520, 720, 130), 'hoodie': (210, 280, 360, 70),
+    }),
+    ('The North Face', 'TNF Drew Peak / Quest', re.compile(r'\b(?:drew\s*peak|quest|box\s*nse|fine\s*hoodie|standard|glacier)\b'), {
+        'hoodie': (175, 230, 295, 60), 'jacket': (230, 310, 410, 75), 'tee': (80, 110, 145, 35),
+    }),
+    ('Ralph Lauren', 'Ralph Lauren Knit / Polo', re.compile(r'\b(?:half\s*zip|cable|knit|sweter|sweater|hoodie|polo|oxford)\b'), {
+        'hoodie': (210, 285, 380, 75), 'tee': (130, 180, 240, 50), 'jacket': (280, 390, 540, 100),
+    }),
+    ('Patagonia', 'Patagonia Classics', re.compile(r'\b(?:better\s*sweater|synchilla|torrentshell|retro\s*x|p\s*6|baggies)\b'), {
+        'jacket': (290, 395, 530, 100), 'hoodie': (210, 280, 365, 70),
+        'tee': (95, 130, 175, 40), 'shorts': (115, 155, 205, 45),
+    }),
+    ('Dickies', 'Dickies 874 / Eisenhower', re.compile(r'\b(?:874|873|eisenhower|oakport|mapleton|double\s*knee|carpenter)\b'), {
+        'pants': (135, 180, 235, 50), 'jacket': (195, 265, 350, 70), 'hoodie': (135, 180, 235, 50),
+    }),
+    ('Salomon', 'Salomon Sportstyle', re.compile(r'\b(?:xt\s*6|xt\s*4|acs\s*pro|speedcross|xa\s*pro)\b'), {
+        'shoe': (320, 430, 560, 110),
+    }),
+    ('New Balance', 'New Balance Hype', re.compile(r'\b(?:9060|2002r|1906r|530|550|990|991|992|993)\b'), {
+        'shoe': (270, 355, 460, 95),
+    }),
+)
+
+NEUTRAL_COLOR_RE = re.compile(
+    r'\b(?:black|schwarz|czarn\w*|noir|nero|grey|gray|grau|szar\w*|heather|charcoal|anthracite|'
+    r'navy|granat\w*|dark\s*blue|dunkelblau|white|weiss|bial\w*|cream|ecru|off\s*white|ivory|sail|'
+    r'beige|bezow\w*|sand|khaki|olive|oliwkow\w*|dark\s*green|forest|brown|brazow\w*|stone|ash)\b'
+)
+LOUD_COLOR_RE = re.compile(
+    r'\b(?:neon|fluorescent|volt|lime|limonk\w*|orange|pomarancz\w*|impact\s*orange|solar|'
+    r'yellow|zolt\w*|gelb|pink|rozow\w*|magenta|fuchsia|coral|turquoise|turkus\w*|violet|purple|fiolet\w*)\b'
+)
+CORE_LIQUID_SIZES = {'M', 'L', 'XL', '30', '31', '32', '33', '34', '36', 'W30', 'W32', 'W34', '40', '41', '42', '42.5', '43', '44', '44.5', '45'}
+EXTREME_ONLY_SIZES = {'3XS', '2XS', 'XXS', 'XS', '3XL', '4XL', '5XL', 'XXXL'}
+
+
+def match_whitelist(brand, title, garment):
+    t = M.norm(title)
+    for b, label, pat, bands in MODEL_WHITELIST:
+        if b == brand and pat.search(t):
+            return label, bands.get(garment)
+    return '', None
+
+
+def color_tier_of(title):
+    t = M.norm(title)
+    if LOUD_COLOR_RE.search(t) and not re.search(r'\b(?:black|czarn\w*|schwarz|navy|granat\w*)\b', t):
+        return 'loud'
+    if NEUTRAL_COLOR_RE.search(t):
+        return 'neutral'
+    return 'other'
+
+
+def liquidity_profile(brand, title, garment, gender, sizes_list, cost, est_mid, age_h=None, is_rss=False, has_drop=False):
+    """Ocenia jak szybko rzecz faktycznie zejdzie na Vinted PL (0-100) + ROI% + ocena A/B/C."""
+    hype_line, _ = match_whitelist(brand, title, garment)
+    ctier = color_tier_of(title)
+    sz = {str(s).upper().split('/')[0] for s in (sizes_list or []) if s}
+    has_core = bool(sz & CORE_LIQUID_SIZES)
+    has_s = 'S' in sz or bool(sz & {'28', '29', 'W28', 'W29', '38', '39'})
+    only_extreme = bool(sz) and not has_core and not has_s
+    score = 45
+    if brand in TOP_SPORT_BRANDS:
+        score += 14
+    elif brand in PREMIUM_BRANDS:
+        score += 12
+    if hype_line:
+        score += 22
+    if ctier == 'neutral':
+        score += 10
+    elif ctier == 'loud' and not hype_line:
+        score -= 16
+    if has_core:
+        score += 14
+    elif has_s:
+        score += 5
+    elif only_extreme:
+        score -= 26
+    elif not sz and not is_rss:
+        score -= 8
+    if garment in ('hoodie', 'jacket', 'pants', 'shoe'):
+        score += 8
+    elif garment in ('tee', 'shorts'):
+        score -= 4
+    if gender in ('m', 'u') and garment in ('hoodie', 'jacket', 'pants'):
+        score += 5
+    if has_drop:
+        score += 10
+    if age_h is not None:
+        if age_h <= 6:
+            score += 10
+        elif age_h >= 168 and not has_drop:
+            score -= 16
+    score = max(0, min(100, int(round(score))))
+    roi_pct = int(round(100.0 * est_mid / cost)) if cost and cost > 0 else 0
+    # Klasa A: realnie warta kupna (wysoka plynnosc, dobry zysk lub ROI, nie zalezaly lezak, nie skrajny rozmiar)
+    stale = age_h is not None and age_h >= 240 and not has_drop
+    if (not only_extreme and not stale and score >= 68 and
+            ((est_mid >= 50 and roi_pct >= 40) or (est_mid >= 35 and roi_pct >= 70 and hype_line) or (is_rss and est_mid >= 35))):
+        grade = 'A'
+    elif not only_extreme and score >= 52 and (est_mid >= 35 or (est_mid >= 22 and roi_pct >= 50)):
+        grade = 'B'
+    else:
+        grade = 'C'
+    return dict(hype_line=hype_line, color_tier=ctier, liquidity=score, roi_pct=roi_pct, buy_grade=grade)
+
+
 # Orientacyjne przedzialy Vinted PL (low, mid, high, realny_cel_zysku) skalibrowane z data/vinted_prices.json.
 VINTED_BANDS = {
     ('tee', False): (40, 58, 80, 25),
@@ -189,9 +359,12 @@ VINTED_BANDS_TOP_SPORT = {
 
 def market_realism(garment, brand, title, price, fee, free_threshold, shipping_unknown, reserve=0.1):
     """Realna oplacalnosc odsprzedazy na Vinted PL (pojedynczo i w paczce 4 szt.)."""
-    hype = bool(HYPE_SUBLINE_RE.search(M.norm(title)))
+    wl_label, wl_band = match_whitelist(brand, title, garment)
+    hype = bool(wl_label or HYPE_SUBLINE_RE.search(M.norm(title)))
     premium = brand in PREMIUM_BRANDS or hype
-    if brand in TOP_SPORT_BRANDS and not hype and brand != 'Jordan':
+    if wl_band:
+        low, mid, high, cat_goal = wl_band
+    elif brand in TOP_SPORT_BRANDS and not hype and brand != 'Jordan':
         low, mid, high, cat_goal = VINTED_BANDS_TOP_SPORT.get(garment, VINTED_BANDS[('other', False)])
     else:
         low, mid, high, cat_goal = VINTED_BANDS.get((garment, premium), VINTED_BANDS[('other', False)])

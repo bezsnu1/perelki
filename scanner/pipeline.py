@@ -81,9 +81,17 @@ def fetch_rates() -> dict:
 
 # --- pobieranie sklepow --------------------------------------------------------
 def _fetch_store(store: dict, fx: dict) -> tuple[list, str | None]:
-    from .connectors import outlets
-    fn = outlets.fetch_store if store.get("connector") in outlets.PARSERS else shopify_conn.fetch_store if store.get("connector") == "shopify" else html_conn.fetch_store
-    default_pages = 2 if store.get("connector") == "shopify" else 1
+    from .connectors import outlets, deals_rss
+    conn = store.get("connector")
+    if conn == "deals_rss":
+        fn = deals_rss.fetch_store
+    elif conn in outlets.PARSERS:
+        fn = outlets.fetch_store
+    elif conn == "shopify":
+        fn = shopify_conn.fetch_store
+    else:
+        fn = html_conn.fetch_store
+    default_pages = 2 if conn == "shopify" else 1
     try:
         offers, problem = fn(store, fx, max_pages=int(store.get("max_pages", default_pages)))
     except Exception as e:

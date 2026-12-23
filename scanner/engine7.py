@@ -38,17 +38,22 @@ def unique(offers, stores):
 
 
 def _merge_peer_history(rows, feeds):
-    """Zachowaj najsilniejszy znany spadek i najnizsze minimum 30 dni ze wszystkich maszyn."""
+    """Zachowaj najsilniejszy znany spadek, najnizsze minimum 30 dni i najwczesniejsze first_seen ze wszystkich maszyn."""
     best_h={}
     for feed in feeds:
         if feed.get('format')!=7:
             continue
         for item in feed.get('items',[]):
+            k=item.get('id')
+            fs=item.get('first_seen') or (item.get('history') or {}).get('first_seen')
             h=item.get('history')
+            if not fs and not (isinstance(h,dict) and (h.get('drop') or h.get('low30'))):
+                continue
+            cur=best_h.setdefault(k,{})
+            if fs and (not cur.get('first_seen') or fs<cur['first_seen']):
+                cur['first_seen']=fs
             if not isinstance(h,dict):
                 continue
-            k=item.get('id')
-            cur=best_h.setdefault(k,{})
             if h.get('drop') and h['drop']>(cur.get('drop') or 0):
                 cur['drop']=h['drop']
                 if h.get('prev'): cur['prev']=h['prev']
@@ -93,12 +98,24 @@ def _ingest_peer_history(db, repo_feeds, local_feeds, own_name, now):
                         db.execute('UPDATE product SET last=?,changed=?,seen=? WHERE id=?',(cents,ts,ts,row[0]))
 
 
+def _load_vinted_live():
+    for p in (Path(__file__).resolve().parents[1]/'data'/'vinted_live.json',
+              Path(__file__).resolve().parents[1]/'data'/'runtime7'/'vinted_live.json'):
+        if p.exists():
+            try:
+                return json.loads(p.read_text('utf8'))
+            except (OSError, ValueError):
+                pass
+    return {}
+
+
 def combine(feeds,now,reserve=.1):
     from .value7 import economics
     rows={}
     priced={}
     removed={}
     peer_h=_merge_peer_history(rows,feeds)
+    live_vinted=_load_vinted_live()
     for feed in feeds:
         if feed.get('format')!=7:
             continue
@@ -128,6 +145,12 @@ def combine(feeds,now,reserve=.1):
                 if ph.get('drop_size'): dh['drop_size']=ph['drop_size']
             if ph.get('low30') and (not dh.get('low30') or ph['low30']<dh['low30']):
                 dh['low30']=ph['low30']
+            if ph.get('first_seen'):
+                old_fs=d.get('first_seen') or dh.get('first_seen') or now
+                best_fs=min(old_fs,ph['first_seen'])
+                dh['first_seen']=best_fs
+                d['first_seen']=best_fs
+                d['age_h']=round(max(0,now-best_fs)/3600.0,1)
             d['history']=dh
         if d.get('sku'):
             old=priced.get(k,{})
@@ -141,6 +164,13 @@ def combine(feeds,now,reserve=.1):
             d['target_ok']=d['profit'] is not None and d['profit']>=d['goal']
             if d['shoe'] and d['profit'] is not None and not d['target_ok']:
                 continue
+        if live_vinted:
+            for lk in (d.get('sku'), d.get('query'), d.get('id')):
+                if lk and lk in live_vinted:
+                    lv=live_vinted[lk]
+                    if isinstance(lv,dict) and 0<=now-int(lv.get('stamp') or 0)<=172800 and (lv.get('low') or 0)>0:
+                        d['vinted_live']=lv
+                        break
         merged.append(d)
     return sorted(merged,key=radar7.rank)
 

@@ -292,15 +292,15 @@ _INSTOCK_JSONLD_RE = re.compile(r'"availability"\s*:\s*"[^"]*(?:InStock|LimitedA
 
 
 def _is_quantity_sequence(vals: list[str]) -> bool:
-    """Wykrywa listy ilosci sztuk (np. 1..15, 1..50, 10..29) w <select>."""
+    """Wykrywa listy ilosci sztuk (np. 1..15, 1..50) w <select>, ale NIE odrzuca pasow jeansow (26..36)."""
     if not vals:
         return False
     if all(v.isdigit() and int(v) <= 20 for v in vals):
         return True
     nums = [int(v) for v in vals if v.isdigit()]
     if len(nums) >= 5 and len(nums) == len(vals):
-        # Ciag kolejnych liczb calkowitych zawierajacy liczby ponizej 34 (np. 10..29) to nie rozmiary.
-        if any(n < 34 for n in nums) and (max(nums) - min(nums) + 1) <= len(set(nums)) + 2:
+        # Ciagi ilosci zaczynaja sie od niskich liczb (<=10); rozmiary spodni zaczynaja sie od 24+.
+        if min(nums) <= 10 and (max(nums) - min(nums) + 1) <= len(set(nums)) + 2:
             return True
     return False
 

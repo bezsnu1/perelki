@@ -1474,7 +1474,7 @@
     {
       "id": "v7_o46_4",
       "name": "Outlet46",
-      "url": "https://www.outlet46.de/herren/?sorting=sorting.price.asc",
+      "url": "https://www.outlet46.de/marken/puma/?sorting=sorting.price.asc",
       "connector": "outlet46",
       "currency": "EUR",
       "shipping_to_pl": 16.99,
@@ -1485,7 +1485,7 @@
     {
       "id": "v7_o46_5",
       "name": "Outlet46",
-      "url": "https://www.outlet46.de/damen/?sorting=sorting.price.asc",
+      "url": "https://www.outlet46.de/marken/the-north-face/?sorting=sorting.price.asc",
       "connector": "outlet46",
       "currency": "EUR",
       "shipping_to_pl": 16.99,
@@ -1527,6 +1527,116 @@
       "enabled": true,
       "max_pages": 1,
       "fast": true
+    },
+    {
+      "id": "v7_rss_pep_bluzy",
+      "name": "Pepper.pl Bluzy",
+      "url": "https://www.pepper.pl/rss/grupa/bluzy",
+      "connector": "deals_rss",
+      "currency": "PLN",
+      "shipping_to_pl": 0,
+      "enabled": true,
+      "max_pages": 1,
+      "fast": true
+    },
+    {
+      "id": "v7_rss_pep_kurtki",
+      "name": "Pepper.pl Kurtki",
+      "url": "https://www.pepper.pl/rss/grupa/kurtki",
+      "connector": "deals_rss",
+      "currency": "PLN",
+      "shipping_to_pl": 0,
+      "enabled": true,
+      "max_pages": 1,
+      "fast": false
+    },
+    {
+      "id": "v7_rss_pep_spodnie",
+      "name": "Pepper.pl Spodnie",
+      "url": "https://www.pepper.pl/rss/grupa/spodnie",
+      "connector": "deals_rss",
+      "currency": "PLN",
+      "shipping_to_pl": 0,
+      "enabled": true,
+      "max_pages": 1,
+      "fast": false
+    },
+    {
+      "id": "v7_rss_pep_moda",
+      "name": "Pepper.pl Moda",
+      "url": "https://www.pepper.pl/rss/grupa/moda",
+      "connector": "deals_rss",
+      "currency": "PLN",
+      "shipping_to_pl": 0,
+      "enabled": true,
+      "max_pages": 1,
+      "fast": true
+    },
+    {
+      "id": "v7_rss_pep_meska",
+      "name": "Pepper.pl Odzież męska",
+      "url": "https://www.pepper.pl/rss/grupa/odziez-meska",
+      "connector": "deals_rss",
+      "currency": "PLN",
+      "shipping_to_pl": 0,
+      "enabled": true,
+      "max_pages": 1,
+      "fast": false
+    },
+    {
+      "id": "v7_rss_pep_koszulki",
+      "name": "Pepper.pl Koszulki",
+      "url": "https://www.pepper.pl/rss/grupa/koszulki",
+      "connector": "deals_rss",
+      "currency": "PLN",
+      "shipping_to_pl": 0,
+      "enabled": true,
+      "max_pages": 1,
+      "fast": false
+    },
+    {
+      "id": "v7_rss_pep_obuwie",
+      "name": "Pepper.pl Obuwie",
+      "url": "https://www.pepper.pl/rss/grupa/obuwie",
+      "connector": "deals_rss",
+      "currency": "PLN",
+      "shipping_to_pl": 0,
+      "enabled": true,
+      "max_pages": 1,
+      "fast": false
+    },
+    {
+      "id": "v7_rss_myd_fash",
+      "name": "MyDealz.de Moda",
+      "url": "https://www.mydealz.de/rss/gruppe/fashion-accessoires",
+      "connector": "deals_rss",
+      "currency": "EUR",
+      "shipping_to_pl": 0,
+      "enabled": true,
+      "max_pages": 1,
+      "fast": true
+    },
+    {
+      "id": "v7_rss_myd_hot",
+      "name": "MyDealz.de Hot",
+      "url": "https://www.mydealz.de/rss/hot",
+      "connector": "deals_rss",
+      "currency": "EUR",
+      "shipping_to_pl": 0,
+      "enabled": true,
+      "max_pages": 1,
+      "fast": false
+    },
+    {
+      "id": "v7_rss_dea_mode",
+      "name": "Dealabs.com Moda",
+      "url": "https://www.dealabs.com/rss/groupe/mode-accessoires",
+      "connector": "deals_rss",
+      "currency": "EUR",
+      "shipping_to_pl": 0,
+      "enabled": true,
+      "max_pages": 1,
+      "fast": false
     }
   ],
   "manual": {

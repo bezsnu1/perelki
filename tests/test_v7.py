@@ -274,3 +274,44 @@ class FeedsTest(unittest.TestCase):
         f_pc=dict(format=7,items=[dict(id='x',stamp=1100,shoe=False,score=10,target_ok=False,radar=False,cost=60,goal=50,history={'drop':0,'low30':60})])
         merged=engine7.combine([f_srv,f_pc],1150)
         self.assertEqual(merged[0]['history']['drop'],65)
+    def test_v10_whitelist_liquidity_rss_junk_and_waist_sizes(self):
+        from scanner.connectors import deals_rss, html as html_conn
+        from scanner.pipeline import load_rules
+        # 1. Fleece Pant -> pants (never hoodie!) & Solo Swoosh whitelist valuation -> hit50!
+        self.assertEqual(value7.garment_of('NRG Soloswoosh Fleece Pant'),'pants')
+        self.assertEqual(value7.garment_of('Nike Tech Fleece Jogger'),'pants')
+        r_ss=value7.market_realism('pants','Nike','NRG Solo Swoosh Fleece Pant',133,15,400,False)
+        self.assertEqual(r_ss['verdict'],'hit50')
+        self.assertGreater(r_ss['est_mid'],60)
+        # 2. Liquidity & Grade A for black Nike Solo Swoosh XL vs loud/stale/XS junk
+        liq_a=value7.liquidity_profile('Nike','Nike Solo Swoosh Fleece Pant Black','pants','m',['L','XL'],135,72,age_h=1.5)
+        liq_c=value7.liquidity_profile('adidas','adidas Neon Orange Polar','hoodie','w',['XS'],110,15,age_h=300)
+        self.assertEqual(liq_a['buy_grade'],'A')
+        self.assertGreater(liq_a['liquidity'],80)
+        self.assertEqual(liq_c['buy_grade'],'C')
+        # 3. Hard-block hi-vis vests & short-sleeve hoodies
+        bl=radar7.M.compile_blacklist(load_rules(str(BASE))['blacklist_substrings'],load_rules(str(BASE))['blacklist_words'],[])
+        st=STORES['v7_mm_0']
+        for bad_t in [
+            'Dickies High Visibility Vest Herren Sicherheitsweste SA22010AA',
+            'Kamizelka męska odblaskowa Dickies SA22010AA',
+            'adidas Mężczyźni bluza do koszykówki z krótkim rękawem',
+        ]:
+            o=Offer(st['id'],'MandM',bad_t,'Dickies','https://www.mandm.com/pl/pl/product/BAD',20,100,sizes=['M'])
+            self.assertFalse(radar7.eligible(o,st,bl),msg=f'Should block: {bad_t}')
+        # 4. Jeans waist sizes 26..32 in <select> are NOT treated as quantity dropdown!
+        self.assertFalse(html_conn._is_quantity_sequence(['26','27','28','29','30','31','32']))
+        self.assertTrue(html_conn._is_quantity_sequence(['1','2','3','4','5','6','7']))
+        # 5. Pepper/MyDealz RSS connector extracts merchant, price, sizes, and promo code
+        xml='''<rss><channel><item>
+        <category><![CDATA[Bluzy]]></category>
+        <pepper:merchant name="adidas" price="103,00zł"/>
+        <title><![CDATA[142° - Bluza męska Adidas Firebird Originals czarna rozm: M-XL z kodem EXTRA25 zamiast 329 zł]]></title>
+        <link>https://www.pepper.pl/promocje/bluza-adidas-firebird-123</link>
+        <description><![CDATA[<strong>103,00zł - adidas</strong> Kod rabatowy: EXTRA25]]></description>
+        </item></channel></rss>'''
+        rss_st={'id':'v7_rss_pep_bluzy','name':'Pepper.pl Bluzy','url':'https://www.pepper.pl/rss/grupa/bluzy','currency':'PLN','shipping_to_pl':0,'connector':'deals_rss'}
+        oo=deals_rss.parse_rss(xml,rss_st,{'PLN':1,'EUR':4.25})
+        self.assertEqual(len(oo),1)
+        self.assertEqual((oo[0].brand,oo[0].price_pln,oo[0].original_price_pln,oo[0].promo_code,oo[0].sizes),('adidas',103.0,329.0,'EXTRA25',['M','L','XL']))
+        self.assertEqual((oo[0].source_type,oo[0].merchant,oo[0].hot_temp),('rss','adidas',142))

@@ -319,6 +319,24 @@ def verify(offer, kind, rate):
                  if 'option-tile-text__text' in inner and 'disabled' not in attrs]
         if not raw or not sizes:
             return 'unknown'
+    elif kind == 'outlet46':
+        if re.search(r'schema\.org/(?:SoldOut|OutOfStock)', body, re.I) and not re.search(r'schema\.org/InStock', body, re.I):
+            return 'sold'
+        raw = find(r'"price"\s*:\s*"?([\d.,]+)"?', body) or find(r'(\d+[.,]\d{2})\s*€', body)
+        sizes = [text(s) for s in re.findall(r'class="[^"]*availsize[^"]*"[^>]*>(.*?)</span>', body, re.S)]
+        if not sizes:
+            sizes = [text(inner) for attrs, inner in re.findall(r'<option\b([^>]*)>(.*?)</option>', body, re.S)
+                     if 'disabled' not in attrs.lower() and re.fullmatch(r'(?:XXS|XS|S|M|L|XL|XXL|2XL|3XL|\d{2}(?:[.,]5)?)', text(inner), re.I)]
+        sizes = list(dict.fromkeys(s for s in sizes if s and 'onesize' not in s.lower()))
+        if not sizes and re.search(r'ausverkauft|nicht\s+verfügbar|leider\s+vergriffen', body, re.I):
+            return 'sold'
+        if not raw:
+            return 'unknown'
+        if sizes:
+            offer.sizes = sizes
+        if abs(number(raw)*rate-offer.price_pln) > 1.5:
+            return 'changed'
+        return 'confirmed' if sizes else 'unknown'
     else:
         return 'unknown'
     if abs(number(raw)*rate-offer.price_pln) > .02:

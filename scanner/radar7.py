@@ -13,7 +13,18 @@ from . import value7
 from .connectors import outlets, html
 
 BRAND_SHOPS = {'adidas.pl','nike.com','reebok.eu','puma.com','newbalance.pl','converse.pl'}
-BAD = re.compile(r'\b(?:niemowl\w*|kinder\w*|jugend\w*|madchen\w*|jungen\w*|chlopie\w*|dziewcz\w*|dziec\w*|mlodziez\w*|junior\w*|kids?|boys?|girls?|baby|infant|toddler|youth|yth|bambin[oa]|enfant|juniores|y nk|b nk|g nk|b fl|g fl|jr|socks?|skarp\w*|crew 1p|crew 3p|crew 6p|3 pack|6 pack|rekawiczki|bikini|kapielowki|slipy|majtki|bielizna|plecak|czapka|boxer|backpack|underwear|bra|biustonosz|baselayer|base layer|kompresyjn\w*|compression|sporttight\w*|tights?|leggings?|capri|radlerhose|bluzk\w*|b ware|trainingsmatte|fitnessmatte|122 128|128 137|137 147|147 158|158 170)\b')
+BAD = re.compile(
+    r'\b(?:niemowl\w*|kinder\w*|jugend\w*|madchen\w*|jungen\w*|chlopie\w*|dziewcz\w*|dziec\w*|'
+    r'mlodziez\w*|junior\w*|kids?|boys?|girls?|baby|infant|toddler|youth|yth|bambin[oa]|enfant|'
+    r'juniores|y nk|b nk|g nk|b fl|g fl|jr|socks?|skarp\w*|crew 1p|crew 3p|crew 6p|3 pack|6 pack|'
+    r'rekawiczki|bikini|kapielowki|badehose|schwimm\w*|rashguard|slipy|majtki|bielizna|plecak|'
+    r'czapka|boxer|backpack|underwear|bra|biustonosz|baselayer|base layer|kompresyjn\w*|'
+    r'compression|sporttight\w*|tights?|leggings?|capri|radlerhose|bluzk\w*|b ware|'
+    r'trainingsmatte|fitnessmatte|high visibility|hi ?vis|sicherheitsweste|warnweste|'
+    r'odblaskow\w*|trainingsleibchen|leibchen|znacznik\w*|szalik|komin|opaska|getry|'
+    r'ochraniacz\w*|poncho|maseczk\w*|short sleeve hood\w*|122 128|128 137|137 147|147 158|158 170)\b'
+)
+SHORT_SLEEVE_HOODIE_RE = re.compile(r'(?:bluz\w*.{0,45}krotki\w*\s+rekaw\w*|krotki\w*\s+rekaw\w*.{0,45}bluz\w*)')
 CLOTH = re.compile(r'\b(?:tee|t ?shirt\w*|koszul\w*|jack\w*|kurt\w*|spodn\w*|jogger\w*|dres\w*|hood\w*|sweatshirt\w*|shorts?|szorty|pants?|shirts?|pol[o]|top|bluz(?:a|y|e|ie|o)?|polar\w*|fleece|swet\w*|jeans|tracksuit|kamizel\w*|west[e]|hose|trouser\w*|crewneck|windbreaker|pullover|bomber)\b')
 SHOE = re.compile(r'\b(?:shoes?|schuh\w*|obuwie|buty|sneakers\w*|klapki|boots?|sandaly|trampki|korki|trainers|adidasy|laczki)\b')
 KIDS_SZ_RE = re.compile(r'(?:122|128|137|140|147|152|158|164|170|\bCM\b|\bYTH\b|\bJR\b)', re.I)
@@ -44,7 +55,7 @@ def eligible(o,store,blacklist):
     if dom=='thebossshop.dk' and o.brand=='Hugo Boss' and 'hugo' not in M.norm(o.title):
         return False
     label=M.norm(o.title+' '+o.ptype)
-    if BAD.search(label) or M.junk_reason(o.title,o.ptype,blacklist,o.url):
+    if BAD.search(label) or SHORT_SLEEVE_HOODIE_RE.search(label) or M.junk_reason(o.title,o.ptype,blacklist,o.url):
         return False
     if o.sizes and any(KIDS_SZ_RE.search(str(s)) for s in o.sizes):
         return False
@@ -87,23 +98,38 @@ def classify(o, hist, market, variant, cfg):
     prior=getattr(o,'list_previous',None)
     if prior and (pct(prior,price) or 0)<35 and max(drop,market_drop,size_drop,(low or 0))<50:
         alarm=False
+    is_rss = getattr(o, 'source_type', '') == 'rss'
+    g_type = value7.garment_of(o.title, o.ptype, o.category)
+    hype_label, wl_band = value7.match_whitelist(o.brand, o.title, g_type)
     if shoe:
-        if max(disc,drop,market_drop,size_drop) < cfg['shoe_min_discount'] or price>250:
-            return None
-        if low is not None and low<40 and max(drop,market_drop,size_drop)<60:
-            return None
+        shoe_cap = round(wl_band[1] * 0.65) if wl_band else 250
+        if is_rss:
+            if price > max(220, shoe_cap):
+                return None
+        else:
+            if max(disc,drop,market_drop,size_drop) < cfg['shoe_min_discount'] or price > shoe_cap:
+                return None
+            if low is not None and low<40 and max(drop,market_drop,size_drop)<60:
+                return None
     else:
-        g_type=value7.garment_of(o.title,o.ptype,o.category)
-        prem=o.brand in value7.PREMIUM_BRANDS or bool(value7.HYPE_SUBLINE_RE.search(M.norm(o.title)))
+        prem=o.brand in value7.PREMIUM_BRANDS or bool(hype_label or value7.HYPE_SUBLINE_RE.search(M.norm(o.title)))
         cap={'jacket':175,'hoodie':135 if prem else 115,'pants':125 if prem else 105,
              'shorts':95 if prem else 75,'tee':85 if prem else 65}.get(g_type,cfg['apparel_max'])
+        if wl_band:
+            cap = max(cap, round(wl_band[1] * 0.62))
         if price>cap and not (alarm and price<=max(150,cap+30)):
             return None
+    if is_rss:
+        signals.append('Okazja społeczności')
+        if o.promo_code:
+            signals.append('Kod: ' + o.promo_code)
     if not signals and disc<55 and not alarm:
         return None
     if alarm and not signals:
         signals.append('Głęboka przecena katalogowa')
     score=(30 if o.brand in cfg['priority'] else 0)+(24 if o.brand in ('Nike','Jordan','adidas') else 0)
+    score+=22 if hype_label else 0
+    score+=18 if is_rss else 0
     score+=min(100,max(0,disc,drop,market_drop,size_drop))*.55
     score+=18*(drop>=25)+10*(drop>=45)+15*(market_drop>=50)+10*(size_drop>=55)
     if prior and (pct(prior,price) or 0)<25:
@@ -115,29 +141,30 @@ def classify(o, hist, market, variant, cfg):
     if not shoe and re.search(r'\b(?:hood\w*|bluz\w*|tee|t ?shirt\w*|sweat\w*|jogger\w*|dres\w*|fleece|spodn\w*|kurt\w*)\b',M.norm(o.title)):
         score+=10
     if KIT_RE.search(M.norm(o.title)):
-        score-=22
-    return dict(signals=signals,radar=alarm,score=round(score,1))
+        score-=28
+    return dict(signals=signals,radar=alarm or is_rss,score=round(score,1))
 
 
 def rank(d):
-    return (d['shoe'],not d['target_ok'],-d['score'],not d['radar'],d['cost'],d['id'])
+    grade_ord = {'A': 0, 'B': 1, 'C': 2}.get(d.get('buy_grade'), 2)
+    return (d['shoe'],not d['target_ok'],grade_ord,-d['score'],not d['radar'],d['cost'],d['id'])
 
 
 def verify(pairs, stores, fx, fast):
     buckets=defaultdict(list)
     for o,d in pairs:
         conn=stores[o.store_id]['connector']
-        if conn in ('mandm','sportspar') or (conn=='html' and not fast and o.currency=='PLN'):
+        if conn in ('mandm','sportspar','outlet46') or (conn=='html' and (not fast or d['domain'] in ('eastend.pl','picksport.de','snipes.pl','jdsports.pl','selectshop.pl'))):
             buckets[d['domain']].append((o,d))
     def visit(group):
         for i,(o,d) in enumerate(group):
             if i:
-                time.sleep(1)
+                time.sleep(0.6)
             kind=stores[o.store_id]['connector']
             try:
                 if kind=='html':
-                    html.enrich_product_page(o,timeout=6)
-                    state='sold' if o.out_of_stock else 'unknown'
+                    html.enrich_product_page(o,timeout=8)
+                    state='sold' if o.out_of_stock else ('confirmed' if o.sizes else 'unknown')
                 else:
                     state=outlets.verify(o,kind,fx[o.currency])
                 d['check']=state
@@ -145,8 +172,8 @@ def verify(pairs, stores, fx, fast):
                     break
             except (ValueError,TypeError,KeyError,IndexError):
                 d['check']='unknown'
-    with ThreadPoolExecutor(max_workers=6) as pool:
-        list(pool.map(visit,[g[:(8 if fast else 22)] for g in list(buckets.values())[:16]]))
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        list(pool.map(visit,[g[:(10 if fast else 24)] for g in list(buckets.values())[:22]]))
 
 
 def evaluate(offers, histories, stores, cfg, rules, db, fx, now, budget, fast=False, online=True):
@@ -185,7 +212,9 @@ def evaluate(offers, histories, stores, cfg, rules, db, fx, now, budget, fast=Fa
               title=o.title,url=o.url,price=o.price_pln,original=o.original_price_pln,
               previous=getattr(o,'list_previous',None),history=hist,market=median,competitors=len(other),
               variant=variant,shoe=o.category=='footwear',quotes={},check='unknown',stamp=now,
-              seller='Sklep marki' if dom in BRAND_SHOPS else ('Deklaracja sklepu' if dom=='mandm.com' else 'Sprawdź sprzedawcę'),
+              source_type=getattr(o,'source_type','store'),merchant=getattr(o,'merchant',''),
+              hot_temp=getattr(o,'hot_temp',None),
+              seller=getattr(o,'merchant','') or ('Sklep marki' if dom in BRAND_SHOPS else ('Deklaracja sklepu' if dom=='mandm.com' else 'Sprawdź sprzedawcę')),
               promo=o.promo_code,promo_price=o.promo_price_pln,promo_min=o.promo_min_cart_pln)))
     pairs.sort(key=lambda t:(t[1]['shoe'],-t[1]['score']))
     if online:
@@ -212,7 +241,7 @@ def evaluate(offers, histories, stores, cfg, rules, db, fx, now, budget, fast=Fa
         d.update(sku=value7.code(o),gender=gender_of(o,st['url']),
                  sizes=token,discount=o.discount_pct,omnibus=o.omnibus_pln,fee=fee,free=threshold,
                  cost=round(o.price_pln+fee,2),image=o.image,query=value7.search(o),
-                 broader=build_query(o.brand,o.title),shipping_unknown=not fee and not free_shipping,
+                 broader=build_query(o.brand,o.title),shipping_unknown=(not fee and not free_shipping and d.get('source_type')!='rss'),
                  vinted=vinted_search_url(value7.search(o),False,store_kind(o.title,o.category)))
         valid.append((o,d))
     stats=value7.lookup(db,valid,budget if online else 0,now,rules['vinted']['min_interval_seconds'])
@@ -225,6 +254,15 @@ def evaluate(offers, histories, stores, cfg, rules, db, fx, now, budget, fast=Fa
         g_type=value7.garment_of(o.title,o.ptype,o.category)
         real=value7.market_realism(g_type,d['brand'],d['title'],d['price'],d['fee'],d['free'],d['shipping_unknown'],cfg['buffer'])
         d.update(real)
+        first_seen = (d.get('history') or {}).get('first_seen') or now
+        age_h = round(max(0, now - first_seen) / 3600.0, 1)
+        has_drop = bool((d.get('history') or {}).get('drop', 0) >= 20)
+        liq = value7.liquidity_profile(
+            d['brand'], d['title'], g_type, d['gender'], d['sizes'],
+            real['basket_cost'], real['est_mid'], age_h=age_h,
+            is_rss=(d.get('source_type') == 'rss'), has_drop=has_drop,
+        )
+        d.update(liq, first_seen=first_seen, age_h=age_h)
         d['goal']=goal
         if d['shipping_unknown']:
             d['profit']=None
@@ -234,11 +272,17 @@ def evaluate(offers, histories, stores, cfg, rules, db, fx, now, budget, fast=Fa
         sz_set=set(d['sizes'])
         has_liquid=bool(sz_set&LIQUID_SIZES)
         only_extreme=bool(sz_set) and not has_liquid
-        d['score']+=10*(d['check']=='confirmed')+9*has_liquid-18*only_extreme-10*(not sz_set)
+        d['score']+=10*(d['check']=='confirmed')+9*has_liquid-18*only_extreme-10*(not sz_set and d.get('source_type')!='rss')
         d['score']+=24*(real['verdict']=='hit50')+6*(real['verdict']=='basket')-26*(real['verdict']=='tight')
+        d['score']+=round((liq['liquidity']-50)*0.45,1)
+        if age_h <= 6 or has_drop:
+            d['score']+=12
+        elif age_h >= 168 and not has_drop:
+            d['score']-=16
         if d['target_ok']:
             d['score']+=min(d['profit'],150)*.2
         d['score']-=12*d['shipping_unknown']+min(16,real['basket_fee']*.5)
+        d['score']=round(d['score'],1)
         items.append(d)
     stats['_rejected']=rejected
     return sorted(items,key=rank),stats
