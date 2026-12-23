@@ -18,13 +18,18 @@ def config(base,mode,fast=False):
         dom=domain_of(s['url'])
         if s['id']=='footlocker_pl_sale_m_shoes':
             s=dict(s,url='https://www.footlocker.pl/category/sale/men/shoes.html')
-        if dom in ('picksport.de','outlet46.de','asphaltgold.com'):
-            s['shipping_to_pl']={'picksport.de':5.99,'outlet46.de':16.99,'asphaltgold.com':4.95}[dom]
+        if dom in ('picksport.de','outlet46.de','asphaltgold.com','sportrabat.pl','ubierzsie.com','booztlet.com'):
+            s['shipping_to_pl']={'picksport.de':5.99,'outlet46.de':16.99,'asphaltgold.com':4.95,
+                                 'sportrabat.pl':25,'ubierzsie.com':9,'booztlet.com':29}[dom]
             if dom=='asphaltgold.com':
                 s['free_from']=140
+            elif dom=='sportrabat.pl':
+                s['free_from']=500
+            elif dom=='ubierzsie.com':
+                s['free_from']=300
         if fast:
-            if not (s.get('fast') or (s['connector']=='shopify' and not s['id'].startswith('v7_'))
-                    or re.search('picksport_70|picksport_herren_shirts|nike_pl_bluzy|nike_pl_dresy|sizeer_nike_wyp|sizeer_adidas_wyp',s['id'])):
+            if not (s.get('fast')
+                    or re.search('picksport_70|picksport_50|picksport_herren_shirts|nike_pl_bluzy|nike_pl_dresy|sizeer_nike_wyp|sizeer_adidas_wyp|eastend_|pepegi_m_|desportivo_outlet',s['id'])):
                 continue
             s['max_pages']=1
         if s['id'] in stores:

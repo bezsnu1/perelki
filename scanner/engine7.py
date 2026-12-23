@@ -106,6 +106,8 @@ def run(base,out,site,node,fast=False,offline_data=None,limit=None,dry=False,liv
     db=history7.connect(':memory:' if dry else out/'history7.db')
     stamp=int(started)
     fx=rules['fallback_rates'].copy()
+    # Krótszy cooldown sklepów (2h) zamiast 12h, aby szybki skan nie dusił pełnego skanu serwera.
+    db.execute("DELETE FROM limits WHERE domain!='vinted.pl' AND until>?",(stamp+7200,))
     blocked={d for d, in db.execute('SELECT domain FROM limits WHERE until>?',(stamp,))}
     todo=[s for s in stores.values() if domain_of(s['url']) not in blocked][:limit]
     report=[]
@@ -123,10 +125,11 @@ def run(base,out,site,node,fast=False,offline_data=None,limit=None,dry=False,liv
             fx,results=offline_data
             rates={}
         all_offers=[]
+        cooldown_s=2700 if fast else 7200
         for s,(oo,error,secs) in zip(todo,results,strict=True):
             if str(error) in ('401','403','429'):
                 state='blocked'
-                db.execute("INSERT OR REPLACE INTO limits VALUES(?,?)",(domain_of(s['url']),stamp+43200))
+                db.execute("INSERT OR REPLACE INTO limits VALUES(?,?)",(domain_of(s['url']),stamp+cooldown_s))
             elif oo:
                 state='ok'
                 all_offers.extend(oo)

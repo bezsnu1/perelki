@@ -168,3 +168,35 @@ class FeedsTest(unittest.TestCase):
         self.assertEqual(run()[0]['id'],d['id'])
         o.title='Nike bluza dla dzieci'
         self.assertFalse(run())
+    def test_new_outlets_skus_gender_and_fast_filter(self):
+        # 1. SportRabat PLN via spar parser
+        sr='<a href="/products/x" class="sp-card__image-container"><a class="sp-card__title-link">Lyle &amp; Scott T-Shirt TS400VOG-W485</a><span class="sp-price-tag__sr-only">49,95 zł</span><del>200,00 zł</del>'
+        o_sr=list(outlets.parse(sr,STORES['v7_sr_4'],{'PLN':1}))[0]
+        self.assertEqual((o_sr.brand,o_sr.price_pln,o_sr.original_price_pln),('Lyle & Scott',49.95,200.0))
+        self.assertEqual(value7.code(o_sr),'TS400VOGW485')
+        # 2. Booztlet JSON parser
+        bz='{"products":[{"type":"product","data":{"in_stock":true,"brand_name":"Polo Ralph Lauren","display_name":"Bluza męska","color_name":"NAVY","product_url":"https://www.booztlet.com/pl/pl/polo-ralph-lauren/x_1","sizes":["M","L"],"prices":{"base":{"price":"500.00"},"sale":null,"optin":{"price":"149.00"},"previous":null},"media":[{"url":"https://img.booztcdn.com/a.webp"}]}}]}'
+        o_bz=list(outlets.parse(bz,STORES['v7_bz_0'],{'PLN':1}))[0]
+        self.assertEqual((o_bz.brand,o_bz.price_pln,o_bz.original_price_pln,o_bz.sizes),('Ralph Lauren',149.0,500.0,['M','L']))
+        # 3. Expanded SKUs & gender
+        o_tnf=Offer('t','T','Koszulka męska The North Face Foundation 0A8J66JK31','The North Face','https://x.pl/meskie/1',99,160,sizes=['M'])
+        self.assertEqual(value7.code(o_tnf),'0A8J66JK31')
+        self.assertEqual(radar7.gender_of(o_tnf),'m')
+        o_w=Offer('t','T','adidas Damskie szorty','adidas','https://x.pl/damskie/1',44,180,sizes=['S'])
+        self.assertEqual(radar7.gender_of(o_w),'w')
+        # 4. Curated fast scan excludes old shoe shopify stores
+        _,fast_stores=sources7.config(BASE,'local',fast=True)
+        self.assertLess(len(fast_stores),70)
+        self.assertIn('v7_mm_0',fast_stores)
+        self.assertIn('v7_sr_0',fast_stores)
+        self.assertIn('v7_ub_0',fast_stores)
+        self.assertIn('v7_bz_0',fast_stores)
+    def test_ranking_prefers_liquid_sizes_and_penalizes_kits(self):
+        good=Offer('t','T','adidas Bluza z kapturem czarna','adidas','https://x.pl/1',60,250,sizes=['M','L'])
+        kit=Offer('t','T','Spanien adidas Authentic Herren Auswärts Shorts','adidas','https://x.pl/2',60,250,sizes=['M','L'])
+        c_good=radar7.classify(good,{},None,None,CFG)
+        c_kit=radar7.classify(kit,{},None,None,CFG)
+        self.assertGreater(c_good['score'],c_kit['score']+15)
+        c_drop=radar7.classify(good,{'drop':35},None,None,CFG)
+        self.assertIn('Spadek w historii',c_drop['signals'])
+        self.assertGreater(c_drop['score'],c_good['score'])

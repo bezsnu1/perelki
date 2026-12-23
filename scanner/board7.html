@@ -15,7 +15,8 @@ nav{margin:22px 0 12px}button,input,select,.btn{font:inherit;border:1px solid #d
 input{flex:1;min-width:165px}.row select{max-width:230px}.count{margin:18px 0 12px;font-size:14px;color:#465c56}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,274px),1fr));gap:16px}
 article{overflow:hidden;background:white;border-radius:17px;border:1px solid #dce4de;display:flex;flex-direction:column}
-.photo{display:block;position:relative;background:#edf0ec;height:216px;text-align:center;padding:8px}
+.photo-wrap{position:relative}.photo{display:block;position:relative;background:#edf0ec;height:216px;text-align:center;padding:8px}
+.pinbar{position:absolute;top:9px;right:9px;z-index:2;display:flex;gap:5px}.pin{width:30px;height:30px;padding:0;border-radius:8px;background:rgba(255,255,255,.92);border:1px solid #d0dad4;color:#465c56;font-size:14px;line-height:1;display:grid;place-items:center}.pin:hover{border-color:#008568;color:#07684f}.pin.saved{background:#fff4cc;border-color:#e0b422;color:#996600}
 img{max-width:100%;height:100%;object-fit:contain;mix-blend-mode:multiply}.tag{position:absolute;top:11px;left:11px;z-index:1;background:#daf7ae;color:#184732;padding:5px 10px;border-radius:8px;font-size:12px;font-weight:750}
 .hot{background:#ffe0cc;color:#8f3605}.info{padding:15px;display:flex;flex-direction:column;flex:1;gap:8px}
 .small,small{font-size:12px;color:#54665f}.name{font-size:15px;line-height:1.4;font-weight:680;min-height:42px;overflow-wrap:anywhere}
@@ -33,9 +34,10 @@ footer details,.empty{background:white;border:1px solid #ddd;border-radius:12px;
 <nav id="tabs" aria-label="Widok ofert"></nav>
 <div class="row"><input type="search" id="search" aria-label="Szukaj" placeholder="Marka, nazwa, kod lub sklep">
 <select id="order" aria-label="Sortowanie"><option value="score">Najlepsze najpierw</option><option value="cost">Najtaniej z dostawą</option><option value="profit">Najwyższy szac. zysk</option><option value="drop">Największy spadek</option><option value="discount">Rabat katalogowy</option><option value="stamp">Ostatnio sprawdzone</option></select>
+<select id="gender" aria-label="Płeć"><option value="">Każda płeć</option><option value="m">Męskie</option><option value="w">Damskie</option><option value="u">Unisex</option></select>
 <select id="brand" aria-label="Marka"></select><select id="size" aria-label="Rozmiar"></select>
 <select id="budget" aria-label="Cena zakupu"><option value="99999">Każda cena</option><option value="50">Do 50 zł</option><option value="70">Do 70 zł</option><option value="100">Do 100 zł</option></select>
-<button id="reset">Wyczyść</button></div>
+<button id="unhide" hidden></button><button id="reset">Wyczyść</button></div>
 <div class="count" id="count" aria-live="polite"></div><div class="grid" id="grid"></div><button id="more" class="more" hidden>Pokaż więcej</button>
 <footer><details><summary>Jak odczytać zysk, cenę i radar</summary>
 <p>Kwota potrzebna do osiągnięcia celu zakłada 10% rezerwy na negocjacje. Nie obejmuje podatku, opakowań, zwrotów ani innych kosztów własnych. Przy nieznanej dostawie jest dolną granicą.</p>
@@ -52,8 +54,18 @@ const link=(url,txt,cls='',tip='')=>'<a rel="noopener noreferrer" target="_blank
 const cash=v=>v==null?'?':Number(v).toLocaleString('pl-PL',{maximumFractionDigits:2})+' zł';
 const date=t=>new Date(t*1000).toLocaleString('pl-PL',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit',timeZone:'Europe/Warsaw'});
 const now=()=>Math.floor(Date.now()/1000);
-const names={app:'Ubrania',target:'Szacunek ≥ celu',hot:'Radar',verified:'Sprawdzona karta',codes:'Z kodem',shoe:'Buty ≥75%',cart:'Koszyki'};
+const names={app:'Ubrania',drops:'Spadki z historii',hot:'Radar',saved:'Zapisane',target:'Szacunek ≥ celu',verified:'Sprawdzona karta',codes:'Z kodem',shoe:'Buty ≥75%',cart:'Koszyki'};
 let view='app',limit=24,rows=data.items;
+function loadSet(k){try{return new Set(JSON.parse(localStorage.getItem(k)||'[]'))}catch{return new Set()}}
+function saveSet(k,s){try{localStorage.setItem(k,JSON.stringify([...s].slice(-1000)))}catch{}}
+const hiddenIds=loadSet('perelki7_hidden'),savedIds=loadSet('perelki7_saved');
+function inferGender(d){
+ if(d.gender==='m'||d.gender==='w'||d.gender==='u')return d.gender;
+ const t=(' '+(d.title||'')+' '+(d.url||'').split('?')[0].replace(/[-_/]+/g,' ')).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ł/g,'l');
+ const w=/\b(damsk\w*|kobiet\w*|damen|women|womens|femme|donna|mujer|dla niej)\b/.test(t);
+ const m=/\b(mesk\w*|mezczyzn\w*|herren|men|mens|homme|uomo|hombre|dla niego)\b/.test(t);
+ return m&&!w?'m':w&&!m?'w':'u';
+}
 const query=(q)=>'https://www.vinted.pl/catalog?search_text='+encodeURIComponent(q);
 function fmtSku(brand,sku){
  const s=String(sku||'').trim().toUpperCase();
@@ -103,8 +115,9 @@ function card(d){
   link(allegroUrl(mainQ),'Allegro','', 'Allegro: '+mainQ)
  ].filter(Boolean).join('');
  const notes=Object.entries(d.quotes).map(([k,v])=>({tag:'Nowe z metką',no_tag:'Nowe bez metki',used:'Bardzo dobry'}[k]+' '+cash(v[0])+' · '+String(v[2])+' ('+Number(v[1])+')')).join(' · ');
- return '<article><a class="photo" href="'+safe(d.url)+'" target="_blank" rel="noopener"><span class="tag '+(d.radar&&!d.target_ok?'hot':'')+'">'+esc(flag.split(' · ')[0])+'</span>'+
- (img?'<img loading="lazy" decoding="async" alt="'+esc(d.brand)+'" src="'+img+'">':'<br><br><br>'+esc(d.brand))+'</a><div class="info">'+
+ const isSaved=savedIds.has(d.id);
+ return '<article><div class="photo-wrap"><a class="photo" href="'+safe(d.url)+'" target="_blank" rel="noopener"><span class="tag '+(d.radar&&!d.target_ok?'hot':'')+'">'+esc(flag.split(' · ')[0])+'</span>'+
+ (img?'<img loading="lazy" decoding="async" alt="'+esc(d.brand)+'" src="'+img+'">':'<br><br><br>'+esc(d.brand))+'</a><div class="pinbar"><button type="button" class="pin'+(isSaved?' saved':'')+'" data-save="'+esc(d.id)+'" title="'+(isSaved?'Usuń z zapisanych':'Zapisz do sprawdzenia')+'">★</button><button type="button" class="pin" data-hide="'+esc(d.id)+'" title="Ukryj tę ofertę">✕</button></div></div><div class="info">'+
  '<div class="small">'+esc(d.domain)+' · '+date(d.stamp)+' · '+(d.check==='confirmed'?'karta sprawdzona':'z listy')+'</div>'+
  '<div class="name">'+link(d.url,d.title)+'</div><div><span class="big">'+(d.domain==='limango.pl'?'od ':'')+cash(d.price)+'</span>'+(d.original?'<del>'+cash(d.original)+'</del> · −'+Number(d.discount)+'% kat.':'')+'</div>'+
  reference(d)+'<div class="small">'+priceText(d)+' · '+esc(d.sizes.length?d.sizes.join(', '):'sprawdź rozmiar')+'</div>'+
@@ -146,19 +159,22 @@ function estimate(item,prior,size){
  return d
 }
 function draw(){
- const match={app:d=>!d.shoe,hot:d=>d.radar,target:d=>d.target_ok,verified:d=>d.check==='confirmed',shoe:d=>d.shoe,codes:d=>d.promo_price,cart:d=>!d.shoe};
+ const match={app:d=>!d.shoe,drops:d=>(d.history?.drop||0)>=15,hot:d=>d.radar,saved:d=>savedIds.has(d.id),target:d=>d.target_ok,verified:d=>d.check==='confirmed',shoe:d=>d.shoe,codes:d=>d.promo_price,cart:d=>!d.shoe};
  const fold=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ł/g,'l').replace(/[-_]/g,'');
- const q=fold($('search').value).trim().split(/\s+/);
- let all=rows.filter(d=>d.price<=+$('budget').value&&(!$('brand').value||$('brand').value===d.brand)&&(!$('size').value||d.sizes.includes($('size').value))&&q.every(s=>fold([d.title,d.sku,d.brand,d.domain].join(' ')).includes(s)));
+ const q=fold($('search').value).trim().split(/\s+/), gSel=$('gender').value;
+ let all=rows.filter(d=>(view==='saved'||!hiddenIds.has(d.id))&&d.price<=+$('budget').value&&(!gSel||inferGender(d)===gSel)&&(!$('brand').value||$('brand').value===d.brand)&&(!$('size').value||d.sizes.includes($('size').value))&&q.every(s=>fold([d.title,d.sku,d.brand,d.domain].join(' ')).includes(s)));
  if($('size').value)all=all.map(d=>estimate(d,d,$('size').value));
+ $('unhide').hidden=!hiddenIds.size;$('unhide').textContent='Przywróć ukryte ('+hiddenIds.size+')';
  $('tabs').innerHTML=Object.entries(names).map(([k,v])=>'<button data-k="'+k+'" class="'+(k===view?'active':'')+'" aria-pressed="'+(k===view)+'">'+v+(k==='cart'?'':' <span>'+all.filter(match[k]).length+'</span>')+'</button>').join('');
  let a=all.filter(match[view]),ord=$('order').value;
- if(ord!=='score')a.sort((x,y)=>ord==='cost'?(x.shipping_unknown-y.shipping_unknown||x.cost-y.cost):ord==='drop'?(y.history.drop||0)-(x.history.drop||0):(y[ord]??-1e9)-(x[ord]??-1e9));
+ if(view==='drops'&&ord==='score')a.sort((x,y)=>(y.history?.drop||0)-(x.history?.drop||0)||bScore(y)-bScore(x));
+ else if(ord!=='score')a.sort((x,y)=>ord==='cost'?(x.shipping_unknown-y.shipping_unknown||x.cost-y.cost):ord==='drop'?(y.history.drop||0)-(x.history.drop||0):(y[ord]??-1e9)-(x[ord]??-1e9));
  let html,count=a.length;
  if(view==='cart'){let b=baskets(a);count=b.length;html=b.slice(0,limit).join('')}else html=a.slice(0,limit).map(card).join('');
- $('grid').innerHTML=html||'<div class="empty">'+(view==='target'?'Brak ofert z dostatecznie pewną wyceną i zyskiem na poziomie celu. Sprawdź Ubrania lub Radar.':'Brak ofert dla tych filtrów. Spróbuj szerszego wyboru.')+'</div>';
+ $('grid').innerHTML=html||'<div class="empty">'+(view==='target'?'Brak ofert z dostatecznie pewną wyceną i zyskiem na poziomie celu. Sprawdź Ubrania lub Radar.':view==='saved'?'Brak zapisanych ofert. Kliknij gwiazdkę ★ na karcie, żeby dodać ją tutaj.':view==='drops'?'Brak spadków ceny ≥15% dla tych filtrów. Historia rośnie przy każdym skanie.':'Brak ofert dla tych filtrów. Spróbuj szerszego wyboru.')+'</div>';
  $('more').hidden=count<=limit;$('count').textContent='Pokazano '+Math.min(limit,count)+' z '+count+' · '+names[view]+' · sprawdź cenę przed zakupem';
 }
+const bScore=d=>d.score||0;
 function refresh(){
  opts('brand','Marka',rows.map(d=>d.brand));opts('size','Rozmiar',rows.flatMap(d=>d.sizes));
  $('clock').textContent='Ostatnie dane '+date(data.stamp)+(now()-data.stamp>7200?' · sprawdź aktualność':'');
@@ -166,8 +182,13 @@ function refresh(){
  draw()
 }
 $('tabs').onclick=e=>{let b=e.target.closest('button');if(b){view=b.dataset.k;limit=24;draw()}};
+$('grid').onclick=e=>{
+ let h=e.target.closest('[data-hide]');if(h){hiddenIds.add(h.dataset.hide);saveSet('perelki7_hidden',hiddenIds);draw();return}
+ let s=e.target.closest('[data-save]');if(s){const id=s.dataset.save;savedIds.has(id)?savedIds.delete(id):savedIds.add(id);saveSet('perelki7_saved',savedIds);draw()}
+};
+$('unhide').onclick=()=>{hiddenIds.clear();saveSet('perelki7_hidden',hiddenIds);draw()};
 $('more').onclick=()=>{limit+=24;draw()};
-for(let id of ['search','brand','size','budget','order'])$(id).oninput=()=>{limit=24;draw()};
+for(let id of ['search','gender','brand','size','budget','order'])$(id).oninput=()=>{limit=24;draw()};
 $('reset').onclick=()=>{document.querySelectorAll('select').forEach(x=>x.selectedIndex=0);$('search').value='';view='app';limit=24;draw()};
 $('manual').innerHTML=Object.entries(data.links).map(([k,v])=>link(v,k)).join(' · ');
 refresh();

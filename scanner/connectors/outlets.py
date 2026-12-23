@@ -68,11 +68,47 @@ def spar(body):
     for chunk in re.split(r'(?=<a href="/products/[^"]+" class="sp-card__image-container")', body)[1:]:
         chunk = chunk[:18000]
         title = text(find(r'class="sp-card__title-link"[^>]*>(.*?)</a>', chunk))
-        price = find(r'sp-price-tag__sr-only">([\d.,]+)\s*€', chunk)
+        price = find(r'sp-price-tag__sr-only">([\d.,]+)\s*(?:€|zł)', chunk)
         if title and price:
             sz = find(r'pointer-events:none;">([\dXSML.]+)</span>', chunk)
             yield dict(title=title, url=attr(chunk, 'href'), price=price, sizes=[sz] if sz else [],
-                       orig=find(r'<del>([\d.,]+)\s*€', chunk), img=image(chunk))
+                       orig=find(r'<del[^>]*>([\d.,]+)\s*(?:€|zł)', chunk), img=image(chunk))
+
+
+def booztlet(body):
+    m = re.search(r'"products"\s*:\s*\[', body)
+    if not m:
+        return
+    try:
+        arr, _ = json.JSONDecoder().raw_decode(body[m.end()-1:])
+    except ValueError:
+        return
+    for entry in arr:
+        if not isinstance(entry, dict) or entry.get('type') != 'product':
+            continue
+        p = entry.get('data') or {}
+        if p.get('in_stock') is False:
+            continue
+        brand = (p.get('brand_name') or '').strip()
+        name = (p.get('display_name') or p.get('product_name') or '').strip()
+        href = p.get('product_url') or ''
+        prices = p.get('prices') or {}
+        base = (prices.get('base') or {}).get('price')
+        sale = (prices.get('sale') or {}).get('price')
+        optin = (prices.get('optin') or {}).get('price')
+        prev = (prices.get('previous') or {}).get('price')
+        cur = sale or optin or base
+        if not (brand and name and href and cur):
+            continue
+        color = (p.get('color_name') or '').strip()
+        title = (brand + ' ' + name) if brand.lower() not in name.lower() else name
+        if color and color.lower() not in title.lower():
+            title += ' ' + color
+        media = p.get('media') or []
+        img = media[0].get('url', '') if media and isinstance(media[0], dict) else ''
+        sizes = [str(s).strip().upper() for s in (p.get('sizes') or []) if str(s).strip()]
+        yield dict(title=title, vendor=brand, url=href, price=cur, orig=base or '',
+                   low=prev or '', img=img, sizes=sizes)
 
 
 def otrium(body):
@@ -148,7 +184,7 @@ def limango(body):
 
 
 PARSERS = dict(limango=limango, mandm=mandm, sportspar=spar, otrium=otrium, teams=teams,
-               converse=converse, puma=puma)
+               converse=converse, puma=puma, booztlet=booztlet)
 
 
 def parse(body, store, fx):
@@ -182,10 +218,25 @@ def parse(body, store, fx):
 
 
 def fetch_store(store, fx, max_pages=1):
-    status, body = fetch(store['url'])
-    if status != 200:
-        return [], str(status)
-    return list(parse(body,store,fx)), None
+    import time
+    all_offers = []
+    seen = set()
+    conn = store['connector']
+    pages = max(1, int(max_pages or 1)) if conn in ('sportspar', 'otrium') else 1
+    for pg in range(1, pages + 1):
+        url = store['url'] if pg == 1 else (store['url'] + ('&' if '?' in store['url'] else '?') + f'page={pg}')
+        if pg > 1:
+            time.sleep(0.5)
+        status, body = fetch(url)
+        if status != 200:
+            return (all_offers, None) if all_offers else ([], str(status))
+        batch = [o for o in parse(body, store, fx) if o.url not in seen]
+        if not batch:
+            break
+        for o in batch:
+            seen.add(o.url)
+        all_offers.extend(batch)
+    return all_offers, None
 
 
 def verify(offer, kind, rate):
@@ -203,7 +254,7 @@ def verify(offer, kind, rate):
         if not sizes:
             return 'sold'
     elif kind == 'sportspar':
-        raw = find(r'sp-price-tag__sr-only">([\d.,]+)\s*€', body)
+        raw = find(r'sp-price-tag__sr-only">([\d.,]+)\s*(?:€|zł)', body)
         sizes = [text(inner) for attrs,inner in re.findall(r'<button([^>]*)>(.{0,400}?)</button>',body,re.S)
                  if 'option-tile-text__text' in inner and 'disabled' not in attrs]
         if not raw or not sizes:

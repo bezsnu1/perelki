@@ -19,6 +19,15 @@ CODES = {
     'Reebok':r'100\d{6}',
     'Converse':r'[A-Z]\d{5}C',
     'Under Armour':r'\d{7}[- ]\d{3}',
+    'The North Face':r'(?:NF)?0A[A-Z0-9]{4,8}',
+    'Salomon':r'L[C4]\d{6,7}',
+    'Carhartt WIP':r'I0\d{5,6}',
+    'Tommy Hilfiger':r'(?:MW|WW|DM|DW|KB|KG|UM|UW)0[A-Z]{2}\d{5}',
+    'Calvin Klein':r'(?:J30J|J20J|K10K|K20K|LV04)\d{5,6}',
+    'Vans':r'VN0[A-Z0-9]{5,8}',
+    'Asics':r'\d{4}[A-Z]\d{3}',
+    'Lacoste':r'(?:TH|SH|PH|BH|XH|CH|EF|PF|SF)\d{4}',
+    'Lyle & Scott':r'(?:TS|ML|JK|SH|KN)\d{3,4}[A-Z]{1,3}(?:-[A-Z0-9]{2,5})?',
 }
 CODES['Jordan'] = CODES['Nike']
 COLORS = {'black':'black schwarz czarn noir nero', 'white':'white weiss bial blanc bianco',
@@ -49,6 +58,8 @@ def search(o):
     sku = code(o)
     if sku and o.brand in ('Nike','Jordan','Under Armour'):
         sku = sku[:-3]+'-'+sku[-3:]
+    elif sku and o.brand == 'Puma' and len(sku) == 8 and sku.isdigit():
+        sku = sku[:-2]+'-'+sku[-2:]
     return (o.brand+' '+sku) if sku else build_query(o.brand,o.title)
 
 
@@ -149,3 +160,57 @@ def lookup(db, candidates, budget, now, interval=1.5):
                 d['quote_at']=row[0]
                 stats['priced']+=1
     return stats
+
+
+def google_lookup(db, candidates, now, max_daily=90):
+    """Opcjonalna darmowa weryfikacja cen przez Google Custom Search API (100/dzień).
+    Działa tylko po ustawieniu zmiennych GOOGLE_CSE_KEY i GOOGLE_CSE_CX. Cache 7 dni."""
+    import os
+    from urllib.parse import urlencode
+    key, cx = os.environ.get('GOOGLE_CSE_KEY','').strip(), os.environ.get('GOOGLE_CSE_CX','').strip()
+    if not key or not cx:
+        return 0
+    day_key = 'gcse_' + time.strftime('%Y%m%d', time.gmtime(now))
+    row = db.execute('SELECT v FROM meta WHERE k=?', (day_key,)).fetchone()
+    used = int(row[0]) if row else 0
+    hits = 0
+    for o, d in candidates:
+        if used >= max_daily or not d.get('sku') or d.get('market'):
+            continue
+        q = search(o)
+        cache_k = 'gcse:' + q
+        cached = db.execute('SELECT stamp,payload FROM quotes WHERE ref=?', (cache_k,)).fetchone()
+        if cached and now - cached[0] <= 7 * DAY:
+            vals = json.loads(cached[1])
+        else:
+            url = 'https://www.googleapis.com/customsearch/v1?' + urlencode(dict(key=key, cx=cx, q=q + ' cena', num=5, gl='pl', hl='pl'))
+            st, body = fetch(url, timeout=8, retries=0, use_cache=False)
+            used += 1
+            with db:
+                db.execute('INSERT OR REPLACE INTO meta VALUES(?,?)', (day_key, str(used)))
+            if st != 200:
+                if st in (403, 429):
+                    break
+                continue
+            vals = []
+            try:
+                items = json.loads(body).get('items') or []
+            except ValueError:
+                items = []
+            sku_norm = re.sub(r'[-_ ]', '', d['sku']).upper()
+            for it in items:
+                blob = (it.get('title','') + ' ' + it.get('snippet',''))
+                if d['brand'].lower() not in blob.lower() or sku_norm not in re.sub(r'[-_ ]', '', blob).upper():
+                    continue
+                for m in re.findall(r'(\d{2,4}[.,]\d{2})\s*(?:zł|PLN)', blob):
+                    p = float(m.replace(',', '.'))
+                    if 15 <= p < 5000:
+                        vals.append(p)
+            with db:
+                db.execute('INSERT OR REPLACE INTO quotes VALUES(?,?,?)', (cache_k, now, json.dumps(vals)))
+        if len(vals) >= 2:
+            vals.sort()
+            d['market'] = round(vals[len(vals)//2], 2)
+            d['competitors'] = max(d.get('competitors', 0), len(vals))
+            hits += 1
+    return hits
