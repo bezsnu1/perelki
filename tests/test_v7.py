@@ -342,4 +342,10 @@ class FeedsTest(unittest.TestCase):
         self.assertEqual(value7.garment_of('Calvin Klein Jeans Damskie t-shirt z prążkowanej bawełny'),'tee')
         self.assertEqual(value7.garment_of('DICKIES BEZRĘKAWNIK SLAYDEN SWEATER VEST'),'hoodie')
         self.assertEqual(value7.garment_of('The North Face GLACIER QUARTER-ZIP FLEECE','jackets'),'hoodie')
+        self.assertEqual(value7.garment_of('The North Face GLACIER QUARTER-ZIP FLEECE JACKET SUMMIT NAVY'),'hoodie')
         self.assertEqual(value7.garment_of('NRG Solo Swoosh Fleece Pant'),'pants')
+        # 8. build_query preserves lowercase model names in Polish MandM titles
+        from scanner.core.vinted import build_query
+        q_tx=build_query('adidas','adidas Mężczyźni kurtka polarowa terrex xperior climawarm Semi Impact Orange')
+        self.assertIn('terrex',q_tx.lower())
+        self.assertIn('xperior',q_tx.lower())

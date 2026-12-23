@@ -42,6 +42,8 @@ def config(base,mode,fast=False):
                 s=dict(s,connector='outlet46')
             if dom=='picksport.de' and 'order=' not in s['url'] and any(k in s['id'] for k in ('70_90','50_70','herren','damen')):
                 s=dict(s,url=s['url']+('&' if '?' in s['url'] else '?')+'order=price-asc')
+        if dom=='nike.com' and 'sortBy=' not in s['url'] and '/w/' in s['url']:
+            s=dict(s,url=s['url']+('&' if '?' in s['url'] else '?')+'sortBy=priceAsc')
         if fast:
             if not (s.get('fast')
                     or re.search('picksport_70|picksport_50|picksport_herren_shirts|nike_pl_bluzy|nike_pl_dresy|sizeer_nike_wyp|sizeer_adidas_wyp|eastend_|pepegi_m_|desportivo_outlet',s['id'])):

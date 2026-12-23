@@ -199,6 +199,15 @@ def _nb_model_from_sku(brand: str, token: str) -> str:
     return num
 
 
+_KEEP_LOWER_MODELS = {
+    "terrex", "xperior", "climawarm", "tiro", "firebird", "beckenbauer", "adicolor",
+    "originals", "trefoil", "essentials", "club", "fleece", "swoosh", "tech", "phoenix",
+    "chase", "pierce", "rebel", "nimbus", "detroit", "glacier", "nuptse", "quest",
+    "denali", "okemo", "alatna", "eisenhower", "oakport", "samba", "gazelle", "spezial",
+    "campus", "dunk", "hoodie", "sweatshirt", "jogger", "joggers", "cargo", "anorak",
+}
+
+
 def _query_words(brand: str, title: str) -> list[str]:
     parts = re.split(r"\s[-–|]\s|\s\(", title or "")
     t = parts[0] if parts else ""
@@ -240,7 +249,7 @@ def _query_words(brand: str, title: str) -> list[str]:
         if (len(parts) >= 2 and all(p.isalpha() for p in parts)
                 and any(M.norm(p).strip() in _COLORS for p in parts)):
             continue  # "Schwarz/Grün", "White/Sail" - kolor
-        if mixed and len(w) >= 4 and w.isalpha() and w.islower():
+        if mixed and len(w) >= 4 and w.isalpha() and w.islower() and wl not in _KEEP_LOWER_MODELS:
             continue
         seen.add(wl)  # "Nike SZORTY ... SZORTY" -> jedno "SZORTY"
         words.append(w)

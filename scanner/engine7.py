@@ -109,13 +109,26 @@ def _load_vinted_live():
     return {}
 
 
+def _load_lens_live():
+    for p in (Path(__file__).resolve().parents[1]/'data'/'lens_live.json',
+              Path(__file__).resolve().parents[1]/'data'/'runtime7'/'lens_live.json'):
+        if p.exists():
+            try:
+                return json.loads(p.read_text('utf8'))
+            except (OSError, ValueError):
+                pass
+    return {}
+
+
 def combine(feeds,now,reserve=.1):
     from .value7 import economics
+    from .models import vinted_search_url
     rows={}
     priced={}
     removed={}
     peer_h=_merge_peer_history(rows,feeds)
     live_vinted=_load_vinted_live()
+    live_lens=_load_lens_live()
     for feed in feeds:
         if feed.get('format')!=7:
             continue
@@ -171,6 +184,18 @@ def combine(feeds,now,reserve=.1):
                     if isinstance(lv,dict) and -300<=now-int(lv.get('stamp') or 0)<=172800 and (lv.get('low') or 0)>0:
                         d['vinted_live']=lv
                         break
+        if live_lens and d.get('id') in live_lens:
+            ll=live_lens[d['id']]
+            if isinstance(ll,dict) and -300<=now-int(ll.get('stamp') or 0)<=259200:
+                if (ll.get('low') or 0)>0 or ll.get('sku'):
+                    d['lens_live']=ll
+                    if ll.get('sku') and not d.get('sku'):
+                        d['sku']=ll['sku']
+                        d['query']=(d.get('brand','')+' '+ll['sku']).strip()
+                        d['vinted']=vinted_search_url(d['query'],False)
+                    if (ll.get('median') or 0)>0 and not d.get('market'):
+                        d['market']=ll['median']
+                        d['competitors']=max(d.get('competitors') or 0, int(ll.get('count') or 0))
         merged.append(d)
     return sorted(merged,key=radar7.rank)
 
@@ -219,6 +244,8 @@ def run(base,out,site,node,fast=False,offline_data=None,limit=None,dry=False,liv
         'asphaltgold.com', 'overkillshop.com', 'slamjam.com', 'en.afew-store.com',
         'sneakersnstuff.com', 'nakedcph.com', 'rezetstore.com', 'ubierzsie.com',
         'baskets-store.com', 'selectshop.pl', 'californiaskateshop.pl', 'r-gol.com',
+        'basketzone.pl', 'adrenaline.pl', 'xwearfactory.pl', '11teamsports.pl',
+        'desportivo.pl', 'streetstyle24.pl',
     }
     run_tier3 = (int(time.strftime('%H', time.localtime(stamp))) % 6 == 0)
     tier3_skip = set()

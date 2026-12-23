@@ -376,6 +376,8 @@ def garment_of(title, ptype='', category='apparel'):
     t_title = BRAND_JEANS_STRIP_RE.sub(' ', M.norm(title))
     if SWEATER_VEST_RE.search(t_title):
         return 'hoodie'
+    if re.search(r'\b(?:quarter\s*zip|1/4\s*zip|half\s*zip|glacier)\b', t_title) and not BOTTOMS_RE.search(t_title):
+        return 'hoodie'
     if QUARTER_ZIP_FLEECE_RE.search(t_title) and not REAL_JACKET_RE.search(t_title) and not BOTTOMS_RE.search(t_title):
         return 'hoodie'
     t = t_title + ' ' + BRAND_JEANS_STRIP_RE.sub(' ', M.norm(ptype))
