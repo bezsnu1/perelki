@@ -5,6 +5,7 @@ on:
     paths:
       - "scanner/board7.html"
       - "scanner/page7.py"
+      - "scanner/engine7.py"
       - "scripts/build_site.py"
   workflow_dispatch:
 permissions:

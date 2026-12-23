@@ -49,7 +49,7 @@ def _merge_peer_history(rows, feeds):
                 continue
             k=item.get('id')
             cur=best_h.setdefault(k,{})
-            if (h.get('drop') or 0)>(cur.get('drop') or 0):
+            if h.get('drop') and h['drop']>(cur.get('drop') or 0):
                 cur['drop']=h['drop']
                 if h.get('prev'): cur['prev']=h['prev']
                 if h.get('drop_size'): cur['drop_size']=h['drop_size']
@@ -122,7 +122,7 @@ def combine(feeds,now,reserve=.1):
         if k in peer_h:
             dh=dict(d.get('history') or {})
             ph=peer_h[k]
-            if (ph.get('drop') or 0)>(dh.get('drop') or 0):
+            if ph.get('drop') and ph['drop']>(dh.get('drop') or 0):
                 dh['drop']=ph['drop']
                 if ph.get('prev'): dh['prev']=ph['prev']
                 if ph.get('drop_size'): dh['drop_size']=ph['drop_size']
