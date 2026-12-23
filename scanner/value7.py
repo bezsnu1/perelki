@@ -184,7 +184,7 @@ MODEL_WHITELIST = (
     ('adidas', 'adidas Firebird / Beckenbauer', re.compile(r'\b(?:firebird|beckenbauer|sst\s*track)\b'), {
         'hoodie': (165, 220, 285, 55), 'jacket': (175, 230, 300, 60), 'pants': (155, 205, 265, 55),
     }),
-    ('adidas', 'adidas Z.N.E.', re.compile(r'\bz\.?n\.?e\.?\b'), {
+    ('adidas', 'adidas Z.N.E.', re.compile(r'\bz[\s.]*n[\s.]*e\b'), {
         'hoodie': (160, 215, 280, 55), 'pants': (140, 185, 240, 50), 'jacket': (185, 245, 320, 65),
     }),
     ('adidas', 'adidas Terrex', re.compile(r'\bterrex\b'), {

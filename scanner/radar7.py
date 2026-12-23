@@ -19,7 +19,7 @@ BAD = re.compile(
     r'juniores|y nk|b nk|g nk|b fl|g fl|jr|socks?|skarp\w*|crew 1p|crew 3p|crew 6p|3 pack|6 pack|'
     r'rekawiczki|bikini|kapielowki|badehose|schwimm\w*|rashguard|slipy|majtki|bielizna|plecak|'
     r'czapka|boxer|backpack|underwear|bra|biustonosz|baselayer|base layer|kompresyjn\w*|'
-    r'compression|sporttight\w*|tights?|leggings?|capri|radlerhose|bluzk\w*|b ware|'
+    r'compression|sporttight\w*|tights?|leggings?|leggins\w*|capri|radlerhose|bluzk\w*|b ware|'
     r'trainingsmatte|fitnessmatte|high visibility|hi ?vis|sicherheitsweste|warnweste|'
     r'odblaskow\w*|trainingsleibchen|leibchen|znacznik\w*|szalik|komin|opaska|getry|'
     r'ochraniacz\w*|poncho|maseczk\w*|short sleeve hood\w*|122 128|128 137|137 147|147 158|158 170)\b'

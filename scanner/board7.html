@@ -129,7 +129,7 @@ const BANDS_TOP={tee:[50,72,105,25],shorts:[55,82,115,30],pants:[105,145,195,50]
 const PREM=new Set(['Carhartt WIP','The North Face','Ralph Lauren','Patagonia','Salomon','Lacoste','Tommy Hilfiger','Calvin Klein',"Levi's",'Dickies','Hugo Boss','Diesel','Napapijri','Helly Hansen','Stüssy',"Arc'teryx",'Champion','Lyle & Scott','Fred Perry','Gant','EA7','Timberland','Jordan']);
 const BANDS={tee0:[40,58,80,25],tee1:[70,100,145,35],shorts0:[45,70,95,25],shorts1:[80,115,160,40],pants0:[90,125,165,50],pants1:[135,185,250,50],hoodie0:[95,135,175,50],hoodie1:[150,205,280,50],jacket0:[145,210,290,70],jacket1:[220,310,450,70],shoe0:[145,195,260,80],shoe1:[200,280,390,80],other0:[55,80,115,30],other1:[90,130,185,45]};
 const GLABELS={hoodie:'Bluza',pants:'Spodnie',jacket:'Kurtka',tee:'Koszulka',shorts:'Spodenki',shoe:'Buty',other:'Odzież'};
-const BAD_CLIENT=/\b(y nk|b nk|g nk|b fl|g fl|jr|yth|youth|kids?|junior|dziec\w*|mlodziez\w*|crew [136]p|skarp\w*|socks?|baselayer|kompresyjn\w*|sporttight\w*|tights?|leggings?|capri|radlerhose|bluzk\w*|b ware|high visibility|hi ?vis|sicherheitsweste|warnweste|odblaskow\w*|badehose|schwimm\w*|rashguard|leibchen|znacznik\w*|short sleeve hood\w*|122[- ]128|128[- ]137|137[- ]147|147[- ]158|158[- ]170)\b/;
+const BAD_CLIENT=/\b(y nk|b nk|g nk|b fl|g fl|jr|yth|youth|kids?|junior|dziec\w*|mlodziez\w*|crew [136]p|skarp\w*|socks?|baselayer|kompresyjn\w*|sporttight\w*|tights?|leggings?|leggins\w*|capri|radlerhose|bluzk\w*|b ware|high visibility|hi ?vis|sicherheitsweste|warnweste|odblaskow\w*|badehose|schwimm\w*|rashguard|leibchen|znacznik\w*|short sleeve hood\w*|122[- ]128|128[- ]137|137[- ]147|147[- ]158|158[- ]170)\b/;
 const SHORT_SLEEVE_HOOD=/(bluz\w*.{0,45}krotki\w*\s+rekaw\w*|krotki\w*\s+rekaw\w*.{0,45}bluz\w*)/;
 const KIDS_SZ=/(122|128|137|140|147|152|158|164|170|\bCM\b|\bYTH\b|\bJR\b)/i;
 
@@ -181,8 +181,8 @@ function calcMode(d,mode){
  const bFee=d.source_type==='rss'?0:(d.basket_fee!=null?d.basket_fee:(d.shipping_unknown?0:(d.free&&effPrice*4>=d.free?0:Math.round((d.fee||0)*25)/100)));
  const fee=mode==='basket'?bFee:(d.source_type==='rss'?0:(d.fee||0));
  const cost=Math.round((effPrice+fee)*100)/100;
- const liveRef=d.vinted_live&&d.vinted_live.low>0?d.vinted_live.low:null;
- const refMid=liveRef?Math.min(b[1],liveRef):b[1];
+ const liveRef=d.vinted_live&&(d.vinted_live.median||d.vinted_live.low)>0?(d.vinted_live.median||d.vinted_live.low):null;
+ const refMid=liveRef||b[1];
  const estMid=Math.round((refMid*(1-data.reserve)-cost)*100)/100;
  const roi=cost>0?Math.round(100*estMid/cost):0;
  const neededCat=Math.ceil((cost+(estMid>=target?target:catGoal))/(1-data.reserve)-1e-8);
@@ -287,7 +287,7 @@ function card(d){
  const histTrail=x.drop>=15?'<div class="small"><b>📉 Historia: było '+cash(x.prev)+' → teraz '+cash(d.price)+' (−'+Number(x.drop)+'%)</b></div>':(x.low30?'<div class="small">📊 Min. 30 dni w historii: '+cash(x.low30)+'</div>':'');
  const realismLine=m.verdict==='tight'?'Wystaw '+cash(m.neededCat)+' (typowe Vinted: '+m.b[0]+'–'+m.b[2]+' zł)':'Vinted PL: <b>'+m.b[0]+'–'+m.b[2]+' zł</b> (wystaw '+cash(m.neededCat)+')';
  const vl=d.vinted_live;
- const vintedLiveHtml=vl&&vl.low?'<div class="vinted-live">✅ <b>Vinted na żywo:</b> od '+cash(vl.low)+(vl.count?' · '+vl.count+' ofert':'')+(vl.avg_likes?' · śr. '+vl.avg_likes+' ❤️':'')+'</div>':'';
+ const vintedLiveHtml=vl&&vl.low?'<div class="vinted-live">✅ <b>Vinted na żywo:</b> od '+cash(vl.low)+(vl.median?' · med. '+cash(vl.median):'')+(vl.count?' · '+vl.count+' ofert':'')+(vl.avg_likes?' · śr. '+vl.avg_likes+' ❤️':'')+'</div>':'';
  const promoHtml=d.promo?'<button type="button" class="promo-pill" data-copy-code="'+esc(d.promo)+'" title="Kliknij, aby skopiować kod">📋 Kod: '+esc(d.promo)+(d.promo_price?' → '+cash(d.promo_price):'')+'</button>':'';
  const hypeChips='<div class="hype-row">'+(d.hype_line?'<span class="hype-chip">⚡ '+esc(d.hype_line)+'</span>':'')+'<span class="liq-chip'+(m.liq<55?' low':'')+'">Płynność '+m.liq+'/100</span>'+(d.color_tier==='neutral'?'<span class="liq-chip">Neutralny kolor</span>':'')+'</div>';
  const checks=[
