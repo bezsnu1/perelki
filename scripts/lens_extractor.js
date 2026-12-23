@@ -1,6 +1,7 @@
-// Pure Google Lens & Google Shopping (SKU-first) market price + confidence extractor for Perelki v15
-// Blocks fast-fashion/lookalikes, enforces garment match, trims price outliers, separates trusted PL/EU retail stores,
-// and computes explicit confidence ('high' | 'medium' | 'low') so only reliable store prices drive profit/trap math.
+// Pure Google Lens & Google Shopping v16 extractor:
+// 1. Extracts clean brand/garment-matched retail prices, trims outliers, computes trusted PL/EU stats + confidence.
+// 2. Extracts direct external product page URLs (<a href>) from Google Lens visual matches (or Google Web results)
+//    so lens_store_checker.py can visit the actual store pages and verify the real live cheapest in-stock price!
 function extractPerelkiMarket(brandWord, srcDom, isShop, garment) {
   const txt = document.body ? document.body.innerText : '';
   if (/nie jestem robotem|unusual traffic|captcha/i.test(txt)) return { captcha: true };
@@ -8,8 +9,8 @@ function extractPerelkiMarket(brandWord, srcDom, isShop, garment) {
   const sec = idx >= 0 ? txt.slice(idx, idx + 12000) : txt.slice(0, 12000);
   const lines = sec.split(/\n+/).map(s => s.trim()).filter(Boolean);
 
-  const trustedRx = /zalando|modivo|answear|boozt|about you|decathlon|allegro|amazon|adidas|nike|jordan|r-gol|supersklep|50\s*style|sizeer|martes|intersport|sportano|butyjana|11teamsports|top4running|basketzone|eastend|distance|snipes|foot\s*locker|sportisimo|8a|skalnik|eobuwie|jd\s*sports|footshop|prm|limango|otrium|dickies|champion|levi|carhartt/i;
-  const noiseRx = /dzieci|junior|kids|chłopięc|dziewczęc|młodzież|niemowl|122|128|137|140|147|152|158|164|170|używan|pre-owned|second\s*hand|vintage|pepper|rabatex|vinted|olx|allegro\s*lokalnie|temu|aliexpress|shein|sinsay|zara|h&m|reserved|cropp|house|bershka|pull&bear|stradivarius|primark|pepco|kiabi|mango|c&a|lidl|biedronka|4f\b|outhorn|karrimor|domyos|kipsta|kalenji|quechua|fruit of the loom|stedman|jhk/i;
+  const trustedRx = /zalando|modivo|answear|boozt|about you|decathlon|allegro|amazon|adidas|nike|jordan|r-gol|supersklep|50\s*style|sizeer|martes|intersport|sportano|butyjana|11teamsports|top4running|basketzone|eastend|distance|snipes|foot\s*locker|sportisimo|8a|skalnik|eobuwie|jd\s*sports|footshop|prm|limango|otrium|ceneo|sportroom|unisport|asos|dickies|champion|levi|carhartt/i;
+  const noiseRx = /dzieci|junior|kids|chłopięc|dziewczęc|młodzież|niemowl|122|128|137|140|147|152|158|164|170|używan|pre-owned|second\s*hand|vintage|pepper|rabatex|vinted|olx|allegro\s*lokalnie|allegrolokalnie|temu|aliexpress|shein|sinsay|zara|h&m|reserved|cropp|house|bershka|pull&bear|stradivarius|primark|pepco|kiabi|mango|c&a|lidl|biedronka|4f\b|outhorn|karrimor|domyos|kipsta|kalenji|quechua|fruit of the loom|stedman|jhk|pinterest|instagram|facebook|tiktok|reddit|youtube|ebay|depop|grailed|poshmark|vestiaire|stockx/i;
 
   const g = (garment || '').toLowerCase();
   const garmentRejectMap = {
@@ -29,10 +30,57 @@ function extractPerelkiMarket(brandWord, srcDom, isShop, garment) {
     adidas: /adidas|originals|adicolor|trefoil|terrex|tiro\b|firebird|beckenbauer|z\.?n\.?e/i,
   };
   const brandRx = brandAliasMap[bw] || (bw ? new RegExp(bw.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i') : null);
+  const srcClean = (srcDom || '').toLowerCase().replace(/^www\./, '').replace(/\s+/g, '');
 
+  // --- Part A: Extract direct external product URLs from <a> elements ---
+  const matchedUrls = [];
+  const seenUrl = new Set();
+  const badHostRx = /(?:^|\.)(?:google\.|gstatic\.|googleusercontent\.|youtube\.|youtu\.be|facebook\.|instagram\.|pinterest\.|tiktok\.|reddit\.|twitter\.|x\.com|vinted\.|olx\.|allegrolokalnie\.|pepper\.|mydealz\.|dealabs\.|ebay\.|depop\.|grailed\.|poshmark\.|vestiairecollective\.|retromarche\.|secondhand|vintage|temu\.|aliexpress\.|shein\.|sinsay\.|zara\.|hm\.com|reserved\.|cropp\.|housebrand\.|bershka\.|pullandbear\.|stradivarius\.|lidl\.|wikipedia\.)/i;
+  for (const a of document.querySelectorAll('a[href]')) {
+    let href = a.href || '';
+    if (!href.startsWith('https://')) continue;
+    let host = '';
+    let path = '';
+    try {
+      const u = new URL(href);
+      host = u.hostname.toLowerCase().replace(/^www\./, '');
+      path = u.pathname || '/';
+    } catch { continue; }
+    if (!host || badHostRx.test(host)) continue;
+    if (srcClean && (host.includes(srcClean) || srcClean.includes(host.split('.')[0]))) continue;
+    if (path === '/' || path.length < 4) continue;
+    const cardText = (a.innerText || a.getAttribute('aria-label') || a.closest('div')?.innerText || '').replace(/\s+/g, ' ').trim();
+    if (!cardText || cardText.length < 5) continue;
+    if (noiseRx.test(cardText) || noiseRx.test(href)) continue;
+    if (garmentRejectRx && garmentRejectRx.test(cardText)) continue;
+    const brandOk = !brandRx || brandRx.test(cardText) || brandRx.test(href);
+    if (!brandOk) continue;
+    const normU = href.split('#')[0].split('?')[0].replace(/\/+$/, '');
+    if (seenUrl.has(normU)) continue;
+    seenUrl.add(normU);
+    let lensPrice = 0;
+    const pm = cardText.match(/(\d[\d\s\u00a0]*(?:[,.]\d{2})?)\s*zł/i) || cardText.match(/PLN\s*(\d[\d\s\u00a0]*(?:[,.]\d{2})?)/i);
+    if (pm) {
+      const pv = Math.round(parseFloat(pm[1].replace(/[\s\u00a0]+/g, '').replace(',', '.')));
+      if (pv >= 35 && pv <= 2200) lensPrice = pv;
+    }
+    const isPlOrEu = /\.(?:pl|de|eu|com|nl|cz|sk|fr|at)$/i.test(host);
+    if (!isPlOrEu) continue;
+    matchedUrls.push({
+      url: href.split('#')[0],
+      store: host,
+      lens_price: lensPrice,
+      trusted: trustedRx.test(host) || trustedRx.test(cardText),
+      is_pl: host.endsWith('.pl') || /\/pl(?:\/|$|-)/i.test(href),
+    });
+  }
+  matchedUrls.sort((a, b) => (b.is_pl - a.is_pl) || (b.trusted - a.trusted) || ((a.lens_price || 9999) - (b.lens_price || 9999)));
+  const topUrls = matchedUrls.slice(0, 5).map(({ url, store, lens_price, trusted }) => ({ url, store, lens_price, trusted }));
+
+  // --- Part B: Extract price stats from Lens/Shopping text ---
   const brandHits = [], allHits = [];
   const seen = new Set();
-  const srcClean = (srcDom || '').toLowerCase().replace(/\s+/g, '');
+  const metaLineRx = /^(?:\(?\d[\d\s\u00a0,.]*(?:zł|pln|eur|€|usd|\$|gbp|£)\)?|zwykle\s+\d|dostawa|bezpłatna|darmowa|obniżka|promocja|w magazynie|nowość|\d+[.,]\d+\s*\()/i;
 
   for (let i = 0; i < lines.length; i++) {
     const m = lines[i].match(/^(\d[\d\s\u00a0]*(?:[,.]\d{2})?)\s*zł\*?$/i) || lines[i].match(/^PLN\s*(\d[\d\s\u00a0]*(?:[,.]\d{2})?)$/i);
@@ -42,7 +90,6 @@ function extractPerelkiMarket(brandWord, srcDom, isShop, garment) {
     const ctx = [lines[i - 2] || '', lines[i - 1] || '', lines[i + 1] || '', lines[i + 2] || ''].join(' ');
     if (noiseRx.test(ctx)) continue;
     if (garmentRejectRx && garmentRejectRx.test(ctx)) continue;
-    const metaLineRx = /^(?:\(?\d[\d\s\u00a0,.]*(?:zł|pln|eur|€|usd|\$|gbp|£)\)?|zwykle\s+\d|dostawa|bezpłatna|darmowa|obniżka|promocja|w magazynie|nowość|\d+[.,]\d+\s*\()/i;
     let storeCand = 'Sklep';
     for (const off of (isShop ? [1, 2, 3, -1] : [1, 2, -1])) {
       const cand = (lines[i + off] || '').trim();
@@ -50,7 +97,7 @@ function extractPerelkiMarket(brandWord, srcDom, isShop, garment) {
     }
     const store = storeCand.replace(/\s*·.*$/, '').replace(/\s*Dostawa.*$/i, '').slice(0, 32).trim() || 'Sklep';
     if (noiseRx.test(store)) continue;
-    if (srcClean && store.toLowerCase().replace(/\s+/g, '').includes(srcClean)) continue;
+    if (srcClean && store.toLowerCase().replace(/\s+/g, '').includes(srcClean.split('.')[0])) continue;
     const key = store.toLowerCase() + '|' + p;
     if (seen.has(key)) continue;
     seen.add(key);
@@ -59,13 +106,22 @@ function extractPerelkiMarket(brandWord, srcDom, isShop, garment) {
     if (!brandRx || brandRx.test(ctx) || brandRx.test(store)) brandHits.push(entry);
   }
 
-  // Brand-strict selection: on visual Lens NEVER fall back to unbranded fast-fashion lookalikes when brandWord is known
+  let sku = '';
+  const skuMatches = txt.match(/\b(?:DK0A[A-Z0-9]{4,8}|[A-Z]{2}\d{4}[- ]?\d{3}|[A-Z]{2}\d{4}|(?:11|21|22)\d{4}(?:[- ]?[A-Z]{2}\d{3})?|A\d{4}[- ]?\d{4})\b/g) || [];
+  for (const s of skuMatches) {
+    if (!/^(PL|EU|UK|US|XL|XS|XX|NO|IN|DE)\d/i.test(s)) { sku = s.replace(/\s+/g, ''); break; }
+  }
+
   const pool = isShop ? (brandHits.length >= 2 ? brandHits : allHits) : (brandHits.length >= 2 ? brandHits : []);
   if (!pool.length) {
-    let sku0 = '';
-    const sm0 = txt.match(/\b(?:DK0A[A-Z0-9]{4,8}|[A-Z]{2}\d{4}[- ]?\d{3}|[A-Z]{2}\d{4}|(?:11|21|22)\d{4}(?:[- ]?[A-Z]{2}\d{3})?|A\d{4}[- ]?\d{4})\b/g) || [];
-    for (const s of sm0) { if (!/^(PL|EU|UK|US|XL|XS|XX|NO|IN|DE)\d/i.test(s)) { sku0 = s.replace(/\s+/g, ''); break; } }
-    return { count: 0, low: 0, p25: 0, median: 0, trusted_count: 0, trusted_p25: 0, trusted_med: 0, spread: 0, confidence: 'low', sku: sku0, source: isShop ? 'shopping_sku' : 'lens', stores: [] };
+    return {
+      count: 0, low: 0, p25: 0, median: 0,
+      trusted_count: 0, trusted_p25: 0, trusted_med: 0,
+      spread: 0, confidence: 'low', sku,
+      source: isShop ? 'shopping_sku' : 'lens',
+      stores: [],
+      matched_urls: topUrls,
+    };
   }
 
   const stat = arr => {
@@ -77,7 +133,6 @@ function extractPerelkiMarket(brandWord, srcDom, isShop, garment) {
     return { n, low: ps[0], p25, med };
   };
 
-  // Trim extreme price outliers when >= 4 hits exist
   const rawStat = stat(pool);
   const trimmed = pool.length >= 4
     ? pool.filter(x => x.price >= rawStat.med * 0.48 && x.price <= rawStat.med * 2.15)
@@ -99,12 +154,6 @@ function extractPerelkiMarket(brandWord, srcDom, isShop, garment) {
     confidence = 'medium';
   }
 
-  let sku = '';
-  const skuMatches = txt.match(/\b(?:DK0A[A-Z0-9]{4,8}|[A-Z]{2}\d{4}[- ]?\d{3}|[A-Z]{2}\d{4}|(?:11|21|22)\d{4}(?:[- ]?[A-Z]{2}\d{3})?|A\d{4}[- ]?\d{4})\b/g) || [];
-  for (const s of skuMatches) {
-    if (!/^(PL|EU|UK|US|XL|XS|XX|NO|IN|DE)\d/i.test(s)) { sku = s.replace(/\s+/g, ''); break; }
-  }
-
   return {
     count: st.n,
     low: st.low,
@@ -118,5 +167,6 @@ function extractPerelkiMarket(brandWord, srcDom, isShop, garment) {
     sku,
     source: isShop ? 'shopping_sku' : 'lens',
     stores: clean.slice(0, 4).map(({ store, price, trusted: tr }) => ({ store, price, trusted: tr })),
+    matched_urls: topUrls,
   };
 }

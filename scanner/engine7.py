@@ -191,28 +191,35 @@ def combine(feeds,now,reserve=.1):
         if live_lens and d.get('id') in live_lens:
             ll=live_lens[d['id']]
             if isinstance(ll,dict) and -300<=now-int(ll.get('stamp') or 0)<=259200:
-                if (ll.get('low') or 0)>0 or (ll.get('median') or 0)>0 or ll.get('sku'):
+                cl=ll.get('cheapest_live') if isinstance(ll.get('cheapest_live'),dict) else None
+                live_p=float(cl.get('price') or 0) if cl and cl.get('in_stock') is not False else 0
+                if (ll.get('low') or 0)>0 or (ll.get('median') or 0)>0 or live_p>0 or ll.get('sku'):
                     d['lens_live']=ll
+                    if cl and live_p>0:
+                        d['cheapest_live']=cl
                     if ll.get('sku') and not d.get('sku'):
                         valid_sku=value7.codes(d.get('brand',''),str(ll['sku']))
                         if valid_sku or (d.get('brand','') not in value7.CODES and not re.fullmatch(r'\d{8,}',str(ll['sku']).strip())):
                             d['sku']=str(ll['sku']).strip().upper()
                             d['query']=(d.get('brand','')+' '+d['sku']).strip()
                             d['vinted']=vinted_search_url(d['query'],False)
-                    # Priorytet dla zaufanych polskich sklepow; wycena i pulapki tylko dla pewnosci high/medium
+                    # Priorytet dla cen na zywo ze stron sklepow (InStock) + zaufanych polskich sklepow z Lens
                     t_cnt=int(ll.get('trusted_count') or 0)
                     anchor=(ll.get('trusted_p25') if t_cnt>=2 and (ll.get('trusted_p25') or 0)>0 else None) or ll.get('p25') or ll.get('low') or ll.get('median') or 0
+                    if live_p>0:
+                        anchor=min(anchor, live_p) if anchor>0 else live_p
                     med=(ll.get('trusted_med') if t_cnt>=2 and (ll.get('trusted_med') or 0)>0 else None) or ll.get('median') or anchor
                     conf=ll.get('confidence')
-                    if not conf:
+                    if int(ll.get('live_checked_count') or 0)>=2 and live_p>0:
+                        conf='high'
+                    elif not conf:
                         cnt=int(ll.get('count') or 0)
-                        conf='medium' if (cnt>=3 and anchor>0 and med/anchor<=2.2) else 'low'
+                        conf='medium' if ((cnt>=3 and anchor>0 and med/anchor<=2.2) or live_p>0) else 'low'
                     d['lens_confidence']=conf
                     if med>0 and not d.get('market'):
                         d['market']=med
-                        d['competitors']=max(d.get('competitors') or 0, int(ll.get('count') or 0))
+                        d['competitors']=max(d.get('competitors') or 0, int(ll.get('count') or 0), int(ll.get('live_checked_count') or 0))
                     if anchor>0 and conf in ('high','medium'):
-                        # Czysta wycena z Google Lens (bez Vinted): realna cena odsprzedazy to ~74-80% ceny w polskich sklepach
                         ceil_p=round(min(anchor*0.80, med*0.74))
                         bc=d.get('basket_cost') or d.get('cost') or d.get('price') or 0
                         d['lens_resale']=ceil_p

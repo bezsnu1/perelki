@@ -482,3 +482,36 @@ class FeedsTest(unittest.TestCase):
             self.assertEqual(by_id['trap1'].get('buy_grade'),'C')
         finally:
             engine7._load_lens_live=orig_loader
+    def test_v16_live_store_price_checker(self):
+        from scripts import lens_store_checker as lsc
+        # 1. JSON-LD InStock extraction + PLN conversion
+        html_ok='<html><head><title>Bluza adidas ZNE JW4729</title><script type="application/ld+json">{"@type":"Product","name":"Bluza adidas","offers":{"@type":"Offer","price":"219.99","priceCurrency":"PLN","availability":"https://schema.org/InStock"}}</script></head></html>'
+        r_ok=lsc.parse_store_page(html_ok,'https://sportroom.pl/p/1',brand='adidas')
+        self.assertTrue(r_ok['ok'])
+        self.assertEqual((r_ok['price'],r_ok['in_stock'],r_ok['store']),(220,True,'sportroom.pl'))
+        # 2. OutOfStock must be rejected so ghost sold-out listings never poison valuation
+        html_oos='<html><head><title>Bluza adidas ZNE</title><script type="application/ld+json">{"@type":"Product","offers":{"@type":"Offer","price":"89.00","priceCurrency":"PLN","availability":"https://schema.org/OutOfStock"}}</script></head></html>'
+        r_oos=lsc.parse_store_page(html_oos,'https://r-gol.com/p/1',brand='adidas')
+        self.assertFalse(r_oos['ok'])
+        self.assertEqual(r_oos['reason'],'out_of_stock')
+        # 3. EUR conversion & brand mismatch guard
+        html_eur='<html><head><title>Nike Tech Fleece Hoodie</title><script type="application/ld+json">{"@type":"Product","offers":{"@type":"Offer","price":"50.00","priceCurrency":"EUR","availability":"https://schema.org/InStock"}}</script></head></html>'
+        r_eur=lsc.parse_store_page(html_eur,'https://shop.de/p/1',brand='Nike',fx={'EUR':4.30,'PLN':1.0})
+        self.assertTrue(r_eur['ok'])
+        self.assertEqual(r_eur['price'],215)
+        r_bad=lsc.parse_store_page(html_eur,'https://shop.de/p/1',brand='adidas')
+        self.assertFalse(r_bad['ok'])
+        # 4. engine7.combine uses cheapest_live in-stock price to catch traps even when Lens snippet was higher
+        orig_loader=engine7._load_lens_live
+        try:
+            engine7._load_lens_live=lambda:{
+                'live_trap':{'low':190,'p25':210,'median':250,'count':8,'confidence':'high','live_checked_count':2,'cheapest_live':{'store':'r-gol.com','price':115,'url':'https://r-gol.com/p/1','in_stock':True,'live':True},'stamp':1040},
+            }
+            feed={'format':7,'node':'laptop','fast':False,'stamp':1050,'removed':{},'items':[
+                {'id':'live_trap','store_id':'s','brand':'Nike','title':'Nike Bluza czarna','url':'https://x.pl/1','price':85.0,'fee':10.0,'free':200.0,'cost':95.0,'basket_cost':87.5,'shoe':False,'sizes':['M','L'],'radar':True,'score':80,'stamp':1050,'target_ok':False,'shipping_unknown':False,'buy_grade':'A','liquidity':75,'history':{},'quotes':{},'signals':[]},
+            ]}
+            res=engine7.combine([feed],1060)[0]
+            self.assertTrue(res.get('lens_trap'))
+            self.assertEqual(res.get('buy_grade'),'C')
+        finally:
+            engine7._load_lens_live=orig_loader
