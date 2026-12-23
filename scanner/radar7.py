@@ -103,7 +103,7 @@ def classify(o, hist, market, variant, cfg):
         return None
     if alarm and not signals:
         signals.append('Głęboka przecena katalogowa')
-    score=(30 if o.brand in cfg['priority'] else 0)+(15 if o.brand in ('Nike','Jordan','adidas') else 0)
+    score=(30 if o.brand in cfg['priority'] else 0)+(24 if o.brand in ('Nike','Jordan','adidas') else 0)
     score+=min(100,max(0,disc,drop,market_drop,size_drop))*.55
     score+=18*(drop>=25)+10*(drop>=45)+15*(market_drop>=50)+10*(size_drop>=55)
     if prior and (pct(prior,price) or 0)<25:
@@ -146,7 +146,7 @@ def verify(pairs, stores, fx, fast):
             except (ValueError,TypeError,KeyError,IndexError):
                 d['check']='unknown'
     with ThreadPoolExecutor(max_workers=6) as pool:
-        list(pool.map(visit,[g[:(6 if fast else 18)] for g in list(buckets.values())[:14]]))
+        list(pool.map(visit,[g[:(8 if fast else 22)] for g in list(buckets.values())[:16]]))
 
 
 def evaluate(offers, histories, stores, cfg, rules, db, fx, now, budget, fast=False, online=True):

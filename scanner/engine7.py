@@ -37,11 +37,68 @@ def unique(offers, stores):
     return list(found.values())
 
 
+def _merge_peer_history(rows, feeds):
+    """Zachowaj najsilniejszy znany spadek i najnizsze minimum 30 dni ze wszystkich maszyn."""
+    best_h={}
+    for feed in feeds:
+        if feed.get('format')!=7:
+            continue
+        for item in feed.get('items',[]):
+            h=item.get('history')
+            if not isinstance(h,dict):
+                continue
+            k=item.get('id')
+            cur=best_h.setdefault(k,{})
+            if (h.get('drop') or 0)>(cur.get('drop') or 0):
+                cur['drop']=h['drop']
+                if h.get('prev'): cur['prev']=h['prev']
+                if h.get('drop_size'): cur['drop_size']=h['drop_size']
+            if h.get('low30') and (not cur.get('low30') or h['low30']<cur['low30']):
+                cur['low30']=h['low30']
+    return best_h
+
+
+def _ingest_peer_history(db, repo_feeds, local_feeds, own_name, now):
+    """Wspolna pamiec historii cen: importuje swieze obserwacje cen z innych wezlow (PC/Serwer/Chmura)."""
+    seen=set()
+    for folder in (repo_feeds, local_feeds):
+        if not folder or not Path(folder).exists():
+            continue
+        for path in Path(folder).glob('*.json'):
+            if path.stem==own_name or path.stem in seen:
+                continue
+            seen.add(path.stem)
+            try:
+                f=json.loads(path.read_bytes())
+            except (OSError, ValueError):
+                continue
+            if f.get('format')!=7 or now-int(f.get('stamp') or 0)>21600:
+                continue
+            ts=int(f.get('stamp') or now)
+            with db:
+                for it in f.get('items',[]):
+                    u=it.get('url') or ''
+                    pr=float(it.get('price') or 0)
+                    if not u or pr<=0:
+                        continue
+                    cents=round(pr*100)
+                    ref=history7.url_key(u)+'|PLN|*'
+                    row=db.execute('SELECT id,last FROM product WHERE ref=?',(ref,)).fetchone()
+                    if row is None:
+                        cur=db.execute('INSERT INTO product(ref,url,title,currency,size,last,changed,seen) VALUES(?,?,?,?,?,?,?,?)',
+                                       (ref,u,it.get('title','')[:120],'PLN','*',cents,ts,ts))
+                        db.execute('INSERT INTO prices VALUES(?,?,?)',(cur.lastrowid,ts,cents))
+                    elif row[1]!=cents:
+                        db.execute('INSERT INTO prices VALUES(?,?,?)',(row[0],ts,cents))
+                        db.execute('UPDATE product SET last=?,changed=?,seen=? WHERE id=?',(cents,ts,ts,row[0]))
+
+
 def combine(feeds,now,reserve=.1):
     from .value7 import economics
     rows={}
     priced={}
     removed={}
+    peer_h=_merge_peer_history(rows,feeds)
     for feed in feeds:
         if feed.get('format')!=7:
             continue
@@ -61,6 +118,17 @@ def combine(feeds,now,reserve=.1):
     for k,d in rows.items():
         if removed.get(k,0)>=d['stamp']:
             continue
+        d=dict(d)
+        if k in peer_h:
+            dh=dict(d.get('history') or {})
+            ph=peer_h[k]
+            if (ph.get('drop') or 0)>(dh.get('drop') or 0):
+                dh['drop']=ph['drop']
+                if ph.get('prev'): dh['prev']=ph['prev']
+                if ph.get('drop_size'): dh['drop_size']=ph['drop_size']
+            if ph.get('low30') and (not dh.get('low30') or ph['low30']<dh['low30']):
+                dh['low30']=ph['low30']
+            d['history']=dh
         if d.get('sku'):
             old=priced.get(k,{})
             quotes={}
@@ -104,23 +172,34 @@ def run(base,out,site,node,fast=False,offline_data=None,limit=None,dry=False,liv
     cfg,stores=config(base,mode,fast)
     rules=load_rules(str(base))
     db=history7.connect(':memory:' if dry else out/'history7.db')
+    db.execute('CREATE TABLE IF NOT EXISTS store_roi(store_id TEXT PRIMARY KEY,last_hits INTEGER,last_run INTEGER,zero_streak INTEGER)')
     stamp=int(started)
     fx=rules['fallback_rates'].copy()
     # Krótszy cooldown sklepów (2h) zamiast 12h, aby szybki skan nie dusił pełnego skanu serwera.
     db.execute("DELETE FROM limits WHERE domain!='vinted.pl' AND until>?",(stamp+7200,))
     blocked={d for d, in db.execute('SELECT domain FROM limits WHERE until>?',(stamp,))}
-    todo=[s for s in stores.values() if domain_of(s['url']) not in blocked][:limit]
+    # 3-poziomowy harmonogram (self-healing ROI):
+    # - Tier 1 (fast): wyselekcjonowane szybkie outlety co 10 min
+    # - Tier 2 (co godzine): wszystkie outlety v7_* + sklepy dajace okazje
+    # - Tier 3 (co 6h): wolne/puste sklepy ze starszego stores.yaml (zero_streak >= 2)
+    run_tier3 = (int(time.strftime('%H', time.localtime(stamp))) % 6 == 0)
+    tier3_skip = set()
+    if not fast and offline_data is None and limit is None and not run_tier3:
+        tier3_skip = {sid for sid, in db.execute('SELECT store_id FROM store_roi WHERE zero_streak>=2') if not sid.startswith('v7_')}
+    todo=[s for s in stores.values() if domain_of(s['url']) not in blocked and s['id'] not in tier3_skip][:limit]
     report=[]
     for s in stores.values():
         if domain_of(s['url']) in blocked:
             report.append(dict(id=s['id'],status='cooldown',offers=0))
+        elif s['id'] in tier3_skip:
+            report.append(dict(id=s['id'],status='tier3_skip',offers=0))
     try:
         if offline_data is None:
             http.configure_cache(str(out/'cache7.db'))
             rates=fetch_rates()
             fx.update(rates)
             fx['PLN']=1
-            results=_fetch_all(todo,fx,1,16 if node=='laptop' else 10,domain_concurrency=1)
+            results=_fetch_all(todo,fx,0.55 if node=='laptop' else 0.85,18 if node=='laptop' else 12,domain_concurrency=2)
         else:
             fx,results=offline_data
             rates={}
@@ -142,10 +221,23 @@ def run(base,out,site,node,fast=False,offline_data=None,limit=None,dry=False,liv
         for o in offers:
             if not o.raw_price and o.currency!='PLN' and fx.get(o.currency):
                 o.raw_price=round(o.price_pln/fx[o.currency],2)
+        if not dry and offline_data is None:
+            _ingest_peer_history(db, base/'data'/'feeds7', out/'feeds7', node+('-fast' if fast else '-full'), now)
         histories=history7.track(db,offers,now)
         items,stats=radar7.evaluate(offers,histories,stores,cfg,rules,db,fx,now,
             rules['vinted']['max_queries_per_run_local'] if node=='laptop' and not fast else 0,
             fast,online=live)
+        if not dry and not fast and offline_data is None and limit is None:
+            hits_by_sid=Counter(x['store_id'] for x in items)
+            with db:
+                for r in report:
+                    if r['status'] not in ('ok','empty','error'):
+                        continue
+                    sid=r['id']
+                    h=hits_by_sid.get(sid,0)
+                    prev_row=db.execute('SELECT zero_streak FROM store_roi WHERE store_id=?',(sid,)).fetchone()
+                    streak=0 if h>0 else (int(prev_row[0])+1 if prev_row else 1)
+                    db.execute('INSERT OR REPLACE INTO store_roi VALUES(?,?,?,?)',(sid,h,now,streak))
         rejected=stats.pop('_rejected',[])
         counts=Counter(r['status'] for r in report)
         if not dry and live and not fast and node=='laptop':

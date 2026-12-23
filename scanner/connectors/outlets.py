@@ -183,8 +183,64 @@ def limango(body):
                    orig=vals[1], img=image(block[block.find('data-testid="product-card-wrapper"'):]))
 
 
+def outlet46(body):
+    for chunk in re.split(r'(?=<div class="article-body )', body)[1:]:
+        chunk = chunk[:14000]
+        m_link = re.search(r'<a[^>]+href="([^"]+/a-\d+/?)"[^>]*title="([^"]+)"', chunk) or re.search(r'<a[^>]+title="([^"]+)"[^>]*href="([^"]+/a-\d+/?)"', chunk)
+        if not m_link:
+            continue
+        href, title = (m_link[1], unescape(m_link[2]).strip()) if m_link[1].startswith('/') or m_link[1].startswith('http') else (m_link[2], unescape(m_link[1]).strip())
+        prices = [number(p) for p in re.findall(r'(\d+[.,]\d{2})\s*€', chunk)]
+        prices = [p for p in prices if 1 <= p < 2000]
+        if not prices:
+            continue
+        cur = min(prices)
+        orig = max(prices) if len(prices) >= 2 and max(prices) > cur else ''
+        sizes = [text(s) for s in re.findall(r'class="availsize"[^>]*>(.*?)</span>', chunk, re.S)]
+        sizes = [s for s in sizes if s and 'onesize' not in s.lower()]
+        img = find(r'data-full="([^"]+)"', chunk) or image(chunk)
+        yield dict(title=title, url=href, price=cur, orig=orig, img=img, sizes=sizes)
+
+
+def bergzeit(body):
+    # Bergzeit osadza obiekty produktow z priceForSchemaOrgOffer w JSON na stronie
+    seen_ids = set()
+    for m in re.finditer(r'"priceForSchemaOrgOffer"\s*:\s*"([\d.]+)"', body):
+        cur = m[1]
+        chunk = body[max(0, m.start()-3200):m.end()+3200]
+        pid = find(r'"productId"\s*:\s*"(\d+)"', chunk) or find(r'"itemId"\s*:\s*"([^"]+)"', chunk)
+        if not pid or pid in seen_ids:
+            continue
+        seen_ids.add(pid)
+        name = find(r'"name"\s*:\s*"([^"]+)"', body[max(0, m.start()-500):m.end()+200])
+        brand = find(r'"item_brand"\s*:\s*"([^"]+)"', chunk)
+        orig = find(r'"old"\s*:\s*"([\d\s.,]+)(?:zł|z\\u0142)"', body[m.start():m.end()+400])
+        low = find(r'"bestPrice"\s*:\s*"([\d\s.,]+)(?:zł|z\\u0142)"', body[m.start():m.end()+600])
+        href = find(r'"url"\s*:\s*"(/p/[^"#]+/'+re.escape(pid.split('-')[0])+r'/)', chunk) or find(r'"url"\s*:\s*"(/p/[^"#]+)', chunk)
+        img = find(r'"src"\s*:\s*"(https://static\.bergzeit\.com/[^"]+)"', body[max(0, m.start()-900):m.end()+200])
+        sz = re.findall(r'"label"\s*:\s*"([XSML0-9/.-]{1,6})"\s*,\s*"url"\s*:\s*"/p/', chunk)
+        if name and cur and href:
+            full = (brand + ' ' + name) if brand and brand.lower() not in name.lower() else name
+            yield dict(title=full, vendor=brand, url=href, price=cur, orig=orig, low=low,
+                       img=img, sizes=list(dict.fromkeys(sz)))
+
+
+def teamsport(body):
+    for chunk in body.split('<div class="t-product__info">')[1:]:
+        chunk = chunk[:4500]
+        href = find(r'href="([^"]+)"[^>]*class="t-product__name"', chunk) or find(r'class="t-product__name"[^>]*href="([^"]+)"', chunk)
+        title = text(find(r'class="t-product__name"[^>]*>(.*?)</a>', chunk))
+        cur = find(r"class=['\"]t-price__price['\"]>([\d.,]+)\s*€", chunk)
+        orig = find(r'UVP\s*([\d.,]+)\s*€', chunk)
+        vendor = find(r'alt="([^"]+)"[^>]*class="t-product__manufacturer-image"', chunk)
+        if title and cur and href:
+            full = (vendor + ' ' + title) if vendor and vendor.lower() not in title.lower() else title
+            yield dict(title=full, vendor=vendor, url=href, price=cur, orig=orig, img='')
+
+
 PARSERS = dict(limango=limango, mandm=mandm, sportspar=spar, otrium=otrium, teams=teams,
-               converse=converse, puma=puma, booztlet=booztlet)
+               converse=converse, puma=puma, booztlet=booztlet, outlet46=outlet46,
+               bergzeit=bergzeit, teamsport=teamsport)
 
 
 def parse(body, store, fx):
@@ -197,7 +253,7 @@ def parse(body, store, fx):
         brand = M.brand_of(title, row.get('vendor',''))
         link = urljoin(url, row['url'])
         if (not brand or not title or link in seen or link == url or
-                urlsplit(link).netloc != urlsplit(url).netloc or not link.startswith('https://')):
+                M.domain_of(link) != M.domain_of(url) or not link.startswith('https://')):
             continue
         try:
             raw = number(row['price'])
@@ -222,11 +278,15 @@ def fetch_store(store, fx, max_pages=1):
     all_offers = []
     seen = set()
     conn = store['connector']
-    pages = max(1, int(max_pages or 1)) if conn in ('sportspar', 'otrium') else 1
+    pages = max(1, int(max_pages or 1)) if conn in ('sportspar', 'otrium', 'outlet46') else 1
     for pg in range(1, pages + 1):
-        url = store['url'] if pg == 1 else (store['url'] + ('&' if '?' in store['url'] else '?') + f'page={pg}')
+        if pg == 1:
+            url = store['url']
+        else:
+            p_key = 'p' if conn == 'outlet46' else 'page'
+            url = store['url'] + ('&' if '?' in store['url'] else '?') + f'{p_key}={pg}'
         if pg > 1:
-            time.sleep(0.5)
+            time.sleep(0.4)
         status, body = fetch(url)
         if status != 200:
             return (all_offers, None) if all_offers else ([], str(status))

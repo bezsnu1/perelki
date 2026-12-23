@@ -28,6 +28,10 @@ CODES = {
     'Asics':r'\d{4}[A-Z]\d{3}',
     'Lacoste':r'(?:TH|SH|PH|BH|XH|CH|EF|PF|SF)\d{4}',
     'Lyle & Scott':r'(?:TS|ML|JK|SH|KN)\d{3,4}[A-Z]{1,3}(?:-[A-Z0-9]{2,5})?',
+    'Dickies':r'(?:\d{5}[- ]\d{5}|DK0A[A-Z0-9]{4,8})',
+    'Ellesse':r'SH[A-Z]\d{5}',
+    'Fila':r'F[A-Z]{2}\d{4}',
+    'Kappa':r'3[01][A-Z0-9]{5}',
 }
 CODES['Jordan'] = CODES['Nike']
 COLORS = {'black':'black schwarz czarn noir nero', 'white':'white weiss bial blanc bianco',
@@ -171,10 +175,26 @@ def garment_of(title, ptype='', category='apparel'):
     return 'other'
 
 
+TOP_SPORT_BRANDS = {'Nike', 'Jordan', 'adidas'}
+VINTED_BANDS_TOP_SPORT = {
+    'tee': (50, 72, 105, 25),
+    'shorts': (55, 82, 115, 30),
+    'pants': (105, 145, 195, 50),
+    'hoodie': (115, 160, 215, 50),
+    'jacket': (165, 240, 340, 70),
+    'shoe': (165, 225, 310, 80),
+    'other': (65, 95, 135, 35),
+}
+
+
 def market_realism(garment, brand, title, price, fee, free_threshold, shipping_unknown, reserve=0.1):
     """Realna oplacalnosc odsprzedazy na Vinted PL (pojedynczo i w paczce 4 szt.)."""
-    premium = brand in PREMIUM_BRANDS or bool(HYPE_SUBLINE_RE.search(M.norm(title)))
-    low, mid, high, cat_goal = VINTED_BANDS.get((garment, premium), VINTED_BANDS[('other', False)])
+    hype = bool(HYPE_SUBLINE_RE.search(M.norm(title)))
+    premium = brand in PREMIUM_BRANDS or hype
+    if brand in TOP_SPORT_BRANDS and not hype and brand != 'Jordan':
+        low, mid, high, cat_goal = VINTED_BANDS_TOP_SPORT.get(garment, VINTED_BANDS[('other', False)])
+    else:
+        low, mid, high, cat_goal = VINTED_BANDS.get((garment, premium), VINTED_BANDS[('other', False)])
     if shipping_unknown:
         basket_fee = 0.0
     elif free_threshold and price * 4 >= free_threshold:

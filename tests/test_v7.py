@@ -246,3 +246,31 @@ class FeedsTest(unittest.TestCase):
         # Jackets up to 175 zl are now allowed!
         o_jkt=Offer(st['id'],'MandM','The North Face Kurtka męska','The North Face','https://www.mandm.com/pl/pl/product/J',145,550,sizes=['M','L'])
         self.assertIsNotNone(radar7.classify(o_jkt,{},None,None,CFG))
+    def test_v9_parsers_dickies_sku_nike_adidas_tier_and_peer_history(self):
+        # 1. Dickies SKU (for SportSpar/SportRabat dedupe)
+        o_dk=Offer('t','T','Dickies Okemo GPX Herren Sweatshirt 36235-67594','Dickies','https://x.pl/1',53,200,sizes=['M'])
+        self.assertEqual(value7.code(o_dk),'3623567594')
+        # 2. Nike/adidas high-liquidity tier: 85 zl Nike hoodie is hit50 in basket!
+        r_nk=value7.market_realism('hoodie','Nike','Nike Sportswear Club Hoodie',85,20,400,False)
+        self.assertEqual(r_nk['verdict'],'hit50')
+        self.assertGreaterEqual(r_nk['est_mid'],50)
+        # 3. Outlet46 parser
+        o46='<div class="article-body x"><a href="/adidas-hoodie/a-12345/" title="adidas Herren Hoodie Schwarz"><img data-full="https://cdn02.outlet46.de/a.jpg"></a><span class="availsize">M</span><span class="availsize">L</span><span>59,99 €</span><span>19,99 €</span>'
+        oo=list(outlets.parse(o46,STORES['v7_o46_1'],{'EUR':4.25}))
+        self.assertEqual(len(oo),1)
+        self.assertEqual((oo[0].brand,oo[0].price_pln,oo[0].sizes),('adidas',84.96,['M','L']))
+        # 4. Bergzeit parser
+        bgz='{"item_brand":"Patagonia","itemId":"1146106-009","name":"Sweter Daily Crew","price":{"priceForSchemaOrgOffer":"140.00","old":"300,00zł","bestPrice":"280,00zł"},"url":"/p/patagonia-crew/1146106/","src":"https://static.bergzeit.com/a.jpg","label":"M","url":"/p/patagonia-crew/1146106/"}'
+        oo_b=list(outlets.parse(bgz,STORES['v7_bgz_0'],{'PLN':1}))
+        self.assertEqual(len(oo_b),1)
+        self.assertEqual((oo_b[0].brand,oo_b[0].price_pln),('Patagonia',140.0))
+        # 5. Teamsport-Philipp parser
+        tsp='<div class="t-product__info"><a href="https://teamsport-philipp.de/nike-hoodie.html" class="t-product__name">Nike Park Hoodie</a><span class="t-price__price">18,90 €</span>UVP 59,95 €<img alt="Nike" class="t-product__manufacturer-image">'
+        oo_t=list(outlets.parse(tsp,STORES['v7_tsp_0'],{'EUR':4.25}))
+        self.assertEqual(len(oo_t),1)
+        self.assertEqual((oo_t[0].brand,oo_t[0].price_pln),('Nike',80.32))
+        # 6. Shared cross-node history preserves strongest drop across server/PC
+        f_srv=dict(format=7,items=[dict(id='x',stamp=1000,shoe=False,score=10,target_ok=False,radar=True,cost=60,goal=50,history={'drop':65,'prev':200,'low30':60})])
+        f_pc=dict(format=7,items=[dict(id='x',stamp=1100,shoe=False,score=10,target_ok=False,radar=False,cost=60,goal=50,history={'drop':0,'low30':60})])
+        merged=engine7.combine([f_srv,f_pc],1150)
+        self.assertEqual(merged[0]['history']['drop'],65)

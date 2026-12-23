@@ -13,11 +13,14 @@ Optymalizacje pod duza skale (200+ zrodel):
 from __future__ import annotations
 
 import gzip
+import http.client
 import os
 import sqlite3
+import ssl
 import threading
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 import zlib
 
@@ -183,9 +186,94 @@ def _decode(raw: bytes, encoding: str | None, charset: str | None) -> str:
         return raw.decode("utf-8", errors="ignore")
 
 
+_SSL_CTX = ssl.create_default_context()
+
+
+def _get_pool() -> dict[tuple[str, int], http.client.HTTPSConnection]:
+    pool = getattr(_TLS_LOCAL, "https_pool", None)
+    if pool is None:
+        pool = {}
+        _TLS_LOCAL.https_pool = pool
+    return pool
+
+
+def _fetch_keepalive(
+    url: str, timeout: float, accept_json: bool, extra_headers: dict[str, str] | None = None
+) -> tuple[int | str, str, dict[str, str]] | None:
+    """Szybkie polaczenie HTTPS Keep-Alive per watek (stdlib, bez zewnetrznych bibliotek).
+    Zwraca None gdy trzeba spasc do urllib (np. proxy lub non-HTTPS)."""
+    if os.environ.get("HTTPS_PROXY") or os.environ.get("https_proxy") or os.environ.get("ALL_PROXY"):
+        return None
+    hdrs = dict(JSON_HEADERS if accept_json else HEADERS)
+    if extra_headers:
+        hdrs.update(extra_headers)
+    pool = _get_pool()
+    cur_url = url
+    for _ in range(5):
+        u = urllib.parse.urlsplit(cur_url)
+        if u.scheme != "https" or not u.hostname:
+            return None
+        port = u.port or 443
+        key = (u.hostname.lower(), port)
+        path = u.path or "/"
+        if u.query:
+            path += "?" + u.query
+        resp = None
+        for attempt in range(2):
+            conn = pool.get(key)
+            if conn is None:
+                conn = http.client.HTTPSConnection(u.hostname, port, timeout=timeout, context=_SSL_CTX)
+                pool[key] = conn
+            else:
+                conn.timeout = timeout
+            try:
+                conn.request("GET", path, headers=hdrs)
+                resp = conn.getresponse()
+                break
+            except (http.client.HTTPException, OSError, BrokenPipeError, ConnectionResetError):
+                try:
+                    conn.close()
+                except Exception:
+                    pass
+                pool.pop(key, None)
+                if attempt == 1:
+                    return None
+        if resp is None:
+            return None
+        status = resp.status
+        if status in (301, 302, 303, 307, 308):
+            loc = resp.getheader("Location")
+            resp.read()
+            if not loc:
+                return status, "", {}
+            cur_url = urllib.parse.urljoin(cur_url, loc)
+            continue
+        raw = resp.read()
+        if (resp.getheader("Connection") or "").lower() == "close":
+            try:
+                pool.pop(key, None).close()
+            except Exception:
+                pass
+        if status == 304:
+            return 304, "", {}
+        ct = resp.getheader("Content-Type") or ""
+        cs = None
+        if "charset=" in ct.lower():
+            cs = ct.lower().split("charset=", 1)[1].split(";", 1)[0].strip().strip('"')
+        resp_hdrs = {
+            "etag": resp.getheader("ETag") or "",
+            "last-modified": resp.getheader("Last-Modified") or "",
+        }
+        return status, _decode(raw, resp.getheader("Content-Encoding"), cs), resp_hdrs
+    return None
+
+
 def _fetch_once(
     url: str, timeout: float, accept_json: bool, extra_headers: dict[str, str] | None = None
 ) -> tuple[int | str, str, dict[str, str]]:
+    ka = _fetch_keepalive(url, timeout, accept_json, extra_headers)
+    if ka is not None:
+        return ka
     hdrs = dict(JSON_HEADERS if accept_json else HEADERS)
     if extra_headers:
         hdrs.update(extra_headers)
