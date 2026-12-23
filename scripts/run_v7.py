@@ -36,7 +36,7 @@ def publish(src):
         shutil.copyfile(src,path)
         git('add','--',rel)
         git('-c','user.name=Perelki','-c','user.email=bot@perelki.local','commit','-m',
-            'Perełki v7 · '+src.stem+' [skip ci]\n\n'+TRAILER,'--',rel)
+            'Perełki v9 · '+src.stem+'\n\n'+TRAILER,'--',rel)
         for i in range(3):
             if git('push','origin','HEAD:main',check=False).returncode==0:
                 return True
