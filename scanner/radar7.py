@@ -151,16 +151,28 @@ def rank(d):
     return (d['shoe'],not d['target_ok'],grade_ord,-d['score'],not d['radar'],d['cost'],d['id'])
 
 
+_VERIFY_TOP_BRANDS = {
+    'Nike', 'Jordan', 'adidas', 'Carhartt WIP', 'The North Face',
+    'Dickies', 'Patagonia', 'Ralph Lauren', 'Salomon', 'New Balance', "Levi's", 'Champion',
+}
+
+
 def verify(pairs, stores, fx, fast):
     buckets=defaultdict(list)
     for o,d in pairs:
         conn=stores[o.store_id]['connector']
-        if conn in ('mandm','sportspar','outlet46','limango') or (conn=='html' and (not fast or d['domain'] in ('eastend.pl','picksport.de','snipes.pl','jdsports.pl','sklep.sizeer.com','50style.pl','sportano.pl','pepegi.eu','selectshop.pl'))):
+        if conn in ('mandm','sportspar','outlet46','limango') or (conn=='html' and (not fast or d['domain'] in ('eastend.pl','picksport.de','snipes.pl','jdsports.pl','sklep.sizeer.com','50style.pl','sportano.pl','pepegi.eu','selectshop.pl','sklepmartes.pl'))):
             buckets[d['domain']].append((o,d))
+    for dom, grp in buckets.items():
+        grp.sort(key=lambda t: (
+            t[1]['shoe'],
+            0 if t[1]['brand'] in _VERIFY_TOP_BRANDS else 1,
+            -t[1]['score'],
+        ))
     def visit(group):
         for i,(o,d) in enumerate(group):
             if i:
-                time.sleep(0.45)
+                time.sleep(0.35)
             kind=stores[o.store_id]['connector']
             try:
                 if kind=='html':
@@ -173,8 +185,8 @@ def verify(pairs, stores, fx, fast):
                     break
             except (ValueError,TypeError,KeyError,IndexError):
                 d['check']='unknown'
-    with ThreadPoolExecutor(max_workers=10) as pool:
-        list(pool.map(visit,[g[:(10 if fast else 26)] for g in list(buckets.values())[:30]]))
+    with ThreadPoolExecutor(max_workers=12) as pool:
+        list(pool.map(visit,[g[:(12 if fast else 40)] for g in list(buckets.values())[:30]]))
 
 
 def evaluate(offers, histories, stores, cfg, rules, db, fx, now, budget, fast=False, online=True):

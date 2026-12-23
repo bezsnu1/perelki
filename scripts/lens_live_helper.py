@@ -36,6 +36,12 @@ def _load_lens(path: Path, now: int) -> dict:
     }
 
 
+_PRIORITY_BRANDS = {
+    "Nike", "Jordan", "adidas", "Carhartt WIP", "The North Face",
+    "Dickies", "Patagonia", "Ralph Lauren", "Levi's", "New Balance", "Salomon",
+}
+
+
 def pick_candidates(top_n: int = 18, max_age_s: int = 43200) -> list[dict]:
     now = int(time.time())
     lens_path = ROOT / "data" / "lens_live.json"
@@ -43,16 +49,28 @@ def pick_candidates(top_n: int = 18, max_age_s: int = 43200) -> list[dict]:
     feeds_dir = ROOT / "data" / "runtime7" / "feeds7"
     feeds = [json.loads(p.read_text(encoding="utf-8")) for p in sorted(feeds_dir.glob("*.json"))]
     items = engine7.combine(feeds, now)
+    items.sort(key=lambda it: (
+        0 if it.get("buy_grade") == "A" else 1,
+        0 if it.get("brand") in _PRIORITY_BRANDS else 1,
+        -(it.get("liquidity") or 0),
+        -(it.get("score") or 0),
+    ))
     cands = []
     seen_img = set()
+    per_brand_dom: dict[tuple[str, str], int] = {}
     for it in items:
         if it.get("buy_grade") not in ("A", "B"):
             continue
         img = (it.get("image") or "").strip()
         if not img.startswith("https://") or img in seen_img:
             continue
-        if it["id"] in existing and now - int(existing[it["id"]].get("stamp") or 0) < max_age_s:
+        prev = existing.get(it["id"])
+        if prev and now - int(prev.get("stamp") or 0) < max_age_s and (prev.get("low") or 0) > 0:
             continue
+        bd = (it.get("brand", ""), it.get("domain", ""))
+        if per_brand_dom.get(bd, 0) >= 2:
+            continue
+        per_brand_dom[bd] = per_brand_dom.get(bd, 0) + 1
         seen_img.add(img)
         cands.append(dict(
             key=it["id"],

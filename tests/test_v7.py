@@ -379,3 +379,7 @@ class FeedsTest(unittest.TestCase):
         self.assertEqual(value7.codes('Dickies','DK0A4XT6BLK1'),{'DK0A4XT6BLK1'})
         from scanner.connectors import deals_rss
         self.assertEqual(deals_rss._extract_sizes('Adidas Jacke (Größe XS & S) 45€ statt 90€','','jackets'),['XS','S'])
+        # 6. Champion 116745-KK001 SKU pattern recognized & radar7 priority brands include Nike/adidas
+        self.assertEqual(value7.codes('Champion','Champion 116745-KK001 czarna bluza'),{'116745KK001'})
+        self.assertIn('Nike',radar7._VERIFY_TOP_BRANDS)
+        self.assertIn('adidas',radar7._VERIFY_TOP_BRANDS)

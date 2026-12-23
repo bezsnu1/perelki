@@ -30,7 +30,7 @@ CODES = {
     'Lyle & Scott':r'(?:TS|ML|JK|SH|KN)\d{3,4}[A-Z]{1,3}(?:-[A-Z0-9]{2,5})?',
     'Dickies':r'DK0A[A-Z0-9]{4,8}',
     'Levi\'s':r'(?:A\d{4}|\d{5})[- ]?\d{4}',
-    'Champion':r'2[012]\d{4}',
+    'Champion':r'(?:11\d{4}|2[012]\d{4})(?:[- ]?[A-Z]{2}\d{3})?',
     'Ellesse':r'SH[A-Z]\d{5}',
     'Fila':r'F[A-Z]{2}\d{4}',
     'Kappa':r'3[01][A-Z0-9]{5}',
