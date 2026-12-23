@@ -93,9 +93,9 @@ def _ingest_peer_history(db, repo_feeds, local_feeds, own_name, now):
                     if row is None:
                         cur=db.execute('INSERT INTO product(ref,url,title,currency,size,last,changed,seen) VALUES(?,?,?,?,?,?,?,?)',
                                        (ref,u,it.get('title','')[:120],'PLN','*',cents,ts,ts))
-                        db.execute('INSERT INTO prices VALUES(?,?,?)',(cur.lastrowid,ts,cents))
+                        db.execute('INSERT OR IGNORE INTO prices VALUES(?,?,?)',(cur.lastrowid,ts,cents))
                     elif row[1]!=cents:
-                        db.execute('INSERT INTO prices VALUES(?,?,?)',(row[0],ts,cents))
+                        db.execute('INSERT OR IGNORE INTO prices VALUES(?,?,?)',(row[0],ts,cents))
                         db.execute('UPDATE product SET last=?,changed=?,seen=? WHERE id=?',(cents,ts,ts,row[0]))
 
 

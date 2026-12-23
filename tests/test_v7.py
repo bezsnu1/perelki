@@ -383,3 +383,14 @@ class FeedsTest(unittest.TestCase):
         self.assertEqual(value7.codes('Champion','Champion 116745-KK001 czarna bluza'),{'116745KK001'})
         self.assertIn('Nike',radar7._VERIFY_TOP_BRANDS)
         self.assertIn('adidas',radar7._VERIFY_TOP_BRANDS)
+        # 7. _ingest_peer_history handles two variants with same URL & stamp without IntegrityError
+        import json as _json
+        with tempfile.TemporaryDirectory() as td:
+            db=history7.connect(':memory:')
+            p=Path(td)/'laptop-full.json'
+            p.write_text(_json.dumps({'format':7,'stamp':1000,'items':[
+                {'url':'https://x.pl/p1','price':50.0,'title':'A'},
+                {'url':'https://x.pl/p1','price':55.0,'title':'A'},
+            ]}),'utf8')
+            engine7._ingest_peer_history(db,Path(td),None,'cloud-full',1100)
+            self.assertEqual(db.execute('SELECT count(*) FROM prices').fetchone()[0],1)
