@@ -211,7 +211,7 @@ MODEL_WHITELIST = (
         'hoodie': (120, 160, 210, 45), 'pants': (110, 150, 195, 45),
         'jacket': (165, 225, 300, 60), 'shorts': (55, 80, 110, 25), 'tee': (50, 72, 100, 25),
     }),
-    ('adidas', 'adidas Classics Sneakers', re.compile(r'\b(?:samba|gazelle|spezial|handball|campus\s*00s|sl\s*72)\b'), {
+    ('adidas', 'adidas Classics Sneakers', re.compile(r'\b(?:samba|gazelle|spezial|handball\s*(?:top|pro)|campus\s*00s|sl\s*72)\b'), {
         'shoe': (260, 340, 440, 95),
     }),
     ('Carhartt WIP', 'Carhartt WIP Chase / Script', re.compile(r'\b(?:chase|american\s*script|vista|nelson|hooded\s*sweat)\b'), {
@@ -252,6 +252,11 @@ NEUTRAL_COLOR_RE = re.compile(
     r'\b(?:black|schwarz|czarn\w*|noir|nero|grey|gray|grau|szar\w*|heather|charcoal|anthracite|'
     r'navy|granat\w*|dark\s*blue|dunkelblau|white|weiss|bial\w*|cream|ecru|off\s*white|ivory|sail|'
     r'beige|bezow\w*|sand|khaki|olive|oliwkow\w*|dark\s*green|forest|brown|brazow\w*|stone|ash)\b'
+)
+# Sprzet dla waskiej grupy: tanio kupisz, ale na Vinted czeka tygodniami.
+SPORT_NICHE_RE = re.compile(
+    r'\b(?:sedziow\w*|referee|schiedsrichter\w*|bramkar\w*|torwart\w*|goalkeeper|kolarsk\w*|cycling|radsport|rugby|'
+    r'triathlon|kr[iy]kiet\w*|cricket|handball|volleyball|siatkar\w*|siatkowk\w*|zapasnicz\w*|wrestling|lacrosse|bokser\w*|boxing)\b'
 )
 WHITE_COLOR_RE = re.compile(r'\b(?:white|weiss|bial\w*|cloud\s*white|ivory|ecru)\b')
 LOUD_COLOR_RE = re.compile(
@@ -332,6 +337,8 @@ def liquidity_profile(brand, title, garment, gender, sizes_list, cost, est_mid, 
         score -= 18
     if is_slim_niche:
         score -= 15
+    if SPORT_NICHE_RE.search(t_norm):
+        score -= 16
     if core_hits >= 2:
         score += 15
     elif core_hits == 1:
@@ -405,7 +412,8 @@ def garment_of(title, ptype='', category='apparel'):
         return 'hoodie'
     if re.search(r'\b(?:windbreaker|track|shell|rain|fleece)\s+(?:pants?|trouser\w*|spodn\w*|jogger\w*|hose\w*)\b', t_title):
         return 'pants'
-    if re.search(r'\b(?:quarter\s*zip|1/4\s*zip|half\s*zip|glacier)\b', t_title) and not BOTTOMS_RE.search(t_title):
+    if (re.search(r'\b(?:quarter\s*zip|1/4\s*zip|half\s*zip|glacier)\b', t_title) and not BOTTOMS_RE.search(t_title)
+            and not re.search(r'\b(?:windbreaker|kurtk\w*|anorak)\b', t_title)):
         return 'hoodie'
     if QUARTER_ZIP_FLEECE_RE.search(t_title) and not REAL_JACKET_RE.search(t_title) and not BOTTOMS_RE.search(t_title):
         return 'hoodie'
@@ -428,8 +436,14 @@ VINTED_BANDS_TOP_SPORT = {
 }
 
 
-def market_realism(garment, brand, title, price, fee, free_threshold, shipping_unknown, reserve=0.1):
-    """Realna oplacalnosc odsprzedazy na Vinted PL (pojedynczo i w paczce 4 szt.)."""
+# Ile realnie da sie dostac za nowa rzecz wzgledem jej ceny katalogowej (low, mid, high).
+# Skalibrowane na ofertach z pewna wycena Lens: najtanszy inny sklep to srednio 0,66 ceny katalogowej.
+GUESS_CAP = (0.42, 0.55, 0.68)
+
+
+def market_realism(garment, brand, title, price, fee, free_threshold, shipping_unknown, reserve=0.1, original=None, split=4):
+    """Szacunek odsprzedazy z widelek dla rodzaju ubrania (pojedynczo i w paczce 4 szt.).
+    To tylko przypuszczenie: cena katalogowa moze je obnizyc, nigdy podniesc."""
     wl_label, wl_band = match_whitelist(brand, title, garment)
     hype = bool(wl_label or HYPE_SUBLINE_RE.search(M.norm(title)))
     premium = brand in PREMIUM_BRANDS or hype
@@ -439,12 +453,14 @@ def market_realism(garment, brand, title, price, fee, free_threshold, shipping_u
         low, mid, high, cat_goal = VINTED_BANDS_TOP_SPORT.get(garment, VINTED_BANDS[('other', False)])
     else:
         low, mid, high, cat_goal = VINTED_BANDS.get((garment, premium), VINTED_BANDS[('other', False)])
+    if original and original > price * 1.05:
+        low, mid, high = (min(band, round(original * share)) for band, share in zip((low, mid, high), GUESS_CAP))
     if shipping_unknown:
         basket_fee = 0.0
-    elif free_threshold and price * 4 >= free_threshold:
+    elif free_threshold and price * split >= free_threshold:
         basket_fee = 0.0
     else:
-        basket_fee = round(fee / 4.0, 2)
+        basket_fee = round(fee / split, 2)
     basket_cost = round(price + basket_fee, 2)
     est_mid = round(mid * (1 - reserve) - basket_cost, 2)
     est_high = round(high * (1 - reserve) - basket_cost, 2)

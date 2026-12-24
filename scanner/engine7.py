@@ -6,8 +6,8 @@ from pathlib import Path
 import re
 import tempfile
 import time
-from urllib.parse import urlsplit
-from . import http, history7, radar7, value7
+from urllib.parse import unquote, urlsplit
+from . import http, history7, match7, radar7, value7, valuation7
 from .core.matching import domain_of
 from .pipeline import _fetch_all, fetch_rates, load_rules
 from .sources7 import config, discover
@@ -121,14 +121,141 @@ def _load_lens_live():
     return {}
 
 
+def _load_store_prices():
+    """Ceny ze stron sklepow odswiezane skryptem scripts/price_recheck.py, klucz: adres strony."""
+    p=Path(__file__).resolve().parents[1]/'data'/'store_prices.json'
+    try:
+        raw=json.loads(p.read_text('utf8'))
+    except (OSError, ValueError):
+        return {}
+    return raw if isinstance(raw,dict) else {}
+
+
+# Zdjecia z ogloszen maja nawet 3000 px i 500 KB. Te serwisy same podaja mniejsza wersje (sprawdzone 24.12.2026).
+SMALL_PHOTO=(
+    (re.compile(r'(?<=/image);s=\d+x\d+$'),';s=480x640'),
+    (re.compile(r'^(https://a\.allegroimg\.com)/original/'),r'\1/s512/'),
+    (re.compile(r'(?<=/re/)150x150(?=/)'),'300x300'),
+    (re.compile(r'^(https://i1\.adis\.ws/i/[^?]+)$'),r'\1?w=480'),
+)
+
+
+def fix_image(url):
+    """Starszy kod wklejal caly opis zdjecia jako adres. Wyciagamy z niego prawdziwy link."""
+    url=str(url or '')
+    if '{' in url or '%7B' in url:
+        m=re.search(r"['\"]url['\"]\s*:\s*['\"](https):/{1,2}([^'\"\s]+)",unquote(url))
+        url=m[1]+'://'+m[2] if m else ''
+    for pattern,small in SMALL_PHOTO:
+        url=pattern.sub(small,url)
+    return url
+
+
+def share_by_code(lens, items):
+    """Wynik szukania po kodzie nalezy do towaru, nie do sklepu: korzystaja z niego wszystkie oferty z tym kodem."""
+    best={}
+    for d in items:
+        rec=lens.get(d['id'])
+        if d.get('sku') and isinstance(rec,dict) and rec.get('source')=='code' and rec.get('live_stores'):
+            key=(d['brand'],match7.norm_code(d['sku']))
+            if key not in best or int(rec.get('stamp') or 0)>int(best[key].get('stamp') or 0):
+                best[key]=rec
+    return best
+
+
+def overlay(rec, item_id, prices):
+    """Nowszy odczyt strony sklepu zastepuje cene z rekordu Lens. Strona wyprzedana lub z innym towarem znika."""
+    links=[]
+    for x in rec.get('live_stores') or []:
+        p=prices.get(x.get('url') or '') if isinstance(x,dict) else None
+        if not p or int(p.get('at') or 0)<=int(x.get('at') or rec.get('checked_at') or rec.get('stamp') or 0):
+            links.append(x)
+            continue
+        kinds=p.get('m') or {}
+        kind=kinds.get(item_id) or (next(iter(kinds.values()),None) if rec.get('source')=='code' else None)
+        if p.get('ok') and kind in ('exact','similar'):
+            links.append(dict(x,price=p['price'],match=kind,code=p.get('code') or '',name=p.get('name') or '',in_stock=True,live=True,at=p['at']))
+        elif not p.get('ok') and str(p.get('reason') or '').startswith(match7.SOFT_FAIL+(() if x.get('live') else match7.UNREAD)):
+            links.append(x)
+    rec=dict(rec,live_stores=links)
+    rec.pop('cheapest_live',None)
+    return rec
+
+
+def revalue(d, rec, now, reserve):
+    """Kazda oferta, bez wzgledu na to, ktora maszyna i jaka wersja ja znalazla, dostaje te sama aktualna ocene."""
+    title=d.get('title') or ''
+    label=radar7.M.norm(title)
+    if radar7.unwanted(label):
+        return None
+    shoe=radar7.category_for(label,d.get('sizes'),'footwear' if d.get('shoe') else 'apparel')=='footwear'
+    garment=value7.garment_of(title,'','footwear' if shoe else 'apparel')
+    if garment=='other' and d.get('garment') not in (None,'','shoe'):
+        garment=d['garment']
+    d.update(shoe=shoe,kit=radar7.is_kit(label),image=fix_image(d.get('image')))
+    d.update(value7.market_realism(garment,d.get('brand',''),title,d.get('price') or 0,d.get('fee') or 0,d.get('free'),
+                                   bool(d.get('shipping_unknown')),reserve,d.get('original'),
+                                   split=1 if d.get('source_type')=='local' else 4))      # prywatnych ogloszen nie da sie polaczyc w paczke
+    first=d.get('first_seen') or (d.get('history') or {}).get('first_seen') or d.get('stamp') or now
+    age=round(max(0,now-first)/3600.0,1)
+    liq=value7.liquidity_profile(d.get('brand',''),title,garment,d.get('gender','u'),d.get('sizes') or [],d['basket_cost'],d['est_mid'],
+        age_h=age,is_rss=d.get('source_type')=='rss',has_drop=(d.get('history') or {}).get('drop',0)>=20,is_local=d.get('source_type')=='local')
+    est=liq.pop('buy_grade')
+    if est=='A' and (d['kit'] or (not d.get('sizes') and d.get('source_type')!='rss')):
+        est='B'
+    d.update(liq,est_grade=est,first_seen=first,age_h=age)
+    for stale in ('lens_live','cheapest_live','lens_resale','lens_profit','lens_trap','lens_verified','lens_low_conf','lens_confidence'):
+        d.pop(stale,None)
+    if isinstance(rec,dict) and -300<=now-int(rec.get('stamp') or 0)<=valuation7.MAX_AGE:
+        d['lens_live']=rec
+        hint=str(rec.get('sku') or '').strip().upper()
+        # Kod odczytany przez Lens to tylko podpowiedz do szukania: bywa z sasiedniego produktu.
+        if hint and not d.get('sku') and int(rec.get('sku_votes') or 0)>=2 and value7.codes(d.get('brand',''),hint):
+            d['sku_hint']=hint
+    return d
+
+
+def add_peers(rows, feeds, now):
+    """Ten sam kod producenta w innych sklepach z naszego skanu: gotowe, darmowe porownanie cen."""
+    found={}
+    def put(brand,sku,url,price,stamp):
+        if not (brand and sku and url and price) or not -120<=now-stamp<=21600:
+            return
+        shops=found.setdefault((brand,match7.norm_code(sku)),{})
+        dom=domain_of(url)
+        if dom not in shops or price<shops[dom]['price']:
+            shops[dom]=dict(store=dom,price=round(price),url=url)
+    for feed in feeds:
+        if feed.get('format')!=7:
+            continue
+        for it in feed.get('items',[]):
+            put(it.get('brand'),it.get('sku'),it.get('url'),it.get('price'),it.get('stamp') or 0)
+            for p in it.get('peers') or []:
+                put(it.get('brand'),it.get('sku'),p.get('url'),p.get('price'),it.get('stamp') or 0)
+    for d in rows:
+        d.pop('peers',None)
+        if not d.get('sku'):
+            continue
+        own=domain_of(d.get('url') or '')
+        others=[p for dom,p in found.get((d['brand'],match7.norm_code(d['sku'])),{}).items() if dom!=own]
+        if others:
+            # Drugi szyld tej samej firmy i sklep zagraniczny to dobra podpowiedz, ale nie dowod ceny w Polsce.
+            mine=valuation7.seller(d.get('url') or '')
+            tagged=[dict(p,note='firma') if valuation7.seller(p['url'])==mine else p if valuation7.sells_in_poland(p['url']) else dict(p,note='zagranica')
+                    for p in others]
+            d['peers']=sorted(tagged,key=lambda p:('note' in p,p['price']))[:4]
+
+
 def combine(feeds,now,reserve=.1):
     from .value7 import economics
-    from .models import vinted_search_url
     rows={}
     priced={}
     removed={}
     peer_h=_merge_peer_history(rows,feeds)
     live_lens=_load_lens_live()
+    fresh_prices=_load_store_prices()
+    if fresh_prices:
+        live_lens={k:overlay(v,k,fresh_prices) if isinstance(v,dict) else v for k,v in live_lens.items()}
     for feed in feeds:
         if feed.get('format')!=7:
             continue
@@ -145,6 +272,7 @@ def combine(feeds,now,reserve=.1):
             if key not in rows or d['stamp']>rows[key]['stamp']:
                 rows[key]=d
     merged=[]
+    by_code=share_by_code(live_lens,rows.values())
     for k,d in rows.items():
         if removed.get(k,0)>=d['stamp']:
             continue
@@ -177,65 +305,14 @@ def combine(feeds,now,reserve=.1):
             d['target_ok']=d['profit'] is not None and d['profit']>=d['goal']
             if d['shoe'] and d['profit'] is not None and not d['target_ok']:
                 continue
-        if (d.get('buy_grade') is None or d.get('liquidity') is None) and d.get('brand') and d.get('title') and d.get('price'):
-            g_type=d.get('garment') or value7.garment_of(d.get('title',''), '', 'footwear' if d.get('shoe') else 'apparel')
-            real=value7.market_realism(g_type, d.get('brand',''), d.get('title',''), d.get('price',0), d.get('fee',0), d.get('free'), bool(d.get('shipping_unknown')), reserve)
-            d.update(real)
-            fs=d.get('first_seen') or (d.get('history') or {}).get('first_seen') or d.get('stamp') or now
-            ah=round(max(0, now-fs)/3600.0, 1)
-            hd=bool((d.get('history') or {}).get('drop', 0) >= 20)
-            liq=value7.liquidity_profile(d.get('brand',''), d.get('title',''), g_type, d.get('gender','u'), d.get('sizes') or [], real['basket_cost'], real['est_mid'], age_h=ah, is_rss=(d.get('source_type')=='rss'), has_drop=hd, is_local=(d.get('source_type')=='local'))
-            if liq['buy_grade']=='A' and (radar7.KIT_RE.search(radar7.M.norm(d.get('title',''))) or (not d.get('sizes') and d.get('source_type')!='rss')):
-                liq['buy_grade']='B'
-            d.update(liq, first_seen=fs, age_h=ah)
-        if live_lens and d.get('id') in live_lens:
-            ll=live_lens[d['id']]
-            if isinstance(ll,dict) and -300<=now-int(ll.get('stamp') or 0)<=259200:
-                cl=ll.get('cheapest_live') if isinstance(ll.get('cheapest_live'),dict) else None
-                live_p=float(cl.get('price') or 0) if cl and cl.get('in_stock') is not False else 0
-                if (ll.get('low') or 0)>0 or (ll.get('median') or 0)>0 or live_p>0 or ll.get('sku'):
-                    d['lens_live']=ll
-                    if cl and live_p>0:
-                        d['cheapest_live']=cl
-                    if ll.get('sku') and not d.get('sku'):
-                        valid_sku=value7.codes(d.get('brand',''),str(ll['sku']))
-                        if valid_sku or (d.get('brand','') not in value7.CODES and not re.fullmatch(r'\d{8,}',str(ll['sku']).strip())):
-                            d['sku']=str(ll['sku']).strip().upper()
-                            d['query']=(d.get('brand','')+' '+d['sku']).strip()
-                            d['vinted']=vinted_search_url(d['query'],False)
-                    # Priorytet dla cen na zywo ze stron sklepow (InStock) + zaufanych polskich sklepow z Lens
-                    t_cnt=int(ll.get('trusted_count') or 0)
-                    anchor=(ll.get('trusted_p25') if t_cnt>=2 and (ll.get('trusted_p25') or 0)>0 else None) or ll.get('p25') or ll.get('low') or ll.get('median') or 0
-                    if live_p>0:
-                        anchor=min(anchor, live_p) if anchor>0 else live_p
-                    med=(ll.get('trusted_med') if t_cnt>=2 and (ll.get('trusted_med') or 0)>0 else None) or ll.get('median') or anchor
-                    conf=ll.get('confidence')
-                    if int(ll.get('live_checked_count') or 0)>=2 and live_p>0:
-                        conf='high'
-                    elif not conf:
-                        cnt=int(ll.get('count') or 0)
-                        conf='medium' if ((cnt>=3 and anchor>0 and med/anchor<=2.2) or live_p>0) else 'low'
-                    d['lens_confidence']=conf
-                    if med>0 and not d.get('market'):
-                        d['market']=med
-                        d['competitors']=max(d.get('competitors') or 0, int(ll.get('count') or 0), int(ll.get('live_checked_count') or 0))
-                    if anchor>0 and conf in ('high','medium'):
-                        ceil_p=round(min(anchor*0.80, med*0.74))
-                        bc=d.get('basket_cost') or d.get('cost') or d.get('price') or 0
-                        d['lens_resale']=ceil_p
-                        lens_profit=round(ceil_p*(1-reserve)-bc, 2) if bc>0 else None
-                        d['lens_profit']=lens_profit
-                        if bc>0 and lens_profit is not None and lens_profit<25:
-                            d['lens_trap']=True
-                            d['buy_grade']='C'
-                            d['verdict']='tight'
-                        elif bc>0 and lens_profit is not None and lens_profit>=(35 if d.get('brand') in ('Nike','Jordan','adidas') else 40):
-                            d['lens_verified']=True
-                            if d.get('buy_grade')!='A' and (d.get('liquidity') or 0)>=(54 if d.get('brand') in ('Nike','Jordan','adidas') else 60):
-                                d['buy_grade']='A'
-                    elif anchor>0:
-                        d['lens_low_conf']=True
-        merged.append(d)
+        rec=live_lens.get(k)
+        if d.get('sku') and not (isinstance(rec,dict) and rec.get('source')=='code' and rec.get('live_stores')):
+            rec=by_code.get((d['brand'],match7.norm_code(d['sku'])),rec)
+        merged.append(revalue(d,rec,now,reserve))
+    merged=[d for d in merged if d]
+    add_peers(merged,feeds,now)
+    for d in merged:
+        d.update(valuation7.value(d,d.get('lens_live'),now,reserve))
     return sorted(merged,key=radar7.rank)
 
 

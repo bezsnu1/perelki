@@ -90,7 +90,8 @@ class FeedsTest(unittest.TestCase):
         item=dict(id='x',store_id='shop',shoe=False,score=1,target_ok=False,radar=False,cost=50,stamp=1000)
         full=engine7.snapshot('laptop',False,[item],[],1000,{})
         fast=engine7.snapshot('server',True,[],[dict(id='shop',status='ok')],1100,full)
-        self.assertEqual(engine7.combine([fast,full],1120),[item])
+        # v17: scalanie dopisuje wspolna wycene, ale nie zmienia danych samej oferty.
+        self.assertEqual([{k:r[k] for k in item} for r in engine7.combine([fast,full],1120)],[item])
         failed=engine7.snapshot('server',True,[],[dict(id='shop',status='blocked')],1100,full)
         self.assertEqual(failed['items'],[item])
         sold=engine7.snapshot('server',True,[],[],1200,fast,['x'])
@@ -501,14 +502,16 @@ class FeedsTest(unittest.TestCase):
         self.assertEqual(r_eur['price'],215)
         r_bad=lsc.parse_store_page(html_eur,'https://shop.de/p/1',brand='adidas')
         self.assertFalse(r_bad['ok'])
-        # 4. engine7.combine uses cheapest_live in-stock price to catch traps even when Lens snippet was higher
+        # 4. Two shops with the SAME producer code beat the higher Lens snippet and expose a trap
         orig_loader=engine7._load_lens_live
         try:
             engine7._load_lens_live=lambda:{
-                'live_trap':{'low':190,'p25':210,'median':250,'count':8,'confidence':'high','live_checked_count':2,'cheapest_live':{'store':'r-gol.com','price':115,'url':'https://r-gol.com/p/1','in_stock':True,'live':True},'stamp':1040},
+                'live_trap':{'low':190,'p25':210,'median':250,'count':8,'confidence':'high','stamp':1040,'live_stores':[
+                    {'store':'r-gol.com','price':115,'url':'https://r-gol.com/p/1','match':'exact','in_stock':True,'live':True},
+                    {'store':'sizeer.pl','price':129,'url':'https://sizeer.pl/p/1','match':'exact','in_stock':True,'live':True}]},
             }
             feed={'format':7,'node':'laptop','fast':False,'stamp':1050,'removed':{},'items':[
-                {'id':'live_trap','store_id':'s','brand':'Nike','title':'Nike Bluza czarna','url':'https://x.pl/1','price':85.0,'fee':10.0,'free':200.0,'cost':95.0,'basket_cost':87.5,'shoe':False,'sizes':['M','L'],'radar':True,'score':80,'stamp':1050,'target_ok':False,'shipping_unknown':False,'buy_grade':'A','liquidity':75,'history':{},'quotes':{},'signals':[]},
+                {'id':'live_trap','store_id':'s','sku':'CZ8336010','goal':50,'brand':'Nike','title':'Nike Bluza czarna','url':'https://x.pl/1','price':85.0,'fee':10.0,'free':200.0,'cost':95.0,'basket_cost':87.5,'shoe':False,'sizes':['M','L'],'radar':True,'score':80,'stamp':1050,'target_ok':False,'shipping_unknown':False,'buy_grade':'A','liquidity':75,'history':{},'quotes':{},'signals':[]},
             ]}
             res=engine7.combine([feed],1060)[0]
             self.assertTrue(res.get('lens_trap'))

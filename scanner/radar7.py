@@ -25,13 +25,39 @@ BAD = re.compile(
     r'ochraniacz\w*|poncho|maseczk\w*|short sleeve hood\w*|badeschlappen|klapki|flip ?flop\w*|spodnic\w*|skirt|sukienk\w*|dress|122 128|128 137|137 147|147 158|158 170)\b'
 )
 SHORT_SLEEVE_HOODIE_RE = re.compile(r'(?:bluz\w*.{0,45}krotki\w*\s+rekaw\w*|krotki\w*\s+rekaw\w*.{0,45}bluz\w*)')
-CLOTH = re.compile(r'\b(?:tee|t ?shirt\w*|koszul\w*|jack\w*|kurt\w*|spodn\w*|jogger\w*|dres\w*|hood\w*|sweatshirt\w*|shorts?|szorty|pants?|shirts?|pol[o]|top|bluz(?:a|y|e|ie|o)?|polar\w*|fleece|swet\w*|jeans|tracksuit|kamizel\w*|west[e]|hose|trouser\w*|crewneck|windbreaker|pullover|bomber)\b')
+CLOTH = re.compile(r'\b(?:tee|t ?shirt\w*|koszul\w*|jack\w*|kurt\w*|spodn\w*|jogger\w*|dres\w*|hood\w*|sweatshirt\w*|shorts?|szorty|pants?|shirts?|pol[o]|top|bluz(?:a|y|e|ie|o)?|polar\w*|fleece|swet\w*|jeans|tracksuit|kamizel\w*|west[e]|hose|trouser\w*|crewneck|windbreaker|pullover|bomber|track ?tops?)\b')
 SHOE = re.compile(r'\b(?:shoes?|schuh\w*|obuwie|buty|sneakers\w*|klapki|boots?|sandaly|trampki|korki|trainers|adidasy|laczki)\b')
+# Wzrost dziecka w tytule ('na 158 cm', 'rozm. 152'), nawet gdy sklep podaje dorosly rozmiar S.
+KIDS_CM_RE = re.compile(r'\b(?:(?:8[06]|9[28]|1[0-5]\d|16[0-4]) ?cm|(?:rozm\w*|roz|wzrost\w*|size|gr) (?:8[06]|9[28]|1[0-5]\d|16[0-4]))\b')
+LETTER_SZ_RE = re.compile(r'(?:\d?X{0,3}[SL]|M)')
 KIDS_SZ_RE = re.compile(r'(?:122|128|137|140|147|152|158|164|170|\bCM\b|\bYTH\b|\bJR\b)', re.I)
 MEN_RE = re.compile(r'\b(?:mesk\w*|mezczyzn\w*|herren|men|mens|homme|uomo|hombre|dla niego)\b')
 WOMEN_RE = re.compile(r'\b(?:damsk\w*|kobiet\w*|damen|women|womens|femme|donna|mujer|dla niej)\b')
 LIQUID_SIZES = {'S','M','L','XL','28','29','30','31','32','33','34','36','38','39','40','41','42','43','44','45','46'}
 KIT_RE = re.compile(r'\b(?:replica|replic[ak]|trikot|jersey|club kit|teamwear|heimtrikot|auswarts|auswartstrikot|domow[ae]|wyjazdow[ae]|spanien|spain|deutschland|dfb|fef|ffr|rugby|arsenal|chelsea|bayern|juventus|barcelona|real madrid|atletico|madryt|psg|liverpool|borussia|bvb|legia|inter milan|ac milan|manchester)\b')
+
+# 'Single jersey' to nazwa dzianiny, a nie koszulka klubowa.
+JERSEY_FABRIC_RE = re.compile(
+    r'\b(?:single|double|french|interlock|cotton|soft|heavy|t ?shirt) jersey\b|'
+    r'\bjersey (?:pants?|joggers?|shorts?|tee|t ?shirts?|crew|hood\w*|track|fabric|dress|knit|easy|spodn\w*|szort\w*)\b')
+
+
+def is_kit(label):
+    """Stroj klubu albo reprezentacji (tekst po M.norm)."""
+    return bool(KIT_RE.search(JERSEY_FABRIC_RE.sub(' ', label)))
+
+
+def unwanted(label):
+    """Rzecz dziecieca, bielizna, dodatki itp. (tekst po M.norm)."""
+    return bool(BAD.search(label) or SHORT_SLEEVE_HOODIE_RE.search(label) or KIDS_CM_RE.search(label))
+
+
+def category_for(label, szs, category):
+    """Obuwie czy odziez. Rozmiary literowe przy slowie odziezowym rozstrzygaja ('X Moon Boot Tracktop' L/XL)."""
+    letters = [str(s).upper().split('/')[0].strip() for s in szs or [] if s]
+    if letters and all(LETTER_SZ_RE.fullmatch(s) for s in letters) and (CLOTH.search(label) or not SHOE.search(label)):
+        return 'apparel'
+    return 'footwear' if SHOE.search(label) else category
 
 
 def gender_of(o, store_url=''):
@@ -55,12 +81,11 @@ def eligible(o,store,blacklist):
     if dom=='thebossshop.dk' and o.brand=='Hugo Boss' and 'hugo' not in M.norm(o.title):
         return False
     label=M.norm(o.title+' '+o.ptype)
-    if BAD.search(label) or SHORT_SLEEVE_HOODIE_RE.search(label) or M.junk_reason(o.title,o.ptype,blacklist,o.url):
+    if unwanted(label) or M.junk_reason(o.title,o.ptype,blacklist,o.url):
         return False
     if o.sizes and any(KIDS_SZ_RE.search(str(s)) for s in o.sizes):
         return False
-    if SHOE.search(label):
-        o.category='footwear'
+    o.category=category_for(label,o.sizes,o.category)
     if o.category=='apparel' and not (CLOTH.search(label) or M.is_apparel_text(o.title)):
         return False
     return not M.only_kids_sizes(o.sizes,o.category)
@@ -162,7 +187,7 @@ def classify(o, hist, market, variant, cfg):
         score+=8
     if not shoe and re.search(r'\b(?:hood\w*|bluz\w*|tee|t ?shirt\w*|sweat\w*|jogger\w*|dres\w*|fleece|spodn\w*|kurt\w*)\b',M.norm(o.title)):
         score+=10
-    if KIT_RE.search(M.norm(o.title)):
+    if is_kit(M.norm(o.title)):
         score-=28
     return dict(signals=signals,radar=alarm or is_rss or is_local,score=round(score,1))
 
@@ -225,14 +250,16 @@ def evaluate(offers, histories, stores, cfg, rules, db, fx, now, budget, fast=Fa
         c=value7.code(o)
         if c:
             key=(o.brand,c,o.category)
-            market[key][dom]=min(o.price_pln,market[key].get(dom,float('inf')))
+            if dom not in market[key] or o.price_pln<market[key][dom][0]:
+                market[key][dom]=(o.price_pln,o.url)
         if sizes(o):
             variants[url_key(o.url)].append(o)
         keep.append((o,dom,c))
     multiplicity=Counter(url_key(o.url) for o,_,_ in keep)
     pairs=[]
     for o,dom,c in keep:
-        other=[p for k,p in market.get((o.brand,c,o.category),{}).items() if k!=dom] if c else []
+        rivals=sorted((p,u,k) for k,(p,u) in market.get((o.brand,c,o.category),{}).items() if k!=dom) if c else []
+        other=[p for p,_,_ in rivals]
         median=round(statistics.median(other),2) if len(other)>=2 else None
         others=[p.price_pln for p in variants[url_key(o.url)] if p is not o and
                 set(sizes(p)).isdisjoint(sizes(o)) and c and c==value7.code(p)]
@@ -247,7 +274,8 @@ def evaluate(offers, histories, stores, cfg, rules, db, fx, now, budget, fast=Fa
         pairs.append((o,dict(cand,id=uid(key),domain=dom,store_id=o.store_id,brand=o.brand,
               title=o.title,url=o.url,price=o.price_pln,original=o.original_price_pln,
               previous=getattr(o,'list_previous',None),history=hist,market=median,competitors=len(other),
-              variant=variant,shoe=o.category=='footwear',quotes={},check='unknown',stamp=now,
+              variant=variant,peers=[dict(store=k,price=round(p),url=u) for p,u,k in rivals[:4]],
+              shoe=o.category=='footwear',quotes={},check='unknown',stamp=now,
               source_type=getattr(o,'source_type','store'),merchant=getattr(o,'merchant',''),
               hot_temp=getattr(o,'hot_temp',None),
               seller=getattr(o,'merchant','') or ('Sklep marki' if dom in BRAND_SHOPS else ('Deklaracja sklepu' if dom=='mandm.com' else 'Sprawdź sprzedawcę')),
@@ -288,7 +316,7 @@ def evaluate(offers, histories, stores, cfg, rules, db, fx, now, budget, fast=Fa
         goal=cfg['shoe_min_profit'] if d['shoe'] else cfg['target']
         d.update(value7.economics(d['cost'],goal,cfg['buffer'],d['quotes']))
         g_type=value7.garment_of(o.title,o.ptype,o.category)
-        real=value7.market_realism(g_type,d['brand'],d['title'],d['price'],d['fee'],d['free'],d['shipping_unknown'],cfg['buffer'])
+        real=value7.market_realism(g_type,d['brand'],d['title'],d['price'],d['fee'],d['free'],d['shipping_unknown'],cfg['buffer'],d['original'])
         d.update(real)
         first_seen = (d.get('history') or {}).get('first_seen') or now
         age_h = round(max(0, now - first_seen) / 3600.0, 1)
@@ -300,7 +328,7 @@ def evaluate(offers, histories, stores, cfg, rules, db, fx, now, budget, fast=Fa
             is_local=(d.get('source_type') == 'local'),
         )
         # Nigdy klasa A dla strojow klubowych/reprezentacji (DFB, Bayern itp.) ani ofert bez potwierdzonych rozmiarow (poza RSS).
-        if liq['buy_grade'] == 'A' and (KIT_RE.search(M.norm(d['title'])) or (not d['sizes'] and d.get('source_type') != 'rss')):
+        if liq['buy_grade'] == 'A' and (is_kit(M.norm(d['title'])) or (not d['sizes'] and d.get('source_type') != 'rss')):
             liq['buy_grade'] = 'B'
         d.update(liq, first_seen=first_seen, age_h=age_h)
         d['goal']=goal

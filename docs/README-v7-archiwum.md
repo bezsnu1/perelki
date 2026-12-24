@@ -1,3 +1,5 @@
+> Archiwum. Opis starej wersji, trzymany dla historii. Aktualny opis: `README.md` w katalogu głównym.
+
 # Perełki v7
 
 Jeden skaner na dwóch urządzeniach. Komputer i serwer zapisują oddzielne wyniki. GitHub Actions może dodatkowo wykonać skan przy budowaniu strony. Przy braku dostępu do Vinted radar nadal działa.

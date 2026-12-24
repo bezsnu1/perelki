@@ -1,0 +1,221 @@
+"""Jedna wspólna wycena oferty na podstawie cen w innych sklepach (Google Lens + strony sklepów + własny skan).
+
+Zasady:
+1. Najmocniejszy dowód to TEN SAM kod producenta, dostępny dziś w innym sklepie z wysyłką w Polsce.
+2. Ceny z podglądu Google Lens są drugim źródłem. To mieszanka tego samego i podobnych modeli, dlatego zysk
+   liczymy ostrożnie (blisko najniższej ceny), a ofertę skreślamy dopiero, gdy nie broni jej nawet cena typowa.
+3. Podobny model wolno pokazać, ale nigdy nim nie wyceniamy, nie potwierdzamy i nie skreślamy oferty.
+4. Bez sprawdzonej ceny oferta jest tylko przypuszczeniem (tier 'guess'), najwyżej klasa B."""
+from __future__ import annotations
+
+import re
+import statistics
+
+from . import match7
+from .core import matching as M
+
+HERO = frozenset({'Nike', 'Jordan', 'adidas'})
+MAX_AGE = 259200            # trzy dni
+AGREE = 1.6                 # dwie wyceny są zgodne, gdy różnią się najwyżej tyle razy
+NEAR_LOW = 1.35             # podgląd Lens: nie liczymy drożej niż tyle razy najniższa znaleziona cena
+SHOP_CUT, TYPICAL_CUT = 0.80, 0.74
+TRAP_BELOW = 25
+SURE_FROM = {True: 35, False: 40}      # od jakiego zysku oferta jest pewna: Nike/Jordan/adidas, inne marki
+THIN_FROM = 20
+POLISH_COM = frozenset({'answear.com', 'r-gol.com', 'boozt.com', 'sizeer.com', 'futbolemotion.com'})
+COMPARE_RE = re.compile(r'^(?:ceneo|skapiec|shopsy|allani|domodi|modago|glami|sklep\.antyradio)\.pl$')     # porównywarki powtarzają cudze ceny
+# Ta sama firma pod dwoma szyldami. Jej druga cena nie jest niezależnym porównaniem.
+SAME_SELLER = {'sportrabat.pl': 'sportspar.de', 'booztlet.com': 'boozt.com', '50style.pl': 'sizeer.com', 'sklep.sizeer.com': 'sizeer.com'}
+
+
+def _num(raw) -> float:
+    try:
+        return max(0.0, float(raw or 0))
+    except (TypeError, ValueError):
+        return 0.0
+
+
+def seller(url_or_host: str) -> str:
+    raw = str(url_or_host or '').lower()
+    dom = M.domain_of(raw if '://' in raw else 'https://' + raw + '/')
+    return SAME_SELLER.get(dom, dom)
+
+
+def agree(a: float, b: float) -> bool:
+    return a > 0 and b > 0 and max(a, b) / min(a, b) <= AGREE
+
+
+def _same_code(d: dict, entry: dict) -> bool:
+    """Wpis ze sklepu jest dowodem, gdy sprawdzacz potwierdził kod. Starsze wpisy: tylko z kodem oferty w adresie."""
+    sku = d.get('sku') or ''
+    if not sku:
+        return False
+    if entry.get('code') and match7.norm_code(entry['code']) != match7.norm_code(sku):
+        return False
+    if entry.get('match'):
+        return entry['match'] == 'exact'
+    return match7.has_code(d.get('brand', ''), sku, match7.url_text(entry.get('url', '')))
+
+
+def shop_links(d: dict, rec: dict | None, now: int) -> list[dict]:
+    """Strony innych sklepów z podziałem na ten sam towar ('exact') i podobny model ('similar')."""
+    rec = rec or {}
+    own = seller(d.get('url') or d.get('domain') or '')
+    entries = [x for x in rec.get('live_stores') or [] if isinstance(x, dict)]
+    if isinstance(rec.get('cheapest_live'), dict):
+        entries.append(rec['cheapest_live'])
+    out: dict[str, dict] = {}
+    for e in entries:
+        price, url = _num(e.get('price')), str(e.get('url') or '')
+        host = seller(url) if url else seller(e.get('store', ''))
+        at = int(e.get('at') or rec.get('checked_at') or rec.get('stamp') or 0)
+        if price <= 0 or not url.startswith('https://') or not host or host == own or match7.second_hand(host):
+            continue
+        if e.get('in_stock') is False or not -300 <= now - at <= MAX_AGE:
+            continue
+        if match7.dearer_set(str(e.get('name') or ''), d.get('title', '')):
+            continue
+        kind = 'exact' if _same_code(d, e) else 'similar'
+        if kind == 'similar' and match7.misfit(str(e.get('name') or ''), url, d.get('title', ''), d.get('garment', ''), d.get('gender', '')):
+            continue
+        row = dict(store=str(e.get('store') or host), price=round(price), url=url, kind=kind, live=bool(e.get('live')), at=at)
+        if kind == 'exact' and not sells_in_poland(url):
+            row['note'] = 'zagranica'
+        rank = (kind != 'exact', not row['live'], row['price'])
+        if host not in out or rank < out[host]['_r']:
+            out[host] = dict(row, _r=rank)
+    rows = sorted(out.values(), key=lambda x: x['_r'])
+    return [{k: v for k, v in x.items() if k != '_r'} for x in rows]
+
+
+def sells_in_poland(url: str) -> bool:
+    """Cena z zagranicy nie mówi, za ile ten towar kupi klient w Polsce."""
+    host = seller(url)
+    path = str(url or '').lower().split('?')[0].split(host, 1)[-1]
+    return host.endswith('.pl') or host in POLISH_COM or bool(re.search(r'/pl(?:[-_/]|$)', path))
+
+
+def exact_prices(d: dict, links: list[dict]) -> dict[str, float]:
+    """Najniższa potwierdzona cena tego samego kodu na każdego sprzedawcę w Polsce, bez sklepu z ofertą."""
+    own = seller(d.get('url') or d.get('domain') or '')
+    out: dict[str, float] = {}
+    for x in links:
+        if x['kind'] == 'exact' and x['live'] and sells_in_poland(x['url']):
+            out[seller(x['url'])] = float(x['price'])
+    if d.get('sku'):
+        for p in d.get('peers') or []:
+            host, price = seller(p.get('url', '')), _num(p.get('price'))
+            if host != own and price > 0 and sells_in_poland(p.get('url', '')):
+                out[host] = min(price, out.get(host, price))
+    return out
+
+
+def seen_prices(d: dict, links: list[dict]) -> dict[str, float]:
+    """Cena przy tym samym kodzie widoczna w Google, ale strona sklepu nie dała się odczytać."""
+    return {seller(x['url']): float(x['price']) for x in links
+            if x['kind'] == 'exact' and not x['live'] and sells_in_poland(x['url']) and not COMPARE_RE.search(seller(x['url']))}
+
+
+def compare_low(links: list[dict]) -> float:
+    """Porównywarka nie jest osobnym sklepem, ale jej niższa cena przy tym kodzie znaczy, że gdzieś jest taniej."""
+    return min((float(x['price']) for x in links if x['kind'] == 'exact' and COMPARE_RE.search(seller(x['url']))), default=0.0)
+
+
+def lens_stats(rec: dict | None) -> tuple[float, float, str]:
+    """(dolna cena, typowa cena, pewność) z podglądu Google Lens."""
+    rec = rec or {}
+    if rec.get('source') == 'code':
+        return 0.0, 0.0, 'low'      # szukanie po kodzie: liczą się tylko sklepy z kodem, patrz exact_prices i seen_prices
+    trusted = int(_num(rec.get('trusted_count')))
+    plain = _num(rec.get('p25')) or _num(rec.get('low')) or _num(rec.get('median'))
+    good = _num(rec.get('trusted_p25')) if trusted >= 2 else 0.0
+    anchor = good or plain
+    if not anchor:
+        return 0.0, 0.0, 'low'
+    med = (_num(rec.get('trusted_med')) if good else 0.0) or _num(rec.get('median')) or anchor
+    med = max(med, anchor)
+    conf = rec.get('confidence')
+    if conf not in ('high', 'medium', 'low'):
+        conf = 'medium' if _num(rec.get('count')) >= 3 and med / anchor <= 2.2 else 'low'
+    if good and plain and not agree(good, plain):
+        conf = 'low'
+    if rec.get('source') == 'shopping_sku' and _num(rec.get('low')):
+        anchor = min(anchor, _num(rec['low']))      # szukanie po kodzie: najniższa cena dotyczy tego modelu
+    return anchor, med, conf
+
+
+def _strong_lens(rec: dict, anchor: float, med: float) -> bool:
+    return _num(rec.get('trusted_count')) >= 2 and _num(rec.get('count')) >= 4 and med / anchor <= AGREE
+
+
+def value(d: dict, rec: dict | None, now: int, reserve: float = 0.1) -> dict:
+    """Pola wyceny do dopisania do oferty. d musi mieć już basket_cost, est_mid, liquidity i est_grade."""
+    rec = rec if isinstance(rec, dict) else None
+    links = shop_links(d, rec, now)
+    exact = exact_prices(d, links)
+    seen = seen_prices(d, links)
+    same = {**seen, **exact}
+    lens_a, lens_m, lens_c = lens_stats(rec)
+    original = _num(d.get('original'))
+    if lens_a and original > _num(d.get('price')) * 1.05 and lens_a > original * 1.25:
+        lens_c = 'low'      # Lens pokazał droższy model: rynek nie może być wyraźnie droższy od ceny katalogowej
+    lens_ok = lens_c in ('high', 'medium')
+    anchor = med = floor = 0.0
+    conf = proof = ''
+    if exact or len(seen) >= 2 or (seen and not lens_ok):
+        low, typical = min(same.values()), statistics.median(same.values())
+        low = min(low, compare_low(links) or low)
+        together = lens_ok and agree(low, lens_a)
+        anchor = min(low, lens_a) if together else low
+        med = max(anchor, lens_m if together and len(same) < 2 else typical)
+        conf = 'high' if exact and (len(same) >= 2 or together) else ('medium' if exact or len(seen) >= 2 else 'low')
+        floor, proof = anchor, 'code'
+    elif lens_a:
+        anchor, med, conf, proof = lens_a, lens_m, lens_c, 'lens'
+        floor = min(anchor, NEAR_LOW * (_num((rec or {}).get('low')) or anchor))
+    out = dict(shops=links[:5], exact_n=len(exact), seen_n=len(set(seen) - set(exact)), proof=proof, lens_confidence=conf,
+               lens_anchor=round(anchor), lens_med=round(med), lens_resale=None, lens_resale_max=None, lens_profit=None, lens_profit_max=None, sure=False)
+    hero = d.get('brand') in HERO
+    cost = _num(d.get('basket_cost')) or _num(d.get('cost')) or _num(d.get('price'))
+    tier = 'guess'
+    if anchor and cost:
+        tier = 'thin'
+        if conf in ('high', 'medium'):
+            resale, top = (round(min(base * SHOP_CUT, med * TYPICAL_CUT)) for base in (floor, anchor))
+            profit, best = (round(x * (1 - reserve) - cost, 2) for x in (resale, top))
+            # Ogloszenie prywatne bez kodu: zdjecie nie powie, czy rzecz jest oryginalna i czy to na pewno ten model.
+            sure = proof == 'code' or (d.get('source_type') != 'local' and (bool(d.get('sku')) or _strong_lens(rec or {}, anchor, med)))
+            out.update(lens_resale=resale, lens_resale_max=top, lens_profit=profit, lens_profit_max=best, sure=sure)
+            if best < TRAP_BELOW:
+                tier = 'trap'
+            elif profit >= SURE_FROM[hero] and sure:
+                tier = 'verified'
+    out['tier'] = tier
+    out['buy_grade'] = grade(d, tier, hero, out['lens_profit'])
+    if tier == 'trap':
+        out['verdict'] = 'tight'
+    elif tier == 'verified':
+        out['verdict'] = 'hit50' if out['lens_profit'] >= 50 else 'basket'
+    for flag, on in (('lens_verified', tier == 'verified'), ('lens_trap', tier == 'trap'),
+                     ('lens_low_conf', bool(anchor) and conf == 'low')):
+        if on:
+            out[flag] = True
+    checked = [x for x in links if x['kind'] == 'exact' and x['live'] and sells_in_poland(x['url'])]
+    if checked:
+        out['cheapest_live'] = dict(checked[0], in_stock=True)
+    return out
+
+
+def grade(d: dict, tier: str, hero: bool, profit: float | None = None) -> str:
+    """A tylko dla ceny sprawdzonej w sklepach. Reszta najwyżej B."""
+    est, liquid = d.get('est_grade') or 'C', d.get('liquidity') or 0
+    if tier == 'trap':
+        return 'C'
+    if tier == 'verified':
+        if liquid < 40:
+            return 'C'
+        sure_sizes = bool(d.get('sizes')) or d.get('source_type') == 'rss'
+        return 'A' if liquid >= (54 if hero else 60) and sure_sizes and not d.get('kit') else 'B'
+    if tier == 'thin' and profit is not None:
+        return 'B' if profit >= THIN_FROM and liquid >= 48 else 'C'
+    return 'B' if est in ('A', 'B') else 'C'

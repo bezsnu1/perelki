@@ -140,7 +140,7 @@ _APPAREL_RE = re.compile(r" (?:%s) " % _APPAREL)
 _FOOTWEAR_MODEL_RE = re.compile(
     r" (?:air max|air force|af ?1|dunk|jordan [1-9][0-9]?|aj ?[1-9]|blazer (?:low|mid)|cortez|"
     r"pegasus|vomero|samba|sambae|gazelle|campus|superstar|stan smith|spezial|ultra ?boost|nmd|"
-    r"forum (?:low|mid|high|84)|ozweego|handball|sl 72|gel [a-z0-9]+|gel[0-9]+|kayano|nimbus|"
+    r"forum (?:low|mid|high|84)|ozweego|handball (?:spezial|top|pro)|sl 72|gel [a-z0-9]+|gel[0-9]+|kayano|nimbus|"
     r"xt ?6|xt ?4|acs pro|speedcross|9060|2002r|m2002r[a-z0-9]*|1906r|990v[0-9]|"
     r"(?:bb|u|mr|ml|gm|bbw)?(?:550|530|574|327|480|237)[a-z0-9]*|suede (?:classic|xl|vtg)|"
     r"palermo|speedcat|clyde|rs x|huarache|air presto|vapormax|air max plus|tn|p ?6000|yeezy|chuck 70|chuck taylor|one star) ")

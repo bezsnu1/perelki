@@ -1,8 +1,10 @@
-// Pure Google Lens & Google Shopping v16 extractor:
+// Pure Google Lens & Google Shopping v17 extractor:
 // 1. Extracts clean brand/garment-matched retail prices, trims outliers, computes trusted PL/EU stats + confidence.
 // 2. Extracts direct external product page URLs (<a href>) from Google Lens visual matches (or Google Web results)
 //    so lens_store_checker.py can visit the actual store pages and verify the real live cheapest in-stock price!
-function extractPerelkiMarket(brandWord, srcDom, isShop, garment) {
+// 3. Optional 5th argument: the offer's own producer code. Links that show this code go first (only they can prove a price).
+// Offers with a producer code are checked first with code_extractor.js, which is shorter and more certain.
+function extractPerelkiMarket(brandWord, srcDom, isShop, garment, ownSku) {
   const txt = document.body ? document.body.innerText : '';
   if (/nie jestem robotem|unusual traffic|captcha/i.test(txt)) return { captcha: true };
   const idx = isShop ? 0 : txt.indexOf('Dopasowania wizualne');
@@ -10,7 +12,7 @@ function extractPerelkiMarket(brandWord, srcDom, isShop, garment) {
   const lines = sec.split(/\n+/).map(s => s.trim()).filter(Boolean);
 
   const trustedRx = /zalando|modivo|answear|boozt|about you|decathlon|allegro|amazon|adidas|nike|jordan|r-gol|supersklep|50\s*style|sizeer|martes|intersport|sportano|butyjana|11teamsports|top4running|basketzone|eastend|distance|snipes|foot\s*locker|sportisimo|8a|skalnik|eobuwie|jd\s*sports|footshop|prm|limango|otrium|ceneo|sportroom|unisport|asos|dickies|champion|levi|carhartt/i;
-  const noiseRx = /dzieci|junior|kids|chłopięc|dziewczęc|młodzież|niemowl|122|128|137|140|147|152|158|164|170|używan|pre-owned|second\s*hand|vintage|pepper|rabatex|vinted|olx|allegro\s*lokalnie|allegrolokalnie|temu|aliexpress|shein|sinsay|zara|h&m|reserved|cropp|house|bershka|pull&bear|stradivarius|primark|pepco|kiabi|mango|c&a|lidl|biedronka|4f\b|outhorn|karrimor|domyos|kipsta|kalenji|quechua|fruit of the loom|stedman|jhk|pinterest|instagram|facebook|tiktok|reddit|youtube|ebay|depop|grailed|poshmark|vestiaire|stockx/i;
+  const noiseRx = /dzieci|junior|kids|chłopięc|dziewczęc|młodzież|niemowl|\b(?:9[28]|1[0-7]\d)\s*(?:cm\b|[-–\/]\s*(?:9[28]|1[0-7]\d)\b)|używan|pre-owned|second\s*hand|vintage|pepper|rabatex|vinted|olx|allegro\s*lokalnie|allegrolokalnie|temu|aliexpress|shein|sinsay|\bzara\b|h&m|reserved|cropp|\bhouse\b|bershka|pull&bear|stradivarius|primark|pepco|kiabi|\bmango\b|c&a|\blidl\b|biedronka|\b4f\b|outhorn|karrimor|domyos|kipsta|kalenji|quechua|fruit of the loom|stedman|jhk|pinterest|instagram|facebook|tiktok|reddit|youtube|ebay|depop|grailed|poshmark|vestiaire|stockx/i;
 
   const g = (garment || '').toLowerCase();
   const garmentRejectMap = {
@@ -30,12 +32,14 @@ function extractPerelkiMarket(brandWord, srcDom, isShop, garment) {
     adidas: /adidas|originals|adicolor|trefoil|terrex|tiro\b|firebird|beckenbauer|z\.?n\.?e/i,
   };
   const brandRx = brandAliasMap[bw] || (bw ? new RegExp(bw.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i') : null);
+  const ownCode = (ownSku || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  const hasOwnCode = s => ownCode.length >= 5 && (s || '').toUpperCase().replace(/[^A-Z0-9]/g, '').includes(ownCode);
   const srcClean = (srcDom || '').toLowerCase().replace(/^www\./, '').replace(/\s+/g, '');
 
   // --- Part A: Extract direct external product URLs from <a> elements ---
   const matchedUrls = [];
   const seenUrl = new Set();
-  const badHostRx = /(?:^|\.)(?:google\.|gstatic\.|googleusercontent\.|youtube\.|youtu\.be|facebook\.|instagram\.|pinterest\.|tiktok\.|reddit\.|twitter\.|x\.com|vinted\.|olx\.|allegrolokalnie\.|pepper\.|mydealz\.|dealabs\.|ebay\.|depop\.|grailed\.|poshmark\.|vestiairecollective\.|retromarche\.|secondhand|vintage|temu\.|aliexpress\.|shein\.|sinsay\.|zara\.|hm\.com|reserved\.|cropp\.|housebrand\.|bershka\.|pullandbear\.|stradivarius\.|lidl\.|wikipedia\.)/i;
+  const badHostRx = /(?:^|\.)(?:google\.|gstatic\.|googleusercontent\.|youtube\.|youtu\.be|facebook\.|instagram\.|pinterest\.|tiktok\.|reddit\.|twitter\.|x\.com|vinted\.|olx\.|allegrolokalnie\.|pepper\.|mydealz\.|dealabs\.|ebay\.|depop\.|grailed\.|poshmark\.|vestiairecollective\.|retromarche\.|wallapop\.|sprzedajemy\.|gumtree\.|kleinanzeigen\.|footy\.com|secondhand|vintage|temu\.|aliexpress\.|shein\.|sinsay\.|zara\.|hm\.com|reserved\.|cropp\.|housebrand\.|bershka\.|pullandbear\.|stradivarius\.|lidl\.|wikipedia\.)/i;
   for (const a of document.querySelectorAll('a[href]')) {
     let href = a.href || '';
     if (!href.startsWith('https://')) continue;
@@ -70,17 +74,18 @@ function extractPerelkiMarket(brandWord, srcDom, isShop, garment) {
       url: href.split('#')[0],
       store: host,
       lens_price: lensPrice,
-      trusted: trustedRx.test(host) || trustedRx.test(cardText),
+      trusted: trustedRx.test(host),
+      code_hit: hasOwnCode(href) || hasOwnCode(cardText),
       is_pl: host.endsWith('.pl') || /\/pl(?:\/|$|-)/i.test(href),
     });
   }
-  matchedUrls.sort((a, b) => (b.is_pl - a.is_pl) || (b.trusted - a.trusted) || ((a.lens_price || 9999) - (b.lens_price || 9999)));
-  const topUrls = matchedUrls.slice(0, 5).map(({ url, store, lens_price, trusted }) => ({ url, store, lens_price, trusted }));
+  matchedUrls.sort((a, b) => (b.code_hit - a.code_hit) || (b.is_pl - a.is_pl) || (b.trusted - a.trusted) || ((a.lens_price || 9999) - (b.lens_price || 9999)));
+  const topUrls = matchedUrls.slice(0, 5).map(({ url, store, lens_price, trusted, code_hit }) => ({ url, store, lens_price, trusted, code_hit }));
 
   // --- Part B: Extract price stats from Lens/Shopping text ---
   const brandHits = [], allHits = [];
   const seen = new Set();
-  const metaLineRx = /^(?:\(?\d[\d\s\u00a0,.]*(?:zł|pln|eur|€|usd|\$|gbp|£)\)?|zwykle\s+\d|dostawa|bezpłatna|darmowa|obniżka|promocja|w magazynie|nowość|\d+[.,]\d+\s*\()/i;
+  const metaLineRx = /^(?:\(?\d[\d\s\u00a0,.]*(?:zł|pln|eur|€|usd|\$|gbp|£)\)?|zwykle\s+\d|najtaniej|najniższa|cena|dostawa|bezpłatna|darmowa|obniżka|promocja|w magazynie|nowość|\d+[.,]\d+\s*\()/i;
 
   for (let i = 0; i < lines.length; i++) {
     const m = lines[i].match(/^(\d[\d\s\u00a0]*(?:[,.]\d{2})?)\s*zł\*?$/i) || lines[i].match(/^PLN\s*(\d[\d\s\u00a0]*(?:[,.]\d{2})?)$/i);
@@ -106,18 +111,22 @@ function extractPerelkiMarket(brandWord, srcDom, isShop, garment) {
     if (!brandRx || brandRx.test(ctx) || brandRx.test(store)) brandHits.push(entry);
   }
 
-  let sku = '';
+  // Code seen most often on the page. A single hit is usually a neighbouring product, so the caller gets the vote count.
+  const votes = {};
   const skuMatches = txt.match(/\b(?:DK0A[A-Z0-9]{4,8}|[A-Z]{2}\d{4}[- ]?\d{3}|[A-Z]{2}\d{4}|(?:11|21|22)\d{4}(?:[- ]?[A-Z]{2}\d{3})?|A\d{4}[- ]?\d{4})\b/g) || [];
   for (const s of skuMatches) {
-    if (!/^(PL|EU|UK|US|XL|XS|XX|NO|IN|DE)\d/i.test(s)) { sku = s.replace(/\s+/g, ''); break; }
+    if (/^(PL|EU|UK|US|XL|XS|XX|NO|IN|DE)\d/i.test(s)) continue;
+    const c = s.replace(/[\s-]+/g, '');
+    votes[c] = (votes[c] || 0) + 1;
   }
+  const [sku, sku_votes] = Object.entries(votes).sort((a, b) => b[1] - a[1])[0] || ['', 0];
 
   const pool = isShop ? (brandHits.length >= 2 ? brandHits : allHits) : (brandHits.length >= 2 ? brandHits : []);
   if (!pool.length) {
     return {
       count: 0, low: 0, p25: 0, median: 0,
       trusted_count: 0, trusted_p25: 0, trusted_med: 0,
-      spread: 0, confidence: 'low', sku,
+      spread: 0, confidence: 'low', sku, sku_votes,
       source: isShop ? 'shopping_sku' : 'lens',
       stores: [],
       matched_urls: topUrls,
@@ -165,6 +174,7 @@ function extractPerelkiMarket(brandWord, srcDom, isShop, garment) {
     spread,
     confidence,
     sku,
+    sku_votes,
     source: isShop ? 'shopping_sku' : 'lens',
     stores: clean.slice(0, 4).map(({ store, price, trusted: tr }) => ({ store, price, trusted: tr })),
     matched_urls: topUrls,

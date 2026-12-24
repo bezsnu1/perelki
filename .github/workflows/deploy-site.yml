@@ -1,26 +1,32 @@
-name: Szybka publikacja strony Perełki
+name: Publikacja strony Perełki
+# Jedyne miejsce, ktore publikuje strone. Skan z GitHuba tez konczy sie wywolaniem tego pliku,
+# dlatego starsza wersja strony nie moze juz nadpisac nowszej.
 on:
   push:
     branches: [main]
     paths:
-      - "scanner/board7.html"
-      - "scanner/page7.py"
-      - "scanner/engine7.py"
+      - "scanner/**"
       - "scripts/build_site.py"
+      - "config/v7.json"
+      - "data/feeds7/**"
       - "data/lens_live.json"
+      - "data/store_prices.json"
       - "data/vinted_live.json"
+      - ".github/workflows/deploy-site.yml"
   workflow_dispatch:
 permissions:
   contents: read
 concurrency:
-  group: perelki-pages-fast
-  cancel-in-progress: true
+  group: perelki-pages
+  cancel-in-progress: false
 jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v5
+        with:
+          ref: main
       - uses: actions/setup-python@v6
         with:
           python-version: "3.12"

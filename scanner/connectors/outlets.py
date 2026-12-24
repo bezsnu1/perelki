@@ -329,6 +329,8 @@ def allegro_local(body):
             img = p.get('image') or ''
             if isinstance(img, list):
                 img = img[0] if img else ''
+            if isinstance(img, dict):
+                img = img.get('url') or img.get('contentUrl') or ''
             yield dict(title=title, vendor='', url=href, price=price, orig='', img=str(img),
                        sizes=_extract_local_size(title), source_type='local', merchant='Allegro Lokalnie · Nowe')
 

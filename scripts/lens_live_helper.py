@@ -1,4 +1,4 @@
-"""Pomocnik Pure Google Lens v15 (SKU-first + Foto fallback):
+"""Pomocnik Google v17 (najpierw kod producenta, potem zdjecie w Google Lens):
 wybiera oferty Nike/Jordan/adidas do weryfikacji cen w polskich sklepach,
 raportuje pokrycie i pewność (--status) oraz scala wyniki do data/lens_live.json."""
 from __future__ import annotations
@@ -9,16 +9,13 @@ from pathlib import Path
 import re
 import sys
 import time
+from urllib.parse import quote, quote_plus
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from scanner import engine7, value7
+from scanner import engine7, match7, value7
 
 _HERO_BRANDS = {"Nike", "Jordan", "adidas"}
-_PRIORITY_BRANDS = {
-    "Carhartt WIP", "The North Face", "Dickies", "Patagonia", "Ralph Lauren",
-    "Levi's", "New Balance", "Salomon", "Champion",
-}
 _CDN_BLOCKED_DOMAINS = {"50style.pl", "sklep.sizeer.com", "jdsports.pl", "butysportowe.pl"}
 
 
@@ -55,186 +52,209 @@ def _load_lens(path: Path, now: int) -> dict:
 
 
 def _load_combined_items(now: int) -> list[dict]:
-    feeds_dir = ROOT / "data" / "runtime7" / "feeds7"
-    if not feeds_dir.exists() or not list(feeds_dir.glob("*.json")):
-        feeds_dir = ROOT / "data" / "feeds7"
-    feeds = [json.loads(p.read_text(encoding="utf-8")) for p in sorted(feeds_dir.glob("*.json"))]
-    return engine7.combine(feeds, now)
+    """Oferty ze WSZYSTKICH maszyn. Wczesniej kolejka widziala na komputerze tylko jego wlasny skan."""
+    newest: dict[str, dict] = {}
+    for folder in (ROOT / "data" / "feeds7", ROOT / "data" / "runtime7" / "feeds7"):
+        for p in sorted(folder.glob("*.json")):
+            try:
+                feed = json.loads(p.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                continue
+            if isinstance(feed, dict) and int(feed.get("stamp") or 0) >= int((newest.get(p.name) or {}).get("stamp") or 0):
+                newest[p.name] = feed
+    return engine7.combine(list(newest.values()), now)
+
+
+def own_facts(ids, items: list[dict] | None = None) -> dict:
+    """Dane samej oferty (kod producenta, tytul, rodzaj), po ktorych sprawdzamy, czy sklep ma TEN SAM towar."""
+    wanted = set(ids)
+    if items is None:
+        items = _load_combined_items(int(time.time()))
+    return {
+        it["id"]: dict(
+            sku=_clean_sku(it.get("sku") or "", it.get("brand", "")), title=it.get("title", ""),
+            garment=it.get("garment", ""), gender=it.get("gender", ""), domain=it.get("domain", ""), brand=it.get("brand", ""),
+        ) for it in items if it["id"] in wanted
+    }
+
+
+def _code_of(it: dict) -> str:
+    return _clean_sku(it.get("sku") or "", it.get("brand", ""))
 
 
 def _is_worth_candidate(it: dict) -> bool:
-    if it.get("lens_trap") or it.get("shoe"):
+    """Czy oferta zasluguje na sprawdzenie w Google. Nike/Jordan/adidas: kazda odziez z szansa na zysk."""
+    if it.get("tier") == "trap" or it.get("lens_trap") or it.get("kit"):
         return False
-    if it.get("buy_grade") == "A":
+    if it.get("tier") == "verified":
         return True
-    if it.get("source_type") in ("rss", "local") and (it.get("est_mid") or 0) >= 30:
+    est, hero = it.get("est_mid") or 0, it.get("brand") in _HERO_BRANDS
+    good = it.get("est_grade") in ("A", "B")
+    if it.get("shoe"):
+        return hero and good and est >= 80       # buty tylko przy naprawde duzej okazji
+    if hero:
+        off = 100 * (1 - (it.get("price") or 0) / it["original"]) if it.get("original") else 0
+        wearable = not it.get("sizes") or any(str(x).upper() in ("S", "M", "L", "XL") for x in it["sizes"])
+        return good or (wearable and (est >= 0 or off >= 45))
+    if it.get("source_type") in ("rss", "local") and est >= 30:
         return True
-    return (
-        it.get("buy_grade") == "B"
-        and (it.get("est_mid") or 0) >= (35 if it.get("brand") in _HERO_BRANDS else 45)
-        and (it.get("liquidity") or 0) >= (50 if it.get("brand") in _HERO_BRANDS else 56)
-    )
+    return good and est >= 45 and (it.get("liquidity") or 0) >= 56
 
 
-def _needs_upgrade(rec: dict | None, now: int, max_age_s: int, allow_upgrade: bool = False, need_live_stores: bool = False) -> bool:
-    if not rec:
-        return True
-    if now - int(rec.get("stamp") or 0) >= max_age_s:
-        return True
-    if (rec.get("low") or 0) <= 0 and (rec.get("median") or 0) <= 0 and not rec.get("cheapest_live"):
-        return True
-    if need_live_stores and not rec.get("live_stores") and not rec.get("cheapest_live"):
-        return True
-    if allow_upgrade:
-        if not rec.get("confidence"):
-            low = float(rec.get("low") or 0)
-            med = float(rec.get("median") or 0)
-            if low > 0 and med / low > 2.2:
-                return True
-    return False
+def _has_price(rec: dict | None) -> bool:
+    rec = rec or {}
+    return bool((rec.get("low") or 0) > 0 or (rec.get("median") or 0) > 0 or rec.get("cheapest_live") or rec.get("live_stores"))
+
+
+def _next_mode(it: dict, rec: dict | None, now: int, max_age_s: int) -> str:
+    """'code' = Google po kodzie producenta (najpewniejsze), 'lens' = po zdjeciu, '' = nic do zrobienia."""
+    rec = rec or {}
+    img, dom = (it.get("image") or "").strip(), (it.get("domain") or "").lower()
+    can_lens = img.startswith("https://") and dom not in _CDN_BLOCKED_DOMAINS
+    code_at, lens_at = int(rec.get("code_try") or 0), int(rec.get("lens_try") or 0)
+    if not code_at and not lens_at and rec and rec.get("source") != "code":
+        lens_at = int(rec.get("stamp") or 0)     # rekordy sprzed v17
+    if _code_of(it) and now - code_at >= max_age_s:
+        return "code"
+    if rec.get("source") == "code" and _has_price(rec) and now - code_at < max_age_s:
+        return ""
+    if can_lens and now - lens_at >= max_age_s:
+        return "lens"
+    return ""
+
+
+def _share_code_tries(items: list[dict], existing: dict) -> dict:
+    """Jedno szukanie po kodzie sluzy wszystkim sklepom z tym samym towarem."""
+    out = {}
+    for it in items:
+        rec = existing.get(it["id"])
+        if rec and rec.get("source") == "code" and _code_of(it):
+            key = (it.get("brand"), _code_of(it))
+            if int(rec.get("code_try") or 0) > int((out.get(key) or {}).get("code_try") or 0):
+                out[key] = rec
+    return out
+
+
+def _record_for(it: dict, existing: dict, by_code: dict) -> dict | None:
+    rec, shared = existing.get(it["id"]), by_code.get((it.get("brand"), _code_of(it))) if _code_of(it) else None
+    if shared and int(shared.get("code_try") or 0) > int((rec or {}).get("code_try") or 0):
+        if rec and _has_price(rec) and not _has_price(shared):
+            return dict(rec, code_try=shared["code_try"])
+        return shared
+    return rec
 
 
 def coverage_status(max_age_s: int = 86400) -> dict:
     now = int(time.time())
     existing = _load_lens(ROOT / "data" / "lens_live.json", now)
     items = _load_combined_items(now)
+    by_code = _share_code_tries(items, existing)
     worth = [it for it in items if _is_worth_candidate(it)]
-    na_retail = [it for it in worth if it.get("brand") in _HERO_BRANDS and it.get("source_type") != "local"]
-    other_retail = [it for it in worth if it.get("brand") not in _HERO_BRANDS and it.get("source_type") != "local"]
-    local_worth = [it for it in worth if it.get("source_type") == "local"]
-    verified = 0
-    na_verified = 0
-    other_verified = 0
-    local_verified = 0
-    live_store_n = 0
-    traps = sum(1 for it in items if it.get("lens_trap"))
-    pending = []
+    groups = {
+        "nike_adidas_retail": lambda it: it.get("brand") in _HERO_BRANDS and it.get("source_type") != "local",
+        "other_retail": lambda it: it.get("brand") not in _HERO_BRANDS and it.get("source_type") != "local",
+        "local": lambda it: it.get("source_type") == "local",
+    }
+    checked, priced, pending = set(), set(), []
     for it in worth:
-        rec = existing.get(it["id"])
-        is_ok = bool(rec and now - int(rec.get("stamp") or 0) < max_age_s and ((rec.get("low") or 0) > 0 or rec.get("cheapest_live")))
-        if is_ok:
-            verified += 1
-            if rec.get("cheapest_live") or rec.get("live_stores"):
-                live_store_n += 1
-            if it.get("source_type") == "local":
-                local_verified += 1
-            elif it.get("brand") in _HERO_BRANDS:
-                na_verified += 1
-            else:
-                other_verified += 1
-        else:
-            pending.append(dict(
-                id=it["id"], brand=it.get("brand"), domain=it.get("domain"),
-                price=it.get("price"), source_type=it.get("source_type", "store"),
-                title=it.get("title", "")[:50],
-            ))
-    pending.sort(key=lambda x: (
-        0 if (x.get("brand") in _HERO_BRANDS and x.get("source_type") != "local") else (1 if x.get("source_type") != "local" else 2),
-    ))
+        rec = _record_for(it, existing, by_code)
+        if rec and now - int(rec.get("stamp") or 0) < 259200:
+            checked.add(it["id"])
+            if _has_price(rec):
+                priced.add(it["id"])
+        elif _next_mode(it, rec, now, max_age_s):
+            pending.append(dict(id=it["id"], brand=it.get("brand"), domain=it.get("domain"), price=it.get("price"),
+                                source_type=it.get("source_type", "store"), title=it.get("title", "")[:50]))
+    out = {}
+    for name, rule in groups.items():
+        mine = [it["id"] for it in worth if rule(it)]
+        out[name + "_total"] = len(mine)
+        out[name + "_verified"] = sum(1 for i in mine if i in priced)
+    tiers = {t: sum(1 for it in items if it.get("tier") == t) for t in ("verified", "thin", "trap", "guess")}
     return dict(
-        nike_adidas_retail_total=len(na_retail),
-        nike_adidas_retail_verified=na_verified,
-        other_retail_total=len(other_retail),
-        other_retail_verified=other_verified,
-        local_total=len(local_worth),
-        local_verified=local_verified,
-        worth_total=len(worth),
-        worth_verified=verified,
-        worth_pending=len(pending),
-        worth_with_live_stores=live_store_n,
-        coverage_pct=round(100 * verified / len(worth), 1) if worth else 100.0,
+        out, worth_total=len(worth), worth_checked=len(checked), worth_verified=len(priced), worth_pending=len(pending),
+        coverage_pct=round(100 * len(checked) / len(worth), 1) if worth else 100.0,
         lens_db_total=len(existing),
-        v15_confident=sum(1 for v in existing.values() if v.get("confidence") in ("high", "medium")),
-        db_with_live_stores=sum(1 for v in existing.values() if v.get("cheapest_live") or v.get("live_stores")),
-        traps_caught=traps,
+        deals_verified=tiers["verified"], deals_by_code=sum(1 for it in items if it.get("tier") == "verified" and it.get("proof") == "code"),
+        deals_thin=tiers["thin"], traps_caught=tiers["trap"], not_checked=tiers["guess"],
+        last_check=max((int(v.get("stamp") or 0) for v in existing.values()), default=0),
         pending_sample=pending[:15],
     )
 
 
 def pick_candidates(top_n: int = 24, max_age_s: int = 86400, upgrade_noisy: bool = False, need_live_stores: bool = False) -> list[dict]:
-    """Wybiera w pierwszej kolejnosci 100% ofert wartych uwagi:
-    1. Nike/Jordan/adidas ze sklepow, 2. Inne topowe marki ze sklepow, 3. Lokalne (Allegro Lokalnie/OLX).
-    Tryb v16 (Lens -> strony sklepow):
-      - Gdy mamy obrazek nieblokowany przez CDN -> 'lens' (daje ZAROWNO ceny Lens, JAK I bezposrednie linki do sklepow PL!)
-      - Dodatkowo przekazuje sku_query (gdy oferta ma SKU), a dla domen z blokada CDN uzywa 'web_sku' / 'shopping_sku'."""
+    """Kolejka do sprawdzenia: najpierw Nike/Jordan/adidas ze sklepow, od najwiekszej szansy na zysk.
+    Oferta z kodem producenta idzie do Google po kodzie, dopiero gdy to nic nie da, po zdjeciu.
+    Parametry upgrade_noisy i need_live_stores zostaly dla zgodnosci ze starszymi instrukcjami rutyny."""
     now = int(time.time())
     existing = _load_lens(ROOT / "data" / "lens_live.json", now)
     items = _load_combined_items(now)
-    items.sort(key=lambda it: (
-        0 if _is_worth_candidate(it) else 1,
-        0 if (it.get("brand") in _HERO_BRANDS and it.get("source_type") != "local") else (1 if it.get("source_type") != "local" else 2),
-        0 if it.get("buy_grade") == "A" else 1,
-        0 if it.get("brand") in _PRIORITY_BRANDS else 1,
-        -(it.get("liquidity") or 0),
-        -(it.get("score") or 0),
-    ))
-    cands = []
-    seen_key = set()
+    by_code = _share_code_tries(items, existing)
+    queue = []
     for it in items:
-        if it.get("buy_grade") not in ("A", "B") or it.get("lens_trap"):
+        if not _is_worth_candidate(it):
             continue
-        rec = existing.get(it["id"])
-        if not _needs_upgrade(rec, now, max_age_s, allow_upgrade=upgrade_noisy, need_live_stores=need_live_stores):
+        rec = _record_for(it, existing, by_code)
+        mode = _next_mode(it, rec, now, max_age_s)
+        if not mode:
             continue
+        hero = it.get("brand") in _HERO_BRANDS
+        queue.append(((
+            0 if hero and it.get("source_type") != "local" else (1 if hero else 2),
+            1 if _has_price(rec) else 0,
+            -((it.get("est_mid") or 0) + (20 if it.get("est_grade") in ("A", "B") else 0) + (10 if mode == "code" else 0)),
+        ), mode, it))
+    queue.sort(key=lambda x: x[0])
+    cands, seen = [], set()
+    for _, mode, it in queue:
+        brand, dom, sku = it.get("brand", ""), (it.get("domain") or "").lower(), _code_of(it)
         img = (it.get("image") or "").strip()
-        dom = (it.get("domain") or "").lower()
-        brand = it.get("brand", "")
-        sku = _clean_sku(it.get("sku") or "", brand)
-        garment = it.get("garment") or value7.garment_of(it.get("title", ""), "", "footwear" if it.get("shoe") else "apparel")
         sku_q = _fmt_sku_query(brand, sku) if sku else ""
-        can_lens = img.startswith("https://") and dom not in _CDN_BLOCKED_DOMAINS
-        if can_lens:
-            mode = "lens"
-            query = sku_q or (it.get("query") or it.get("title", "")[:55])
-        elif sku_q:
-            mode = "shopping_sku"
-            query = sku_q
-        else:
+        # Jeden kolor danego modelu na przebieg, reszta w nastepnych.
+        token = mode + "|" + (brand + match7.split_code(brand, sku)[0] if mode == "code" else img)
+        if token in seen:
             continue
-        dedupe_tok = (mode + "|" + (img if can_lens else sku_q))
-        if dedupe_tok in seen_key:
-            continue
-        seen_key.add(dedupe_tok)
+        seen.add(token)
+        url = ("https://www.google.com/search?hl=pl&gl=pl&q=" + quote_plus(sku_q + " cena") if mode == "code"
+               else "https://lens.google.com/uploadbyurl?url=" + quote(img, safe="") + "&hl=pl")
         cands.append(dict(
-            key=it["id"],
-            mode=mode,
-            brand=brand,
-            garment=garment,
-            domain=dom,
-            sku=sku,
-            sku_query=sku_q,
-            query=query,
-            price=it.get("price"),
-            img=img if can_lens else "",
-            worth=_is_worth_candidate(it),
-            source_type=it.get("source_type", "store"),
-            title=it.get("title", "")[:60],
+            key=it["id"], mode=mode, url=url, brand=brand, domain=dom, sku=sku,
+            garment=it.get("garment") or value7.garment_of(it.get("title", ""), "", "footwear" if it.get("shoe") else "apparel"),
+            price=it.get("price"), source_type=it.get("source_type", "store"), title=it.get("title", "")[:60],
         ))
         if len(cands) >= top_n:
             break
     return cands
 
 
+def merge_record(old: dict | None, new: dict, now: int) -> dict:
+    """Puste szukanie nie kasuje wczesniejszej ceny, a zdjecie nie zastepuje ceny znalezionej po kodzie."""
+    old = old or {}
+    field = "code_try" if new.get("source") == "code" else "lens_try"
+    tries = {k: int(old[k]) for k in ("code_try", "lens_try") if old.get(k)}
+    if old and not tries and old.get("source") != "code":
+        tries["lens_try"] = int(old.get("stamp") or 0)
+    tries[field] = now
+    by_code = old.get("source") == "code" and _has_price(old)
+    if _has_price(old) and (not _has_price(new) or (by_code and field == "lens_try")):
+        return dict(old, **tries)
+    return dict(new, stamp=now, **tries)
+
+
 def merge_results(payload_json: str, check_stores: bool = True) -> int:
     now = int(time.time())
     lens_path = ROOT / "data" / "lens_live.json"
     existing = _load_lens(lens_path, now)
-    incoming = json.loads(payload_json)
-    if check_stores and any(isinstance(v, dict) and v.get("matched_urls") for v in incoming.values()):
+    incoming = {k: v for k, v in json.loads(payload_json).items() if isinstance(v, dict) and not v.get("captcha")}
+    if check_stores and any(v.get("matched_urls") for v in incoming.values()):
         from scripts import lens_store_checker
-        incoming = lens_store_checker.enrich_payload(incoming)
-    added = 0
+        incoming = lens_store_checker.enrich_payload(incoming, own_facts(incoming))
     for k, v in incoming.items():
-        if not isinstance(v, dict):
-            continue
         if v.get("sku"):
             v["sku"] = _clean_sku(v["sku"], v.get("brand", ""))
-        if (v.get("low") or 0) > 0 or (v.get("median") or 0) > 0 or v.get("cheapest_live") or v.get("sku"):
-            v["stamp"] = now
-            existing[k] = v
-            added += 1
+        existing[k] = merge_record(existing.get(k), v, now)
     engine7.write_json(lens_path, existing)
-    return added
+    return len(incoming)
 
 
 def main() -> int:
