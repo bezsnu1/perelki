@@ -29,7 +29,7 @@ function extractPerelkiMarket(brandWord, srcDom, isShop, garment, ownSku) {
   const brandAliasMap = {
     nike: /nike|swoosh|dri-?fit|tech\s*fleece|air\s*max|air\s*force|nsw\b/i,
     jordan: /jordan|jumpman|nike/i,
-    adidas: /adidas|originals|adicolor|trefoil|terrex|tiro\b|firebird|beckenbauer|z\.?n\.?e/i,
+    adidas: /adidas|originals|adicolor|trefoil|terrex|tiro\b|firebird|beckenbauer|\bz\.?\s?n\.?\s?e\b/i,
   };
   const brandRx = brandAliasMap[bw] || (bw ? new RegExp(bw.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i') : null);
   const ownCode = (ownSku || '').toUpperCase().replace(/[^A-Z0-9]/g, '');

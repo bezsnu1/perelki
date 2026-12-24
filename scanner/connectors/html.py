@@ -540,6 +540,38 @@ def parse_product_page_details(body: str, title: str = "", url: str = "", catego
     return sizes[:20], sku, omni
 
 
+_CODE_SPOT_RE = re.compile(
+    r'<title[^>]*>(.{4,400}?)</title>'
+    r'|<h1[^>]*>(.{4,600}?)</h1>'
+    r'|"productID"\s*:\s*"(?:mpn:|sku:)?([^"]{4,40})"'
+    r'|itemprop=["\'](?:sku|mpn|productID)["\'][^>]{0,40}content=["\']([^"\']{4,40})["\']',
+    re.I | re.S,
+)
+
+
+def page_code(body: str, brand: str) -> str:
+    """Kod producenta z miejsc, które opisują tylko ten produkt: tytuł strony, nagłówek i dane sklepu.
+
+    Kody z reszty strony (polecane rzeczy, zdjęcia innych kolorów) się nie liczą. Gdy sklep podaje sam model
+    Nike bez koloru, bierzemy pełny kod tylko wtedy, gdy na stronie jest dokładnie jeden taki.
+    """
+    from ..value7 import codes
+    spots = []
+    for m in _CODE_SPOT_RE.finditer(body or ""):
+        spots.append(re.sub(r"\s+", " ", htmlmod.unescape(re.sub(r"<[^>]+>", " ", next(g for g in m.groups() if g)))))
+    text = " | ".join(spots[:12])
+    found = codes(brand, text)
+    if len(found) == 1:
+        return next(iter(found))
+    if not found and brand in ("Nike", "Jordan"):
+        styles = set(re.findall(r"\(([A-Z]{2}\d{4}|\d{6})\)", text))
+        if len(styles) == 1:
+            full = set(re.findall(r"(?<![A-Za-z0-9])" + next(iter(styles)) + r"-\d{3}(?![A-Za-z0-9])", body))
+            if len(full) == 1:
+                return full.pop()
+    return ""
+
+
 def enrich_product_page(offer: Offer, timeout: float = 12.0) -> bool:
     """Dociaga rozmiary, kod SKU i Omnibus z podstrony produktu HTML (tylko dla finalistow)."""
     if not offer.url:
@@ -555,6 +587,7 @@ def enrich_product_page(offer: Offer, timeout: float = 12.0) -> bool:
     elif not sizes and not offer.sizes and is_out_of_stock(body, category=offer.category):
         offer.out_of_stock = True
         changed = True
+    sku = page_code(body, offer.brand) or sku
     if sku and not offer.sku:
         offer.sku = sku
         changed = True

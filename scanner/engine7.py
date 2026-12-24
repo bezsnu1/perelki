@@ -251,6 +251,7 @@ def combine(feeds,now,reserve=.1):
     rows={}
     priced={}
     removed={}
+    known={}
     peer_h=_merge_peer_history(rows,feeds)
     live_lens=_load_lens_live()
     fresh_prices=_load_store_prices()
@@ -269,6 +270,10 @@ def combine(feeds,now,reserve=.1):
             if d.get('sku') and d.get('quotes') and 0<=now-d.get('quote_at',0)<=172800:
                 if key not in priced or d['quote_at']>priced[key]['quote_at']:
                     priced[key]=d
+            # Najnowszy zapis wygrywa, ale nie kasuje zdjęcia, kodu ani rozmiarów, które zna inny skan.
+            for field in ('image','sku','sizes'):
+                if d.get(field) and d['stamp']>known.get((key,field),(0,))[0]:
+                    known[key,field]=(d['stamp'],d[field])
             if key not in rows or d['stamp']>rows[key]['stamp']:
                 rows[key]=d
     merged=[]
@@ -277,6 +282,10 @@ def combine(feeds,now,reserve=.1):
         if removed.get(k,0)>=d['stamp']:
             continue
         d=dict(d)
+        for field,age in (('image',21600),('sku',21600),('sizes',7200)):
+            seen,value=known.get((k,field),(0,None))
+            if value and not d.get(field) and seen>removed.get(k,0) and d['stamp']-seen<=age:
+                d[field]=value
         if k in peer_h:
             dh=dict(d.get('history') or {})
             ph=peer_h[k]

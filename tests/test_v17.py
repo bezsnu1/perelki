@@ -1,5 +1,6 @@
 """Testy v17: ten sam kod produktu, ostrożna wycena, brak fałszywych pułapek i brak fałszywych pewniaków."""
 import json
+import re
 from pathlib import Path
 import subprocess
 import tempfile
@@ -8,7 +9,7 @@ import unittest
 from unittest.mock import patch
 
 from scanner import engine7, match7, page7, radar7, valuation7, value7
-from scanner.connectors import outlets
+from scanner.connectors import html as html_conn, outlets
 from scripts import lens_live_helper, lens_store_checker, pc_scan, price_bridge, price_recheck, push_prices
 
 NOW = int(time.time())
@@ -257,6 +258,53 @@ class PeersTest(unittest.TestCase):
         self.assertLess(value7.liquidity_profile('adidas', 'adidas koszulka sędziowska referee', *args)['liquidity'], plain)
         self.assertEqual(value7.market_realism('tee', 'Nike', 'Nike tee', 40, 12, None, False, split=1)['basket_cost'], 52)
         self.assertEqual(value7.market_realism('tee', 'Nike', 'Nike tee', 40, 12, None, False)['basket_cost'], 43)
+
+
+class LensFilterTest(unittest.TestCase):
+    def test_zne_line_is_a_word_not_a_piece_of_another_one(self):
+        js = (Path(__file__).resolve().parents[1] / 'scripts/lens_extractor.js').read_text(encoding='utf-8')
+        rx = re.compile(re.search(r'adidas: /(.+)/i,', js).group(1), re.I | re.A)
+        for text in ('Bluza Z.N.E. Hoodie', 'bluza zne full zip', 'z.n.e premium', 'adidas Tiro 24', 'spodnie Z N E'):
+            self.assertTrue(rx.search(text), text)
+        for text in ('Spodnie antyelektrostatyczne', 'spodnie robocze elastyczne', 'kurtka termiczne'):
+            self.assertFalse(rx.search(text), text)
+
+
+class PageCodeTest(unittest.TestCase):
+    def test_code_comes_only_from_places_about_this_product(self):
+        other = '<div class="related"><a>adidas Tiro (KY4117)</a> "sku": "KY4117"</div>'
+        code = html_conn.page_code
+        self.assertEqual(code('<title>Spodnie adidas Superstar (HF1993) - Sklep</title>' + other, 'adidas'), 'HF1993')
+        self.assertEqual(code('<title>Koszulka Nike</title>{"productID": "mpn:HJ0818-100"}', 'Nike'), 'HJ0818100')
+        self.assertEqual(code('<h1>NIKE NBA TEE</h1><meta itemprop="sku" content="DA6444-051" />', 'Nike'), 'DA6444051')
+        self.assertEqual(code('<title>Bluza adidas</title><h1>Bluza adidas</h1>' + other, 'adidas'), '')
+        self.assertEqual(code('<title>adidas HF1993 / HF1994</title>', 'adidas'), '')
+
+    def test_nike_style_without_colour_needs_one_full_code_on_the_page(self):
+        title = '<title>Spodenki Nike Park III (BV6860) - Sklep</title>'
+        self.assertEqual(html_conn.page_code(title + 'img/bv6860.jpg BV6860-657', 'Nike'), 'BV6860-657')
+        self.assertEqual(html_conn.page_code(title + 'BV6860-657 BV6860-010', 'Nike'), '')
+        self.assertEqual(html_conn.page_code(title, 'Nike'), '')
+
+
+class MergeTest(unittest.TestCase):
+    def merged(self, old, new, removed=None):
+        feeds = [dict(format=7, items=[old], removed=removed or {}), dict(format=7, items=[new])]
+        return engine7.combine(feeds, NOW)[0]
+
+    def test_newer_scan_without_photo_keeps_the_known_one(self):
+        old = deal(image='https://outlet.de/a.jpg', stamp=NOW - 3600, store_id='s', shoe=False, score=1, radar=False, goal=35, shipping_unknown=False)
+        new = dict(old, image='', sku='', sizes=[], price=70.0, stamp=NOW)
+        row = self.merged(old, new)
+        self.assertEqual((row['image'], row['sku'], row['sizes'], row['price']), ('https://outlet.de/a.jpg', 'DD1234010', ['M', 'L'], 70.0))
+        self.assertEqual(self.merged(old, dict(new, sizes=['S']))['sizes'], ['S'])
+
+    def test_old_sizes_are_not_reused(self):
+        old = deal(image='https://outlet.de/a.jpg', stamp=NOW - 9000, store_id='s', shoe=False, score=1, radar=False, goal=35, shipping_unknown=False)
+        new = dict(old, image='', sizes=[], stamp=NOW)
+        self.assertEqual((self.merged(old, new)['image'], self.merged(old, new)['sizes']), ('https://outlet.de/a.jpg', []))
+        sold = dict(old, stamp=NOW - 3600)
+        self.assertEqual(self.merged(sold, new, {'a': NOW - 60})['sizes'], [])
 
 
 class PageTest(unittest.TestCase):

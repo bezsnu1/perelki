@@ -365,7 +365,7 @@ function draw(){
   q.every(s=>fold([d.title,d.sku,d.sku_hint,d.brand,d.domain,d.merchant,d.hype_line,d.promo].join(' ')).replace(/[-_]/g,'').includes(s))};
  const all=clean.filter(pass),good=clean.filter(RULE.ok),mySaved=dedupe(rows).filter(RULE.my);
  const kpi=(n,t,k,s)=>'<button type="button" class="kpi" data-go="'+k+'"'+(s?' data-go-sub="'+s+'"':'')+'><b>'+n+'</b><span>'+t+'</span></button>',c=data.checks||{};
- $('kpis').innerHTML=kpi(good.length,'sprawdzone okazje, '+good.filter(d=>d.proof==='code').length+' po kodzie','ok')+kpi(clean.filter(RULE.todo).length,'do sprawdzenia','todo')+kpi(clean.filter(SUBRULE.traps).length,'odrzucone','all','traps')+(c.total?kpi(c.done+' z '+c.total,'obiecujących z ceną','ok'):'');
+ $('kpis').innerHTML=kpi(good.length,plural(good.length,'sprawdzona okazja','sprawdzone okazje','sprawdzonych okazji').replace(/^\d+ /,'')+', '+good.filter(d=>d.proof==='code').length+' po kodzie','ok')+kpi(clean.filter(RULE.todo).length,'do sprawdzenia','todo')+kpi(clean.filter(SUBRULE.traps).length,'odrzucone','all','traps')+(c.total?kpi(c.done+' z '+c.total,'obiecujących z ceną','ok'):'');
  const n={};for(const k in TABS)n[k]=k==='my'?mySaved.length+mineNow().length+buys.length:all.filter(RULE[k]).length;
  $('tabs').innerHTML=Object.entries(TABS).map(([k,v])=>'<button data-k="'+k+'" class="'+(k===view?'active':'')+'" aria-pressed="'+(k===view)+'">'+v+' <span>'+n[k]+'</span></button>').join('');
  const subs=SUBS[view],cur=sub[view];$('subtabs').hidden=!subs;
