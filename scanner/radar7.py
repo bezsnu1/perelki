@@ -10,7 +10,7 @@ from .core.vinted import store_kind, build_query
 from .models import vinted_search_url
 from .history7 import url_key, uid, sizes
 from . import value7
-from .connectors import outlets, html
+from .connectors import deals_rss, outlets, html
 
 BRAND_SHOPS = {'adidas.pl','nike.com','reebok.eu','puma.com','newbalance.pl','converse.pl'}
 BAD = re.compile(
@@ -241,7 +241,7 @@ def verify(pairs, stores, fx, fast, memory=None, now=None):
     buckets=defaultdict(list)
     for o,d in pairs:
         conn=stores[o.store_id]['connector']
-        if conn in ('mandm','sportspar','outlet46','limango') or (conn=='html' and (not fast or d['domain'] in ('eastend.pl','picksport.de','snipes.pl','jdsports.pl','sklep.sizeer.com','50style.pl','sportano.pl','pepegi.eu','selectshop.pl','sklepmartes.pl','r-gol.com','butysportowe.pl','butyjana.pl','xwearfactory.pl','basketzone.pl'))):
+        if conn in ('mandm','sportspar','outlet46','limango','deals_rss') or (conn=='html' and (not fast or d['domain'] in ('eastend.pl','picksport.de','snipes.pl','jdsports.pl','sklep.sizeer.com','50style.pl','sportano.pl','pepegi.eu','selectshop.pl','sklepmartes.pl','r-gol.com','butysportowe.pl','butyjana.pl','xwearfactory.pl','basketzone.pl'))):
             buckets[d['domain']].append((o,d))
     for dom, grp in buckets.items():
         grp.sort(key=lambda t: (
@@ -261,6 +261,8 @@ def verify(pairs, stores, fx, fast, memory=None, now=None):
                 if kind=='html':
                     html.enrich_product_page(o,timeout=8)
                     state='sold' if o.out_of_stock else ('confirmed' if o.sizes else 'unknown')
+                elif kind=='deals_rss':
+                    state=deals_rss.verify(o)
                 else:
                     state=outlets.verify(o,kind,fx[o.currency])
                 d['check']=state if state in ('confirmed','sold','changed') else 'unknown'
@@ -270,7 +272,7 @@ def verify(pairs, stores, fx, fast, memory=None, now=None):
                 d['check']='unknown'
             d['read']=now
     with ThreadPoolExecutor(max_workers=12) as pool:
-        list(pool.map(visit,[page_queue(g,PAGES[bool(fast)],memory,now) for g in list(buckets.values())[:30]]))
+        list(pool.map(visit,[page_queue(g,PAGES[bool(fast)],memory,now) for g in list(buckets.values())[:40]]))
 
 
 def evaluate(offers, histories, stores, cfg, rules, db, fx, now, budget, fast=False, online=True, memory=None):

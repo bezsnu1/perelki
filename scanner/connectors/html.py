@@ -15,7 +15,7 @@ import html as htmlmod
 import json
 import re
 import time
-from urllib.parse import urljoin
+from urllib.parse import unquote, urljoin, urlsplit
 
 from ..http import fetch, is_blocked
 from ..models import Offer
@@ -368,9 +368,99 @@ def _extract_radio_sizes(body: str, category: str = "") -> tuple[list[str], int]
     return list(dict.fromkeys(avail_toks)), len(all_toks)
 
 
-def is_out_of_stock(body: str, category: str = "") -> bool:
+_MIG_VARIANT_RE = re.compile(r'"label":"([^"]{1,16})","offer":(?=\{)')
+_SIZE_ITEM_RE = re.compile(r'class="size-item([^"]*)"\s*>\s*<span[^>]*?data-size-name="([^"]*)"', re.I)
+_EG_SIZE_RE = re.compile(r'<li\b[^>]*\bdata-eg-attrname="([^"]+)"[^>]*\bdata-eg-issalable="(true|false)"', re.I)
+
+
+def _json_after(body: str, pattern: str):
+    m = re.search(pattern, body)
+    if not m:
+        return None
+    try:
+        return json.JSONDecoder().raw_decode(body, m.end())[0]
+    except ValueError:
+        return None
+
+
+def _stock_rows(body: str, url: str) -> list[tuple[str, bool]]:
+    """Pary (rozmiar, czy jest w magazynie) z danych, ktore sklep podaje wprost dla tego produktu."""
+    # Eastend (PrestaShop): kombinacje z inStock, nazwy rozmiarow w <select>
+    if "eastendProductPage" in body:
+        data = _json_after(body, r"eastendProductPage\s*=\s*(?=\{)") or {}
+        kinds = [k for k, v in (data.get("groupKinds") or {}).items() if v == "size"]
+        rows = []
+        for kind in kinds:
+            sel = re.search(r'<select\b[^>]*data-product-attribute="' + re.escape(kind) + r'"[^>]*>(.*?)</select>', body, re.S)
+            names = {}
+            for attrs, inner in _OPT_RE.findall(sel.group(1) if sel else ""):
+                val = re.search(r'value="(\d+)"', attrs)
+                if val:
+                    names[int(val.group(1))] = " ".join(htmlmod.unescape(inner).split())
+            for combo in data.get("combinations") or []:
+                name = names.get((combo.get("attributes") or {}).get(kind))
+                if name:
+                    rows.append((name, combo.get("inStock") is True))
+        return rows
+    # Sizeer, JD Sports (MIG): warianty z add_to_cart; strona wymienia tez inne kolory, wiec liczy sie tylko adres tego produktu
+    if "add_to_cart" in body:
+        slug = urlsplit(url).path.rstrip("/").rsplit("/", 1)[-1]
+        text = unquote(body)
+        rows = []
+        for m in _MIG_VARIANT_RE.finditer(text):
+            try:
+                offer, _ = json.JSONDecoder().raw_decode(text, m.end())
+            except ValueError:
+                continue
+            if slug and str(offer.get("link") or "").rstrip("/").rsplit("/", 1)[-1] == slug:
+                rows.append((m.group(1), offer.get("add_to_cart") is True))
+        if rows:
+            return rows
+    # 50style, ButySportowe: kafelki, wyprzedane maja klase size-unavailable
+    if "data-size-name" in body:
+        start = max(body.find("is-euSizes"), 0)
+        end = body.find("size-tab is-", start + 12) if start else -1
+        rows = [(htmlmod.unescape(name).strip(), "unavailable" not in cls.lower())
+                for cls, name in _SIZE_ITEM_RE.findall(body[start:end if end > 0 else len(body)])]
+        if rows:
+            return rows
+    # R-GOL: warianty z liczba sztuk
+    if "data.variants" in body:
+        rows = []
+        for var in _json_after(body, r"data\.variants\s*=\s*(?=\[)") or []:
+            left = var.get("remaining_amount", var.get("stock"))
+            attrs = var.get("attributes")
+            if left is None or not isinstance(attrs, dict):
+                continue
+            for a in attrs.values():
+                if a.get("attribute_name") == "Rozmiar" or a.get("attribute_behaviour") == "Rozmiar":
+                    rows.append((str(a.get("value") or "").strip(), float(left) > 0 and not var.get("deleted")))
+        return rows
+    # Outlet46: lista rozmiarow tego produktu; "availsize" na tej stronie opisuje polecane rzeczy
+    return [(htmlmod.unescape(name).strip(), state.lower() == "true") for name, state in _EG_SIZE_RE.findall(body)]
+
+
+def page_stock(body: str, url: str = "", category: str = "") -> list[str] | None:
+    """Rozmiary, ktore naprawde sa w magazynie. None = strona nie podaje stanu, [] = wyprzedane."""
+    try:
+        rows = _stock_rows(body or "", url)
+    except (AttributeError, TypeError, ValueError):
+        return None
+    known = [(name.split("(", 1)[0].strip(), ok) for name, ok in rows]
+    known = [(name, ok) for name, ok in known if name]
+    if not any(_accept_size_token(name, category) for name, _ in known):
+        return None
+    there = list(dict.fromkeys(name for name, ok in known if ok))
+    sizes = [name for name in there if _accept_size_token(name, category)]
+    return sizes if sizes or not there else None
+
+
+def is_out_of_stock(body: str, category: str = "", url: str = "") -> bool:
     """Czy podstrona produktu wyraznie informuje o braku wszystkich rozmiarow (wyprzedane)."""
     body = body or ""
+    stock = page_stock(body, url, category)
+    if stock is not None:
+        return not stock
     if _OOS_JSONLD_RE.search(body) and not _INSTOCK_JSONLD_RE.search(body):
         return True
     for sel_attrs, sel_inner in _SELECT_RE.findall(body):
@@ -404,7 +494,6 @@ def is_out_of_stock(body: str, category: str = "") -> bool:
 def _extract_embedded_platform_sizes(body: str, category: str = "") -> list[str]:
     """Wyciaga dostepne rozmiary dla Magento 2 (Sportano/Martes/8a), MIG/Nuxt (Sizeer/JD Sports)
     oraz kafelkow rozmiarow z klasa size (50style/Pepegi/Limango)."""
-    from urllib.parse import unquote
     # A. Magento 2 (Sportano): jawna flaga isInStock per rozmiar
     mag_opts = _MAGENTO_SIZE_OPT_RE.findall(body or "")
     if mag_opts:
@@ -433,8 +522,9 @@ def _extract_embedded_platform_sizes(body: str, category: str = "") -> list[str]
                 avail.append(tok)
         if avail and not _is_quantity_sequence(avail):
             return list(dict.fromkeys(avail))
-    # B. MIG/Nuxt URL-encoded JSON (Sizeer, JD Sports PL): size_eu -> values (stringi lub obiekty z name)
-    idx = (body or "").find("size_eu%22")
+    # B. MIG/Nuxt URL-encoded JSON bez stanu wariantow: size_eu -> values (stringi lub obiekty z name).
+    #    Gdy strona ma add_to_cart, pierwszy blok size_eu opisuje tylko jeden wariant, wiec go nie czytamy.
+    idx = -1 if "add_to_cart" in (body or "") else (body or "").find("size_eu%22")
     if idx != -1:
         frag = unquote(body[idx : idx + 12000])
         m_vals = re.search(r'"values"\s*:\s*\[', frag)
@@ -475,9 +565,13 @@ def parse_product_page_details(body: str, title: str = "", url: str = "", catego
     from ..core.vinted import extract_style_code
     body = body or ""
     sizes: list[str] = []
+    # 0. Sklep podaje stan kazdego rozmiaru: to jedyna pewna odpowiedz, takze gdy wszystko wyprzedane.
+    stock = page_stock(body, url, category)
     # 1. <select>/<option> (np. PickSport, Shopware, IdoSell) - pomijamy listy ilosci (qty/menge 1..50) i niedostepne.
-    selects = _SELECT_RE.findall(body)
-    if selects:
+    selects = _SELECT_RE.findall(body) if stock is None else []
+    if stock is not None:
+        sizes = stock
+    elif selects:
         for sel_attrs, sel_inner in selects:
             if _NON_SIZE_SELECT_RE.search(sel_attrs):
                 continue
@@ -509,17 +603,17 @@ def parse_product_page_details(body: str, title: str = "", url: str = "", catego
             sizes = list(dict.fromkeys(opt_vals))
 
     # 2. Warianty <input type="radio"> (np. SportSpar / Shopware 5: option--input + is--disabled)
-    if not sizes:
+    if not sizes and stock is None:
         radio_vals, _ = _extract_radio_sizes(body, category)
         if radio_vals:
             sizes = radio_vals
 
     # 2b. Platformy Magento 2 (Sportano), MIG/Nuxt (Sizeer/JD) i kafelki klasowe (50style/Pepegi/Limango)
-    if not sizes:
+    if not sizes and stock is None:
         sizes = _extract_embedded_platform_sizes(body, category)
 
     # 3. Atrybuty data-size (np. polskie sklepy z kafelkami rozmiarow)
-    if not sizes:
+    if not sizes and stock is None:
         btn_vals = []
         for val in _DATA_SIZE_RE.findall(body):
             tok = val.strip()
@@ -583,7 +677,11 @@ def enrich_product_page(offer: Offer, timeout: float = 12.0) -> bool:
         return False
     sizes, sku, omni = parse_product_page_details(body, offer.title, offer.url, category=offer.category)
     changed = False
-    if sizes and not offer.sizes:
+    stock = page_stock(body, offer.url, offer.category)
+    if stock is not None:      # strona produktu jest dokladniejsza niz lista sklepu
+        changed = stock != offer.sizes
+        offer.sizes, offer.out_of_stock = stock, not stock
+    elif sizes and not offer.sizes:
         offer.sizes = sizes
         changed = True
     elif not sizes and not offer.sizes and is_out_of_stock(body, category=offer.category):

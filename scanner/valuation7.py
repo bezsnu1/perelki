@@ -22,6 +22,9 @@ SHOP_CUT, TYPICAL_CUT = 0.80, 0.74
 TRAP_BELOW = 25
 SURE_FROM = {True: 35, False: 40}      # od jakiego zysku oferta jest pewna: Nike/Jordan/adidas, inne marki
 THIN_FROM = 20
+FORUM_SHIPPING = 15         # promocja z forum nie podaje dostawy, więc wymagamy większego zapasu
+FORUMS_ABROAD = frozenset({'mydealz.de', 'dealabs.com'})
+SHIPS_HERE = re.compile(r'picksport|11\s?teamsports|amazon|sportspar|otrium|outlet46|mandm', re.I)
 POLISH_COM = frozenset({'answear.com', 'r-gol.com', 'boozt.com', 'sizeer.com', 'futbolemotion.com'})
 COMPARE_RE = re.compile(r'^(?:ceneo|skapiec|shopsy|allani|domodi|modago|glami|sklep\.antyradio)\.pl$')     # porównywarki powtarzają cudze ceny
 # Ta sama firma pod dwoma szyldami. Jej druga cena nie jest niezależnym porównaniem.
@@ -199,6 +202,10 @@ def value(d: dict, rec: dict | None, now: int, reserve: float = 0.1) -> dict:
                clash=other_code(d, rec) if proof == 'lens' else '')
     hero = d.get('brand') in HERO
     cost = _num(d.get('basket_cost')) or _num(d.get('cost')) or _num(d.get('price'))
+    rss = d.get('source_type') == 'rss'
+    forum = FORUM_SHIPPING if rss else 0
+    # Sklepy z niemieckiego i francuskiego forum zwykle nie wysyłają do Polski (np. adidas.de), więc to nie pewniak.
+    abroad = rss and d.get('domain') in FORUMS_ABROAD and not SHIPS_HERE.search(d.get('merchant') or '')
     tier = 'guess'
     if anchor and cost:
         tier = 'thin'
@@ -208,10 +215,11 @@ def value(d: dict, rec: dict | None, now: int, reserve: float = 0.1) -> dict:
             # Ogloszenie prywatne bez kodu: zdjecie nie powie, czy rzecz jest oryginalna i czy to na pewno ten model.
             # Inny kod w Google: to cena podobnej rzeczy, wiec oferta czeka na sprawdzenie po kodzie.
             sure = proof == 'code' or (not out['clash'] and d.get('source_type') != 'local' and (bool(d.get('sku')) or _strong_lens(rec or {}, anchor, med)))
+            sure = sure and not abroad
             out.update(lens_resale=resale, lens_resale_max=top, lens_profit=profit, lens_profit_max=best, sure=sure)
             if best < TRAP_BELOW:
                 tier = 'thin' if out['clash'] else 'trap'      # cena innego modelu nie skresla oferty
-            elif profit >= SURE_FROM[hero] and sure:
+            elif profit >= SURE_FROM[hero] + forum and sure:
                 tier = 'verified'
     out['tier'] = tier
     out['buy_grade'] = grade(d, tier, hero, out['lens_profit'])

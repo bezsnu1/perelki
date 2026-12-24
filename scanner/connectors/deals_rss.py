@@ -44,6 +44,28 @@ _SIZE_LIST_RE = re.compile(
 _SIZE_TOK_RE = re.compile(r'\b(XXS|XS|S|M|L|XL|XXL|2XL|3XL|3[5-9](?:[.,]5)?|4[0-7](?:[.,]5)?)\b', re.I)
 
 
+_FOOT_RANGE_RE = re.compile(
+    r'(?<![\d.,])(3[4-9]|4\d|50)(?:[.,](5)|\s*[12]/3)?\s*(?:-|–|do|bis|à|au|to)\s*(3[4-9]|4\d|50)(?:[.,](5)|\s*[12]/3)?(?![\d])', re.I)
+# Cena z tytulu dziala tylko z niemieckim programem dla pracownikow, legitymacja studencka albo tansza karta podarunkowa.
+_CONDITIONAL_RE = re.compile(
+    r'\bCB\b|corporate\s*benefits?|unidays|\bstudent(?:en|s)?\b|studentenrabatt|\bstudent[oó]w\b|geschenkgutschein|gift\s?card'
+    r'|kart[ayę]\s+podarunkow|mitarbeiter(?:rabatt|angebot)', re.I)
+_EXPIRED_RE = re.compile(r'(?:"|&quot;)isExpired(?:"|&quot;)\s*:\s*(true|false)')
+
+
+def conditional(title: str | None) -> bool:
+    return bool(_CONDITIONAL_RE.search(title or ""))
+
+
+def verify(offer: Offer) -> str:
+    """Strona promocji mowi, czy okazja jeszcze dziala. Rozmiarow nie podaje, wiec nigdy nie zwracamy 'confirmed'."""
+    status, body = fetch(offer.url, timeout=10, fresh_ttl=1800.0)
+    if status != 200:
+        return str(status)
+    states = _EXPIRED_RE.findall(body or "")
+    return "sold" if states and states[0] == "true" else "unknown"
+
+
 def _tag(xml: str, name: str) -> str:
     rx = _TAG_CACHE.get(name)
     if rx is None:
@@ -91,6 +113,14 @@ def _extract_sizes(title: str, desc_text: str, category: str = "") -> list[str]:
             ia, ib = _SIZE_RANGE_ORDER.index(a), _SIZE_RANGE_ORDER.index(b)
             if ia <= ib:
                 found.extend(_SIZE_RANGE_ORDER[ia : ib + 1])
+    if category == "footwear":      # "36-47" to caly zakres, a nie dwa rozmiary
+        m_foot = _FOOT_RANGE_RE.search(_SIZE_MONEY_RE.sub(" ", blob))
+        if m_foot:
+            low, high = int(m_foot.group(1)), int(m_foot.group(3))
+            if low < high:
+                first = f"{low}.5" if m_foot.group(2) else str(low)
+                last = [f"{high}.5"] if m_foot.group(4) else []
+                return [first, *(str(n) for n in range(low + 1, high + 1)), *last]
     for seg in _SIZE_LIST_RE.findall(blob):
         seg_clean = _SIZE_MONEY_RE.sub(" ", seg)
         for tok in _SIZE_TOK_RE.findall(seg_clean):
@@ -123,7 +153,7 @@ def parse_rss(body: str, store: dict, fx: dict) -> list[Offer]:
     for block in _ITEM_RE.findall(body or ""):
         raw_title = _tag(block, "title")
         link = _tag(block, "link")
-        if not raw_title or not link or link in seen or not link.startswith("https://"):
+        if not raw_title or not link or link in seen or not link.startswith("https://") or conditional(raw_title):
             continue
         temp = None
         m_t = _TEMP_RE.match(raw_title)

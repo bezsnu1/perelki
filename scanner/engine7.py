@@ -8,6 +8,7 @@ import tempfile
 import time
 from urllib.parse import unquote, urlsplit
 from . import http, history7, match7, radar7, value7, valuation7
+from .connectors import deals_rss
 from .core.matching import domain_of
 from .pipeline import _fetch_all, fetch_rates, load_rules
 from .sources7 import config, discover
@@ -113,6 +114,7 @@ def page_memory(folders, now):
             for k,at in (feed.get('removed') or {}).items():
                 gone[k]=max(int(at),gone.get(k,0))
             for d in feed.get('items',[]):
+                d=fair_sizes(d,feed)
                 at=int(d.get('read') or (d.get('stamp') if d.get('check')=='confirmed' else 0) or 0)
                 if not at or at>now+120:
                     continue
@@ -275,10 +277,15 @@ def add_peers(rows, feeds, now):
 PICKSPORT=re.compile(r'^https://www\.picksport\.de/(pl/)?[^?#]*?([^-/?#]+)/?(?:[?#].*)?$')
 
 
+READER=3   # numer sposobu czytania rozmiarów ze stron; starsze odczyty tych sklepów pokazywały też rozmiary wyprzedane
+STOCK_SHOPS=frozenset(('sklep.sizeer.com','jdsports.pl','50style.pl','butysportowe.pl','eastend.pl','r-gol.com','outlet46.de'))
+
+
 def fair_sizes(d, feed):
-    """Starszy kod czytał na niemieckich stronach PickSport także rozmiary wyprzedane. Lepszy brak rozmiaru niż błędny."""
+    """Starszy kod czytał na części stron także rozmiary wyprzedane. Lepszy brak rozmiaru niż błędny."""
+    reader=int(feed.get('reader') or 0)
     m=PICKSPORT.match(d.get('url') or '')
-    if m and not m[1] and int(feed.get('reader') or 0)<2:
+    if (m and not m[1] and reader<2) or (d.get('domain') in STOCK_SHOPS and reader<3 and d.get('sizes') and d.get('check')!='unknown'):
         return dict(d,sizes=[],check='unknown')
     return d
 
@@ -308,6 +315,8 @@ def combine(feeds,now,reserve=.1):
         for d in feed.get('items',[]):
             if not -120<=now-d['stamp']<=21600:
                 continue
+            if d.get('source_type')=='rss' and deals_rss.conditional(d.get('title')):
+                continue
             d=fair_sizes(d,feed)
             key=d['id']
             if d.get('sku') and d.get('quotes') and 0<=now-d.get('quote_at',0)<=172800:
@@ -329,7 +338,9 @@ def combine(feeds,now,reserve=.1):
             continue
         # Lista sklepu potrafi pokazywać towar, którego strona mówi już „wyprzedane”. Wierzymy stronie, dopóki ktoś nie odczyta jej ponownie.
         proof=0 if d.get('check')=='unknown' else d.get('read') or d['stamp']
-        if gone and max(proof,known.get((k,'sizes'),(0,))[0])<=gone and d['stamp']-gone<=radar7.READ_KEEP:
+        if d.get('source_type')!='rss':      # rozmiary promocji z forum pochodzą z tytułu, więc nie dowodzą, że jeszcze działa
+            proof=max(proof,known.get((k,'sizes'),(0,))[0])
+        if gone and proof<=gone and d['stamp']-gone<=radar7.READ_KEEP:
             continue
         d=dict(d)
         for field,age in (('image',21600),('sku',21600),('sizes',radar7.READ_KEEP)):
@@ -389,7 +400,7 @@ def snapshot(node,fast,items,report,now,prev,rejected=()):
         removed[k]=now
     for k in active:
         removed.pop(k,None)
-    return dict(format=7,reader=2,node=node,fast=fast,stamp=now,
+    return dict(format=7,reader=READER,node=node,fast=fast,stamp=now,
                 items=sorted(active.values(),key=radar7.rank),removed=removed)
 
 
