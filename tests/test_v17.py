@@ -227,6 +227,18 @@ class QueueTest(unittest.TestCase):
             self.assertGreater(price_bridge.captcha_until(NOW + 60), 0)
             self.assertEqual(price_bridge.captcha_until(NOW + price_bridge.CAPTCHA_BREAK + 1), 0)
 
+    def test_bridge_keeps_results_when_the_browser_tab_crashes(self):
+        row = lambda key: dict(key=key, mode='lens', sku='', brand='Nike', domain='outlet.de', garment='hoodie', url='https://www.google.com/')
+        keys = lambda job: [it['key'] for it in job['items']]
+        b = price_bridge.Bridge([row(k) for k in 'abc'], 2)
+        self.assertEqual(keys(b.job()), ['a', 'b'])
+        self.assertEqual(b.save({'out': {'a': {'low': 1}}}), dict(saved=1, left=2, stop=''))
+        self.assertEqual(keys(b.job()), ['c', 'b'])             # karta padla przy b: wynik a zostaje, b na koniec
+        self.assertEqual(b.save({'out': {'c': {'low': 3}}})['left'], 1)
+        self.assertEqual(b.save({'skip': 'b'}), dict(saved=3, left=0, stop=''))
+        self.assertTrue(b.finished.is_set())
+        self.assertEqual(b.results['b'], dict(source='lens', count=0, brand='Nike', garment='hoodie'))
+
     def test_queue_sees_offers_from_every_machine(self):
         with tempfile.TemporaryDirectory() as tmp:
             for folder, name, stamp, title in (('feeds7', 'server-fast', 5, 'S'), ('feeds7', 'laptop-full', 1, 'stary'), ('runtime7/feeds7', 'laptop-full', 9, 'nowy')):

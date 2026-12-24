@@ -26,55 +26,91 @@ MAX_BODY = 4_000_000
 CAPTCHA_FILE = ROOT / "data" / "runtime7" / "captcha.json"
 CAPTCHA_BREAK = 3 * 3600        # Google poprosil o potwierdzenie: nie obchodzimy tego, tylko robimy przerwe
 RUNNER = """const BASE = '%s';
-await navigate(BASE + '/');
-const job = await evaluate("fetch('job').then(r => r.json())");
-const out = {}; let stop = '';
+const ask = async (path, body) => {
+  await navigate(BASE + '/');
+  const post = body ? ", { method: 'POST', body: " + JSON.stringify(JSON.stringify(body)) + " }" : '';
+  return await evaluate("fetch('" + path + "'" + post + ").then(r => r.json())");
+};
+const job = await ask('job');
+let state = { saved: job.saved, left: job.items.length, stop: '' };
 for (const it of job.items) {
+  let r = null;
   try {
     await navigate(it.url);
     if (it.mode === 'lens') { try { await waitFor('Dopasowania wizualne', { timeoutMs: 7000 }); } catch {} }
     await sleep(it.mode === 'lens' ? 1500 : 1100);
-    const r = await evaluate('(() => {' + (it.mode === 'code' ? job.code_js : job.lens_js) + '; return ' + it.call + '; })()');
-    if (r && r.captcha) { stop = 'captcha'; break; }
-    out[it.key] = r;
+    r = await evaluate('(() => {' + (it.mode === 'code' ? job.code_js : job.lens_js) + '; return ' + it.call + '; })()');
   } catch (e) { log(it.key, String(e).slice(0, 120)); }
-  await sleep(2200);
+  state = await ask('save', r && r.captcha ? { stop: 'captcha' } : r ? { out: { [it.key]: r } } : { skip: it.key });
+  if (state.stop || !state.left) break;
+  await sleep(1800);
 }
-await navigate(BASE + '/');
-return await evaluate("fetch('save', { method: 'POST', body: " + JSON.stringify(JSON.stringify({ out, stop })) + " }).then(r => r.json())");
+return state;
 """
 
 
 class Bridge:
+    """Kazdy wynik zapisuje sie od razu. Gdy karta przegladarki padnie, ten sam skrypt uruchomiony jeszcze raz
+    zaczyna od miejsca przerwania. Oferta, przy ktorej padla, idzie na koniec, a po drugim razie odpada do jutra."""
+
     def __init__(self, items: list[dict], batch: int):
         self.token = secrets.token_urlsafe(12)
-        self.items, self.batch, self.sent = items, batch, 0
+        self.known = {it["key"]: it for it in items}
+        self.queue, self.batch = list(self.known), batch
+        self.open: list[str] = []            # wydane i jeszcze bez odpowiedzi
+        self.lost: set[str] = set()
         self.results: dict[str, dict] = {}
         self.stop = ""
         self.finished = threading.Event()
+        self.lock = threading.Lock()
         self.touched = time.monotonic()
 
-    def job(self) -> dict:
-        part = self.items[self.sent:self.sent + self.batch]
-        self.sent += len(part)
-        items = []
-        for it in part:
-            args = ([it["sku"]] if it["mode"] == "code" else [it["brand"], it["domain"], False, it["garment"], it["sku"]])
-            fn = "perelkiByCode" if it["mode"] == "code" else "extractPerelkiMarket"
-            items.append(dict(key=it["key"], mode=it["mode"], url=it["url"], call=fn + "(" + ",".join(json.dumps(a) for a in args) + ")"))
-        read = lambda name: (ROOT / "scripts" / name).read_text(encoding="utf-8")
-        return dict(items=items, code_js=read("code_extractor.js"), lens_js=read("lens_extractor.js"))
+    def _done(self, key: str) -> None:
+        self.queue = [k for k in self.queue if k != key]
+        self.open = [k for k in self.open if k != key]
 
-    def save(self, payload: dict) -> dict:
-        known = {it["key"]: it for it in self.items}
-        for key, rec in (payload.get("out") or {}).items():
-            if key in known and isinstance(rec, dict):
-                self.results[key] = dict(rec, brand=known[key]["brand"], garment=known[key]["garment"])
-        self.stop = str(payload.get("stop") or "")
-        left = 0 if self.stop else len(self.items) - self.sent
-        if left <= 0:
+    def _failed(self, key: str) -> None:
+        if key not in self.queue:
+            return
+        self._done(key)
+        if key in self.lost:
+            it = self.known[key]             # pusty zapis: stara cena zostaje, a proba sie liczy
+            self.results[key] = dict(source=it["mode"], count=0, brand=it["brand"], garment=it["garment"])
+        else:
+            self.lost.add(key)
+            self.queue.append(key)
+
+    def _state(self) -> dict:
+        left = 0 if self.stop else len(self.queue)
+        if not left:
             self.finished.set()
         return dict(saved=len(self.results), left=left, stop=self.stop)
+
+    def job(self) -> dict:
+        with self.lock:
+            if self.open:                    # poprzednie uruchomienie urwalo sie na pierwszej nieoddanej ofercie
+                self._failed(self.open[0])
+            self.open = [] if self.stop else self.queue[:self.batch]
+            items = []
+            for key in self.open:
+                it = self.known[key]
+                args = ([it["sku"]] if it["mode"] == "code" else [it["brand"], it["domain"], False, it["garment"], it["sku"]])
+                fn = "perelkiByCode" if it["mode"] == "code" else "extractPerelkiMarket"
+                items.append(dict(key=key, mode=it["mode"], url=it["url"], call=fn + "(" + ",".join(json.dumps(a) for a in args) + ")"))
+            state = self._state()
+        read = lambda name: (ROOT / "scripts" / name).read_text(encoding="utf-8")
+        return dict(items=items, saved=state["saved"], code_js=read("code_extractor.js"), lens_js=read("lens_extractor.js"))
+
+    def save(self, payload: dict) -> dict:
+        with self.lock:
+            for key, rec in (payload.get("out") or {}).items():
+                if key in self.known and isinstance(rec, dict):
+                    self.results[key] = dict(rec, brand=self.known[key]["brand"], garment=self.known[key]["garment"])
+                    self._done(key)
+            if isinstance(payload.get("skip"), str):
+                self._failed(payload["skip"])
+            self.stop = self.stop or str(payload.get("stop") or "")
+            return self._state()
 
 
 def captcha_until(now: float | None = None) -> int:
@@ -147,7 +183,7 @@ def main() -> int:
     ap.add_argument("--check", action="store_true", help="skrypt sprawdzajacy rutyny: konczy linia wakeAgent")
     ap.add_argument("--push", action="store_true", help="na koncu wyslij wyniki do repozytorium")
     ap.add_argument("--pick", type=int, default=12)
-    ap.add_argument("--batch", type=int, default=12)
+    ap.add_argument("--batch", type=int, default=6, help="ile ofert w jednym uruchomieniu skryptu (limit to 2 minuty)")
     ap.add_argument("--idle", type=int, default=420, help="po tylu sekundach ciszy koncz z tym, co jest")
     ap.add_argument("--no-store-check", action="store_true")
     args = ap.parse_args()
@@ -170,7 +206,7 @@ def main() -> int:
     script = ROOT / "data" / "runtime7" / "bridge_script.js"
     script.parent.mkdir(parents=True, exist_ok=True)
     script.write_text(RUNNER % base, encoding="utf-8")
-    print(json.dumps({"queue": len(items), "runs": -(-len(items) // args.batch), "script": str(script), "base": base}), flush=True)
+    print(json.dumps({"queue": len(items), "runs": -(-len(items) // args.batch) + 3, "script": str(script), "base": base}), flush=True)
     while not bridge.finished.wait(2):
         if time.monotonic() - bridge.touched > args.idle:
             break
