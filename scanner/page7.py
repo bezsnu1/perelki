@@ -8,7 +8,7 @@ from .engine7 import combine, write_json
 FIELDS = ('id', 'domain', 'brand', 'title', 'url', 'price', 'original', 'discount', 'stamp', 'source_type', 'merchant', 'hot_temp',
           'promo', 'promo_price', 'sku', 'sku_hint', 'gender', 'sizes', 'fee', 'free', 'image', 'shipping_unknown', 'vinted', 'garment',
           'band', 'basket_fee', 'basket_cost', 'est_mid', 'hype_line', 'color_tier', 'liquidity', 'first_seen', 'shoe', 'kit', 'radar',
-          'shops', 'peers', 'proof', 'lens_confidence', 'lens_anchor', 'lens_med', 'lens_resale', 'lens_resale_max', 'lens_profit',
+          'shops', 'peers', 'proof', 'clash', 'lens_confidence', 'lens_anchor', 'lens_med', 'lens_resale', 'lens_resale_max', 'lens_profit',
           'lens_profit_max', 'sure', 'tier', 'buy_grade', 'est_grade')
 
 

@@ -186,7 +186,7 @@ function calc(d){
  const real=d.lens_resale!=null,sell=real?d.lens_resale:band[1],top=real?(d.lens_resale_max??sell):sell;
  const profit=r2(sell*k-cost),best=r2(top*k-cost);
  let tier=d.tier||'guess';
- if(real&&Math.abs(cost-d.basket_cost)>.01)tier=best<R.trap?'trap':profit>=(HERO.has(d.brand)?R.hero:R.other)&&d.sure?'verified':'thin';
+ if(real&&Math.abs(cost-d.basket_cost)>.01)tier=best<R.trap?(d.clash?'thin':'trap'):profit>=(HERO.has(d.brand)?R.hero:R.other)&&d.sure?'verified':'thin';
  m={price,extra,fee,cost,sell,profit,best,tier,real,band,roi:cost>0?Math.round(100*profit/cost):0,
   liq:Math.max(0,Math.min(100,(d.liquidity??55)-penalty(d)+(likedIds.has(d.id)?12:0)))};
  memo.set(d.id,m);return m;
@@ -271,7 +271,7 @@ function goalHtml(d,m){
  let badge,txt;
  if(m.tier==='verified'){badge=(d.proof==='code'?'Zysk ':'Zysk ok. ')+range(m);txt=how}
  else if(m.tier==='trap'){badge='Nie kupuj';txt='Inne sklepy mają to już od <b>'+cash(d.lens_anchor)+'</b>. Zostałoby '+signed(m.best)+' zł.'}
- else if(m.tier==='thin'&&m.real){badge='Niepewne '+range(m);txt=how+' '+(m.profit<need?'Zostaje mało.':isLocal(d)?'Ogłoszenie prywatne: sprawdź metkę i oryginalność.':'Za mało zgodnych cen, sprawdź sam.')}
+ else if(m.tier==='thin'&&m.real){badge='Niepewne '+range(m);txt=how+' '+(d.clash?'Google pokazał na zdjęciu inny model ('+esc(d.clash)+'), więc to cena podobnej rzeczy.':m.profit<need?'Zostaje mało.':isLocal(d)?'Ogłoszenie prywatne: sprawdź metkę i oryginalność.':'Za mało zgodnych cen, sprawdź sam.')}
  else if(m.tier==='thin'){badge='Niepewne';txt='Znalezione ceny nie pasują do siebie. Szacunek z rodzaju ubrania: '+signed(m.profit)+' zł.'}
  else{badge='Szacunek '+signed(m.profit)+' zł';txt='Cena jeszcze niesprawdzona. Takie rzeczy schodzą zwykle za '+m.band[0]+'–'+m.band[2]+' zł.'}
  return '<div class="goal v-'+m.tier+'"><span class="badge b-'+m.tier+'">'+badge+'</span>'+txt+'</div>';

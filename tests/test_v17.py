@@ -145,6 +145,28 @@ class ValueTest(unittest.TestCase):
         self.assertEqual(v['shops'], [])
 
 
+class OtherCodeTest(unittest.TestCase):
+    def run_value(self, **rec):
+        return valuation7.value(deal(), dict(LENS, **rec), NOW)
+
+    def test_other_model_seen_by_google_is_never_verified(self):
+        v = self.run_value(sku='FB7921-010', sku_votes=3)
+        self.assertEqual((v['tier'], v['buy_grade'], v['clash']), ('thin', 'B', 'FB7921-010'))
+        self.assertFalse(v['sure'])
+
+    def test_price_of_other_model_is_not_a_reason_to_reject(self):
+        cheap = dict(low=90, p25=95, median=110, trusted_p25=95, trusted_med=110)
+        self.assertEqual(self.run_value(**cheap)['tier'], 'trap')
+        v = self.run_value(sku='FB7921-010', sku_votes=3, **cheap)
+        self.assertEqual((v['tier'], v['buy_grade']), ('thin', 'C'))
+
+    def test_same_model_other_colour_or_single_vote_stays_verified(self):
+        for rec in (dict(sku='DD1234-657', sku_votes=4), dict(sku='FB7921-010', sku_votes=1), {}):
+            with self.subTest(rec=rec):
+                v = self.run_value(**rec)
+                self.assertEqual((v['tier'], v['clash']), ('verified', ''))
+
+
 class ScannerRulesTest(unittest.TestCase):
     def test_kids_sizes_and_garments(self):
         self.assertEqual(value7.garment_of('Kurtka damska adidas Half-Zip Windbreaker black'), 'jacket')

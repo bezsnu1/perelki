@@ -144,6 +144,18 @@ def lens_stats(rec: dict | None) -> tuple[float, float, str]:
     return anchor, med, conf
 
 
+def other_code(d: dict, rec: dict | None) -> str:
+    """Kod innego modelu, który Google najczęściej podaje przy tym zdjęciu. Pusty, gdy kody się zgadzają albo nie ma czego porównać."""
+    rec = rec or {}
+    votes = rec.get('sku_votes')
+    if rec.get('source') != 'lens' or not d.get('sku') or not rec.get('sku') or (votes is not None and _num(votes) < 2):
+        return ''
+    brand = d.get('brand', '')
+    if match7.split_code(brand, d['sku'])[0] == match7.split_code(brand, rec['sku'])[0]:
+        return ''
+    return str(rec['sku'])
+
+
 def _strong_lens(rec: dict, anchor: float, med: float) -> bool:
     return _num(rec.get('trusted_count')) >= 2 and _num(rec.get('count')) >= 4 and med / anchor <= AGREE
 
@@ -174,7 +186,8 @@ def value(d: dict, rec: dict | None, now: int, reserve: float = 0.1) -> dict:
         anchor, med, conf, proof = lens_a, lens_m, lens_c, 'lens'
         floor = min(anchor, NEAR_LOW * (_num((rec or {}).get('low')) or anchor))
     out = dict(shops=links[:5], exact_n=len(exact), seen_n=len(set(seen) - set(exact)), proof=proof, lens_confidence=conf,
-               lens_anchor=round(anchor), lens_med=round(med), lens_resale=None, lens_resale_max=None, lens_profit=None, lens_profit_max=None, sure=False)
+               lens_anchor=round(anchor), lens_med=round(med), lens_resale=None, lens_resale_max=None, lens_profit=None, lens_profit_max=None, sure=False,
+               clash=other_code(d, rec) if proof == 'lens' else '')
     hero = d.get('brand') in HERO
     cost = _num(d.get('basket_cost')) or _num(d.get('cost')) or _num(d.get('price'))
     tier = 'guess'
@@ -184,10 +197,11 @@ def value(d: dict, rec: dict | None, now: int, reserve: float = 0.1) -> dict:
             resale, top = (round(min(base * SHOP_CUT, med * TYPICAL_CUT)) for base in (floor, anchor))
             profit, best = (round(x * (1 - reserve) - cost, 2) for x in (resale, top))
             # Ogloszenie prywatne bez kodu: zdjecie nie powie, czy rzecz jest oryginalna i czy to na pewno ten model.
-            sure = proof == 'code' or (d.get('source_type') != 'local' and (bool(d.get('sku')) or _strong_lens(rec or {}, anchor, med)))
+            # Inny kod w Google: to cena podobnej rzeczy, wiec oferta czeka na sprawdzenie po kodzie.
+            sure = proof == 'code' or (not out['clash'] and d.get('source_type') != 'local' and (bool(d.get('sku')) or _strong_lens(rec or {}, anchor, med)))
             out.update(lens_resale=resale, lens_resale_max=top, lens_profit=profit, lens_profit_max=best, sure=sure)
             if best < TRAP_BELOW:
-                tier = 'trap'
+                tier = 'thin' if out['clash'] else 'trap'      # cena innego modelu nie skresla oferty
             elif profit >= SURE_FROM[hero] and sure:
                 tier = 'verified'
     out['tier'] = tier
