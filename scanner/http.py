@@ -23,6 +23,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import zlib
+from collections import deque
 
 CHROME_UA = (
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
@@ -187,6 +188,31 @@ def _decode(raw: bytes, encoding: str | None, charset: str | None) -> str:
 
 
 _SSL_CTX = ssl.create_default_context()
+
+# SportSpar i SportRabat maja wspolny serwer i razem pozwalaja na 100 stron w 60 s z jednego adresu,
+# a potem odmawiaja (429) przez 10 minut. Zostajemy wyraznie ponizej, liczac listy i strony produktow.
+_SHARED_SERVER = {"sportspar.de": "sportspar", "sportrabat.pl": "sportspar"}
+PER_MINUTE = 60
+_TURNS: dict[str, deque] = {}
+_TURNS_LOCK = threading.Lock()
+
+
+def _wait_turn(url: str) -> None:
+    """Czeka, az w ostatniej minucie bedzie wolne miejsce na kolejna strone z tego serwera."""
+    host = (urllib.parse.urlsplit(url).hostname or "").removeprefix("www.")
+    server = _SHARED_SERVER.get(host)
+    if server is None:
+        return
+    while True:
+        with _TURNS_LOCK:
+            turns, now = _TURNS.setdefault(server, deque()), time.monotonic()
+            while turns and now - turns[0] >= 60:
+                turns.popleft()
+            if len(turns) < PER_MINUTE:
+                turns.append(now)
+                return
+            wait = 60 - (now - turns[0])
+        time.sleep(max(wait, 0.05))
 
 
 def _get_pool() -> dict[tuple[str, int], http.client.HTTPSConnection]:
@@ -360,6 +386,7 @@ def fetch(
     with _CACHE_LOCK:
         _CACHE_STATS["requests"] += 1
 
+    _wait_turn(url)
     sess = _get_curl_session()
     if sess is not None:
         try:

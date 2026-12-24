@@ -207,7 +207,6 @@ _VERIFY_TOP_BRANDS = _HERO_BRANDS | {
 
 PAGES = {True: 12, False: 60}   # tyle stron produktów jednego sklepu czyta skan szybki i pełny
 SHOP_SECONDS = 120              # wolny sklep nie może zatrzymać całego skanu
-PAUSE = {'sportspar.de': 1.5, 'sportrabat.pl': 1.5}     # wspólny silnik obu sklepów odmawia (429) po około 40 szybkich odczytach
 READ_KEEP = 10800               # tyle wierzymy odczytowi strony: rozmiarom i informacji, że towar zniknął
 
 
@@ -256,7 +255,7 @@ def verify(pairs, stores, fx, fast, memory=None, now=None):
             if time.monotonic()-start>SHOP_SECONDS:
                 break
             if i:
-                time.sleep(PAUSE.get(d['domain'],0.35))
+                time.sleep(0.35)
             kind=stores[o.store_id]['connector']
             try:
                 if kind=='html':

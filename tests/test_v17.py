@@ -8,7 +8,7 @@ import time
 import unittest
 from unittest.mock import patch
 
-from scanner import engine7, match7, page7, radar7, valuation7, value7
+from scanner import engine7, http, match7, page7, radar7, valuation7, value7
 from scanner.connectors import html as html_conn, outlets
 from scripts import lens_live_helper, lens_store_checker, pc_scan, price_bridge, price_recheck, push_prices
 
@@ -384,6 +384,21 @@ class PageQueueTest(unittest.TestCase):
         self.assertEqual(read.call_count, 2)
         self.assertEqual([(d['check'], d.get('read')) for _, d in pairs],
                          [('confirmed', NOW), ('unknown', None), ('confirmed', NOW - 600), ('unknown', None)])
+
+    def test_two_shops_share_one_server_limit(self):
+        clock = [1000.0]
+        with patch.object(http, '_TURNS', {}), patch.object(http.time, 'monotonic', lambda: clock[0]), \
+                patch.object(http.time, 'sleep', lambda s: clock.__setitem__(0, clock[0] + s)):
+            at = []
+            for i in range(150):
+                http._wait_turn(('https://www.sportspar.de/p%d', 'https://sportrabat.pl/p%d')[i % 2] % i)
+                at.append(clock[0])
+                clock[0] += 0.1
+            http._wait_turn('https://www.mandmdirect.pl/x')
+            self.assertLess(clock[0] - at[-1], 1)
+        for t in at:
+            self.assertLessEqual(sum(t <= x < t + 60 for x in at), http.PER_MINUTE)
+        self.assertLess(at[-1] - at[0], 135)
 
     def test_memory_joins_all_machines(self):
         with tempfile.TemporaryDirectory() as tmp, patch.object(engine7, '_load_lens_live', return_value={'a': dict(LENS), 'b': dict(LENS, stamp=1)}):
