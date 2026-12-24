@@ -47,7 +47,8 @@ def config(base,mode,fast=False):
                 s['free_from']=KNOWN_FREE[dom]
             if dom=='outlet46.de':
                 s=dict(s,connector='outlet46')
-            if dom=='picksport.de' and 'order=' not in s['url'] and any(k in s['id'] for k in ('70_90','50_70','herren','damen')):
+            # Działy męskie i damskie bez sortowania: najtańsze są tam skarpetki i drobiazgi, ubrania spadały na dalsze strony.
+            if dom=='picksport.de' and 'order=' not in s['url'] and any(k in s['id'] for k in ('70_90','50_70')):
                 s=dict(s,url=s['url']+('&' if '?' in s['url'] else '?')+'order=price-asc')
             if dom in ('sklep.sizeer.com','50style.pl','jdsports.pl') and 'sort=' not in s['url'] and any(k in s['url'].lower() for k in ('wyprzedaz','promo','do-100')):
                 s=dict(s,url=s['url']+('&' if '?' in s['url'] else '?')+'sort=price_asc')

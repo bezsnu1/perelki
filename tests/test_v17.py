@@ -357,6 +357,14 @@ class PcScanTest(unittest.TestCase):
             self.assertEqual(res['wakeAgent'], False)
 
 
+class SourceOrderTest(unittest.TestCase):
+    def test_picksport_departments_are_not_sorted_from_the_cheapest(self):
+        _, stores = engine7.config(Path(__file__).resolve().parents[1], 'local', False)
+        for sid in ('picksport_herren', 'picksport_damen', 'picksport_herren_shirts'):
+            self.assertNotIn('order=', stores[sid]['url'])
+        self.assertIn('order=price-asc', stores['picksport_70_90']['url'])
+
+
 class ShopwarePhotoTests(unittest.TestCase):
     CARD = ('<div class="card product-box"><a href="https://www.picksport.de/bluza-ke1666" class="product-image-link is-standard" title="x">'
             '<img src="data:image/gif;base64,AAAA" data-src="https://www.picksport.de/media/a/KE1666-1.png?ts=1" '
