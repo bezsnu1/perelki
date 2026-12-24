@@ -302,7 +302,7 @@ _CORE_APPAREL_SIZES = {"S", "M", "L", "XL", "S/M", "M/L", "L/XL"}
 _EXTREME_APPAREL_SIZES = {"XXS", "2XS", "XXXS", "3XL", "XXXL", "4XL", "5XL"}
 _US_UK_SHOE_RE = re.compile(r"^(?:(?:UK|US)\s*)?(\d{1,2}(?:[.,]5)?)$", re.I)
 _EU_SHOE_RE = re.compile(r"^(?:EU\s*)?(3[4-9]|4\d|50)(?:[.,]5|\s*[12]/3)?$", re.I)
-_LETTER_RE = re.compile(r"^(3?X{0,3}[SML]|2XS|2XL|3XL|4XL|S/M|M/L|L/XL|OS|ONE SIZE)$", re.I)
+_LETTER_RE = re.compile(r"^(3?X{0,3}[SML]|2XS|2XL|3XL|4XL|XXS/XS|XS/S|S/M|M/L|L/XL|XL/XXL|OS|ONE SIZE)$", re.I)
 
 
 _MULTI_EU_RE = re.compile(r"\bEU\s*(3[4-9]|4\d|50)(?:[.,](5|0)|\s*([12]/3))?\b", re.I)

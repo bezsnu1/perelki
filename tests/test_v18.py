@@ -60,6 +60,7 @@ class StockTest(unittest.TestCase):
         'sizeer': (mig([('XS', True, HERE), ('S', False, HERE), ('M', False, HERE)]), SHOP, ['XS']),
         'jd, inny kolor na tej samej stronie': (mig([('S', True, '/meskie/szorty' + HERE), ('M', False, HERE), ('L', True, OTHER)]), 'https://jdsports.pl' + HERE, ['S']),
         '50style': (tiles([('XS', False), ('S', True), ('M', True), ('L', False)]), 'https://50style.pl/x', ['S', 'M']),
+        '50style, rozmiary łączone': (tiles([('XS/S', True), ('M/L', False)]), 'https://50style.pl/x', ['XS/S']),
         'r-gol': (rgol([('XS', 2), ('S', 0), ('XXL', 1)]), 'https://r-gol.com/x', ['XS', 'XXL']),
         'outlet46, bez rozmiarów polecanych rzeczy': (outlet([('XS', True), ('S', False)]), 'https://www.outlet46.de/x', ['XS']),
     }

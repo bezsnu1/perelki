@@ -314,7 +314,7 @@ _PLACEHOLDER_SIZE_RE = re.compile(
 _VALID_SIZE_RE = re.compile(
     r'^(?:(?:EU|UK|US)\s*)?(?:3[4-9]|4\d|50)(?:[.,]5|\s*[12]/3)?$'
     r'|^(?:(?:UK|US)\s*)(?:[3-9]|1[0-4])(?:[.,]5)?$'
-    r'|^(?:3?X{0,3}[SML]|2XS|2XL|3XL|S/M|M/L|L/XL)$'
+    r'|^(?:3?X{0,3}[SML]|2XS|2XL|3XL|XXS/XS|XS/S|S/M|M/L|L/XL|XL/XXL)$'
     r'|^W?(?:2[4-9]|3[0-9]|4[0-8])(?:/L?(?:2[8-9]|3[0-6]))?$',
     re.I,
 )
