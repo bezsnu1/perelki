@@ -335,5 +335,20 @@ class PcScanTest(unittest.TestCase):
             self.assertEqual(res['wakeAgent'], False)
 
 
+class ShopwarePhotoTests(unittest.TestCase):
+    CARD = ('<div class="card product-box"><a href="https://www.picksport.de/bluza-ke1666" class="product-image-link is-standard" title="x">'
+            '<img src="data:image/gif;base64,AAAA" data-src="https://www.picksport.de/media/a/KE1666-1.png?ts=1" '
+            'data-srcset="https://www.picksport.de/media/a/KE1666-1.png?ts=1 1921w, https://www.picksport.de/thumbnail/a/KE1666-1_400x400.png?ts=1 400w" /></a></div>')
+
+    def test_photo_comes_from_the_link_of_the_same_product(self):
+        from scanner.connectors.html import listing_photos
+        self.assertEqual(listing_photos(self.CARD, 'www.picksport.de'),
+                         {'/bluza-ke1666': 'https://www.picksport.de/thumbnail/a/KE1666-1_400x400.png?ts=1'})
+
+    def test_photo_from_a_foreign_host_is_ignored(self):
+        from scanner.connectors.html import listing_photos
+        self.assertEqual(listing_photos(self.CARD.replace('/www.picksport.de/thumbnail', '/zly.example/thumbnail'), 'www.picksport.de'), {})
+
+
 if __name__ == '__main__':
     unittest.main()

@@ -130,7 +130,8 @@ def make_handler(bridge: Bridge):
 def check() -> bool:
     """Czesc bez AI i bez Google: odswieza ceny na znanych stronach sklepow, wysyla je i mowi, czy jest co szukac."""
     try:
-        report = price_recheck.run(35)
+        # krotko, bo rutyna czeka na ten skrypt; pelne odswiezenie robi GitHub co godzine
+        report = price_recheck.run(15)
         report["pushed"] = push_prices.push(message="Perełki · odświeżone ceny w sklepach") if report["checked"] else False
         print(json.dumps(report, ensure_ascii=False), flush=True)
     except Exception as e:

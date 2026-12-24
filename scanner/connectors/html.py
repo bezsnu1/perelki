@@ -158,11 +158,33 @@ def _score(offers: list[Offer]) -> tuple[int, int]:
     return sum(1 for o in offers if o.original_price_pln), len(offers)
 
 
+_SW_PHOTO_LINK_RE = re.compile(r'<a\b[^>]*\bclass="[^"]*\bproduct-image-link\b[^"]*"[^>]*>\s*<img\b[^>]*>', re.I)
+
+
+def _shopware_photos(body, host):
+    """Zdjęcie z tego samego linku, który prowadzi do produktu (Shopware 6, np. PickSport)."""
+    from urllib.parse import urlsplit
+    result = {}
+    for m in _SW_PHOTO_LINK_RE.finditer(body or ''):
+        link, _, img = m.group(0).partition('<img')
+        href = re.search(r'\bhref="([^"]+)"', link, re.I)
+        small = re.search(r'(https://[^\s",]+)\s+400w', img)
+        full = re.search(r'\bdata-src="(https://[^"]+)"', img) or re.search(r'\ssrc="(https://[^"]+)"', img)
+        photo = small or full
+        if not href or not photo:
+            continue
+        photo_url = htmlmod.unescape(photo.group(1))
+        if urlsplit(photo_url).hostname != host:
+            continue
+        result.setdefault(urlsplit(htmlmod.unescape(href.group(1))).path, photo_url)
+    return result
+
+
 def listing_photos(body,host):
     """Łącz zdjęcie z dokładnym adresem karty. Nie korzystaj z kolejności kafelków."""
     from urllib.parse import unquote
     if host not in ('sklep.sizeer.com','jdsports.pl'):
-        return {}
+        return _shopware_photos(body,host)
     decoded=unquote(body)
     result={}
     for m in re.finditer(r'\{"id":(\d+),"name":"[^{}]{0,520}?"product_parent_id":\d+,[^{}]{0,370}?"link":"(/[^"]+)","gallery":\["([^"]+)"',decoded):
