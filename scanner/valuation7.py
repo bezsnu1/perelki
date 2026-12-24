@@ -121,6 +121,11 @@ def compare_low(links: list[dict]) -> float:
     return min((float(x['price']) for x in links if x['kind'] == 'exact' and COMPARE_RE.search(seller(x['url']))), default=0.0)
 
 
+def similar_low(links: list[dict]) -> float:
+    """Najtańszy podobny nowy towar na odczytanej stronie sklepu w Polsce."""
+    return min((float(x['price']) for x in links if x['kind'] == 'similar' and x['live'] and sells_in_poland(x['url'])), default=0.0)
+
+
 def lens_stats(rec: dict | None) -> tuple[float, float, str]:
     """(dolna cena, typowa cena, pewność) z podglądu Google Lens."""
     rec = rec or {}
@@ -171,6 +176,8 @@ def value(d: dict, rec: dict | None, now: int, reserve: float = 0.1) -> dict:
     original = _num(d.get('original'))
     if lens_a and original > _num(d.get('price')) * 1.05 and lens_a > original * 1.25:
         lens_c = 'low'      # Lens pokazał droższy model: rynek nie może być wyraźnie droższy od ceny katalogowej
+    elif lens_a and original > _num(d.get('price')) * 1.05:
+        lens_a, lens_m = min(lens_a, original), min(lens_m, original)      # nowa rzecz nie jest warta więcej niż w katalogu
     lens_ok = lens_c in ('high', 'medium')
     anchor = med = floor = 0.0
     conf = proof = ''
@@ -185,6 +192,8 @@ def value(d: dict, rec: dict | None, now: int, reserve: float = 0.1) -> dict:
     elif lens_a:
         anchor, med, conf, proof = lens_a, lens_m, lens_c, 'lens'
         floor = min(anchor, NEAR_LOW * (_num((rec or {}).get('low')) or anchor))
+        if not d.get('sku') and not d.get('hype_line'):      # "Champion Bluza" bez kodu i modelu: kupujący wybierze najtańszą podobną
+            floor = min(floor, similar_low(links) or floor)
     out = dict(shops=links[:5], exact_n=len(exact), seen_n=len(set(seen) - set(exact)), proof=proof, lens_confidence=conf,
                lens_anchor=round(anchor), lens_med=round(med), lens_resale=None, lens_resale_max=None, lens_profit=None, lens_profit_max=None, sure=False,
                clash=other_code(d, rec) if proof == 'lens' else '')

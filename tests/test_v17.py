@@ -99,6 +99,22 @@ class ValueTest(unittest.TestCase):
             self.assertEqual((both['tier'], both['lens_resale']), (alone['tier'], alone['lens_resale']))
             self.assertNotIn('cheapest_live', both)
 
+    def test_cheap_similar_item_makes_a_nameless_offer_uncertain(self):
+        plain = deal(sku='', title='Nike Bluza w kolorze szarym')
+        self.assertEqual(self.value(plain)['tier'], 'verified')
+        cheap = self.value(plain, live_stores=[shop('a.pl', 110, 'similar')])
+        self.assertEqual((cheap['tier'], cheap['lens_resale'], cheap['lens_anchor']), ('thin', 88, 220))
+        for other in (dict(hype_line='Nike Tech Fleece'), dict(sku='DD1234010')):
+            named = self.value(dict(plain, **other), live_stores=[shop('a.pl', 110, 'similar')])
+            self.assertEqual(named['tier'], 'verified')
+        for miss in (shop('a.pl', 110, 'similar', live=False), shop('laden.de', 110, 'similar')):
+            self.assertEqual(self.value(plain, live_stores=[miss])['tier'], 'verified')
+
+    def test_nothing_is_worth_more_than_its_catalogue_price(self):
+        self.assertEqual(self.value(deal(original=190.0))['lens_anchor'], 190)
+        self.assertEqual(self.value(deal(original=130.0))['tier'], 'thin')
+        self.assertEqual(self.value(deal(original=80.0))['lens_anchor'], 220)
+
     def test_exact_price_beats_lens(self):
         v = self.value(deal(), live_stores=[shop('a.pl', 100), shop('b.pl', 110)])
         self.assertEqual((v['proof'], v['tier']), ('code', 'trap'))
