@@ -99,6 +99,31 @@ def _ingest_peer_history(db, repo_feeds, local_feeds, own_name, now):
                         db.execute('UPDATE product SET last=?,changed=?,seen=? WHERE id=?',(cents,ts,ts,row[0]))
 
 
+def page_memory(folders, now):
+    """Co maszyny wiedzą już ze stron produktów: kiedy były czytane, jakie miały rozmiary i czego już nie ma."""
+    read,sizes,gone={},{},{}
+    for folder in folders:
+        for path in Path(folder).glob('*.json'):
+            try:
+                feed=json.loads(path.read_bytes())
+            except (OSError, ValueError):
+                continue
+            if feed.get('format')!=7:
+                continue
+            for k,at in (feed.get('removed') or {}).items():
+                gone[k]=max(int(at),gone.get(k,0))
+            for d in feed.get('items',[]):
+                at=int(d.get('read') or (d.get('stamp') if d.get('check')=='confirmed' else 0) or 0)
+                if not at or at>now+120:
+                    continue
+                read[d['id']]=max(at,read.get(d['id'],0))
+                if d.get('sizes') and d.get('check')=='confirmed' and at>sizes.get(d['id'],(0,))[0]:
+                    sizes[d['id']]=(at,d['sizes'])
+    first={k for k,r in _load_lens_live().items() if isinstance(r,dict) and 0<=now-int(r.get('stamp') or 0)<=valuation7.MAX_AGE
+           and (r.get('live_stores') or r.get('p25') or r.get('median'))}
+    return dict(read=read,sizes=sizes,gone=gone,first=first)
+
+
 def _load_vinted_live():
     for p in (Path(__file__).resolve().parents[1]/'data'/'vinted_live.json',
               Path(__file__).resolve().parents[1]/'data'/'runtime7'/'vinted_live.json'):
@@ -246,6 +271,23 @@ def add_peers(rows, feeds, now):
             d['peers']=sorted(tagged,key=lambda p:('note' in p,p['price']))[:4]
 
 
+# PickSport pokazuje te same rzeczy pod adresem polskim (/pl/) i niemieckim. Końcówka adresu to numer towaru.
+PICKSPORT=re.compile(r'^https://www\.picksport\.de/(pl/)?[^?#]*?([^-/?#]+)/?(?:[?#].*)?$')
+
+
+def fair_sizes(d, feed):
+    """Starszy kod czytał na niemieckich stronach PickSport także rozmiary wyprzedane. Lepszy brak rozmiaru niż błędny."""
+    m=PICKSPORT.match(d.get('url') or '')
+    if m and not m[1] and int(feed.get('reader') or 0)<2:
+        return dict(d,sizes=[],check='unknown')
+    return d
+
+
+def drop_twins(rows):
+    twins={m[2] for d in rows.values() if (m:=PICKSPORT.match(d.get('url') or '')) and m[1]}
+    return {k:d for k,d in rows.items() if not ((m:=PICKSPORT.match(d.get('url') or '')) and not m[1] and m[2] in twins)}
+
+
 def combine(feeds,now,reserve=.1):
     from .value7 import economics
     rows={}
@@ -266,25 +308,33 @@ def combine(feeds,now,reserve=.1):
         for d in feed.get('items',[]):
             if not -120<=now-d['stamp']<=21600:
                 continue
+            d=fair_sizes(d,feed)
             key=d['id']
             if d.get('sku') and d.get('quotes') and 0<=now-d.get('quote_at',0)<=172800:
                 if key not in priced or d['quote_at']>priced[key]['quote_at']:
                     priced[key]=d
             # Najnowszy zapis wygrywa, ale nie kasuje zdjęcia, kodu ani rozmiarów, które zna inny skan.
             for field in ('image','sku','sizes'):
-                if d.get(field) and d['stamp']>known.get((key,field),(0,))[0]:
-                    known[key,field]=(d['stamp'],d[field])
+                at=(d.get('read') if field=='sizes' else 0) or d['stamp']
+                if d.get(field) and at>known.get((key,field),(0,))[0]:
+                    known[key,field]=(at,d[field])
             if key not in rows or d['stamp']>rows[key]['stamp']:
                 rows[key]=d
     merged=[]
+    rows=drop_twins(rows)
     by_code=share_by_code(live_lens,rows.values())
     for k,d in rows.items():
-        if removed.get(k,0)>=d['stamp']:
+        gone=removed.get(k,0)
+        if gone>=d['stamp']:
+            continue
+        # Lista sklepu potrafi pokazywać towar, którego strona mówi już „wyprzedane”. Wierzymy stronie, dopóki ktoś nie odczyta jej ponownie.
+        proof=0 if d.get('check')=='unknown' else d.get('read') or d['stamp']
+        if gone and max(proof,known.get((k,'sizes'),(0,))[0])<=gone and d['stamp']-gone<=radar7.READ_KEEP:
             continue
         d=dict(d)
-        for field,age in (('image',21600),('sku',21600),('sizes',7200)):
+        for field,age in (('image',21600),('sku',21600),('sizes',radar7.READ_KEEP)):
             seen,value=known.get((k,field),(0,None))
-            if value and not d.get(field) and seen>removed.get(k,0) and d['stamp']-seen<=age:
+            if value and not d.get(field) and seen>gone and d['stamp']-seen<=age:
                 d[field]=value
         if k in peer_h:
             dh=dict(d.get('history') or {})
@@ -339,7 +389,7 @@ def snapshot(node,fast,items,report,now,prev,rejected=()):
         removed[k]=now
     for k in active:
         removed.pop(k,None)
-    return dict(format=7,node=node,fast=fast,stamp=now,
+    return dict(format=7,reader=2,node=node,fast=fast,stamp=now,
                 items=sorted(active.values(),key=radar7.rank),removed=removed)
 
 
@@ -466,7 +516,7 @@ def run(base,out,site,node,fast=False,offline_data=None,limit=None,dry=False,liv
         histories=history7.track(db,offers,now)
         items,stats=radar7.evaluate(offers,histories,stores,cfg,rules,db,fx,now,
             rules['vinted']['max_queries_per_run_local'] if node=='laptop' and not fast else 0,
-            fast,online=live)
+            fast,online=live,memory=page_memory((base/'data'/'feeds7',out/'feeds7'),now) if live and not dry else None)
         if not dry and not fast and offline_data is None and limit is None:
             hits_by_sid=Counter(x['store_id'] for x in items)
             with db:

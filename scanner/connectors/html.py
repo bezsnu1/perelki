@@ -303,7 +303,9 @@ _MAGENTO_SIZE_OPT_RE = re.compile(
     re.I,
 )
 _UNAVAIL_RE = re.compile(
-    r'disabled|niedost|brak|wyprzed|ausverkauft|vergriffen|sold\s*out|out\s*of\s*stock|outofstock|unavailable|inactive|is--empty',
+    r'disabled|niedost|brak|wyprzed|ausverkauft|vergriffen|sold\s*out|out\s*of\s*stock|outofstock|unavailable|inactive|is--empty'
+    r'|\bnicht\s+(?:mehr\s+)?(?:verf|lieferbar|vorr|auf\s+lager)|\bnot\s+available|\buitverkocht|\bniet\s+(?:beschikbaar|leverbaar|op\s+voorraad)'
+    r'|\b(?:indisponible|non\s+disponibile|esaurit[oa]|agotad[oa]|udsolgt|utsolgt|slutsåld|vyprodáno|nedostupn)',
     re.I,
 )
 _PLACEHOLDER_SIZE_RE = re.compile(
@@ -576,7 +578,7 @@ def enrich_product_page(offer: Offer, timeout: float = 12.0) -> bool:
     """Dociaga rozmiary, kod SKU i Omnibus z podstrony produktu HTML (tylko dla finalistow)."""
     if not offer.url:
         return False
-    status, body = fetch(offer.url, timeout=timeout, fresh_ttl=7200.0)
+    status, body = fetch(offer.url, timeout=timeout, fresh_ttl=1800.0)
     if status != 200 or not body:
         return False
     sizes, sku, omni = parse_product_page_details(body, offer.title, offer.url, category=offer.category)

@@ -312,11 +312,98 @@ class MergeTest(unittest.TestCase):
         self.assertEqual(self.merged(old, dict(new, sizes=['S']))['sizes'], ['S'])
 
     def test_old_sizes_are_not_reused(self):
-        old = deal(image='https://outlet.de/a.jpg', stamp=NOW - 9000, store_id='s', shoe=False, score=1, radar=False, goal=35, shipping_unknown=False)
+        old = deal(image='https://outlet.de/a.jpg', stamp=NOW - 12000, store_id='s', shoe=False, score=1, radar=False, goal=35, shipping_unknown=False)
         new = dict(old, image='', sizes=[], stamp=NOW)
         self.assertEqual((self.merged(old, new)['image'], self.merged(old, new)['sizes']), ('https://outlet.de/a.jpg', []))
         sold = dict(old, stamp=NOW - 3600)
         self.assertEqual(self.merged(sold, new, {'a': NOW - 60})['sizes'], [])
+
+    def rows(self, *feeds):
+        base = dict(store_id='s', shoe=False, score=1, radar=False, goal=35, shipping_unknown=False)
+        return engine7.combine([dict(dict(format=7), **dict(f, items=[deal(**dict(base, **d)) for d in f['items']])) for f in feeds], NOW)
+
+    def test_sold_out_page_beats_a_newer_list_until_someone_reads_the_page_again(self):
+        gone = dict(items=[], removed={'a': NOW - 3000})
+        self.assertEqual(self.rows(gone, dict(items=[dict(check='unknown', sizes=[])])), [])
+        self.assertEqual(self.rows(gone, dict(items=[dict(check='confirmed', read=NOW - 5000)])), [])
+        self.assertEqual(len(self.rows(gone, dict(items=[dict(check='confirmed', read=NOW - 60)]))), 1)
+        self.assertEqual(len(self.rows(gone, dict(items=[dict(check='confirmed', stamp=NOW - 900)]), dict(items=[dict(check='unknown', sizes=[])]))), 1)
+        self.assertEqual(len(self.rows(dict(items=[], removed={'a': NOW - 12000}), dict(items=[dict(check='unknown', sizes=[])]))), 1)
+
+    def test_one_picksport_product_is_shown_once_with_real_sizes(self):
+        de = dict(id='de', url='https://www.picksport.de/herren-shorts-grau-kd5241-kd5241030000622', sizes=['S', 'M', 'L', 'XL', 'XXL'], check='confirmed')
+        pl = dict(id='pl', url='https://www.picksport.de/pl/meskie-spodenki-szare-kd5241-kd5241030000622', sizes=['XXL'], check='confirmed')
+        both = self.rows(dict(items=[de]), dict(items=[pl], reader=2))
+        self.assertEqual([(d['id'], d['sizes']) for d in both], [('pl', ['XXL'])])
+        self.assertEqual([d['sizes'] for d in self.rows(dict(items=[de]))], [[]])
+        self.assertEqual([d['sizes'] for d in self.rows(dict(items=[dict(de, sizes=['XXL'])], reader=2))], [['XXL']])
+        self.assertEqual(len(self.rows(dict(items=[pl, dict(pl, id='x', url='https://www.picksport.de/pl/inna-kd5242030000623')]))), 2)
+
+
+class PageQueueTest(unittest.TestCase):
+    def group(self, n):
+        return [(None, dict(id=str(i))) for i in range(n)]
+
+    def ids(self, *args):
+        return [d['id'] for _, d in radar7.page_queue(*args)]
+
+    def test_every_page_gets_its_turn(self):
+        group, read, seen = self.group(10), {}, set()
+        for scan in range(3):
+            now = NOW + scan * 3600
+            took = self.ids(group, 4, dict(read=read), now)
+            seen |= set(took)
+            read.update({k: now for k in took})
+        self.assertEqual(seen, {str(i) for i in range(10)})
+        self.assertEqual(self.ids(self.group(3), 4, {}, NOW), ['0', '1', '2'])
+
+    def test_priced_offers_go_first_and_sold_ones_wait(self):
+        memory = dict(read={'5': NOW - 3000, '1': NOW - 600}, gone={'0': NOW - 60}, first={'5', '1'})
+        self.assertEqual(self.ids(self.group(6), 3, memory, NOW), ['5', '2', '3'])
+
+    def test_unread_offer_uses_the_last_reading(self):
+        def after(memory, **kw):
+            o, d = type('O', (), dict(sizes=kw.pop('sizes', [])))(), dict(dict(id='a', check='unknown'), **kw)
+            radar7.recall([(o, d)], memory, NOW)
+            return d['check'], o.sizes, d.get('read')
+        known = dict(sizes={'a': (NOW - 3600, ['S', 'M'])})
+        self.assertEqual(after(known), ('confirmed', ['S', 'M'], NOW - 3600))
+        self.assertEqual(after(known, check='sold'), ('sold', [], None))
+        self.assertEqual(after(known, sizes=['L']), ('unknown', ['L'], None))
+        self.assertEqual(after(dict(sizes={'a': (NOW - 12000, ['S'])})), ('unknown', [], None))
+        self.assertEqual(after(dict(known, gone={'a': NOW - 60}))[0], 'gone')
+        self.assertEqual(after(dict(known, gone={'a': NOW - 5000}))[0], 'confirmed')
+
+    def test_refusing_shop_is_left_alone_and_keeps_known_sizes(self):
+        pairs = [(type('O', (), dict(store_id='s', sizes=[], currency='PLN'))(),
+                  dict(id=str(i), domain='sklep.pl', shoe=False, brand='Nike', score=1, check='unknown')) for i in range(4)]
+        memory = dict(sizes={'2': (NOW - 600, ['M'])})
+        with patch.object(radar7.outlets, 'verify', side_effect=['confirmed', '429']) as read, patch.object(radar7.time, 'sleep'):
+            radar7.verify(pairs, dict(s=dict(connector='mandm')), dict(PLN=1), False, memory, NOW)
+        radar7.recall(pairs, memory, NOW)
+        self.assertEqual(read.call_count, 2)
+        self.assertEqual([(d['check'], d.get('read')) for _, d in pairs],
+                         [('confirmed', NOW), ('unknown', None), ('confirmed', NOW - 600), ('unknown', None)])
+
+    def test_memory_joins_all_machines(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(engine7, '_load_lens_live', return_value={'a': dict(LENS), 'b': dict(LENS, stamp=1)}):
+            for name, feed in dict(
+                pc=dict(format=7, removed={'z': NOW - 9}, items=[dict(id='a', stamp=NOW, read=NOW - 50, check='confirmed', sizes=['M']), dict(id='b', stamp=NOW, check='unknown', sizes=[])]),
+                srv=dict(format=7, items=[dict(id='a', stamp=NOW - 400, check='confirmed', sizes=['S'])]),
+                old=dict(format=6, items=[dict(id='c', stamp=NOW, check='confirmed', sizes=['S'])])).items():
+                (Path(tmp) / (name + '.json')).write_text(json.dumps(feed), 'utf8')
+            (Path(tmp) / 'zepsuty.json').write_text('{', 'utf8')
+            memory = engine7.page_memory((tmp, Path(tmp) / 'brak'), NOW)
+        self.assertEqual(memory, dict(read={'a': NOW - 50}, sizes={'a': (NOW - 50, ['M'])}, gone={'z': NOW - 9}, first={'a'}))
+
+    def test_sold_out_sizes_in_other_languages(self):
+        def read(note):
+            body = '<select class="form-select"><option>S (%s)</option><option title="%s">M</option><option>XXL</option></select>' % (note, note)
+            return html_conn.parse_product_page_details(body, '', '', 'apparel')[0]
+        for note in ('Nicht verfügbar', 'Diese Option ist nicht verfügbar', 'Niedostępne', 'Not available', 'Uitverkocht', 'Esaurito', 'Indisponible'):
+            with self.subTest(note=note):
+                self.assertEqual(read(note), ['XXL'])
+        self.assertEqual(read('sofort verfügbar'), ['S', 'M', 'XXL'])
 
 
 class PageTest(unittest.TestCase):

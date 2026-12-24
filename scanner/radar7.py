@@ -205,7 +205,40 @@ _VERIFY_TOP_BRANDS = _HERO_BRANDS | {
 }
 
 
-def verify(pairs, stores, fx, fast):
+PAGES = {True: 12, False: 60}   # tyle stron produktów jednego sklepu czyta skan szybki i pełny
+SHOP_SECONDS = 120              # wolny sklep nie może zatrzymać całego skanu
+PAUSE = {'sportspar.de': 1.5, 'sportrabat.pl': 1.5}     # wspólny silnik obu sklepów odmawia (429) po około 40 szybkich odczytach
+READ_KEEP = 10800               # tyle wierzymy odczytowi strony: rozmiarom i informacji, że towar zniknął
+
+
+def page_queue(group, limit, memory, now):
+    """Najpierw oferty wycenione i dawno nieczytane, potem te, których stron nikt nie czytał, na końcu czytane ostatnio."""
+    if len(group) <= limit:
+        return group
+    read, gone, first = memory.get('read', {}), memory.get('gone', {}), memory.get('first', ())
+    def turn(t):
+        k = t[1]['id']
+        at = max(read.get(k, 0), gone.get(k, 0))
+        return (0 if k in first and now-at > 2400 else 1, at)
+    return sorted(group, key=turn)[:limit]
+
+
+def recall(pairs, memory, now):
+    """Gdy w tym skanie zabrakło miejsca na stronę produktu, korzystamy z odczytu sprzed najwyżej trzech godzin."""
+    for o,d in pairs:
+        if d['check'] != 'unknown':
+            continue
+        gone = memory.get('gone', {}).get(d['id'], 0)
+        at, known = memory.get('sizes', {}).get(d['id'], (0, []))
+        if gone and at <= gone and now-gone <= READ_KEEP:
+            d['check'] = 'gone'
+        elif known and not o.sizes and 0 <= now-at <= READ_KEEP:
+            o.sizes = list(known)
+            d.update(check='confirmed', read=at)
+
+
+def verify(pairs, stores, fx, fast, memory=None, now=None):
+    memory, now = memory or {}, now or int(time.time())
     buckets=defaultdict(list)
     for o,d in pairs:
         conn=stores[o.store_id]['connector']
@@ -218,9 +251,12 @@ def verify(pairs, stores, fx, fast):
             -t[1]['score'],
         ))
     def visit(group):
+        start=time.monotonic()
         for i,(o,d) in enumerate(group):
+            if time.monotonic()-start>SHOP_SECONDS:
+                break
             if i:
-                time.sleep(0.35)
+                time.sleep(PAUSE.get(d['domain'],0.35))
             kind=stores[o.store_id]['connector']
             try:
                 if kind=='html':
@@ -228,16 +264,17 @@ def verify(pairs, stores, fx, fast):
                     state='sold' if o.out_of_stock else ('confirmed' if o.sizes else 'unknown')
                 else:
                     state=outlets.verify(o,kind,fx[o.currency])
-                d['check']=state
+                d['check']=state if state in ('confirmed','sold','changed') else 'unknown'
                 if state in ('403','429','401'):
                     break
             except (ValueError,TypeError,KeyError,IndexError):
                 d['check']='unknown'
+            d['read']=now
     with ThreadPoolExecutor(max_workers=12) as pool:
-        list(pool.map(visit,[g[:(12 if fast else 40)] for g in list(buckets.values())[:30]]))
+        list(pool.map(visit,[page_queue(g,PAGES[bool(fast)],memory,now) for g in list(buckets.values())[:30]]))
 
 
-def evaluate(offers, histories, stores, cfg, rules, db, fx, now, budget, fast=False, online=True):
+def evaluate(offers, histories, stores, cfg, rules, db, fx, now, budget, fast=False, online=True, memory=None):
     bl=M.compile_blacklist(rules['blacklist_substrings'],rules['blacklist_words'],rules.get('blacklist_exceptions',[]))
     market=defaultdict(dict)
     variants=defaultdict(list)
@@ -282,12 +319,15 @@ def evaluate(offers, histories, stores, cfg, rules, db, fx, now, budget, fast=Fa
               promo=o.promo_code,promo_price=o.promo_price_pln,promo_min=o.promo_min_cart_pln)))
     pairs.sort(key=lambda t:(t[1]['shoe'],-t[1]['score']))
     if online:
-        verify(pairs,stores,fx,fast)
+        verify(pairs,stores,fx,fast,memory,now)
+    recall(pairs,memory or {},now)
     valid=[]
     rejected=[]
     for o,d in pairs:
         if d['check'] in ('sold','changed'):
             rejected.append(d['id'])
+            continue
+        if d['check']=='gone':
             continue
         if M.only_kids_sizes(o.sizes,o.category):
             continue
