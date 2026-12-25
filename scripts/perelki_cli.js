@@ -33,6 +33,8 @@ const JS_SCRIPTS = [
   'scripts/quick_flip_evaluator.js',
   'scripts/quick_flip_bookmarklet.js',
   'scripts/build_quick_flip_html.js',
+  'scripts/live_readiness_check.js',
+  'scripts/hype_calendar.js',
   'scripts/perelki_cli.js',
 ];
 
@@ -43,6 +45,7 @@ const NODE_TEST_FILES = [
   'tests/test_resell_finance_polish.test.js',
   'tests/test_circuit_breaker.test.js',
   'tests/test_quick_flip_evaluator.test.js',
+  'tests/test_wave7_readiness_and_hype.test.js',
 ];
 
 function runOrExit(cmd, args, { label = '', cwd = ROOT } = {}) {
@@ -231,7 +234,7 @@ stores = json.loads(pathlib.Path("config/stores.json").read_text(encoding="utf-8
 assert len(stores) == 33, f"Expected 33 stores, got {len(stores)}"
 bench = json.loads(pathlib.Path("data/resell_benchmarks.json").read_text(encoding="utf-8"))["models"]
 assert len(bench) == 50, f"Expected 50 benchmarks, got {len(bench)}"
-print(f"OK lint-js: {len(stores)} stores, {len(bench)} benchmarks, all 17 JS scripts & 3 inline HTML apps valid.")
+print(f"OK lint-js: {len(stores)} stores, {len(bench)} benchmarks, all 19 JS scripts & 3 inline HTML apps valid.")
 `;
   runOrExit('python3', ['-c', inlineCheck], { label: 'Checking inline HTML JS (3 apps), 33 stores & 50 benchmarks' });
 }
@@ -245,14 +248,14 @@ function cmdTestAll() {
 
 function printHelp() {
   process.stdout.write(
-    'Perelki Unified Resell Master v6 CLI\n'
+    'Perelki Unified Resell Master v7 CLI\n'
     + 'Usage: node scripts/perelki_cli.js <command> [options]\n\n'
     + 'Commands:\n'
     + '  scan-all        Run full 33-store scan + Circuit Breaker + Price-Drop/Restock + Fast Flip Dashboard\n'
     + '  scan-health     Print 33-store Health Monitor & Circuit Breaker status summary (--json supported)\n'
     + '  digest-daily    Generate Daily Resell Market Digest (Markdown/Telegram/Discord/JSON)\n'
     + '  alerts-dry-run  Run Sniper Alerts in safe dry-run mode (never sends messages)\n'
-    + '  lint-js         Run node --check on all 17 JS scripts & 3 inline HTML apps + config validation\n'
+    + '  lint-js         Run node --check on all 19 JS scripts & 3 inline HTML apps + config validation\n'
     + '  test-all        Run full Python + Node.js test suite + data integrity checks\n',
   );
 }

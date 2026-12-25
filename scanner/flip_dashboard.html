@@ -261,6 +261,21 @@
   .fin-banner.warning { background: var(--yellow-soft); color: #fcd34d; border-color: rgba(245,158,11,.45); }
   .fin-banner.high, .fin-banner.danger, .fin-banner.critical { background: var(--red-soft); color: #fca5a5; border-color: rgba(239,68,68,.5); }
   .import-out-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 8px; margin-top: 10px; }
+  .hype-cell { display: inline-block; min-width: 44px; text-align: center; padding: 3px 7px; border-radius: 6px; font-weight: 800; font-size: 11px; }
+  .hype-cell.peak { background: rgba(16,185,129,.22); color: #6ee7b7; border: 1px solid rgba(16,185,129,.45); }
+  .hype-cell.strong { background: rgba(56,189,248,.18); color: #7dd3fc; border: 1px solid rgba(56,189,248,.38); }
+  .hype-cell.mid { background: rgba(245,158,11,.18); color: #fcd34d; border: 1px solid rgba(245,158,11,.38); }
+  .hype-cell.low { background: rgba(148,163,184,.14); color: #94a3b8; border: 1px solid rgba(148,163,184,.28); }
+  .sz-heatmap { display: grid; grid-template-columns: repeat(auto-fill, minmax(74px, 1fr)); gap: 6px; margin-top: 10px; }
+  .sz-tile { border-radius: 10px; padding: 8px 6px; text-align: center; border: 1px solid var(--border); display: flex; flex-direction: column; gap: 2px; }
+  .sz-tile.hot { background: rgba(16,185,129,.24); border-color: rgba(16,185,129,.6); color: #ecfdf5; }
+  .sz-tile.warm { background: rgba(16,185,129,.12); border-color: rgba(16,185,129,.35); color: #a7f3d0; }
+  .sz-tile.mid { background: rgba(56,189,248,.14); border-color: rgba(56,189,248,.38); color: #bae6fd; }
+  .sz-tile.cold { background: rgba(245,158,11,.12); border-color: rgba(245,158,11,.32); color: #fde68a; }
+  .sz-tile.brick { background: rgba(239,68,68,.15); border-color: rgba(239,68,68,.4); color: #fecaca; opacity: .88; }
+  .sz-tile .eu { font-size: 13px; font-weight: 800; }
+  .sz-tile .mult { font-size: 11px; font-weight: 700; }
+  .sz-tile .days { font-size: 10px; opacity: .82; }
 </style>
 </head>
 <body>
@@ -277,6 +292,7 @@
     <button type="button" class="main-tab active" id="tabBtnFeed" data-tab="feed">⚡ Fast Flip Feed &amp; Health <span id="tabFeedBadge"></span></button>
     <button type="button" class="main-tab" id="tabBtnPortfolio" data-tab="portfolio">💼 Flip Portfolio &amp; Zyski <span id="tabPortfolioBadge"></span></button>
     <button type="button" class="main-tab" id="tabBtnFinance" data-tab="finance">🇵🇱 Finanse PL, Cło UK/EU &amp; Leaderboard</button>
+    <button type="button" class="main-tab" id="tabBtnHype" data-tab="hype">📅 Hype Calendar &amp; Mapa EU</button>
     <a class="main-tab" id="linkQuickFlip" href="quick_flip.html" style="flex:0 1 auto;">🎯 Quick-Flip &amp; Bookmarklet ↗</a>
   </nav>
 
@@ -477,6 +493,34 @@
         <h3>💎 Leaderboard Marek &amp; Top Połączenia</h3>
         <div class="table-wrap" id="lbBrandsTable"></div>
       </div>
+    </div>
+  </div>
+
+  <!-- TAB 4: SEASONAL HYPE CALENDAR & EU SIZE-VALUE HEATMAP -->
+  <div id="viewHype" class="view-panel">
+    <div class="panel-box">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+        <h3>📅 Sezonowy Kalendarz Popytu (Q1–Q4) — Kiedy kupować, kiedy sprzedawać</h3>
+        <select id="hypePeriodSelect" class="select" style="max-width:260px;">
+          <option value="now">Bieżący miesiąc (Auto)</option>
+          <option value="Q1">Q1 (Sty–Mar · Zimowe wyprzedaże)</option>
+          <option value="Q2">Q2 (Kwi–Cze · Szczyt wiosenny)</option>
+          <option value="Q3">Q3 (Lip–Wrz · Summer Sale &amp; Back-to-School)</option>
+          <option value="Q4">Q4 (Paź–Gru · Zima/GTX &amp; Prezenty)</option>
+        </select>
+      </div>
+      <div id="hypeQuarterMeta" style="font-size:12px;color:var(--muted);margin:6px 0 10px;"></div>
+      <div class="pf-grid-2" id="hypeActionCards"></div>
+      <div class="table-wrap" id="hypeMatrixTable" style="margin-top:10px;"></div>
+    </div>
+
+    <div class="panel-box">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+        <h3>🔥 Wizualna Mapa Opłacalności Rozmiarów EU (35.5 → 48.5)</h3>
+        <select id="hypeSilhouetteSelect" class="select" style="max-width:300px;"></select>
+      </div>
+      <div id="hypeHeatmapMeta" style="font-size:12px;color:var(--muted);margin:6px 0 4px;"></div>
+      <div class="sz-heatmap" id="hypeSizeHeatmap"></div>
     </div>
   </div>
 </div>
@@ -1089,8 +1133,10 @@
       document.getElementById('viewFeed').classList.toggle('active', state.tab === 'feed');
       document.getElementById('viewPortfolio').classList.toggle('active', state.tab === 'portfolio');
       document.getElementById('viewFinance').classList.toggle('active', state.tab === 'finance');
+      document.getElementById('viewHype').classList.toggle('active', state.tab === 'hype');
       if (state.tab === 'portfolio') renderPortfolio();
       if (state.tab === 'finance') renderFinancePanel();
+      if (state.tab === 'hype') renderHypePanel();
     });
   });
 
@@ -1437,12 +1483,111 @@
     reader.readAsText(file);
   });
 
+  // ---------------- WAVE 7: SEASONAL HYPE CALENDAR & EU SIZE-VALUE HEATMAP ----------------
+  const HYPE_EU_GRID = ['35.5','36','36.5','37.5','38','38.5','39','40','40.5','41','42','42.5','43','44','44.5','45','45.5','46','47','47.5','48.5'];
+  const HYPE_Q_META = {
+    Q1: { months: [1,2,3], label: 'Q1 (Sty–Mar) · Wyprzedaże zimowe & wczesna wiosna — najlepsze okno akumulacji na wiosnę' },
+    Q2: { months: [4,5,6], label: 'Q2 (Kwi–Cze) · Szczyt wiosenno-letni (Samba / Kayano 14 / NB 2002R / Dunk) + letnie sale Salomon XT-6' },
+    Q3: { months: [7,8,9], label: 'Q3 (Lip–Wrz) · Summer Sale EU (Lip) → pik Back-to-School (Sie–Wrz: Campus, NB 9060, Dunk, AJ4)' },
+    Q4: { months: [10,11,12], label: 'Q4 (Paź–Gru) · Szczyt Salomon XT-6/GTX, Black Friday & szczyt prezentowy AJ4 / NB 9060' },
+  };
+  const HYPE_PROFILES = {
+    mens_street: { label: 'Męskie / Streetwear (HOT: EU 42–45)', hot: new Set(['42','42.5','43','44','44.5','45']), peak: new Set(['42.5','43','44']), mid: new Set(['40','40.5','41','45.5','46']) },
+    unisex_hype: { label: 'Unisex Hype (HOT: EU 37.5–40 oraz 42–45)', hot: new Set(['37.5','38','38.5','39','40','42','42.5','43','44','44.5','45']), peak: new Set(['38','38.5','42.5','43','44']), mid: new Set(['36.5','40.5','41','45.5','46']) },
+    wmns_terrace: { label: 'Damskie / Terrace (HOT: EU 37.5–40.5 + 42–43)', hot: new Set(['37.5','38','38.5','39','40','40.5','42','42.5','43']), peak: new Set(['37.5','38','38.5','39','40']), mid: new Set(['36','36.5','41','44','44.5','45']) },
+    tech_runner: { label: 'Tech Runner / Trail (HOT: EU 41–45 + 38–39)', hot: new Set(['38','38.5','39','41','42','42.5','43','44','44.5','45']), peak: new Set(['42','42.5','43','44']), mid: new Set(['37.5','40','40.5','45.5','46']) },
+  };
+  const HYPE_SILHOUETTES = [
+    { id: 'nike_dunk_low', brand: 'Nike', name: 'Nike Dunk Low (Retro / SB)', profile: 'unisex_hype', m: [64,66,78,88,91,84,76,94,93,82,86,90], tip: 'Nike TTS — WMNS (DD1503) poluj na EU 37.5–40; męskie EU 42–44.5.' },
+    { id: 'jordan_1', brand: 'Jordan', name: 'Air Jordan 1 (High / Low OG)', profile: 'mens_street', m: [68,70,79,86,87,81,74,89,91,88,90,93], tip: 'High OG najlepsze w EU 42.5–45 (uwaga na tańsze Mid/GS!).' },
+    { id: 'jordan_4', brand: 'Jordan', name: 'Air Jordan 4 Retro', profile: 'unisex_hype', m: [78,76,84,89,88,82,80,93,95,92,96,98], tip: 'Wąski toebox (+0.5) → EU 43, 44, 44.5 znikają błyskawicznie. Wysoki fake-risk P2P!' },
+    { id: 'nb_2002r', brand: 'New Balance', name: 'New Balance 2002R (Protection Pack)', profile: 'tech_runner', m: [66,68,82,92,91,80,72,88,95,93,84,78], tip: 'TTS — szczyty: wiosna (Kwi–Maj) i jesień (Wrz–Paź). Skupuj w Sty i Lip.' },
+    { id: 'nb_9060', brand: 'New Balance', name: 'New Balance 9060', profile: 'unisex_hype', m: [71,73,84,90,88,82,78,95,96,93,94,95], tip: 'Król Unisex: 37.5–40 i 42–44.5 rotują w 3–5 dni. Szczyt Back-to-School i Q4.' },
+    { id: 'nb_1906r', brand: 'New Balance', name: 'New Balance 1906R / 990v6', profile: 'tech_runner', m: [63,66,81,93,94,90,84,90,86,76,70,68], tip: 'Mesh runner — szczyt Kwi–Sie; skupuj zimą na wyprzedażach EU (-40%).' },
+    { id: 'asics_kayano14', brand: 'Asics', name: 'Asics Gel-Kayano 14 / Gel-NYC / GT-2160', profile: 'tech_runner', m: [64,67,83,95,97,94,88,93,90,78,70,66], tip: 'Asics nie ma EU 41 (jest 40.5, 41.5, 42, 42.5, 43.5, 44) — zawsze sprawdzaj CM/US!' },
+    { id: 'salomon_xt6', brand: 'Salomon', name: 'Salomon XT-6 / GTX / ACS Pro', profile: 'tech_runner', m: [89,84,78,70,62,58,60,74,90,96,97,94], tip: 'Ułamki 42 2/3, 43 1/3 (+0.5 do góry). Kontr-sezon: kupuj Maj–Lip, sprzedawaj Paź–Sty!' },
+    { id: 'adidas_terrace', brand: 'adidas', name: 'adidas Samba OG / Gazelle / Spezial', profile: 'wmns_terrace', m: [62,66,85,96,98,94,86,92,88,76,68,66], tip: 'Ułamki 1/3 i 2/3 — najmocniejsze DAMSKIE 37 1/3 – 40 2/3 w Kwi–Cze!' },
+    { id: 'adidas_campus', brand: 'adidas', name: 'adidas Campus 00s', profile: 'wmns_terrace', m: [68,70,78,82,76,70,74,95,96,89,91,93], tip: 'Hit Back-to-School & Q4: 37 1/3 – 40 2/3 oraz 42 – 43 1/3.' },
+  ];
+
+  function qAvg(arr, q) {
+    const ms = HYPE_Q_META[q].months;
+    return Math.round(ms.reduce((s, mo) => s + arr[mo - 1], 0) / ms.length);
+  }
+  function heatCls(v) { return v >= 90 ? 'peak' : (v >= 80 ? 'strong' : (v >= 70 ? 'mid' : 'low')); }
+
+  function renderHypePanel() {
+    const selEl = document.getElementById('hypeSilhouetteSelect');
+    if (selEl && !selEl.options.length) {
+      selEl.innerHTML = HYPE_SILHOUETTES.map(s => `<option value="${s.id}">${esc(s.name)} (${esc(s.brand)})</option>`).join('');
+    }
+    const periodVal = (document.getElementById('hypePeriodSelect') || {}).value || 'now';
+    const curMonth = new Date().getMonth() + 1;
+    const autoQ = curMonth <= 3 ? 'Q1' : (curMonth <= 6 ? 'Q2' : (curMonth <= 9 ? 'Q3' : 'Q4'));
+    const activeQ = periodVal === 'now' ? autoQ : periodVal;
+    const nextQ = ['Q1','Q2','Q3','Q4'][(['Q1','Q2','Q3','Q4'].indexOf(activeQ) + 1) % 4];
+
+    document.getElementById('hypeQuarterMeta').textContent = HYPE_Q_META[activeQ].label;
+
+    const rows = HYPE_SILHOUETTES.map(s => {
+      const qs = { Q1: qAvg(s.m, 'Q1'), Q2: qAvg(s.m, 'Q2'), Q3: qAvg(s.m, 'Q3'), Q4: qAvg(s.m, 'Q4') };
+      const nowScore = periodVal === 'now' ? s.m[curMonth - 1] : qs[activeQ];
+      const uplift = qs[nextQ] - nowScore;
+      let badge = '🟡 SELEKTYWNIE';
+      let mode = 'sel';
+      if (nowScore >= 88) { badge = '🔥 SZCZYT — SPRZEDAWAJ'; mode = 'sell'; }
+      else if (nowScore <= 72 && uplift >= 10) { badge = `🛒 AKUMULUJ (+${uplift} w ${nextQ})`; mode = 'buy'; }
+      else if (nowScore >= 78) { badge = '🟢 DOBRY POPYT'; mode = 'sell'; }
+      return { ...s, qs, nowScore, uplift, badge, mode };
+    });
+
+    const topSell = rows.filter(r => r.mode === 'sell').sort((a, b) => b.nowScore - a.nowScore).slice(0, 4);
+    const topBuy = rows.filter(r => r.mode === 'buy').sort((a, b) => b.uplift - a.uplift).slice(0, 4);
+
+    document.getElementById('hypeActionCards').innerHTML = `
+      <div class="pf-kpi-card"><div class="metric-label">🔥 Sprzedawaj teraz (${activeQ})</div><div style="font-size:12px;margin-top:6px;line-height:1.5;">${topSell.map(x => `<div><b>${esc(x.name)}</b> — popyt <span style="color:var(--green);font-weight:800;">${x.nowScore}/100</span></div>`).join('') || 'Brak szczytów w tym oknie'}</div></div>
+      <div class="pf-kpi-card"><div class="metric-label">🛒 Akumuluj pod ${nextQ} (dołki cenowe)</div><div style="font-size:12px;margin-top:6px;line-height:1.5;">${topBuy.map(x => `<div><b>${esc(x.name)}</b> — teraz ${x.nowScore} → ${nextQ}: <span style="color:var(--blue);font-weight:800;">${x.qs[nextQ]}/100 (+${x.uplift})</span></div>`).join('') || 'Wszystkie główne sylwetki w aktywnym popycie — poluj na błędy cenowe!'}</div></div>
+    `;
+
+    document.getElementById('hypeMatrixTable').innerHTML = `
+      <table><thead><tr><th>Sylwetka</th><th>Marka</th><th>Q1</th><th>Q2</th><th>Q3</th><th>Q4</th><th>Teraz</th><th>Rekomendacja</th></tr></thead><tbody>
+      ${rows.map(r => `<tr>
+        <td><b>${esc(r.name)}</b></td><td>${esc(r.brand)}</td>
+        <td><span class="hype-cell ${heatCls(r.qs.Q1)}">${r.qs.Q1}</span></td>
+        <td><span class="hype-cell ${heatCls(r.qs.Q2)}">${r.qs.Q2}</span></td>
+        <td><span class="hype-cell ${heatCls(r.qs.Q3)}">${r.qs.Q3}</span></td>
+        <td><span class="hype-cell ${heatCls(r.qs.Q4)}">${r.qs.Q4}</span></td>
+        <td><b>${r.nowScore}</b></td>
+        <td>${esc(r.badge)}</td>
+      </tr>`).join('')}
+      </tbody></table>`;
+
+    const activeSil = HYPE_SILHOUETTES.find(s => s.id === (selEl && selEl.value)) || HYPE_SILHOUETTES[0];
+    const prof = HYPE_PROFILES[activeSil.profile] || HYPE_PROFILES.unisex_hype;
+    document.getElementById('hypeHeatmapMeta').innerHTML = `<b>${esc(prof.label)}</b> • 💡 ${esc(activeSil.tip)}`;
+    document.getElementById('hypeSizeHeatmap').innerHTML = HYPE_EU_GRID.map(sz => {
+      const n = Number(sz);
+      let cls = 'brick', tier = 'BRICK', mult = 0.78, days = 42;
+      if (prof.peak.has(sz)) { cls = 'hot'; tier = 'HOT★'; mult = 1.07; days = 4; }
+      else if (prof.hot.has(sz)) { cls = 'warm'; tier = 'HOT'; mult = 1.02; days = 7; }
+      else if (prof.mid.has(sz)) { cls = 'mid'; tier = 'MID'; mult = 0.92; days = 16; }
+      else if (n <= 36 || n >= 47.5) { cls = 'brick'; tier = 'BRICK'; mult = 0.72; days = 55; }
+      else { cls = 'cold'; tier = 'BRICK'; mult = 0.80; days = 36; }
+      const pct = Math.round((mult - 1) * 100);
+      return `<div class="sz-tile ${cls}"><span class="eu">EU ${sz}</span><span class="mult">${pct >= 0 ? '+' : ''}${pct}%</span><span class="days">${tier} • ~${days}d</span></div>`;
+    }).join('');
+  }
+
+  document.getElementById('hypePeriodSelect').addEventListener('change', renderHypePanel);
+  document.getElementById('hypeSilhouetteSelect').addEventListener('change', renderHypePanel);
+
   renderTopKpis();
   populateControls();
   renderHealth();
   renderFeed();
   renderPortfolio();
   renderFinancePanel();
+  renderHypePanel();
 })();
 </script>
 </body>
