@@ -12,7 +12,7 @@ from .http import fetch, is_blocked
 
 # Tylko kody wariantu, nigdy identyfikator sklepu, ogólny rdzeń ani sama nazwa serii.
 CODES = {
-    'Nike':r'(?:[A-Z]{2}\d{4}|\d{6})[- ]?\d{3}',
+    'Nike':r'(?:[A-Z]{2}\d{4}[- ]?\d{3}|\d{6}[- ]\d{3})',
     'adidas':r'(?:[A-Z]{2}\d{4}|[A-Z]\d{5})',
     'Puma':r'\d{6}[-_ ]\d{2}',
     'New Balance':r'[A-Z]{1,3}\d{3,4}[A-Z]{2,4}',
@@ -29,13 +29,16 @@ CODES = {
     'Lacoste':r'(?:TH|SH|PH|BH|XH|CH|EF|PF|SF)\d{4}',
     'Lyle & Scott':r'(?:TS|ML|JK|SH|KN)\d{3,4}[A-Z]{1,3}(?:-[A-Z0-9]{2,5})?',
     'Dickies':r'DK0A[A-Z0-9]{4,8}',
-    'Levi\'s':r'(?:A\d{4}|\d{5})[- ]?\d{4}',
+    'Levi\'s':r'(?:A\d{4}[- ]?\d{4}|\d{5}[- ]\d{4})',
     'Champion':r'(?:11\d{4}|2[012]\d{4})(?:[- ]?[A-Z]{2}\d{3})?',
     'Ellesse':r'SH[A-Z]\d{5}',
     'Fila':r'F[A-Z]{2}\d{4}',
     'Kappa':r'3[01][A-Z0-9]{5}',
 }
 CODES['Jordan'] = CODES['Nike']
+_FALSE_CODE_RE = re.compile(
+    r'^(?:(?:SS|FW|AW|SP|FA|HO|SU|EU|PL|UK|US|DE|XL|XS|XX)20[123]\d|(?:PL|EU|UK|US|XL|XS|XX|NO)\d{4})$'
+)
 COLORS = {'black':'black schwarz czarn noir nero', 'white':'white weiss bial blanc bianco',
           'red':'red rot czerwon scarlet rouge', 'blue':'blue blau niebies granat navy',
           'green':'green grun zielon', 'pink':'pink rozow', 'yellow':'yellow zol',
@@ -46,7 +49,7 @@ def codes(brand, value):
     if brand not in CODES:
         return set()
     hits = re.findall(r'(?<![A-Z0-9])('+CODES[brand]+r')(?![A-Z0-9])',value.upper())
-    return {re.sub('[-_ ]','',x) for x in hits}
+    return {c for x in hits if not _FALSE_CODE_RE.match(c := re.sub('[-_ ]','',x))}
 
 
 def code(o):
@@ -142,23 +145,24 @@ PREMIUM_BRANDS = {
 }
 HYPE_SUBLINE_RE = re.compile(
     r'\b(?:tech fleece|solo ?swoosh|club fleece|phoenix fleece|acg|nike sb|firebird|beckenbauer|'
-    r'adicolor|originals|z\.?n\.?e|terrex|reverse weave|premium|gore ?tex|chase|american script|'
+    r'adicolor|originals|zne|z n e|terrex|reverse weave|premium|gore ?tex|chase|american script|'
     r'pierce|single knee|double knee|detroit|nuptse|drew peak|denali|better sweater|synchilla|'
-    r'torrentshell|874|eisenhower|half ?zip|samba|gazelle|spezial|campus|dunk|air force|9060|2002r|xt-?6)\b'
+    r'torrentshell|874|eisenhower|half ?zip|samba|gazelle|spezial|campus|dunk|air force|9060|2002r|xt ?6)\b'
 )
-BRAND_JEANS_STRIP_RE = re.compile(r'\b(?:calvin klein|tommy|pepe|armani|trussardi|versace|hilfiger)\s+jeans\b')
+BRAND_JEANS_STRIP_RE = re.compile(r'\b(?:(?:calvin klein|tommy|pepe|armani|trussardi|versace|hilfiger)\s+jeans|polo\s+ralph\s+lauren)\b')
 QUARTER_ZIP_FLEECE_RE = re.compile(r'\b(?:quarter\s*zip|1/4\s*zip|half\s*zip|glacier|polar|fleece)\b')
 REAL_JACKET_RE = re.compile(r'\b(?:kurtk\w*|plaszcz\w*|jacke\w*|jacket\w*|coat|parka|windbreaker|bomber|anorak|softshell|puchow\w*|down|puffer|shell)\b')
 BOTTOMS_RE = re.compile(r'\b(?:spodn\w*|jogger\w*|pants?|hose\w*|trouser\w*|shorts?|szort\w*|spodenk\w*)\b')
 SWEATER_VEST_RE = re.compile(r'\b(?:sweater\s*vest|bezrekaw\w*\s+dzianin\w*|kamizelk\w*\s+dzianin\w*)\b')
+TRACK_TOP_RE = re.compile(r'\btrack ?tops?\b')
 # Kolejnosc ma znaczenie: shorts przed pants, pants przed hoodie (zeby "Fleece Pant" nie wpadal jako bluza!),
-# ale "Calvin Klein Jeans T-Shirt" i "Quarter-Zip Fleece" / "Sweater Vest" maja wlasne reguly.
+# ale "Calvin Klein Jeans T-Shirt", "Polo Ralph Lauren Hoodie", "Track Top" i "Quarter-Zip Fleece" / "Sweater Vest" maja wlasne reguly.
 GARMENT_RULES = (
     ('jacket', re.compile(r'\b(?:kurtk\w*|plaszcz\w*|jacke\w*|jacket\w*|coat|parka|windbreaker|bomber|anorak|softshell|kamizel\w*|bezrekaw\w*|gilet|vest|weste|puchow\w*)\b')),
     ('shorts', re.compile(r'\b(?:szort\w*|spodenk\w*|shorts?|bermud\w*)\b')),
     ('pants', re.compile(r'\b(?:spodn\w*|jogger\w*|jeans\w*|dresow\w*\s+spodn\w*|track ?pant\w*|tracksuit|hose\w*|trouser\w*|pants?|chinos?|cargo)\b')),
     ('tee', re.compile(r'\b(?:koszul\w*|t ?shirt\w*|tee|polo|bluzk\w*|top|tank|longsleeve|singlet|jersey|trikot)\b')),
-    ('hoodie', re.compile(r'\b(?:bluz(?:a|y|e|ie|o)?|hood\w*|sweatshirt\w*|polar\w*|fleece|swet\w*|pullover|crewneck|crew neck|cardigan|kardigan|track ?top)\b')),
+    ('hoodie', re.compile(r'\b(?:bluz(?:a|y|e|ie|o)?|hood\w*|sweatshirt\w*|sweater\w*|polar\w*|fleece|swet\w*|pullover|crewneck|crew neck|cardigan|kardigan|track ?tops?)\b')),
 )
 
 # Biala lista konkretnych serii i modeli z realnymi przedzialami Vinted PL (low, mid, high, cel_zysku).
@@ -189,14 +193,14 @@ MODEL_WHITELIST = (
     ('Nike', 'Nike Hype Sneakers', re.compile(r'\b(?:dunk|air\s*force\s*1|af1|air\s*max\s*(?:90|95|97|1|plus|tn)|p[\s-]*6000|vomero)\b'), {
         'shoe': (270, 360, 470, 100),
     }),
-    ('Jordan', 'Jordan Essentials / Flight', re.compile(r'\b(?:flight|essential|brooklyn|fleece|retro|jumpman|chicago|varsity|sport|mvp)\b'), {
+    ('Jordan', 'Jordan Essentials / Flight', re.compile(r'\b(?:flight|essentials?|brooklyn|fleece|retro|jumpman|chicago|varsity|sport|mvp)\b'), {
         'hoodie': (165, 220, 290, 55), 'pants': (145, 195, 255, 50),
         'jacket': (230, 310, 420, 75), 'tee': (75, 105, 140, 30), 'shoe': (290, 390, 520, 110),
     }),
     ('adidas', 'adidas Firebird / Beckenbauer', re.compile(r'\b(?:firebird|beckenbauer|sst\s*track)\b'), {
         'hoodie': (165, 220, 285, 55), 'jacket': (175, 230, 300, 60), 'pants': (155, 205, 265, 55),
     }),
-    ('adidas', 'adidas Z.N.E.', re.compile(r'\bz[\s.]*n[\s.]*e\b'), {
+    ('adidas', 'adidas Z.N.E.', re.compile(r'\b(?:zne|z n e)\b'), {
         'hoodie': (160, 215, 280, 55), 'pants': (140, 185, 240, 50), 'jacket': (185, 245, 320, 65),
     }),
     ('adidas', 'adidas Terrex', re.compile(r'\bterrex\b'), {
@@ -412,6 +416,8 @@ def garment_of(title, ptype='', category='apparel'):
         return 'hoodie'
     if re.search(r'\b(?:windbreaker|track|shell|rain|fleece)\s+(?:pants?|trouser\w*|spodn\w*|jogger\w*|hose\w*)\b', t_title):
         return 'pants'
+    if TRACK_TOP_RE.search(t_title) and not BOTTOMS_RE.search(t_title) and not REAL_JACKET_RE.search(t_title):
+        return 'hoodie'
     if (re.search(r'\b(?:quarter\s*zip|1/4\s*zip|half\s*zip|glacier)\b', t_title) and not BOTTOMS_RE.search(t_title)
             and not re.search(r'\b(?:windbreaker|kurtk\w*|anorak)\b', t_title)):
         return 'hoodie'

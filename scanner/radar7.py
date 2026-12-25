@@ -30,11 +30,11 @@ SHOE = re.compile(r'\b(?:shoes?|schuh\w*|obuwie|buty|sneakers\w*|klapki|boots?|s
 # Wzrost dziecka w tytule ('na 158 cm', 'rozm. 152'), nawet gdy sklep podaje dorosly rozmiar S.
 KIDS_CM_RE = re.compile(r'\b(?:(?:8[06]|9[28]|1[0-5]\d|16[0-4]) ?cm|(?:rozm\w*|roz|wzrost\w*|size|gr) (?:8[06]|9[28]|1[0-5]\d|16[0-4]))\b')
 LETTER_SZ_RE = re.compile(r'(?:\d?X{0,3}[SL]|M)')
-KIDS_SZ_RE = re.compile(r'(?:122|128|137|140|147|152|158|164|170|\bCM\b|\bYTH\b|\bJR\b)', re.I)
+KIDS_SZ_RE = re.compile(r'(?:\b(?:122|128|137|140|147|152|158|164|170)\b|\b(?:8[06]|9[28]|1[0-6]\d|170)\s*cm\b|\bYTH\b|\bJR\b)', re.I)
 MEN_RE = re.compile(r'\b(?:mesk\w*|mezczyzn\w*|herren|men|mens|homme|uomo|hombre|dla niego)\b')
 WOMEN_RE = re.compile(r'\b(?:damsk\w*|kobiet\w*|damen|women|womens|femme|donna|mujer|dla niej)\b')
 LIQUID_SIZES = {'S','M','L','XL','28','29','30','31','32','33','34','36','38','39','40','41','42','43','44','45','46'}
-KIT_RE = re.compile(r'\b(?:replica|replic[ak]|trikot|jersey|club kit|teamwear|heimtrikot|auswarts|auswartstrikot|domow[ae]|wyjazdow[ae]|spanien|spain|deutschland|dfb|fef|ffr|rugby|arsenal|chelsea|bayern|juventus|barcelona|real madrid|atletico|madryt|psg|liverpool|borussia|bvb|legia|inter milan|ac milan|manchester)\b')
+KIT_RE = re.compile(r'\b(?:replica|replic[ak]|trikot|jersey|club kit|teamwear|heimtrikot|auswarts|auswartstrikot|domow[aey]|wyjazdow[aey]|spanien|spain|deutschland|dfb|fef|ffr|rugby|arsenal|chelsea|bayern|juventus|barcelona|real madrid|atletico|madryt|psg|liverpool|borussia|bvb|legia|inter milan|ac milan|manchester)\b')
 
 # 'Single jersey' to nazwa dzianiny, a nie koszulka klubowa.
 JERSEY_FABRIC_RE = re.compile(

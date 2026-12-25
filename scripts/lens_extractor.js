@@ -6,77 +6,187 @@
 // Offers with a producer code are checked first with code_extractor.js, which is shorter and more certain.
 function extractPerelkiMarket(brandWord, srcDom, isShop, garment, ownSku) {
   const txt = document.body ? document.body.innerText : '';
-  if (/nie jestem robotem|unusual traffic|captcha/i.test(txt)) return { captcha: true };
-  const idx = isShop ? 0 : txt.indexOf('Dopasowania wizualne');
+  if (/nie jestem robotem|unusual traffic|nietypowy ruch|captcha/i.test(txt)) return { captcha: true };
+  let idx = 0;
+  if (!isShop) {
+    idx = -1;
+    for (const marker of ['Dopasowania wizualne', 'Dokładne dopasowania', 'Visual matches', 'Exact matches']) {
+      const pos = txt.indexOf(marker);
+      if (pos >= 0 && (idx < 0 || pos < idx)) idx = pos;
+    }
+  }
   const sec = idx >= 0 ? txt.slice(idx, idx + 12000) : txt.slice(0, 12000);
   const lines = sec.split(/\n+/).map(s => s.trim()).filter(Boolean);
 
-  const trustedRx = /zalando|modivo|answear|boozt|about you|decathlon|allegro|amazon|adidas|nike|jordan|r-gol|supersklep|50\s*style|sizeer|martes|intersport|sportano|butyjana|11teamsports|top4running|basketzone|eastend|distance|snipes|foot\s*locker|sportisimo|8a|skalnik|eobuwie|jd\s*sports|footshop|prm|limango|otrium|ceneo|sportroom|unisport|asos|dickies|champion|levi|carhartt/i;
-  const noiseRx = /dzieci|junior|kids|chłopięc|dziewczęc|młodzież|niemowl|\b(?:9[28]|1[0-7]\d)\s*(?:cm\b|[-–\/]\s*(?:9[28]|1[0-7]\d)\b)|używan|pre-owned|second\s*hand|vintage|pepper|rabatex|vinted|olx|allegro\s*lokalnie|allegrolokalnie|temu|aliexpress|shein|sinsay|\bzara\b|h&m|reserved|cropp|\bhouse\b|bershka|pull&bear|stradivarius|primark|pepco|kiabi|\bmango\b|c&a|\blidl\b|biedronka|\b4f\b|outhorn|karrimor|domyos|kipsta|kalenji|quechua|fruit of the loom|stedman|jhk|pinterest|instagram|facebook|tiktok|reddit|youtube|ebay|depop|grailed|poshmark|vestiaire|stockx/i;
+  const W = 'a-z0-9ąćęłńóśźżĄĆĘŁŃÓŚŹŻäöüßÄÖÜ';
+  const wb = body => new RegExp(`(?<![${W}])(?:${body})(?![${W}])`, 'i');
+
+  const trustedRx = wb(
+    'zalando|modivo|answear|boozt(?:let)?|about\\s*you|decathlon|allegro|amazon|adidas|nike|jordan|r-?gol|supersklep|50\\s*style|sizeer|martes|intersport|sportano|butyjana|11\\s*teamsports|top4running|basketzone|eastend|distance|snipes|foot\\s*locker|sportisimo|8a|skalnik|eobuwie|jd\\s*sports|footshop|prm|limango|otrium|ceneo|sportroom|unisport|asos|dickies|champion|levi\'?s|carhartt'
+  );
+  // Noise matched in titles/cards/URL paths (avoid generic Polish words like "dni temu" or colorways "Bright Mango" / "Red Pepper").
+  const noiseRx = new RegExp(
+    `(?<![${W}])(?:dzieci[${W}]*|dzieck[${W}]*|junior[${W}]*|kids?|ch[lł]opi[eę]c[${W}]*|dziewcz[eę]c[${W}]*|m[lł]odzie[zż][${W}]*|niemowl[${W}]*|infant[${W}]*|toddler[${W}]*|youth|boys?|girls?|kinder[${W}]*|jugend[${W}]*|u[zż]ywan[${W}]*|pre-?owned|second\\s*hand|vintage|rabatex|vinted|olx|allegro\\s*lokalnie|allegrolokalnie|temu\\.com|aliexpress|shein|sinsay|zara|h&m|cropp|bershka|pull\\s*&\\s*bear|stradivarius|primark|pepco|kiabi|c&a|lidl|biedronka|4f|outhorn|karrimor|domyos|kipsta|kalenji|quechua|fruit\\s+of\\s+the\\s+loom|stedman|jhk|pinterest|instagram|facebook|tiktok|reddit|youtube|ebay|depop|grailed|poshmark|vestiaire|stockx|pepper\\.(?:pl|com)|mango\\.com|reserved\\.com|housebrand\\.com)(?![${W}])`
+    + `|\\b(?:8[06]|9[28]|1[0-5]\\d|16[0-4])\\s*cm\\b`
+    + `|\\b(?:9[28]|1[0-6]\\d)\\s*[-–\\/]\\s*(?:9[28]|1[0-6]\\d|170)\\b`,
+    'i'
+  );
+  // Store-name-only rejections (brands/platforms whose names also appear as ordinary words or colorways in product titles).
+  const storeNoiseRx = wb('temu|pepper|house|mango|reserved');
 
   const g = (garment || '').toLowerCase();
   const garmentRejectMap = {
-    hoodie: /\b(skarpet\w*|socks?|czapk\w*|beanie|torb\w*|plecak\w*|koszulk\w*|t-?shirt|tee|spodenk\w*|shorts?|szort\w*|klapk\w*|slides?|spodni\w*|pants?|jogger\w*|leggin\w*|buty|sneakers\w*|shoes?|spódnic\w*|skirt)\b/i,
-    jacket: /\b(skarpet\w*|socks?|czapk\w*|beanie|torb\w*|plecak\w*|koszulk\w*|t-?shirt|tee|spodenk\w*|shorts?|szort\w*|klapk\w*|slides?|spodni\w*|pants?|jogger\w*|buty|sneakers\w*|shoes?|spódnic\w*|skirt)\b/i,
-    pants: /\b(bluz[ayę]|hoodie|sweatshirt|kurtk\w*|jacket|koszulk\w*|t-?shirt|tee|spodenk\w*|shorts?|szort\w*|spódnic\w*|skirt|buty|sneakers\w*|shoes?|czapk\w*|skarpet\w*)\b/i,
-    shorts: /\b(kurtk\w*|jacket|bluz[ayę]|hoodie|spodni\w*|pants?|jogger\w*|buty|sneakers\w*|shoes?|skarpet\w*|czapk\w*)\b/i,
-    tee: /\b(kurtk\w*|jacket|bluz[ayę]|hoodie|spodni\w*|pants?|jogger\w*|buty|sneakers\w*|shoes?|skarpet\w*|czapk\w*)\b/i,
-    shoe: /\b(bluz[ayę]|hoodie|kurtk\w*|jacket|spodni\w*|pants?|koszulk\w*|t-?shirt|spodenk\w*|shorts?|szort\w*|skarpet\w*)\b/i,
+    hoodie: wb(`skarpet[${W}]*|socks?|socken|czapk[${W}]*|beanie|m[uü]tz[${W}]*|torb[${W}]*|plecak[${W}]*|koszulk[${W}]*|t-?shirt|tee|spodenk[${W}]*|shorts?|szort[${W}]*|klap(?:k[${W}]*|ek)|slides?|spodni[${W}]*|pants?|jogger[${W}]*|leggin[${W}]*|hose[${W}]*|buty|sneakers[${W}]*|shoes?|schuh[${W}]*|sp[oó]dnic[${W}]*|skirt`),
+    jacket: wb(`skarpet[${W}]*|socks?|socken|czapk[${W}]*|beanie|m[uü]tz[${W}]*|torb[${W}]*|plecak[${W}]*|koszulk[${W}]*|t-?shirt|tee|spodenk[${W}]*|shorts?|szort[${W}]*|klap(?:k[${W}]*|ek)|slides?|spodni[${W}]*|pants?|jogger[${W}]*|leggin[${W}]*|hose[${W}]*|buty|sneakers[${W}]*|shoes?|schuh[${W}]*|sp[oó]dnic[${W}]*|skirt`),
+    pants: wb(`bluz(?:a|y|e|ę|ą|ie|o)?|hoodie|sweatshirt|kurtk[${W}]*|jacket|jacke[${W}]*|koszulk[${W}]*|t-?shirt|tee|spodenk[${W}]*|shorts?|szort[${W}]*|sp[oó]dnic[${W}]*|skirt|buty|sneakers[${W}]*|shoes?|schuh[${W}]*|czapk[${W}]*|skarpet[${W}]*|socks?|socken`),
+    shorts: wb(`kurtk[${W}]*|jacket|jacke[${W}]*|bluz(?:a|y|e|ę|ą|ie|o)?|hoodie|sweatshirt|koszulk[${W}]*|t-?shirt|tee|spodni[${W}]*|pants?|jogger[${W}]*|leggin[${W}]*|hose[${W}]*|buty|sneakers[${W}]*|shoes?|schuh[${W}]*|skarpet[${W}]*|socks?|socken|czapk[${W}]*`),
+    tee: wb(`kurtk[${W}]*|jacket|jacke[${W}]*|bluz(?:a|y|e|ę|ą|ie|o)?|hoodie|sweatshirt|spodni[${W}]*|pants?|jogger[${W}]*|leggin[${W}]*|hose[${W}]*|spodenk[${W}]*|shorts?|szort[${W}]*|buty|sneakers[${W}]*|shoes?|schuh[${W}]*|skarpet[${W}]*|socks?|socken|czapk[${W}]*`),
+    shoe: wb(`bluz(?:a|y|e|ę|ą|ie|o)?|hoodie|sweatshirt|kurtk[${W}]*|jacket|jacke[${W}]*|spodni[${W}]*|pants?|hose[${W}]*|koszulk[${W}]*|t-?shirt|tee|spodenk[${W}]*|shorts?|szort[${W}]*|skarpet[${W}]*|socks?|socken`),
   };
   const garmentRejectRx = garmentRejectMap[g] || null;
 
   const bw = (brandWord || '').toLowerCase().trim();
   const brandAliasMap = {
-    nike: /nike|swoosh|dri-?fit|tech\s*fleece|air\s*max|air\s*force|nsw\b/i,
-    jordan: /jordan|jumpman|nike/i,
-    adidas: /adidas|originals|adicolor|trefoil|terrex|tiro\b|firebird|beckenbauer|\bz\.?\s?n\.?\s?e\b/i,
+    nike: /(?<![a-z0-9ąćęłńóśźżĄĆĘŁŃÓŚŹŻäöüßÄÖÜ])(?:nike(?:lab|sb|court)?|swoosh|dri[\s_-]?fit|tech[\s-]*fleece|air[\s-]*max|air[\s-]*force|nsw)(?![a-z0-9ąćęłńóśźżĄĆĘŁŃÓŚŹŻäöüßÄÖÜ])/i,
+    jordan: /(?<![a-z0-9ąćęłńóśźżĄĆĘŁŃÓŚŹŻäöüßÄÖÜ])(?:(?:air[\s-]?)?jordan|jumpman|nike[\s-]+(?:air[\s-]+)?(?:m|w)[\s-]+j|aj[\s-]?[1-9]\d?)(?![a-z0-9ąćęłńóśźżĄĆĘŁŃÓŚŹŻäöüßÄÖÜ])/i,
+    adidas: /(?<![a-z0-9ąćęłńóśźżĄĆĘŁŃÓŚŹŻäöüßÄÖÜ])(?:adidas(?:originals)?|adicolor|trefoil|terrex|tiro|firebird|beckenbauer|zne|z\.n\.e\.?|z[\s-]n[\s-]e)(?![a-z0-9ąćęłńóśźżĄĆĘŁŃÓŚŹŻäöüßÄÖÜ])/i,
+    "levi's": wb("levi['\\s-]?s|levis"),
+    'the north face': wb('the[\\s-]+north[\\s-]+face|north[\\s-]+face|tnf'),
+    'carhartt wip': wb('carhartt(?:[\\s-]+wip)?'),
+    'new balance': wb('new[\\s-]*balance'),
+    'under armour': wb('under[\\s-]+armo(?:u)?r'),
+    'ralph lauren': wb('(?:polo[\\s-]+)?ralph[\\s-]+lauren'),
+    'tommy hilfiger': wb('tommy[\\s-]+(?:hilfiger|jeans)'),
+    'calvin klein': wb('calvin[\\s-]+klein'),
+    "arc'teryx": wb("arc['\\s-]?teryx|arcteryx"),
+    'stüssy': wb('st[uü]ssy'),
+    'lyle & scott': wb('lyle[\\s-]+(?:&|and)[\\s-]+scott|lyle[\\s-]+scott'),
+    'hugo boss': wb('hugo[\\s-]+boss|boss|hugo'),
   };
-  const brandRx = brandAliasMap[bw] || (bw ? new RegExp(bw.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i') : null);
+  const brandRx = brandAliasMap[bw] || (bw
+    ? wb(bw.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '[\\s-]+'))
+    : null);
+
   const ownCode = (ownSku || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
-  const hasOwnCode = s => ownCode.length >= 5 && (s || '').toUpperCase().replace(/[^A-Z0-9]/g, '').includes(ownCode);
-  const srcClean = (srcDom || '').toLowerCase().replace(/^www\./, '').replace(/\s+/g, '');
+  const buildCodeRx = (brandKey, code) => {
+    if (!code || code.length < 5 || !/\d{3}/.test(code)) return null;
+    let style = code, colour = '';
+    if ((brandKey === 'nike' || brandKey === 'jordan') && code.length === 9) {
+      style = code.slice(0, 6); colour = code.slice(6);
+    } else if (brandKey === 'under armour' && code.length === 10) {
+      style = code.slice(0, 7); colour = code.slice(7);
+    } else if (brandKey === 'puma' && code.length === 8 && /^\d+$/.test(code)) {
+      style = code.slice(0, 6); colour = code.slice(6);
+    } else if (brandKey === 'champion' && code.length === 11) {
+      style = code.slice(0, 6); colour = code.slice(6);
+    } else if (brandKey === "levi's" && code.length === 9) {
+      style = code.slice(0, 5); colour = code.slice(5);
+    }
+    const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const body = esc(style) + (colour ? '[-_ /.]{0,2}' + esc(colour) : '');
+    return new RegExp(`(?<![A-Z0-9])${body}(?:(?![A-Z0-9])|(?=(?:2XS|XXS|XS|S|M|L|XL|XXL|2XL|3XL)(?![A-Z0-9])))`, 'i');
+  };
+  const ownCodeRx = buildCodeRx(bw, ownCode);
+  const hasOwnCode = s => Boolean(ownCodeRx && s && ownCodeRx.test(s));
+
+  const sameSellerMap = {
+    'sportrabat.pl': 'sportspar.de',
+    'booztlet.com': 'boozt.com',
+    '50style.pl': 'sizeer.com',
+    'sklep.sizeer.com': 'sizeer.com',
+  };
+  const cleanHost = h => (h || '').toLowerCase().replace(/^(?:www|en|eu|shop|sklep|m)\./, '').replace(/\s+/g, '');
+  const sellerOf = h => {
+    const c = cleanHost(h);
+    return sameSellerMap[c] || c;
+  };
+  const srcClean = cleanHost(srcDom);
+  const srcSeller = sellerOf(srcDom);
+  const srcLabel = srcSeller.split('.')[0] || '';
+  const isSameStoreHost = host => Boolean(srcSeller && sellerOf(host) === srcSeller);
+  const isSameStoreName = store => {
+    if (!srcLabel || srcLabel.length < 3) return false;
+    const normStore = (store || '').toLowerCase().replace(/[^a-z0-9]+/g, '');
+    const normSrc = srcLabel.replace(/[^a-z0-9]+/g, '');
+    if (normSrc.length < 3) return false;
+    if (normStore === normSrc || normStore.startsWith(normSrc) || (normStore.length >= 4 && normSrc.includes(normStore))) return true;
+    if (srcSeller === 'sizeer.com' && (normStore.includes('sizeer') || normStore.includes('50style'))) return true;
+    if (srcSeller === 'sportspar.de' && (normStore.includes('sportspar') || normStore.includes('sportrabat'))) return true;
+    if (srcSeller === 'boozt.com' && normStore.includes('boozt')) return true;
+    return false;
+  };
+
+  const oldPriceRx = /regularn|katalogow|oryginaln|sugerowan|detaliczn|przed\s+obni|30\s+dni|najniższ|zwykle|było|poprzedni|dostaw|wysyłk|przesyłk|kurier|paczkomat|zamówieni|rabat|oszcz|kupon|powyżej|taniej\s+o|\brat[aąy]?\b|ratach|miesięcz/i;
+  const modelNumBeforeRx = /(?:air[\s-]*force|jordan|air[\s-]*max|vomero|pegasus|dunk|tiro|entrada|condivo|squadra|campus|sl|xt|gel)\s*$/i;
+  const parsePrices = (raw, minP, maxP) => {
+    const found = [];
+    const text = (raw || '').replace(/[^\S\u00a0\u202f]+/g, ' ');
+    const rxs = [
+      /(?<![\d.,])(\d{1,3}(?:[\s\u00a0\u202f]\d{3})+(?:[,.]\d{2})?|\d+(?:[,.]\d{2})?)\s*(?:zł\*?(?![a-z0-9ąćęłńóśźż])|PLN\b)/gi,
+      /\bPLN[\s\u00a0\u202f]*(\d{1,3}(?:[\s\u00a0\u202f]\d{3})+(?:[,.]\d{2})?|\d+(?:[,.]\d{2})?)(?![\d.,])/gi,
+    ];
+    for (const rx of rxs) {
+      for (const m of text.matchAll(rx)) {
+        const before = text.slice(Math.max(0, m.index - 48), m.index).split(/zł|PLN/i).pop() || '';
+        if (oldPriceRx.test(before)) continue;
+        let numStr = m[1];
+        // Prevent fusing model number + price separated by plain space (e.g. "Jordan 1 399,00 zł" -> "399,00", not 1399).
+        if (/^\d{1,2} \d{3}(?:[,.]\d{2})?$/.test(numStr) && modelNumBeforeRx.test(before)) {
+          numStr = numStr.split(' ').pop();
+        }
+        const pv = Math.round(parseFloat(numStr.replace(/[\s\u00a0\u202f]+/g, '').replace(',', '.')));
+        if (pv >= minP && pv <= maxP) found.push(pv);
+      }
+    }
+    return found;
+  };
 
   // --- Part A: Extract direct external product URLs from <a> elements ---
   const matchedUrls = [];
   const seenUrl = new Set();
-  const badHostRx = /(?:^|\.)(?:google\.|gstatic\.|googleusercontent\.|youtube\.|youtu\.be|facebook\.|instagram\.|pinterest\.|tiktok\.|reddit\.|twitter\.|x\.com|vinted\.|olx\.|allegrolokalnie\.|pepper\.|mydealz\.|dealabs\.|ebay\.|depop\.|grailed\.|poshmark\.|vestiairecollective\.|retromarche\.|wallapop\.|sprzedajemy\.|gumtree\.|kleinanzeigen\.|footy\.com|secondhand|vintage|temu\.|aliexpress\.|shein\.|sinsay\.|zara\.|hm\.com|reserved\.|cropp\.|housebrand\.|bershka\.|pullandbear\.|stradivarius\.|lidl\.|wikipedia\.)/i;
+  const badHostRx = /(?:^|\.)(?:google\.|gstatic\.|googleusercontent\.|youtube\.|youtu\.be|facebook\.|instagram\.|pinterest\.|tiktok\.|reddit\.|twitter\.|x\.com|vinted\.|olx\.|allegrolokalnie\.|pepper\.|mydealz\.|dealabs\.|ebay\.|depop\.|grailed\.|poshmark\.|vestiairecollective\.|retromarche\.|wallapop\.|sprzedajemy\.|gumtree\.|kleinanzeigen\.|marktplaats\.|leboncoin\.|subito\.|willhaben\.|footy\.com|stockx\.|secondhand|vintage|temu\.|aliexpress\.|shein\.|sinsay\.|zara\.|hm\.com|reserved\.|cropp\.|housebrand\.|bershka\.|pullandbear\.|stradivarius\.|mango\.|lidl\.|wikipedia\.)/i;
   for (const a of document.querySelectorAll('a[href]')) {
     let href = a.href || '';
     if (!href.startsWith('https://')) continue;
     let host = '';
     let path = '';
+    let cleanUrl = '';
     try {
       const u = new URL(href);
       host = u.hostname.toLowerCase().replace(/^www\./, '');
       path = u.pathname || '/';
+      for (const k of [...u.searchParams.keys()]) {
+        if (/^(?:srsltid|gclid|gad_|utm_|fbclid)/i.test(k)) u.searchParams.delete(k);
+      }
+      u.hash = '';
+      cleanUrl = u.href;
     } catch { continue; }
     if (!host || badHostRx.test(host)) continue;
-    if (srcClean && (host.includes(srcClean) || srcClean.includes(host.split('.')[0]))) continue;
+    if (isSameStoreHost(host)) continue;
     if (path === '/' || path.length < 4) continue;
-    const cardText = (a.innerText || a.getAttribute('aria-label') || a.closest('div')?.innerText || '').replace(/\s+/g, ' ').trim();
+    const rawCardText = (a.innerText || a.getAttribute('aria-label') || a.closest('div')?.innerText || '').trim();
+    const cardText = rawCardText.replace(/\s+/g, ' ').trim();
     if (!cardText || cardText.length < 5) continue;
-    if (noiseRx.test(cardText) || noiseRx.test(href)) continue;
+    let urlSubject = host + path;
+    try { urlSubject = host + decodeURIComponent(path); } catch {}
+    if (noiseRx.test(cardText) || noiseRx.test(urlSubject)) continue;
     if (garmentRejectRx && garmentRejectRx.test(cardText)) continue;
-    const brandOk = !brandRx || brandRx.test(cardText) || brandRx.test(href);
+    const brandOk = !brandRx || brandRx.test(cardText) || brandRx.test(urlSubject);
     if (!brandOk) continue;
-    const normU = href.split('#')[0].split('?')[0].replace(/\/+$/, '');
+    const normU = cleanUrl.split('?')[0].replace(/\/+$/, '');
     if (seenUrl.has(normU)) continue;
     seenUrl.add(normU);
-    let lensPrice = 0;
-    const pm = cardText.match(/(\d[\d\s\u00a0]*(?:[,.]\d{2})?)\s*zł/i) || cardText.match(/PLN\s*(\d[\d\s\u00a0]*(?:[,.]\d{2})?)/i);
-    if (pm) {
-      const pv = Math.round(parseFloat(pm[1].replace(/[\s\u00a0]+/g, '').replace(',', '.')));
-      if (pv >= 35 && pv <= 2200) lensPrice = pv;
-    }
+    const prices = parsePrices(rawCardText, 35, 2200);
+    const lensPrice = prices.length ? Math.min(...prices) : 0;
     const isPlOrEu = /\.(?:pl|de|eu|com|nl|cz|sk|fr|at)$/i.test(host);
     if (!isPlOrEu) continue;
     matchedUrls.push({
-      url: href.split('#')[0],
+      url: cleanUrl,
       store: host,
       lens_price: lensPrice,
       trusted: trustedRx.test(host),
-      code_hit: hasOwnCode(href) || hasOwnCode(cardText),
-      is_pl: host.endsWith('.pl') || /\/pl(?:\/|$|-)/i.test(href),
+      code_hit: hasOwnCode(urlSubject) || hasOwnCode(cardText),
+      is_pl: host.endsWith('.pl') || /\/pl(?:[-_\/]|$)/i.test(path) || /^(?:answear|r-gol|boozt|booztlet|(?:sklep\.)?sizeer|futbolemotion)\.com$/.test(host),
     });
   }
   matchedUrls.sort((a, b) => (b.code_hit - a.code_hit) || (b.is_pl - a.is_pl) || (b.trusted - a.trusted) || ((a.lens_price || 9999) - (b.lens_price || 9999)));
@@ -85,12 +195,13 @@ function extractPerelkiMarket(brandWord, srcDom, isShop, garment, ownSku) {
   // --- Part B: Extract price stats from Lens/Shopping text ---
   const brandHits = [], allHits = [];
   const seen = new Set();
-  const metaLineRx = /^(?:\(?\d[\d\s\u00a0,.]*(?:zł|pln|eur|€|usd|\$|gbp|£)\)?|zwykle\s+\d|najtaniej|najniższa|cena|dostawa|bezpłatna|darmowa|obniżka|promocja|w magazynie|nowość|\d+[.,]\d+\s*\()/i;
+  const metaLineRx = /^(?:\(?\d[\d\s\u00a0\u202f,.]*(?:zł|pln|eur|€|usd|\$|gbp|£)\)?|zwykle\s+\d|najtaniej|najniższa|cena|dostawa|bezpłatna|darmowa|obniżka|promocja|w magazynie|nowość|\d+[.,]\d+\s*\()/i;
 
   for (let i = 0; i < lines.length; i++) {
-    const m = lines[i].match(/^(\d[\d\s\u00a0]*(?:[,.]\d{2})?)\s*zł\*?$/i) || lines[i].match(/^PLN\s*(\d[\d\s\u00a0]*(?:[,.]\d{2})?)$/i);
+    const m = lines[i].match(/^(\d{1,3}(?:[\s\u00a0\u202f]\d{3})+(?:[,.]\d{2})?|\d+(?:[,.]\d{2})?)\s*(?:zł\*?|PLN)$/i)
+      || lines[i].match(/^PLN[\s\u00a0\u202f]*(\d{1,3}(?:[\s\u00a0\u202f]\d{3})+(?:[,.]\d{2})?|\d+(?:[,.]\d{2})?)$/i);
     if (!m) continue;
-    const p = Math.round(parseFloat(m[1].replace(/[\s\u00a0]+/g, '').replace(',', '.')));
+    const p = Math.round(parseFloat(m[1].replace(/[\s\u00a0\u202f]+/g, '').replace(',', '.')));
     if (p < 35 || p > 2200) continue;
     const ctx = [lines[i - 2] || '', lines[i - 1] || '', lines[i + 1] || '', lines[i + 2] || ''].join(' ');
     if (noiseRx.test(ctx)) continue;
@@ -101,8 +212,8 @@ function extractPerelkiMarket(brandWord, srcDom, isShop, garment, ownSku) {
       if (cand && cand.length >= 2 && !metaLineRx.test(cand)) { storeCand = cand; break; }
     }
     const store = storeCand.replace(/\s*·.*$/, '').replace(/\s*Dostawa.*$/i, '').slice(0, 32).trim() || 'Sklep';
-    if (noiseRx.test(store)) continue;
-    if (srcClean && store.toLowerCase().replace(/\s+/g, '').includes(srcClean.split('.')[0])) continue;
+    if (noiseRx.test(store) || storeNoiseRx.test(store)) continue;
+    if (isSameStoreName(store)) continue;
     const key = store.toLowerCase() + '|' + p;
     if (seen.has(key)) continue;
     seen.add(key);
@@ -111,15 +222,26 @@ function extractPerelkiMarket(brandWord, srcDom, isShop, garment, ownSku) {
     if (!brandRx || brandRx.test(ctx) || brandRx.test(store)) brandHits.push(entry);
   }
 
-  // Code seen most often on the page. A single hit is usually a neighbouring product, so the caller gets the vote count.
+  // Code seen most often in the visual matches section. Brand-specific pattern prevents cross-brand noise (e.g. postal/season codes).
   const votes = {};
-  const skuMatches = txt.match(/\b(?:DK0A[A-Z0-9]{4,8}|[A-Z]{2}\d{4}[- ]?\d{3}|[A-Z]{2}\d{4}|(?:11|21|22)\d{4}(?:[- ]?[A-Z]{2}\d{3})?|A\d{4}[- ]?\d{4})\b/g) || [];
+  const skuRxByBrand = {
+    nike: /(?<![A-Z0-9])(?:[A-Z]{2}\d{4}[- ]?\d{3}|\d{6}[- ]\d{3})(?![A-Z0-9])/g,
+    jordan: /(?<![A-Z0-9])(?:[A-Z]{2}\d{4}[- ]?\d{3}|\d{6}[- ]\d{3})(?![A-Z0-9])/g,
+    adidas: /(?<![A-Z0-9])(?:[A-Z]{2}\d{4}|[A-Z]\d{5})(?![A-Z0-9])/g,
+    dickies: /(?<![A-Z0-9])DK0A[A-Z0-9]{4,8}(?![A-Z0-9])/g,
+    champion: /(?<![A-Z0-9])(?:11|20|21|22)\d{4}(?:[- ]?[A-Z]{2}\d{3})?(?![A-Z0-9])/g,
+    "levi's": /(?<![A-Z0-9])(?:A\d{4}[- ]?\d{4}|\d{5}[- ]\d{4})(?![A-Z0-9])/g,
+  };
+  const skuRx = skuRxByBrand[bw] || /(?<![A-Z0-9])(?:DK0A[A-Z0-9]{4,8}|[A-Z]{2}\d{4}[- ]?\d{3}|[A-Z]{2}\d{4}|A\d{4}[- ]?\d{4})(?![A-Z0-9])/g;
+  const badSkuRx = /^(?:(?:SS|FW|AW|SP|FA|HO|SU|EU|PL|UK|US|DE|XL|XS|XX)20[123]\d|(?:PL|EU|UK|US|XL|XS|XX|NO)\d{4})$/i;
+  const skuSource = sec || txt;
+  const skuMatches = skuSource.match(skuRx) || [];
   for (const s of skuMatches) {
-    if (/^(PL|EU|UK|US|XL|XS|XX|NO|IN|DE)\d/i.test(s)) continue;
     const c = s.replace(/[\s-]+/g, '');
+    if (badSkuRx.test(c)) continue;
     votes[c] = (votes[c] || 0) + 1;
   }
-  const [sku, sku_votes] = Object.entries(votes).sort((a, b) => b[1] - a[1])[0] || ['', 0];
+  const [sku, sku_votes] = Object.entries(votes).sort((a, b) => (b[1] - a[1]) || a[0].localeCompare(b[0]))[0] || ['', 0];
 
   const pool = isShop ? (brandHits.length >= 2 ? brandHits : allHits) : (brandHits.length >= 2 ? brandHits : []);
   if (!pool.length) {

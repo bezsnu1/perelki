@@ -61,7 +61,8 @@ def own_code_rx(brand: str, sku: str) -> re.Pattern | None:
     if len(style) < 5 or not re.search(r'\d{3}', style):
         return None
     body = re.escape(style) + (r'[-_ /.]{0,2}' + re.escape(colour) if colour else '')
-    return re.compile(r'(?<![A-Z0-9])' + body + r'(?!\d)', re.I)
+    tail = r'(?:(?![A-Z0-9])|(?=(?:2XS|XXS|XS|S|M|L|XL|XXL|2XL|3XL)(?![A-Z0-9])))'
+    return re.compile(r'(?<![A-Z0-9])' + body + tail, re.I)
 
 
 def has_code(brand: str, sku: str, text: str) -> bool:

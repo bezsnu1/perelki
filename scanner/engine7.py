@@ -39,13 +39,15 @@ def unique(offers, stores):
     return list(found.values())
 
 
-def _merge_peer_history(rows, feeds):
-    """Zachowaj najsilniejszy znany spadek, najnizsze minimum 30 dni i najwczesniejsze first_seen ze wszystkich maszyn."""
+def _merge_peer_history(rows, feeds, now=None):
+    """Zachowaj najsilniejszy znany spadek (dla aktualnej ceny), najnizsze minimum 30 dni i najwczesniejsze first_seen ze wszystkich maszyn."""
     best_h={}
     for feed in feeds:
         if feed.get('format')!=7:
             continue
         for item in feed.get('items',[]):
+            if now is not None and not -120<=now-int(item.get('stamp') or 0)<=21600:
+                continue
             k=item.get('id')
             fs=item.get('first_seen') or (item.get('history') or {}).get('first_seen')
             h=item.get('history')
@@ -58,6 +60,7 @@ def _merge_peer_history(rows, feeds):
                 continue
             if h.get('drop') and h['drop']>(cur.get('drop') or 0):
                 cur['drop']=h['drop']
+                cur['_drop_price']=item.get('price')
                 if h.get('prev'): cur['prev']=h['prev']
                 if h.get('drop_size'): cur['drop_size']=h['drop_size']
             if h.get('low30') and (not cur.get('low30') or h['low30']<cur['low30']):
@@ -121,7 +124,7 @@ def page_memory(folders, now):
                 read[d['id']]=max(at,read.get(d['id'],0))
                 if d.get('sizes') and d.get('check')=='confirmed' and at>sizes.get(d['id'],(0,))[0]:
                     sizes[d['id']]=(at,d['sizes'])
-    first={k for k,r in _load_lens_live().items() if isinstance(r,dict) and 0<=now-int(r.get('stamp') or 0)<=valuation7.MAX_AGE
+    first={k for k,r in _load_lens_live().items() if isinstance(r,dict) and -300<=now-int(r.get('stamp') or 0)<=valuation7.MAX_AGE
            and (r.get('live_stores') or r.get('p25') or r.get('median'))}
     return dict(read=read,sizes=sizes,gone=gone,first=first)
 
@@ -202,6 +205,9 @@ def overlay(rec, item_id, prices):
         kind=kinds.get(item_id) or (next(iter(kinds.values()),None) if rec.get('source')=='code' else None)
         if p.get('ok') and kind in ('exact','similar'):
             links.append(dict(x,price=p['price'],match=kind,code=p.get('code') or '',name=p.get('name') or '',in_stock=True,live=True,at=p['at']))
+        elif p.get('ok') and item_id not in kinds and rec.get('source')!='code':
+            # URL byl odswiezony dla innej oferty (deduplikacja po URL w price_recheck) - nie kasuj poprawnego wpisu.
+            links.append(x)
         elif not p.get('ok') and str(p.get('reason') or '').startswith(match7.SOFT_FAIL+(() if x.get('live') else match7.UNREAD)):
             links.append(x)
     rec=dict(rec,live_stores=links)
@@ -290,9 +296,31 @@ def fair_sizes(d, feed):
     return d
 
 
+def _picksport_code(url):
+    m=PICKSPORT.match(url or '')
+    if not m:
+        return None
+    tail=m[2]
+    # Ochrona przed kolizja na generycznych slowach koloru (-black, -czarny): prawdziwy numer towaru zawiera >=3 cyfry.
+    if sum(ch.isdigit() for ch in tail)<3:
+        return None
+    return bool(m[1]),tail
+
+
 def drop_twins(rows):
-    twins={m[2] for d in rows.values() if (m:=PICKSPORT.match(d.get('url') or '')) and m[1]}
-    return {k:d for k,d in rows.items() if not ((m:=PICKSPORT.match(d.get('url') or '')) and not m[1] and m[2] in twins)}
+    twins={c[1] for d in rows.values() if (c:=_picksport_code(d.get('url'))) and c[0]}
+    return {k:d for k,d in rows.items() if not ((c:=_picksport_code(d.get('url'))) and not c[0] and c[1] in twins)}
+
+
+def _row_rank(d):
+    return (
+        int(d.get('stamp') or 0),
+        1 if d.get('check')=='confirmed' else 0,
+        int(d.get('read') or 0),
+        1 if d.get('sizes') else 0,
+        1 if d.get('sku') else 0,
+        1 if d.get('image') else 0,
+    )
 
 
 def combine(feeds,now,reserve=.1):
@@ -301,7 +329,9 @@ def combine(feeds,now,reserve=.1):
     priced={}
     removed={}
     known={}
-    peer_h=_merge_peer_history(rows,feeds)
+    confirmed_sizes={}
+    confirmed_at={}
+    peer_h=_merge_peer_history(rows,feeds,now=now)
     live_lens=_load_lens_live()
     fresh_prices=_load_store_prices()
     if fresh_prices:
@@ -310,7 +340,7 @@ def combine(feeds,now,reserve=.1):
         if feed.get('format')!=7:
             continue
         for key,stamp in feed.get('removed',{}).items():
-            if 0<=now-stamp<=21600:
+            if -120<=now-stamp<=21600:
                 removed[key]=max(stamp,removed.get(key,0))
         for d in feed.get('items',[]):
             if not -120<=now-d['stamp']<=21600:
@@ -319,7 +349,7 @@ def combine(feeds,now,reserve=.1):
                 continue
             d=fair_sizes(d,feed)
             key=d['id']
-            if d.get('sku') and d.get('quotes') and 0<=now-d.get('quote_at',0)<=172800:
+            if d.get('sku') and d.get('quotes') and -120<=now-d.get('quote_at',0)<=172800:
                 if key not in priced or d['quote_at']>priced[key]['quote_at']:
                     priced[key]=d
             # Najnowszy zapis wygrywa, ale nie kasuje zdjęcia, kodu ani rozmiarów, które zna inny skan.
@@ -327,7 +357,12 @@ def combine(feeds,now,reserve=.1):
                 at=(d.get('read') if field=='sizes' else 0) or d['stamp']
                 if d.get(field) and at>known.get((key,field),(0,))[0]:
                     known[key,field]=(at,d[field])
-            if key not in rows or d['stamp']>rows[key]['stamp']:
+            if d.get('check')=='confirmed':
+                c_at=int(d.get('read') or d['stamp'])
+                confirmed_at[key]=max(c_at,confirmed_at.get(key,0))
+                if d.get('sizes') and c_at>confirmed_sizes.get(key,(0,))[0]:
+                    confirmed_sizes[key]=(c_at,d['sizes'])
+            if key not in rows or _row_rank(d)>_row_rank(rows[key]):
                 rows[key]=d
     merged=[]
     rows=drop_twins(rows)
@@ -339,10 +374,16 @@ def combine(feeds,now,reserve=.1):
         # Lista sklepu potrafi pokazywać towar, którego strona mówi już „wyprzedane”. Wierzymy stronie, dopóki ktoś nie odczyta jej ponownie.
         proof=0 if d.get('check')=='unknown' else d.get('read') or d['stamp']
         if d.get('source_type')!='rss':      # rozmiary promocji z forum pochodzą z tytułu, więc nie dowodzą, że jeszcze działa
-            proof=max(proof,known.get((k,'sizes'),(0,))[0])
+            proof=max(proof,confirmed_at.get(k,0))
         if gone and proof<=gone and d['stamp']-gone<=radar7.READ_KEEP:
             continue
         d=dict(d)
+        # Jesli najnowszy wpis pochodzi z szybkiego listingu (check='unknown'), zachowaj swiezo potwierdzone rozmiary z innej maszyny.
+        c_at,c_sz=confirmed_sizes.get(k,(0,None))
+        if d.get('check')=='unknown' and c_sz and c_at>gone and d['stamp']-c_at<=radar7.READ_KEEP:
+            d['sizes']=c_sz
+            d['check']='confirmed'
+            d['read']=c_at
         for field,age in (('image',21600),('sku',21600),('sizes',radar7.READ_KEEP)):
             seen,value=known.get((k,field),(0,None))
             if value and not d.get(field) and seen>gone and d['stamp']-seen<=age:
@@ -350,7 +391,9 @@ def combine(feeds,now,reserve=.1):
         if k in peer_h:
             dh=dict(d.get('history') or {})
             ph=peer_h[k]
-            if ph.get('drop') and ph['drop']>(dh.get('drop') or 0):
+            drop_pr=ph.get('_drop_price')
+            same_price=not (drop_pr and d.get('price') and abs(float(drop_pr)-float(d['price']))/max(float(d['price']),1.0)>0.02)
+            if same_price and ph.get('drop') and ph['drop']>(dh.get('drop') or 0):
                 dh['drop']=ph['drop']
                 if ph.get('prev'): dh['prev']=ph['prev']
                 if ph.get('drop_size'): dh['drop_size']=ph['drop_size']
