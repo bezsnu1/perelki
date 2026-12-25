@@ -78,3 +78,6 @@ def render(feeds,cfg,site,now):
     (path/'index.html').write_text(result,'utf8')
     (path/'data.json').write_text(json.dumps(data,ensure_ascii=False,allow_nan=False,separators=(',',':')),'utf8')
     write_json(path/'deals.json',items)
+    quick_flip_src=Path(__file__).with_name('quick_flip.html')
+    if quick_flip_src.exists():
+        (path/'quick_flip.html').write_text(quick_flip_src.read_text('utf8'),'utf8')

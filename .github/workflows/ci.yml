@@ -34,7 +34,7 @@ jobs:
       - name: Run Python test suite (unittest)
         run: python -m unittest discover -s tests -v
       - name: Run Node.js test suite
-        run: node --test tests/test_js_tools.test.js tests/test_antifake_and_pricing.test.js tests/test_price_diff_tracker.test.js tests/test_resell_finance_polish.test.js tests/test_circuit_breaker.test.js
+        run: node --test tests/test_js_tools.test.js tests/test_antifake_and_pricing.test.js tests/test_price_diff_tracker.test.js tests/test_resell_finance_polish.test.js tests/test_circuit_breaker.test.js tests/test_quick_flip_evaluator.test.js
       - name: Verify JavaScript syntax (scripts & inline dashboard JS)
         run: |
           node --check scripts/sku_extractor.js
@@ -48,22 +48,27 @@ jobs:
           node --check scripts/import_cost_calc.js
           node --check scripts/store_leaderboard.js
           node --check scripts/circuit_breaker.js
+          node --check scripts/quick_flip_evaluator.js
+          node --check scripts/quick_flip_bookmarklet.js
+          node --check scripts/build_quick_flip_html.js
           node --check scripts/perelki_cli.js
           node --check scripts/lens_extractor.js
           node --check scripts/code_extractor.js
           python -c "
           import pathlib, re, subprocess, tempfile
-          for p in ('scanner/board7.html', 'scanner/flip_dashboard.html'):
+          for p in ('scanner/board7.html', 'scanner/flip_dashboard.html', 'scanner/quick_flip.html'):
               html = pathlib.Path(p).read_text(encoding='utf-8')
-              scripts = re.findall(r'<script>(.*?)</script>', html, re.S)
+              scripts = re.findall(r'<script[^>]*>(.*?)</script>', html, re.S | re.I)
               assert scripts, f'Missing inline script in {p}'
               for s in scripts:
+                  if not s.strip():
+                      continue
                   with tempfile.NamedTemporaryFile('w', suffix='.js', delete=False) as tf:
                       tf.write(s)
                       tmp = tf.name
                   subprocess.run(['node', '--check', tmp], check=True)
                   pathlib.Path(tmp).unlink()
-          print('All inline dashboard scripts passed node --check')
+          print('All inline dashboard & Quick-Flip scripts passed node --check')
           "
       - name: Verify JSON data & config integrity
         run: |

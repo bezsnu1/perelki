@@ -30,6 +30,9 @@ const JS_SCRIPTS = [
   'scripts/import_cost_calc.js',
   'scripts/store_leaderboard.js',
   'scripts/circuit_breaker.js',
+  'scripts/quick_flip_evaluator.js',
+  'scripts/quick_flip_bookmarklet.js',
+  'scripts/build_quick_flip_html.js',
   'scripts/perelki_cli.js',
 ];
 
@@ -39,6 +42,7 @@ const NODE_TEST_FILES = [
   'tests/test_price_diff_tracker.test.js',
   'tests/test_resell_finance_polish.test.js',
   'tests/test_circuit_breaker.test.js',
+  'tests/test_quick_flip_evaluator.test.js',
 ];
 
 function runOrExit(cmd, args, { label = '', cwd = ROOT } = {}) {
@@ -210,7 +214,7 @@ function cmdLintJs() {
   }
   const inlineCheck = `
 import pathlib, re, subprocess, tempfile, json
-for html_path in ("scanner/board7.html", "scanner/flip_dashboard.html"):
+for html_path in ("scanner/board7.html", "scanner/flip_dashboard.html", "scanner/quick_flip.html"):
     text = pathlib.Path(html_path).read_text(encoding="utf-8")
     scripts = re.findall(r"<script[^>]*>(.*?)</script>", text, flags=re.S | re.I)
     assert scripts, f"No inline script in {html_path}"
@@ -227,9 +231,9 @@ stores = json.loads(pathlib.Path("config/stores.json").read_text(encoding="utf-8
 assert len(stores) == 33, f"Expected 33 stores, got {len(stores)}"
 bench = json.loads(pathlib.Path("data/resell_benchmarks.json").read_text(encoding="utf-8"))["models"]
 assert len(bench) == 50, f"Expected 50 benchmarks, got {len(bench)}"
-print(f"OK lint-js: {len(stores)} stores, {len(bench)} benchmarks, all 14 JS scripts & inline HTML valid.")
+print(f"OK lint-js: {len(stores)} stores, {len(bench)} benchmarks, all 17 JS scripts & 3 inline HTML apps valid.")
 `;
-  runOrExit('python3', ['-c', inlineCheck], { label: 'Checking inline HTML JS, 33 stores & 50 benchmarks' });
+  runOrExit('python3', ['-c', inlineCheck], { label: 'Checking inline HTML JS (3 apps), 33 stores & 50 benchmarks' });
 }
 
 function cmdTestAll() {
@@ -248,7 +252,7 @@ function printHelp() {
     + '  scan-health     Print 33-store Health Monitor & Circuit Breaker status summary (--json supported)\n'
     + '  digest-daily    Generate Daily Resell Market Digest (Markdown/Telegram/Discord/JSON)\n'
     + '  alerts-dry-run  Run Sniper Alerts in safe dry-run mode (never sends messages)\n'
-    + '  lint-js         Run node --check on all 14 JS scripts & inline HTML + config validation\n'
+    + '  lint-js         Run node --check on all 17 JS scripts & 3 inline HTML apps + config validation\n'
     + '  test-all        Run full Python + Node.js test suite + data integrity checks\n',
   );
 }
