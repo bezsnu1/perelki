@@ -855,6 +855,15 @@ function createCommandCenterServer(options = {}) {
       }
 
       // --- Static UI Routes ---
+      if (pathname === '/board-data.json') {
+        const boardData = path.join(rootDir, 'build7', 'data.json');
+        if (fs.existsSync(boardData) && !fs.lstatSync(boardData).isSymbolicLink()) {
+          sendFile(req, res, boardData, method);
+        } else {
+          sendJson(req, res, 404, { ok: false, error: 'Board data not built' });
+        }
+        return;
+      }
       if (pathname === '/board.html') {
         const boardPath = path.join(rootDir, 'build7', 'index.html');
         if (fs.existsSync(boardPath) && !fs.lstatSync(boardPath).isSymbolicLink()) {

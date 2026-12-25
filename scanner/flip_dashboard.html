@@ -320,6 +320,25 @@
     .pro-brand-wrap { max-width: 170px; }
     .brand-title { font-size: 16px; }
   }
+  #resaleRadar { border-top: 2px solid var(--blue); font-size: 13px; line-height: 1.5; }
+  .radar-head, .radar-links { display:flex; flex-wrap:wrap; align-items:center; gap:9px; }
+  .radar-head h2 { font-size:17px; margin:0 auto 0 0; }
+  .radar-head select, .radar-head input { padding:7px; color:var(--text); background:var(--bg); border:1px solid var(--border); border-radius:8px; }
+  .radar-head input { width:88px; }
+  .radar-ask { margin-top:10px; border-top:1px solid var(--border); padding-top:10px; font-size:12px; }
+  .radar-ask input { width:85px; color:var(--text); background:var(--surface); padding:6px; border:1px solid var(--border); border-radius:6px; }
+  .radar-ask output { display:block; font-weight:650; margin-top:4px; }
+  #resaleRadar p, #radarSummary, .radar-item small { color:var(--muted); font-size:12px; }
+  #radarSummary { margin:6px 0 10px; }
+  #radarCards { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,275px),1fr)); gap:10px; }
+  .radar-item { display:flex; flex-direction:column; padding:14px; background:var(--bg); border:1px solid var(--border); border-radius:10px; overflow-wrap:anywhere; }
+  .radar-item h3 { font-size:14px; line-height:1.35; margin:6px 0; flex:1; }
+  .radar-item strong { font-size:18px; font-variant-numeric:tabular-nums; }
+  .radar-flag { font-size:12px; font-weight:650; color:var(--yellow); }
+  .radar-links { margin-top:12px; }
+  .radar-links a, #radarAll { color:var(--blue); font-weight:650; }
+  .radar-links a:first-child { padding:5px 10px; border-radius:6px; background:var(--surface-2); color:var(--text); }
+  #radarAll { display:inline-block; margin-top:12px; }
 </style>
 </head>
 <body>
@@ -345,6 +364,19 @@
 
   <!-- TAB 1: FAST FLIP FEED & HEALTH -->
   <div id="viewFeed" class="view-panel active">
+    <section class="panel-box" id="resaleRadar" aria-label="Radar zysku v17" hidden>
+      <div class="radar-head">
+        <h2>Radar zysku <span class="badge-v3">v17</span></h2>
+        <select id="radarMode" aria-label="Wiarygodność wyceny">
+          <option value="priced">Z wyceną</option><option value="exact">Tylko ten sam kod</option><option value="research">Wyceń po SKU</option>
+        </select>
+        <label>Budżet <input id="radarBudget" type="number" min="0" step="1" inputmode="numeric" placeholder="bez limitu"> zł</label>
+      </div>
+      <p>Vinted · 1 szt. z dostawą, bez kodu. Po obniżeniu wyceny o 15% szukamy min. 25 zł zysku i 20% ROI. Wpisz własną cenę wystawienia, by sprawdzić wynik po negocjacjach. Szacunki przed podatkiem.</p>
+      <div id="radarSummary" role="status"></div>
+      <div id="radarCards"></div>
+      <a id="radarAll" href="/board.html#radar">Pełna lista i filtry →</a>
+    </section>
     <section class="health-section" aria-label="Health Dashboard sklepów">
       <div class="section-head" id="healthToggle">
         <h2>🩺 Health Dashboard Sklepów <span id="healthBadgeSummary" style="font-weight:600;color:var(--muted);font-size:12px;"></span></h2>
@@ -1011,6 +1043,82 @@ var EMBEDDED_BENCHMARKS = globalThis.EMBEDDED_BENCHMARKS = /*BENCHMARKS_DATA*/nu
       topModels: [...models.values()].sort((a, b) => b.profit - a.profit).slice(0, 6),
       topStores: [...stores.values()].sort((a, b) => b.profit - a.profit).slice(0, 6),
     };
+  }
+
+  function mountRadar() {
+    if (!DATA.commandCenter || !DATA.hasBoard || !/^https?:$/.test(location.protocol)) return;
+    const byId = id => document.getElementById(id);
+    const mode = byId('radarMode'), budget = byId('radarBudget'), cards = byId('radarCards');
+    const money = n => Number(n).toLocaleString('pl-PL', {minimumFractionDigits:2, maximumFractionDigits:2})+' zł';
+    const link = (url, name) => '<a href="'+safeHref(url)+'" target="_blank" rel="noopener noreferrer">'+esc(name)+' ↗</a>';
+    let snapshot, previousRows;
+    function bindQuote(input, f) {
+      const out = input.parentElement.querySelector('output');
+      input.oninput = () => {
+        const price = input.valueAsNumber;
+        if (!input.validity.valid || !Number.isFinite(price)) {
+          out.textContent = input.value ? 'Podaj pełne złote.' : '';
+          return;
+        }
+        const net = r2(price-r2(price*f.negotiation_pct)-f.fixed_cost);
+        const meets = price >= f.target_sell;
+        out.style.color = meets ? 'var(--green)' : 'var(--yellow)';
+        out.textContent = money(net)+' · '+r1(100*net/f.cost)+'% ROI · '+(meets?'cel osiągnięty':'poniżej celu');
+      };
+    }
+    function card(d) {
+      const f = d.flip, ref = f.reference, research = f.level === 'research';
+      const query = d.sku ? d.brand+' '+d.sku : d.title;
+      const vinted = !d.sku && /^https:\/\/www\.vinted\.pl\/catalog\?/.test(d.vinted) ? d.vinted :
+        'https://www.vinted.pl/catalog?search_text='+encodeURIComponent(query);
+      const stamp = f.priced_at ? ' · wycena '+new Date(f.priced_at*1000).toLocaleString('pl-PL',
+        {day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit',timeZone:'Europe/Warsaw'}) : '';
+      const estimate = research ? '<strong>Cel od '+money(f.target_sell)+'</strong><small>Sprawdź cenę wystawienia na Vinted</small>' :
+        '<strong>Szac. +'+money(f.stress_net)+' · '+esc(f.stress_roi)+'%</strong><small>Przy wystawieniu za '+money(f.stress_sell)+' (−15%)</small>';
+      return '<article class="radar-item"><div class="radar-flag">'+esc(f.reason)+stamp+'</div><h3>'+esc(d.title)+'</h3>'+
+        '<small>'+esc(d.domain)+' · '+esc(d.sizes.join(', '))+(d.sku?' · '+esc(d.sku):'')+'</small>'+
+        '<div>Koszt <b>'+money(f.cost)+'</b> · bez straty od '+money(f.break_even)+'</div>'+estimate+
+        (research?'':'<small>Cel od '+money(f.target_sell)+'</small>')+
+        '<label class="radar-ask">Twoja cena <input type="number" step="1" min="1" max="999999" inputmode="numeric" placeholder="np. 150"> zł'+
+        '<output aria-live="polite"></output></label>'+
+        '<div class="radar-links">'+link(d.url,'Sklep')+link(vinted,'Vinted')+
+        (ref?link(ref.url,ref.store+' · '+money(ref.price)):'')+'</div></article>';
+    }
+    function render() {
+      if (!snapshot) return;
+      const research = mode.value === 'research';
+      const max = budget.value === '' ? Infinity : budget.valueAsNumber;
+      const live = snapshot.items.filter(d => d.flip?.expires > Date.now()/1000 && d.flip.cost <= max);
+      const exact = live.filter(d => d.flip.level === 'exact').length;
+      const leads = live.filter(d => d.flip.level === 'research').length;
+      const rows = live.filter(d => mode.value === 'priced' ? ['exact','verify'].includes(d.flip.level) : d.flip.level === mode.value);
+      rows.sort((a,b) => research ? a.flip.target_sell-b.flip.target_sell :
+        (b.flip.level==='exact')-(a.flip.level==='exact') || b.flip.stress_net-a.flip.stress_net);
+      byId('radarSummary').textContent = snapshot.items.length+' ofert w zestawieniu · '+exact+' z tym samym kodem · '+
+        (live.length-leads-exact)+' do weryfikacji · '+leads+' do wyceny po SKU · stan z '+new Date(snapshot.stamp*1000).toLocaleString('pl-PL');
+      byId('radarAll').href = research ? '/board.html#research' : '/board.html#radar';
+      const shown = rows.slice(0,4);
+      if (previousRows && shown.length === previousRows.length && shown.every((d,i)=>d===previousRows[i])) return;
+      previousRows = shown;
+      if (shown.length) {
+        cards.innerHTML = shown.map(card).join('');
+        cards.querySelectorAll('.radar-ask input').forEach((input,i)=>bindQuote(input,shown[i].flip));
+      }
+      else cards.textContent = 'Brak świeżych ofert dla tych filtrów. Zmień budżet lub sposób wyceny.';
+    }
+    mode.onchange = render;
+    budget.oninput = render;
+    byId('resaleRadar').hidden = false;
+    byId('radarSummary').textContent = 'Wczytuję dane v17…';
+    fetch('/board-data.json', {cache:'no-store', credentials:'omit'}).then(r => {
+      if (!r.ok) throw new Error('board unavailable');
+      return r.json();
+    }).then(data => {
+      if (!Array.isArray(data.items)) throw new Error('invalid snapshot');
+      snapshot = data;
+      render();
+      setInterval(render, 60000); // Expire old cards locally, without running a scan.
+    }).catch(() => { byId('radarSummary').textContent = 'Nie udało się odczytać danych v17.'; });
   }
 
   function renderTopKpis() {
@@ -2084,6 +2192,7 @@ var EMBEDDED_BENCHMARKS = globalThis.EMBEDDED_BENCHMARKS = /*BENCHMARKS_DATA*/nu
     });
   });
 
+  mountRadar();
   renderTopKpis();
   populateControls();
   renderHealth();

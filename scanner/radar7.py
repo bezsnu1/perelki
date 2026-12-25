@@ -346,6 +346,7 @@ def evaluate(offers, histories, stores, cfg, rules, db, fx, now, budget, fast=Fa
         d.update(discount)
         d.update(sku=value7.code(o),gender=gender_of(o,st['url']),
                  sizes=token,discount=o.discount_pct,omnibus=o.omnibus_pln,fee=fee,free=threshold,
+                 base_fee=base_fee,currency=o.currency,
                  cost=round(o.price_pln+fee,2),image=o.image,query=value7.search(o),
                  broader=build_query(o.brand,o.title),shipping_unknown=(not fee and not free_shipping and d.get('source_type')!='rss'),
                  vinted=vinted_search_url(value7.search(o),False,store_kind(o.title,o.category)))

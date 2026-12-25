@@ -1,19 +1,19 @@
 from collections import Counter
 import json
 from pathlib import Path
-from . import valuation7
+from . import valuation7, resell_radar
 from .engine7 import combine, write_json
 
 # Tylko tyle danych trafia na strone. Reszta zostaje w deals.json.
 FIELDS = ('id', 'domain', 'brand', 'title', 'url', 'price', 'original', 'discount', 'stamp', 'source_type', 'merchant', 'hot_temp',
-          'promo', 'promo_price', 'sku', 'sku_hint', 'gender', 'sizes', 'fee', 'free', 'image', 'shipping_unknown', 'vinted', 'garment',
+          'promo', 'promo_price', 'sku', 'sku_hint', 'gender', 'sizes', 'fee', 'base_fee', 'currency', 'free', 'image', 'shipping_unknown', 'vinted', 'garment',
           'band', 'basket_fee', 'basket_cost', 'est_mid', 'hype_line', 'color_tier', 'liquidity', 'first_seen', 'shoe', 'kit', 'radar',
           'shops', 'peers', 'proof', 'clash', 'lens_confidence', 'lens_anchor', 'lens_med', 'lens_resale', 'lens_resale_max', 'lens_profit',
           'lens_profit_max', 'sure', 'tier', 'buy_grade', 'est_grade',
           'resell_score', 'net_profit_pln', 'roi_pct', 'margin_pct', 'resell_gross_pln', 'resell_base_pln', 'total_buy_cost_pln',
           'selling_costs_pln', 'platform_fee_pln', 'negotiation_buffer_pln', 'packaging_pln', 'return_risk_pln', 'return_risk_tier',
           'return_risk_label', 'resell_platform', 'resell_source', 'platform_profits', 'size_tier', 'size_score', 'hot_sizes',
-          'mid_sizes', 'brick_sizes', 'size_note', 'condition_grade', 'traps', 'trap_codes', 'risk_level', 'is_risky',
+          'mid_sizes', 'brick_sizes', 'size_note', 'condition_grade', 'flip', 'traps', 'trap_codes', 'risk_level', 'is_risky',
           'confidence_score', 'confidence_label', 'resell_label', 'sku_cache_used')
 
 
@@ -68,6 +68,7 @@ def render(feeds,cfg,site,now):
     path=Path(site)
     path.mkdir(parents=True,exist_ok=True)
     items=combine(feeds,now,cfg['buffer'])
+    resell_radar.enrich(items, now)
     data={'items':[_slim(d) for d in items],'stamp':now,'links':cfg['manual'],'reserve':cfg['buffer'],
           'nodes':{f['node']+('-fast' if f['fast'] else '-full'):f['stamp'] for f in feeds},
           'rules':{'trap':valuation7.TRAP_BELOW,'hero':valuation7.SURE_FROM[True],'shoe':60,'other':valuation7.SURE_FROM[False],'thin':valuation7.THIN_FROM},

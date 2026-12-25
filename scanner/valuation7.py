@@ -57,7 +57,9 @@ def _same_code(d: dict, entry: dict) -> bool:
         return False
     if entry.get('match'):
         return entry['match'] == 'exact'
-    return match7.has_code(d.get('brand', ''), sku, match7.url_text(entry.get('url', '')))
+    # A tracking parameter may refer to a different colour than the product page.
+    path = str(entry.get('url') or '').split('?', 1)[0].split('#', 1)[0]
+    return match7.has_code(d.get('brand', ''), sku, match7.url_text(path))
 
 
 def shop_links(d: dict, rec: dict | None, now: int) -> list[dict]:

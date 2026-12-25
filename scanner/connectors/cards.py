@@ -163,6 +163,23 @@ def split_cards(body: str, start_rx: re.Pattern, must_rx: re.Pattern, max_len: i
     return cards
 
 
+_CONDITIONAL_PRICE = re.compile(
+    r'\b(?:rat[ayę]|ratach|miesięcznie|z kodem|po kodzie|z kuponem|po kuponie|z kartą|dla klubowiczów)\b'
+    r'|/\s*(?:mies|msc|month)|(?:installment|instalment|coupon|promo-code|price--code|omnibus)', re.I)
+
+
+def _unit_price(pattern, body):
+    """Only unconditional prices. A coupon or a monthly instalment is not the price of one item."""
+    for match in pattern.finditer(body):
+        fragment = match.group(0)
+        if _CONDITIONAL_PRICE.search(fragment) or _CONDITIONAL_PRICE.search(text(fragment)):
+            continue
+        value = num(text(match.group(1)))
+        if value > 0:
+            return value
+    return 0.0
+
+
 # --- IdoSell -----------------------------------------------------------------
 IDO_START = re.compile(r'<(?:div|li|article)\b[^>]*\sdata-product_id="\d+"', re.I)
 IDO_NAME = re.compile(r'(<a\b[^>]*%s[^>]*>)(.*?)</a>' % cls("product__name"), re.I | re.S)
@@ -184,7 +201,7 @@ def parse_idosell(body: str, store: dict, fx: dict, base_url: str) -> list[Offer
         tag, inner = nm.group(1), nm.group(2)
         title = text(inner) or attr(tag, "title")
         rest = card[nm.end():]
-        price = num(text(_first(IDO_PRICE, rest)))
+        price = _unit_price(IDO_PRICE, rest)
         old = num(text(_first(IDO_OLD, rest)))
         omni = num(text(_first(IDO_OMNI, rest) or _first(IDO_OMNI_RC, rest))) or omnibus_from_text(rest)
         if not old and omni > price:
@@ -353,7 +370,7 @@ PS_NAME = re.compile(
     r'<(h[1-6]|div|p|a)\b[^>]*class="[^"]*(?<![\w-])(?:product-title|product-miniature__title|product-name)(?![\w-])[^"]*"[^>]*>(.*?)</\1>',
     re.I | re.S,
 )
-PS_PRICE_CONTENT = re.compile(r'<span\b[^>]*class="price"[^>]*\scontent="([\d.]+)"', re.I)
+PS_PRICE_CONTENT = re.compile(r'<span\b[^>]*class="price"[^>]*\scontent="([\d.]+)"[^>]*>[^<]*', re.I)
 PS_PRICE = re.compile(
     r'<(?:span|div)\b[^>]*class="[^"]*(?<![\w-])(?:price|product-miniature__price)(?![\w-])[^"]*"[^>]*>([^<]*\d[^<]*)<',
     re.I,
@@ -376,7 +393,7 @@ def parse_prestashop(body: str, store: dict, fx: dict, base_url: str) -> list[Of
         alt = attr(img, "alt")
         if title.endswith(("...", "…")) and alt.startswith(title.rstrip(".… ")):
             title = alt  # PrestaShop skraca dlugie nazwy na listingu
-        price = float(_first(PS_PRICE_CONTENT, card) or 0) or num(_first(PS_PRICE, card))
+        price = _unit_price(PS_PRICE_CONTENT, card) or _unit_price(PS_PRICE, card)
         old = num(_first(PS_OLD, card))
         if not old and price > 0:
             damt = num(_first(PS_DISC_AMT, card))

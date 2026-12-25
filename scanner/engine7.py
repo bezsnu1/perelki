@@ -256,28 +256,97 @@ def revalue(d, rec, now, reserve):
 
 
 def add_peers(rows, feeds, now):
-    """Ten sam kod producenta w innych sklepach z naszego skanu: gotowe, darmowe porownanie cen."""
-    found={}
-    def put(brand,sku,url,price,stamp):
-        if not (brand and sku and url and price) or not -120<=now-stamp<=21600:
-            return
-        shops=found.setdefault((brand,match7.norm_code(sku)),{})
-        dom=domain_of(url)
-        if dom not in shops or price<shops[dom]['price']:
-            shops[dom]=dict(store=dom,price=round(price),url=url)
+    """Najpierw aktualny odczyt URL, potem najtańszy zgodny rozmiar u sprzedawcy."""
+
+    def sizes(item):
+        return {history7.clean_size_token(x).upper().replace(',', '.').removeprefix('EU ').strip()
+                for x in item.get('sizes') or [] if x} - {''}
+
+    feeds = [f for f in feeds if f.get('format') == 7]
+    removed = {}
     for feed in feeds:
-        if feed.get('format')!=7:
+        for key, stamp in (feed.get('removed') or {}).items():
+            if -120 <= now - stamp <= 21600:
+                removed[key] = max(stamp, removed.get(key, 0))
+
+    latest = {}
+    removed_urls = set()
+    known_sizes = {}
+
+    def put(item, stamp, brand, sku, direct):
+        url = item.get('url') or ''
+        if not isinstance(url, str) or not url.startswith('https://'):
+            return
+        if not isinstance(stamp, (int, float)) or not -120 <= now - stamp <= 21600:
+            return
+        try:
+            key = history7.url_key(url)
+            dom = domain_of(url)
+        except ValueError:
+            return
+        if not dom or urlsplit(url).username is not None:
+            return
+        available = sizes(item)
+        if direct:
+            if item.get('id') in removed:
+                removed_urls.add(key)
+            if available:
+                previous, seen = known_sizes.get(key, (0, set()))
+                if stamp >= previous:
+                    known_sizes[key] = (stamp, seen | available if stamp == previous else available)
+        # Ten sam URL może mieć osobne ceny rozmiarów z jednego odczytu.
+        # Przy tym samym czasie pełny odczyt wygrywa z kopią w polu peers.
+        rank = (stamp, direct)
+        current, offers = latest.get(key, (None, []))
+        if current is not None and current > rank:
+            return
+        if rank != current:
+            offers = []
+            latest[key] = rank, offers
+        if stamp <= max(removed.get(item.get('id'), 0), removed.get(history7.uid(key), 0)):
+            return
+        price = item.get('price')
+        if not brand or not sku or isinstance(price, bool) or not isinstance(price, (float, int)):
+            return
+        if not 1 <= price < 100000:
+            return
+        code = match7.norm_code(sku)
+        if not code or item.get("brand", brand) != brand or match7.norm_code(item.get("sku") or sku) != code:
+            return
+        offers.append(((brand, code), available, dict(store=dom, price=round(price, 2), url=url, at=stamp, direct=direct)))
+
+    for feed in feeds:
+        for item in feed.get('items', []):
+            stamp = item.get('stamp') or 0
+            put(item, stamp, item.get('brand'), item.get('sku'), True)
+            if stamp <= removed.get(item.get('id'), 0) or not -120 <= now - stamp <= 21600:
+                continue
+            for peer in item.get('peers') or []:
+                if isinstance(peer, dict):
+                    put(peer, peer.get('stamp') or peer.get('at') or stamp, item.get('brand'), item.get('sku'), False)
+    found = {}
+    for url_key, ((_, direct), offers) in latest.items():
+        # Skrócony wpis bez rozmiarów nie może przywrócić wycofanego wariantu.
+        if not direct and url_key in removed_urls:
             continue
-        for it in feed.get('items',[]):
-            put(it.get('brand'),it.get('sku'),it.get('url'),it.get('price'),it.get('stamp') or 0)
-            for p in it.get('peers') or []:
-                put(it.get('brand'),it.get('sku'),p.get('url'),p.get('price'),it.get('stamp') or 0)
+        for key, available, peer in offers:
+            if not direct and not available and url_key in known_sizes:
+                available = known_sizes[url_key][1]
+            found.setdefault(key, []).append((available, peer))
     for d in rows:
         d.pop('peers',None)
         if not d.get('sku'):
             continue
         own=domain_of(d.get('url') or '')
-        others=[p for dom,p in found.get((d['brand'],match7.norm_code(d['sku'])),{}).items() if dom!=own]
+        wanted = sizes(d)
+        shops = {}
+        for available, peer in found.get((d['brand'], match7.norm_code(d['sku'])), []):
+            dom = peer['store']
+            if dom == own or (wanted and available and wanted.isdisjoint(available)):
+                continue
+            if dom not in shops or peer['price'] < shops[dom]['price']:
+                shops[dom] = peer
+        others = list(shops.values())
         if others:
             # Drugi szyld tej samej firmy i sklep zagraniczny to dobra podpowiedz, ale nie dowod ceny w Polsce.
             mine=valuation7.seller(d.get('url') or '')
@@ -433,7 +502,16 @@ def combine(feeds,now,reserve=.1,sku_cache=None):
         merged.append(revalue(d,rec,now,reserve))
     merged=[d for d in merged if d]
     add_peers(merged,feeds,now)
+    # Older feeds store converted PLN prices, but omit the original billing currency.
+    stores = {}
+    if any(d.get('store_id') and not d.get('currency') for d in merged):
+        _, stores = config(Path(__file__).resolve().parents[1], 'local')
     for d in merged:
+        if not d.get('currency') and d.get('store_id') in stores:
+            st = stores[d['store_id']]
+            d['currency'] = st.get('currency') or 'PLN'
+            if (st.get('shipping_currency') or d['currency']) == 'PLN':
+                d.setdefault('base_fee', d.get('fee') or st.get('shipping_to_pl') or 0)
         d.update(valuation7.value(d,d.get('lens_live'),now,reserve))
         resell_engine.enrich_deal(d,sku_cache=cache,now=now)
     return sorted(merged,key=lambda d:(bool(d.get('is_risky')),-int(d.get('resell_score') or 0),-float(d.get('net_profit_pln') or 0.0),radar7.rank(d)))
