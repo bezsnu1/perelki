@@ -515,8 +515,8 @@ class All23StoreAdaptersFixtureTest(unittest.TestCase):
         offers = ad.parse(html, "https://www.endclothing.com/eu/sale/footwear")
         self.assertEqual(len(offers), 1)
         self._assert_valid_offer(offers[0], source="end_clothing_eu", brand="New Balance", sku="M1906RA")
-        # UK 8, 8.5, 9 -> EU 42.5, 43, 44
-        self.assertEqual(offers[0].sizesEU, ["42.5", "43", "44"])
+        # Official New Balance UK -> EU (UK = US - 0.5): UK 8, 8.5, 9 -> EU 42, 42.5, 43
+        self.assertEqual(offers[0].sizesEU, ["42", "42.5", "43"])
         self.assertGreater(offers[0].shippingPLN, 0.0)
 
     def test_15_sns_adapter(self):
@@ -622,7 +622,8 @@ class All23StoreAdaptersFixtureTest(unittest.TestCase):
         offers = ad.parse(payload, "https://www.asos.com/men/sale/shoes-boots-trainers/cat/?cid=1935")
         self.assertEqual(len(offers), 1)
         self._assert_valid_offer(offers[0], source="asos_eu", brand="New Balance", sku="M2002RDA")
-        self.assertEqual(offers[0].sizesEU, ["42.5", "44"])
+        # Official New Balance UK -> EU: UK 8, 9 -> EU 42, 43
+        self.assertEqual(offers[0].sizesEU, ["42", "43"])
         self.assertEqual(offers[0].shippingPLN, 0.0)  # 84 EUR >= 60 EUR free shipping
 
     # --- Layer 3: 3 PL Secondary Market / Classifieds Adapters (dedup + anti-fake/used/kids) ---

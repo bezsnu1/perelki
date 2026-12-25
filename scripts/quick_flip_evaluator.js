@@ -22,23 +22,26 @@
   let platformFees = null;
   let antifake = null;
   let importCalc = null;
+  let brandSizeMatrix = null;
   if (typeof require === 'function') {
     try { platformFees = require('./platform_fees.js'); } catch { platformFees = null; }
     try { antifake = require('./antifake_detector.js'); } catch { antifake = null; }
     try { importCalc = require('./import_cost_calc.js'); } catch { importCalc = null; }
+    try { brandSizeMatrix = require('./brand_size_matrix.js'); } catch { brandSizeMatrix = null; }
   } else if (root) {
     platformFees = root.PerelkiPlatformFees || null;
     antifake = root.PerelkiAntiFake || null;
     importCalc = root.PerelkiImportCalc || null;
+    brandSizeMatrix = root.PerelkiBrandSizeMatrix || null;
   }
-  const api = factory(platformFees, antifake, importCalc);
+  const api = factory(platformFees, antifake, importCalc, brandSizeMatrix);
   if (typeof module === 'object' && module.exports) {
     module.exports = api;
   }
   if (root) {
     root.PerelkiQuickFlip = api;
   }
-})(typeof globalThis !== 'undefined' ? globalThis : this, function (platformFees, antifake, importCalc) {
+})(typeof globalThis !== 'undefined' ? globalThis : this, function (platformFees, antifake, importCalc, brandSizeMatrix) {
   const TIER_TARGETS = {
     HOT: { minProfitPln: 70, minRoiPct: 25, estDaysDefault: 5, labelPl: 'HOT (szybka rotacja)' },
     MID: { minProfitPln: 80, minRoiPct: 30, estDaysDefault: 14, labelPl: 'MID (umiarkowana rotacja)' },
@@ -157,9 +160,37 @@
   }
 
   /**
-   * Klasyfikuje rozmiar EU (w tym ułamki adidas 1/3 i 2/3) lub odzieżowy na HOT / MID / BRICK.
+   * Klasyfikuje rozmiar (EU, US, UK, CM, JP, ułamki 1/3 i 2/3, WMNS, GS/Youth lub odzież)
+   * z wykorzystaniem brand-specific matrycy rozmiarówek (`brand_size_matrix.js`).
    */
-  function classifySizeLiquidity(sizeRaw, { gender = 'u', category = 'footwear' } = {}) {
+  function classifySizeLiquidity(sizeRaw, opts = {}) {
+    const safeOpts = opts && typeof opts === 'object' ? opts : {};
+    const { gender = 'u', category = 'footwear', brand = '', sku = '', title = '' } = safeOpts;
+
+    if (brandSizeMatrix && typeof brandSizeMatrix.classifyBrandSizeLiquidity === 'function') {
+      const bmRes = brandSizeMatrix.classifyBrandSizeLiquidity(sizeRaw, {
+        gender,
+        category,
+        brand,
+        sku,
+        title,
+      });
+      return {
+        sizeNormalized: bmRes.sizeNormalized,
+        sizeEuNum: bmRes.sizeEuNum,
+        tier: bmRes.tier,
+        liquidityCode: bmRes.liquidityCode,
+        isYouthGS: bmRes.isYouthGS,
+        brand: bmRes.brand,
+        brandLabel: bmRes.brandLabel,
+        gender: bmRes.gender,
+        labelPl: bmRes.labelPl,
+        estSellDays: bmRes.estSellDays,
+        conversion: bmRes.conversion,
+        warningsPl: bmRes.warningsPl || [],
+      };
+    }
+
     const raw = String(sizeRaw || '')
       .replace(/⅓/g, ' 1/3')
       .replace(/⅔/g, ' 2/3')
@@ -171,14 +202,14 @@
       .toUpperCase();
 
     if (!raw) {
-      return { sizeNormalized: '', sizeEuNum: null, tier: 'MID', labelPl: TIER_TARGETS.MID.labelPl, estSellDays: 14 };
+      return { sizeNormalized: '', sizeEuNum: null, tier: 'MID', liquidityCode: 'MID', isYouthGS: false, labelPl: TIER_TARGETS.MID.labelPl, estSellDays: 14, warningsPl: [] };
     }
 
     if (category === 'apparel' || /^(?:XXS|2XS|XS|S|M|L|XL|XXL|2XL|3XL)$/.test(raw)) {
       let tier = 'BRICK';
       if (['M', 'L', 'XL'].includes(raw)) tier = 'HOT';
       else if (['S', 'XXL', '2XL'].includes(raw)) tier = 'MID';
-      return { sizeNormalized: raw, sizeEuNum: null, tier, labelPl: TIER_TARGETS[tier].labelPl, estSellDays: TIER_TARGETS[tier].estDaysDefault };
+      return { sizeNormalized: raw, sizeEuNum: null, tier, liquidityCode: tier, isYouthGS: false, labelPl: TIER_TARGETS[tier].labelPl, estSellDays: TIER_TARGETS[tier].estDaysDefault, warningsPl: [] };
     }
 
     let eu = null;
@@ -191,7 +222,7 @@
     }
 
     if (eu === null) {
-      return { sizeNormalized: raw, sizeEuNum: null, tier: 'MID', labelPl: TIER_TARGETS.MID.labelPl, estSellDays: 14 };
+      return { sizeNormalized: raw, sizeEuNum: null, tier: 'MID', liquidityCode: 'MID', isYouthGS: false, labelPl: TIER_TARGETS.MID.labelPl, estSellDays: 14, warningsPl: [] };
     }
 
     const g = String(gender || 'u').toLowerCase();
@@ -211,8 +242,11 @@
       sizeNormalized: raw,
       sizeEuNum: r2(eu),
       tier,
+      liquidityCode: tier,
+      isYouthGS: false,
       labelPl: TIER_TARGETS[tier].labelPl,
       estSellDays: TIER_TARGETS[tier].estDaysDefault,
+      warningsPl: [],
     };
   }
 
@@ -242,14 +276,16 @@
    * Główna funkcja oceny 1-klikowej (Quick-Flip Live Evaluator).
    * Zwraca kompletną kartę decyzji: KUP / NEGOCJUJ / OMIŃ.
    */
-  function evaluateQuickFlip(input = {}, opts = {}) {
+  function evaluateQuickFlip(rawInput = {}, rawOpts = {}) {
+    const input = rawInput && typeof rawInput === 'object' ? rawInput : {};
+    const opts = rawOpts && typeof rawOpts === 'object' ? rawOpts : {};
     const src = resolveSourceContext(input);
     const benchmarks = getBenchmarks(opts);
 
     const priceNative = Math.max(0, num(input.price ?? input.buyPrice ?? input.priceNative, 0));
-    const title = String(input.title || '').trim();
-    const description = String(input.description || '').trim();
-    const explicitSku = String(input.sku || input.styleCode || '').trim().toUpperCase();
+    const title = String(input.title || '').replace(/\0/g, '').trim();
+    const description = String(input.description || '').replace(/\0/g, '').trim();
+    const explicitSku = String(input.sku || input.styleCode || '').replace(/\0/g, '').trim().toUpperCase();
     const extractedSku = explicitSku || (antifake ? antifake.extractSkuFromText(`${title} ${description}`) : '');
     const condition = String(input.condition || 'DS').toUpperCase();
     const taxMode = String(input.taxMode || opts.taxMode || 'ryczalt_3');
@@ -268,15 +304,19 @@
     const categoryRaw = String(input.category || (benchEntry ? benchEntry.category : '') || '').toLowerCase();
     const resellCategory = categoryRaw === 'apparel' ? 'apparel' : 'footwear';
     const importCategory = categoryRaw || 'footwear';
+    const resolvedBrand = String(input.brand || (benchEntry ? benchEntry.brand : '') || '');
     const gender = String(input.gender || (benchEntry ? benchEntry.gender : '') || (/\b(women|wmns|damski|\(w\))\b/i.test(title) ? 'w' : 'u')).toLowerCase();
 
-    // 2. Płynność rozmiaru (HOT / MID / BRICK)
+    // 2. Płynność i konwersja rozmiaru per marka (HOT / MID / BRICK / YOUTH_GS)
     const sizeInfo = classifySizeLiquidity(input.size ?? input.sizeEU ?? input.size_eu, {
       gender,
       category: resellCategory,
+      brand: resolvedBrand,
+      sku: extractedSku,
+      title,
     });
     const benchTier = benchEntry && benchEntry.sizes ? benchEntry.sizes[sizeInfo.tier] : null;
-    if (benchTier && benchTier.est_sell_days) {
+    if (benchTier && benchTier.est_sell_days && !sizeInfo.isYouthGS) {
       sizeInfo.estSellDays = benchTier.est_sell_days;
     }
 
@@ -293,23 +333,33 @@
       cardFxSpreadPct: input.cardFxSpreadPct,
       fxRates: opts.fxRates,
     };
-    const importCost = importCalc
-      ? importCalc.calculateImportCost(importOpts)
-      : {
-          storeId: src.storeId,
-          storeName: src.displaySource,
-          zone: src.currency === 'PLN' ? 'PL' : 'EU',
-          currency: src.currency,
-          fxRate: src.currency === 'GBP' ? 5.05 : (src.currency === 'EUR' ? 4.30 : 1.0),
-          goodsPln: r2(priceNative * (src.currency === 'GBP' ? 5.05 : (src.currency === 'EUR' ? 4.30 : 1.0))),
-          shippingPln: src.isP2P ? num(input.shippingPln ?? 12, 12) : 0,
-          customsDutyPln: 0,
-          importVatPln: 0,
-          courierClearanceFeePln: 0,
-          totalImportExtrasPln: 0,
-          effectiveLandedCostPln: r2(priceNative * (src.currency === 'GBP' ? 5.05 : (src.currency === 'EUR' ? 4.30 : 1.0))),
-          warningPl: '',
-        };
+    let importCost = null;
+    let unsupportedCurrencyError = '';
+    if (importCalc) {
+      try {
+        importCost = importCalc.calculateImportCost(importOpts);
+      } catch (err) {
+        unsupportedCurrencyError = String(err && err.message ? err.message : err);
+      }
+    }
+    if (!importCost) {
+      const fx = src.currency === 'GBP' ? 5.05 : (src.currency === 'EUR' ? 4.30 : (src.currency === 'USD' ? 4.00 : 1.0));
+      importCost = {
+        storeId: src.storeId,
+        storeName: src.displaySource,
+        zone: src.currency === 'PLN' ? 'PL' : 'EU',
+        currency: src.currency,
+        fxRate: fx,
+        goodsPln: r2(priceNative * fx),
+        shippingPln: src.isP2P ? num(input.shippingPln ?? 12, 12) : 0,
+        customsDutyPln: 0,
+        importVatPln: 0,
+        courierClearanceFeePln: 0,
+        totalImportExtrasPln: 0,
+        effectiveLandedCostPln: r2(priceNative * fx),
+        warningPl: unsupportedCurrencyError ? `Nieobsługiwana waluta (${src.currency}) — przelicz cenę na PLN / EUR / GBP / USD.` : '',
+      };
+    }
 
     // 4. Szacowana cena rynkowa odsprzedaży (ręczna lub z resell_benchmarks.json per rozmiar HOT/MID/BRICK)
     const manualResalePln = num(input.resalePricePln ?? input.marketMedianPln ?? input.salePricePln, 0);
@@ -407,6 +457,18 @@
       color = 'red';
       reasonCode = 'ANTIFAKE_BLOCKED';
       reasonsPl.push(`Blokada Anti-Fake (${antiFakeReport.risk_score}/100, ${antiFakeReport.verdict}): wykryto krytyczne sygnały podróbki, repliki lub niespójnego SKU.`);
+    } else if (unsupportedCurrencyError) {
+      decision = 'OMIŃ';
+      decisionCode = 'SKIP';
+      color = 'red';
+      reasonCode = 'UNSUPPORTED_CURRENCY';
+      reasonsPl.push(`Nieobsługiwana waluta (${src.currency}): przelicz kwotę na PLN, EUR, GBP lub USD przed oceną opłacalności.`);
+    } else if (sizeInfo.isYouthGS && manualResalePln <= 0) {
+      decision = 'OMIŃ';
+      decisionCode = 'SKIP';
+      color = 'red';
+      reasonCode = 'GS_YOUTH_TRAP';
+      reasonsPl.push(`Pułapka rozmiarówki GS / Youth (${sizeInfo.conversion && sizeInfo.conversion.usLabel ? sizeInfo.conversion.usLabel : sizeInfo.sizeNormalized} • EU ${sizeInfo.sizeNormalized || '?'}): nie wyceniaj GS po cenach dorosłego modelu! Wpisz ręcznie realną cenę odsprzedaży GS jeśli chcesz przeliczyć marżę.`);
     } else if (marketResalePln <= 0 || !bestPlatform) {
       decision = 'OMIŃ';
       decisionCode = 'SKIP';
@@ -466,9 +528,15 @@
       }
     }
 
+    if (Array.isArray(sizeInfo.warningsPl) && sizeInfo.warningsPl.length) {
+      for (const w of sizeInfo.warningsPl) {
+        if (!reasonsPl.includes(w)) reasonsPl.push(w);
+      }
+    }
+
     // Złożony Quick-Flip Score (0–100)
     let quickScore = 0;
-    if (!antiFakeReport.is_blocked && marketResalePln > 0 && bestPlatform) {
+    if (!antiFakeReport.is_blocked && !(sizeInfo.isYouthGS && manualResalePln <= 0) && marketResalePln > 0 && bestPlatform) {
       const profitPts = clamp((netProfitPln / 200) * 35, 0, 35);
       const roiPts = clamp((roiPct / 50) * 30, 0, 30);
       const sizePts = sizeInfo.tier === 'HOT' ? 20 : (sizeInfo.tier === 'MID' ? 12 : 3);
