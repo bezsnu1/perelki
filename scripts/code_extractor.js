@@ -3,20 +3,51 @@
 function perelkiByCode(code) {
   if (/nie jestem robotem|unusual traffic|nietypowy ruch|captcha/i.test(document.body?.innerText || '')) return { captcha: true };
   const own = (code || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
-  const hasOwnCode = s => own.length >= 5 && (s || '').toUpperCase().replace(/[^A-Z0-9]/g, '').includes(own);
-  const badHost = /(?:^|\.)(?:google\.|gstatic\.|googleusercontent\.|youtube\.|facebook\.|instagram\.|pinterest\.|tiktok\.|reddit\.|vinted\.|olx\.|allegrolokalnie\.|pepper\.|mydealz\.|dealabs\.|ebay\.|depop\.|grailed\.|poshmark\.|vestiairecollective\.|wallapop\.|sprzedajemy\.|gumtree\.|kleinanzeigen\.|footy\.com|stockx\.|temu\.|aliexpress\.|shein\.|wikipedia\.)|^about\.google$/i;
-  const used = /używan|pre-owned|second\s*hand|vintage/i;
+  const buildCodeRx = c => {
+    if (!c || c.length < 5 || !/\d{3}/.test(c)) return null;
+    const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const parts = [esc(c)];
+    if (c.length === 9 && /^(?:[A-Z]{2}\d{7}|\d{9})$/.test(c)) {
+      parts.push(esc(c.slice(0, 6)) + '[-_ /.]{0,2}' + esc(c.slice(6)));
+    } else if (c.length === 10 && /^\d{10}$/.test(c)) {
+      parts.push(esc(c.slice(0, 7)) + '[-_ /.]{0,2}' + esc(c.slice(7)));
+    } else if (c.length === 8 && /^\d{8}$/.test(c)) {
+      parts.push(esc(c.slice(0, 6)) + '[-_ /.]{0,2}' + esc(c.slice(6)));
+    } else if (c.length === 9 && /^A\d{8}$/.test(c)) {
+      parts.push(esc(c.slice(0, 5)) + '[-_ /.]{0,2}' + esc(c.slice(5)));
+    } else if (c.length === 11 && /^(?:11|20|21|22)\d{4}[A-Z]{2}\d{3}$/.test(c)) {
+      parts.push(esc(c.slice(0, 6)) + '[-_ /.]{0,2}' + esc(c.slice(6)));
+    }
+    return new RegExp(`(?<![A-Z0-9])(?:${parts.join('|')})(?:(?![A-Z0-9])|(?=(?:2XS|XXS|XS|S|M|L|XL|XXL|2XL|3XL)(?![A-Z0-9])))`, 'i');
+  };
+  const ownRx = buildCodeRx(own);
+  const hasOwnCode = s => Boolean(ownRx && s && ownRx.test(s));
+  const badHost = /(?:^|\.)(?:google\.|gstatic\.|googleusercontent\.|youtube\.|youtu\.be|facebook\.|instagram\.|pinterest\.|tiktok\.|reddit\.|twitter\.|x\.com|vinted\.|olx\.|allegrolokalnie\.|pepper\.|mydealz\.|dealabs\.|ebay\.|depop\.|grailed\.|poshmark\.|vestiairecollective\.|retromarche\.|wallapop\.|sprzedajemy\.|gumtree\.|kleinanzeigen\.|marktplaats\.|leboncoin\.|subito\.|willhaben\.|footy\.com|stockx\.|temu\.|aliexpress\.|shein\.|wikipedia\.)|^about\.google$/i;
+  const used = /u[zż]ywan|pre-?owned|second\s*hand|vintage/i;
   const gone = /brak w magazynie|wyprzedan|niedostępn|chwilowo brak|powiadom o dostępności|sold out|out of stock|ausverkauft|no disponible/i;
   const listing = /\/(?:listing|kategoria|kategorie|brands?|marka|search|szukaj|catalogsearch|collections)(?:\/?$|\/(?!.*\d{3}))|[?&](?:string|q|query|szukaj)=/i;
-  const oldPrice = /regularn|katalogow|oryginaln|sugerowan|przed\s+obni|30\s+dni|najniższ|dostaw|wysyłk|rabat|oszcz|kupon|powyżej|taniej\s+o|\brat[aąy]?\b/i;
+  const oldPrice = /regularn|katalogow|oryginaln|sugerowan|detaliczn|przed\s+obni|30\s+dni|najniższ|zwykle|było|poprzedni|dostaw|wysyłk|przesyłk|kurier|paczkomat|zamówieni|rabat|oszcz|kupon|powyżej|taniej\s+o|\brat[aąy]?\b|ratach|miesięcz/i;
+  const modelNumBefore = /(?:air[\s-]*force|jordan|air[\s-]*max|vomero|pegasus|dunk|tiro|entrada|condivo|squadra|campus|sl|xt|gel)\s*$/i;
   const hostOf = a => { try { return new URL(a.href).hostname.toLowerCase().replace(/^www\./, ''); } catch { return ''; } };
   const links = [...document.querySelectorAll('a[href^="https://"]')].filter(a => { const h = hostOf(a); return h && !badHost.test(h); });
-  const priceIn = t => {
+  const priceIn = raw => {
+    const t = (raw || '').replace(/[^\S\u00a0\u202f]+/g, ' ');
     let best = 0;
-    for (const m of t.matchAll(/(\d{1,3}(?:[\s\u00a0]\d{3})+(?:[,.]\d{2})?|\d+(?:[,.]\d{2})?)\s*zł/gi)) {
-      if (oldPrice.test(t.slice(Math.max(0, m.index - 26), m.index).split(/zł/i).pop())) continue;
-      const p = Math.round(parseFloat(m[1].replace(/[\s\u00a0]+/g, '').replace(',', '.')));
-      if (p >= 25 && p <= 2500 && (!best || p < best)) best = p;
+    const rxs = [
+      /(?<![\d.,])(\d{1,3}(?:[\s\u00a0\u202f]\d{3})+(?:[,.]\d{2})?|\d+(?:[,.]\d{2})?)\s*(?:zł(?![a-z0-9ąćęłńóśźż])|PLN\b)/gi,
+      /\bPLN[\s\u00a0\u202f]*(\d{1,3}(?:[\s\u00a0\u202f]\d{3})+(?:[,.]\d{2})?|\d+(?:[,.]\d{2})?)(?![\d.,])/gi,
+    ];
+    for (const rx of rxs) {
+      for (const m of t.matchAll(rx)) {
+        const before = t.slice(Math.max(0, m.index - 48), m.index).split(/zł|PLN/i).pop() || '';
+        if (oldPrice.test(before)) continue;
+        let numStr = m[1];
+        if (/^\d{1,2} \d{3}(?:[,.]\d{2})?$/.test(numStr) && modelNumBefore.test(before)) {
+          numStr = numStr.split(' ').pop();
+        }
+        const p = Math.round(parseFloat(numStr.replace(/[\s\u00a0\u202f]+/g, '').replace(',', '.')));
+        if (p >= 25 && p <= 2500 && (!best || p < best)) best = p;
+      }
     }
     return best;
   };
@@ -29,15 +60,18 @@ function perelkiByCode(code) {
       if ((up.innerText || '').length > 1500 || [...up.querySelectorAll('a[href^="https://"]')].some(x => { const h = hostOf(x); return h && !badHost.test(h) && h !== hostOf(a); })) break;
       box = up;
     }
-    const text = (box.innerText || '').replace(/[\s\u00a0]+/g, ' ');
-    if (!(hasOwnCode(a.href) || hasOwnCode(text)) || used.test(text)) continue;
+    const rawText = box.innerText || '';
+    const text = rawText.replace(/[\s\u00a0\u202f]+/g, ' ');
     const u = new URL(a.href);
-    for (const k of [...u.searchParams.keys()]) if (/^(?:srsltid|gclid|gad_|utm_)/i.test(k)) u.searchParams.delete(k);
+    for (const k of [...u.searchParams.keys()]) if (/^(?:srsltid|gclid|gad_|utm_|fbclid)/i.test(k)) u.searchParams.delete(k);
     u.hash = '';
+    let urlSubject = u.pathname + ' ' + u.search;
+    try { urlSubject = decodeURIComponent(u.pathname) + ' ' + u.search; } catch {}
+    if (!(hasOwnCode(urlSubject) || hasOwnCode(text)) || used.test(text)) continue;
     if (u.pathname.length < 4 || listing.test(u.pathname + u.search)) continue;
     // Allegro mixes prices of other offers into its description, so only the link is kept.
-    const host = hostOf(a), price = /^allegro\./.test(host) ? 0 : priceIn(text), had = shops.get(host);
-    if (!had) shops.set(host, { url: u.href, store: host, lens_price: price, trusted: true, code_hit: true, gone: gone.test(text), is_pl: host.endsWith('.pl') || /\/pl(?:[-_\/]|$)/i.test(u.pathname) || /^(?:answear|r-gol|boozt|booztlet)\.com$/.test(host) });
+    const host = hostOf(a), price = /^allegro\./.test(host) ? 0 : priceIn(rawText), had = shops.get(host);
+    if (!had) shops.set(host, { url: u.href, store: host, lens_price: price, trusted: true, code_hit: true, gone: gone.test(text), is_pl: host.endsWith('.pl') || /\/pl(?:[-_\/]|$)/i.test(u.pathname) || /^(?:answear|r-gol|boozt|booztlet|(?:sklep\.)?sizeer|futbolemotion)\.com$/.test(host) });
     else {
       if (price && (!had.lens_price || price < had.lens_price)) had.lens_price = price;
       if (gone.test(text)) had.gone = true;

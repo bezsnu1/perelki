@@ -95,10 +95,35 @@ def _number(raw) -> float:
     return float(s) if re.fullmatch(r"\d+(?:\.\d+)?", s) else parse_num(s)
 
 
-def _names_brand(brand: str, text: str) -> bool:
-    low = text.lower()
-    words = {"jordan": ("jordan", "nike"), "adidas": ("adidas", "originals", "terrex")}.get(brand.lower(), (brand.lower(),))
-    return any(w in low for w in words) or M.norm(brand).strip() in M.norm(low)
+_BRAND_WORDS = {
+    "nike": ("nike", "nikelab", "nikesb", "nikecourt", "swoosh", "dri fit", "drifit", "tech fleece", "air max", "air force", "nsw"),
+    "jordan": ("jordan", "air jordan", "jumpman", "nike m j", "nike w j"),
+    "adidas": ("adidas", "adidasoriginals", "adicolor", "trefoil", "terrex", "tiro", "firebird", "beckenbauer", "zne", "z n e"),
+}
+
+
+def _names_brand(brand: str, text: str, *, allow_family: bool = False) -> bool:
+    if not brand or not text:
+        return False
+    norm_t = M.norm(text)
+    b_low = brand.lower().strip()
+    b_norm = M.norm(brand).strip()
+    aliases = list(_BRAND_WORDS.get(b_low, ()))
+    if b_low == "jordan" and allow_family:
+        aliases.append("nike")
+    for a in M.BRAND_ALIASES.get(brand, ()):
+        an = M.norm(a).strip()
+        if an and an not in aliases:
+            aliases.append(an)
+    if b_norm and b_norm not in aliases:
+        aliases.append(b_norm)
+    if not any(f" {w} " in norm_t for w in aliases):
+        return False
+    # Jesli strona podaje wprost inna znana marke i nie wymienia naszej (np. "Puma Tiro" lub "Jack & Jones"), odrzuc.
+    found = M.brand_of(text)
+    if found and M.brand_family(found) != M.brand_family(brand) and f" {b_norm} " not in norm_t:
+        return False
+    return True
 
 
 def _offer_nodes(product: dict, depth: int = 0) -> list[dict]:
@@ -175,7 +200,7 @@ def parse_store_page(body: str, url: str, brand: str = "", fx: dict | None = Non
         return no("blocked_page")  # np. ceneo.pl oddaje programom pustą stronę bez nazwy towaru
     kind, page_code = match7.match_kind(facts, body, brand, sku)
     exact = kind == "exact"
-    if exact and brand and not match7.has_code(brand, sku, facts["shown"]) and not _names_brand(brand, facts["shown"]):
+    if exact and brand and not match7.has_code(brand, sku, facts["shown"]) and not _names_brand(brand, facts["shown"], allow_family=True):
         return no("gone_page", in_stock=False)  # kod został tylko w adresie, a strona pokazuje już co innego
     if exact and match7.dearer_set(facts["name"], title or facts["name"]):
         return no("misfit_set", name=facts["name"][:80])

@@ -17,32 +17,46 @@ REPO='https://github.com/bezsnu1/perelki.git'
 TRAILER='Co-authored-by: OpenBot <335604065+openbotgit[bot]@users.noreply.github.com>'
 
 
-def publish(src):
-    # Osobny klon, aby nigdy nie zatwierdzić lokalnych plików użytkownika.
+def publish(src, repo=REPO, tries=5):
+    # Osobny klon + bezkonfliktowy commit na wierzchu FETCH_HEAD (bez rebase w katalogu roboczym).
+    import random
+    src=Path(src)
     rel='data/feeds7/'+src.name
+    raw=src.read_bytes()
+    local_stamp=int(json.loads(raw).get('stamp') or 0)
+    msg='Perełki v9 · '+src.stem+'\n\n'+TRAILER+'\n'
     with tempfile.TemporaryDirectory(prefix='perelki-sync-') as tmp:
-        def git(*args,check=True):
-            proc=subprocess.run(['git',*args],cwd=tmp,capture_output=True,timeout=120,
-                                env=dict(os.environ,GIT_TERMINAL_PROMPT='0'))
+        def git(*args,data=None,env=None,check=True):
+            proc=subprocess.run(['git','-c','user.name=Perelki','-c','user.email=bot@perelki.local',*args],
+                                cwd=tmp,input=data,capture_output=True,timeout=120,
+                                env=dict(os.environ,GIT_TERMINAL_PROMPT='0',**(env or {})))
             if check and proc.returncode:
                 raise RuntimeError('Nie udał się etap Git '+args[0]+'. Sprawdź dostęp do repozytorium.')
             return proc
-        git('clone','-q','--depth=1','--single-branch','--branch','main','--filter=blob:none','--sparse',REPO,'.')
+        git('clone','-q','--depth=1','--single-branch','--branch','main','--filter=blob:none','--sparse',repo,'.')
         git('sparse-checkout','set','data/feeds7')
-        path=Path(tmp)/rel
-        path.parent.mkdir(parents=True,exist_ok=True)
-        if path.exists() and json.loads(path.read_bytes())['stamp']>=json.loads(src.read_bytes())['stamp']:
-            return False
-        shutil.copyfile(src,path)
-        git('add','--',rel)
-        git('-c','user.name=Perelki','-c','user.email=bot@perelki.local','commit','-m',
-            'Perełki v9 · '+src.stem+'\n\n'+TRAILER,'--',rel)
-        for i in range(3):
-            if git('push','origin','HEAD:main',check=False).returncode==0:
+        for i in range(tries):
+            if i:
+                time.sleep(1.5+1.5*i+random.uniform(0.2,1.0))
+                git('fetch','-q','--depth=1','origin','main')
+            head=git('rev-parse','FETCH_HEAD' if i else 'HEAD').stdout.decode('utf-8','replace').strip()
+            rem=git('show',head+':'+rel,check=False)
+            if rem.returncode==0 and rem.stdout:
+                try:
+                    if int(json.loads(rem.stdout).get('stamp') or 0)>=local_stamp:
+                        return False
+                except ValueError:
+                    pass
+            with tempfile.TemporaryDirectory(prefix='perelki-idx-') as idxt:
+                env={'GIT_INDEX_FILE':str(Path(idxt)/'index')}
+                git('read-tree',head,env=env)
+                blob=git('hash-object','-w','--stdin',data=raw).stdout.decode('utf-8','replace').strip()
+                git('update-index','--add','--cacheinfo','100644,'+blob+','+rel,env=env)
+                tree=git('write-tree',env=env).stdout.decode('utf-8','replace').strip()
+            commit=git('commit-tree',tree,'-p',head,data=msg.encode('utf-8')).stdout.decode('utf-8','replace').strip()
+            if git('push','-q','origin',commit+':refs/heads/main',check=False).returncode==0:
                 return True
-            time.sleep(2+i)
-            git('pull','--rebase','origin','main')
-        raise RuntimeError('Nie udało się opublikować migawki po 3 próbach')
+        raise RuntimeError(f'Nie udało się opublikować migawki po {tries} próbach')
 
 
 def main(sync=False):

@@ -1,0 +1,1936 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src https: data:; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<title>Perełki Resell Master — Fast Flip Feed, Health &amp; Flip Portfolio</title>
+<style>
+  :root {
+    --bg: #0b0e14;
+    --surface: #131823;
+    --surface-2: #1b2232;
+    --border: #263044;
+    --text: #edf2f7;
+    --muted: #94a3b8;
+    --green: #10b981;
+    --green-soft: rgba(16, 185, 129, 0.16);
+    --yellow: #f59e0b;
+    --yellow-soft: rgba(245, 158, 11, 0.16);
+    --red: #ef4444;
+    --red-soft: rgba(239, 68, 68, 0.16);
+    --blue: #38bdf8;
+    --blue-soft: rgba(56, 189, 248, 0.15);
+    --purple: #a78bfa;
+    --radius: 14px;
+    --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0; background: var(--bg); color: var(--text);
+    font-family: var(--font); -webkit-font-smoothing: antialiased;
+  }
+  a { color: inherit; text-decoration: none; }
+  .wrap { max-width: 1380px; margin: 0 auto; padding: 14px 12px 72px; }
+
+  /* Header & Tabs */
+  .topbar {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+    gap: 10px; padding: 14px 16px; margin-bottom: 12px;
+    background: linear-gradient(135deg, #131a29, #101622);
+    border: 1px solid var(--border); border-radius: var(--radius);
+  }
+  .brand-title { font-size: 18px; font-weight: 800; letter-spacing: -0.02em; display: flex; align-items: center; gap: 8px; }
+  .badge-v3 { font-size: 11px; font-weight: 800; padding: 2px 8px; border-radius: 999px; background: var(--green-soft); color: var(--green); border: 1px solid rgba(16,185,129,.35); }
+  .kpi-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .kpi {
+    display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px;
+    border-radius: 10px; background: var(--surface-2); border: 1px solid var(--border);
+    font-size: 12px; font-weight: 600;
+  }
+  .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; flex: 0 0 auto; }
+  .dot.green { background: var(--green); box-shadow: 0 0 8px rgba(16,185,129,.6); }
+  .dot.yellow { background: var(--yellow); box-shadow: 0 0 8px rgba(245,158,11,.5); }
+  .dot.red { background: var(--red); box-shadow: 0 0 8px rgba(239,68,68,.55); }
+  .dot.cooldown { background: var(--purple); box-shadow: 0 0 8px rgba(167,139,250,.65); }
+
+  .main-tabs { display: flex; gap: 8px; margin-bottom: 14px; flex-wrap: wrap; }
+  .main-tab {
+    flex: 1 1 200px; display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    padding: 11px 16px; border-radius: 12px; border: 1px solid var(--border);
+    background: var(--surface); color: var(--muted); font-size: 14px; font-weight: 700; cursor: pointer;
+    transition: all .15s;
+  }
+  .main-tab.active {
+    background: linear-gradient(135deg, rgba(16,185,129,.18), rgba(56,189,248,.12));
+    color: var(--text); border-color: rgba(16,185,129,.55);
+  }
+  .view-panel { display: none; }
+  .view-panel.active { display: block; }
+
+  /* Health Dashboard */
+  .health-section {
+    background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 12px 14px; margin-bottom: 14px;
+  }
+  .section-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; cursor: pointer; user-select: none; }
+  .section-head h2 { margin: 0; font-size: 14px; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+  .toggle-btn {
+    background: var(--surface-2); color: var(--muted); border: 1px solid var(--border);
+    border-radius: 8px; padding: 4px 10px; font-size: 12px; font-weight: 600; cursor: pointer;
+  }
+  .health-layers { margin-top: 12px; display: grid; gap: 10px; }
+  .health-layers.collapsed { display: none; }
+  .layer-title { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin-bottom: 6px; }
+  .health-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(175px, 1fr)); gap: 8px; }
+  .store-chip {
+    display: flex; flex-direction: column; gap: 4px; padding: 9px 10px;
+    background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px;
+    cursor: pointer; transition: border-color .15s, transform .12s; text-align: left; color: var(--text);
+  }
+  .store-chip:hover { border-color: var(--blue); transform: translateY(-1px); }
+  .store-chip.active { border-color: var(--green); background: rgba(16,185,129,.1); }
+  .store-chip.circuit-open { border-color: rgba(167,139,250,.55); background: rgba(167,139,250,.09); }
+  .store-chip-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 12px; font-weight: 700; }
+  .store-chip-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .store-chip-meta { display: flex; align-items: center; justify-content: space-between; font-size: 11px; color: var(--muted); }
+  .err-tag { font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 6px; }
+  .err-tag.red { background: var(--red-soft); color: #fca5a5; }
+  .err-tag.yellow { background: var(--yellow-soft); color: #fcd34d; }
+  .err-tag.green { background: var(--green-soft); color: #6ee7b7; }
+  .err-tag.cooldown { background: rgba(167,139,250,.22); color: #ddd6fe; border: 1px solid rgba(167,139,250,.45); }
+
+  /* Sticky Mobile-First Filter Bar */
+  .filters {
+    position: sticky; top: 0; z-index: 20;
+    background: rgba(11, 14, 20, 0.94); backdrop-filter: blur(10px);
+    border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 10px 12px; margin-bottom: 14px; display: grid; gap: 8px;
+  }
+  .filter-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .input, .select {
+    background: var(--surface-2); color: var(--text); border: 1px solid var(--border);
+    border-radius: 10px; padding: 8px 11px; font-size: 13px; font-family: inherit; min-height: 38px;
+  }
+  .input { flex: 1 1 200px; }
+  .select { flex: 0 1 auto; }
+  .pills { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .pill {
+    background: var(--surface-2); color: var(--muted); border: 1px solid var(--border);
+    border-radius: 999px; padding: 6px 11px; font-size: 12px; font-weight: 600;
+    cursor: pointer; transition: all .15s; min-height: 32px;
+  }
+  .pill.active { background: var(--blue-soft); color: var(--blue); border-color: rgba(56,189,248,.5); }
+  .pill.hot.active { background: var(--green-soft); color: var(--green); border-color: rgba(16,185,129,.5); }
+  .pill.arb.active { background: rgba(167,139,250,.18); color: var(--purple); border-color: rgba(167,139,250,.55); }
+  .pill.shield.active { background: var(--yellow-soft); color: #fcd34d; border-color: rgba(245,158,11,.5); }
+  .pill.drop.active { background: var(--red-soft); color: #fca5a5; border-color: rgba(239,68,68,.55); }
+
+  /* Feed Grid & Deal Cards */
+  .feed-meta { display: flex; align-items: center; justify-content: space-between; font-size: 12px; color: var(--muted); margin: 4px 2px 10px; }
+  .feed-grid { display: grid; grid-template-columns: 1fr; gap: 12px; }
+  @media (min-width: 720px) { .feed-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (min-width: 1120px) { .feed-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+
+  .card {
+    background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+    overflow: hidden; display: flex; flex-direction: column;
+    content-visibility: auto; contain-intrinsic-size: 390px;
+  }
+  .card.grade-S { border-color: rgba(16, 185, 129, 0.55); box-shadow: 0 0 0 1px rgba(16,185,129,.18); }
+  .card.grade-A { border-color: rgba(56, 189, 248, 0.4); }
+  .card.price-error { border-color: rgba(239, 68, 68, 0.72); box-shadow: 0 0 0 1px rgba(239,68,68,.28); }
+  .card.risky { border-color: rgba(239, 68, 68, 0.55); opacity: 0.9; }
+  .card-top { display: flex; gap: 12px; padding: 12px; }
+  .thumb, .thumb-fallback {
+    width: 86px; height: 86px; flex: 0 0 86px; border-radius: 10px;
+    border: 1px solid var(--border);
+  }
+  .thumb { background: #1f2737; object-fit: cover; }
+  .thumb-fallback { background: linear-gradient(135deg, #1d2536, #131926); display: flex; align-items: center; justify-content: center; font-size: 24px; color: var(--muted); }
+  .card-info { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 5px; }
+  .card-badges { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
+  .tag { font-size: 10px; font-weight: 800; padding: 2px 7px; border-radius: 6px; letter-spacing: .02em; }
+  .tag-grade-S { background: var(--green); color: #042219; }
+  .tag-grade-A { background: var(--blue-soft); color: var(--blue); border: 1px solid rgba(56,189,248,.4); }
+  .tag-grade-B { background: var(--yellow-soft); color: #fcd34d; }
+  .tag-grade-C { background: var(--surface-2); color: var(--muted); }
+  .tag-score { background: rgba(16,185,129,.14); color: #6ee7b7; border: 1px solid rgba(16,185,129,.35); }
+  .tag-arb { background: rgba(167,139,250,.18); color: #ddd6fe; border: 1px solid rgba(167,139,250,.4); }
+  .tag-disc { background: var(--red-soft); color: #fca5a5; }
+  .tag-size-HOT { background: var(--green-soft); color: #6ee7b7; }
+  .tag-size-MID { background: var(--yellow-soft); color: #fcd34d; }
+  .tag-size-BRICK { background: var(--red-soft); color: #fca5a5; }
+  .tag-af-SAFE { background: var(--green-soft); color: #6ee7b7; border: 1px solid rgba(16,185,129,.35); }
+  .tag-af-CAUTION { background: var(--yellow-soft); color: #fcd34d; border: 1px solid rgba(245,158,11,.4); }
+  .tag-af-HIGH_RISK, .tag-af-LIKELY_FAKE { background: var(--red-soft); color: #fca5a5; border: 1px solid rgba(239,68,68,.5); }
+  .tag-best-plat { background: var(--blue-soft); color: #7dd3fc; border: 1px solid rgba(56,189,248,.4); }
+  .tag-bench { background: rgba(251,191,36,.14); color: #fde68a; border: 1px solid rgba(251,191,36,.35); }
+  .tag-price-error { background: var(--red); color: #fff; }
+  .tag-sharp-drop { background: rgba(249,115,22,.22); color: #fdba74; border: 1px solid rgba(249,115,22,.5); }
+  .tag-restock { background: rgba(16,185,129,.24); color: #a7f3d0; border: 1px solid rgba(16,185,129,.6); }
+  .tag-new-drop { background: var(--blue-soft); color: #bae6fd; border: 1px solid rgba(56,189,248,.45); }
+  .lc-bar {
+    margin: 0 12px 8px; padding: 6px 9px; border-radius: 8px;
+    background: var(--yellow-soft); border: 1px solid rgba(245,158,11,.35);
+    color: #fde68a; font-size: 11px; font-weight: 600;
+  }
+  .trap-bar {
+    margin: 0 12px 8px; padding: 6px 9px; border-radius: 8px;
+    background: var(--red-soft); border: 1px solid rgba(239,68,68,.35);
+    color: #fecaca; font-size: 11px; font-weight: 600;
+  }
+  .card-title { font-size: 14px; font-weight: 700; line-height: 1.28; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .card-sub { font-size: 12px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 6px; }
+  .card-metrics { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 0 12px 10px; }
+  .metric-box { background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px; }
+  .metric-label { font-size: 10px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+  .metric-val { font-size: 17px; font-weight: 800; margin-top: 2px; }
+  .metric-val.profit { color: var(--green); }
+  .metric-val.loss { color: var(--red); }
+  .metric-sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
+  .sizes-row { padding: 0 12px 10px; display: flex; flex-wrap: wrap; gap: 5px; }
+  .sz { font-size: 11px; font-weight: 600; padding: 3px 7px; border-radius: 6px; background: var(--surface-2); color: var(--muted); border: 1px solid var(--border); }
+  .sz.hot { background: var(--green-soft); color: #6ee7b7; border-color: rgba(16,185,129,.45); }
+  .sz.restock { background: rgba(245,158,11,.24); color: #fde68a; border-color: rgba(245,158,11,.65); font-weight: 800; }
+  .card-actions {
+    margin-top: auto; padding: 10px 12px 12px; border-top: 1px solid var(--border);
+    display: flex; flex-wrap: wrap; gap: 6px; align-items: center;
+  }
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+    padding: 7px 10px; border-radius: 9px; font-size: 12px; font-weight: 700;
+    border: 1px solid var(--border); background: var(--surface-2); color: var(--text);
+    cursor: pointer; min-height: 34px;
+  }
+  .btn:hover { border-color: var(--blue); }
+  .btn-buy { background: var(--green); color: #05261c; border-color: var(--green); flex: 1 1 auto; }
+  .btn-sku { font-family: var(--mono); background: #1e293b; color: #e2e8f0; border-color: #334155; }
+  .btn-portfolio { background: rgba(167,139,250,.18); color: #ddd6fe; border-color: rgba(167,139,250,.45); }
+  .btn-danger { background: var(--red-soft); color: #fca5a5; border-color: rgba(239,68,68,.4); }
+  .btn-link { font-size: 11px; padding: 6px 8px; color: var(--muted); }
+
+  /* Portfolio View */
+  .pf-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 10px; margin-bottom: 14px; }
+  .pf-kpi-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 14px; }
+  .pf-kpi-val { font-size: 22px; font-weight: 800; margin-top: 4px; }
+  .pf-grid-2 { display: grid; grid-template-columns: 1fr; gap: 12px; margin-bottom: 14px; }
+  @media (min-width: 900px) { .pf-grid-2 { grid-template-columns: 1fr 1fr; } }
+  .panel-box { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px; margin-bottom: 14px; }
+  .panel-box h3 { margin: 0 0 10px; font-size: 14px; font-weight: 800; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .pf-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: 8px; }
+  .pf-form label { display: flex; flex-direction: column; gap: 4px; font-size: 11px; color: var(--muted); font-weight: 600; }
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  th, td { text-align: left; padding: 8px 9px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+  th { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .04em; }
+  .status-pill { font-size: 10px; font-weight: 800; padding: 2px 7px; border-radius: 999px; }
+  .status-sold { background: var(--green-soft); color: #6ee7b7; }
+  .status-in_stock { background: var(--blue-soft); color: var(--blue); }
+  .status-listed { background: var(--yellow-soft); color: #fcd34d; }
+  .status-returned { background: var(--red-soft); color: #fca5a5; }
+  .modal-backdrop {
+    position: fixed; inset: 0; background: rgba(0,0,0,.68); display: none;
+    align-items: center; justify-content: center; z-index: 60; padding: 14px;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal {
+    background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 16px; width: 100%; max-width: 440px; display: grid; gap: 10px;
+  }
+  .modal h3 { margin: 0; font-size: 15px; }
+
+  .empty { text-align: center; padding: 42px 16px; color: var(--muted); background: var(--surface); border: 1px dashed var(--border); border-radius: var(--radius); }
+  .toast {
+    position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%) translateY(20px);
+    background: #10b981; color: #042219; font-weight: 800; font-size: 13px;
+    padding: 10px 16px; border-radius: 999px; opacity: 0; pointer-events: none;
+    transition: opacity .2s, transform .2s; z-index: 100; box-shadow: 0 8px 24px rgba(0,0,0,.45);
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  /* Wave 4: Finance PL, UK/EU Customs & Leaderboard */
+  .ndg-bar-track { height: 12px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--border); overflow: hidden; margin: 10px 0 8px; }
+  .ndg-bar-fill { height: 100%; border-radius: 999px; transition: width .25s ease; background: var(--green); }
+  .ndg-bar-fill.warn { background: var(--yellow); }
+  .ndg-bar-fill.danger { background: #f97316; }
+  .ndg-bar-fill.crit { background: var(--red); }
+  .fin-banner { padding: 10px 12px; border-radius: 10px; font-size: 12px; font-weight: 700; margin-top: 8px; border: 1px solid var(--border); }
+  .fin-banner.ok { background: var(--green-soft); color: #6ee7b7; border-color: rgba(16,185,129,.4); }
+  .fin-banner.warning { background: var(--yellow-soft); color: #fcd34d; border-color: rgba(245,158,11,.45); }
+  .fin-banner.high, .fin-banner.danger, .fin-banner.critical { background: var(--red-soft); color: #fca5a5; border-color: rgba(239,68,68,.5); }
+  .import-out-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 8px; margin-top: 10px; }
+  .hype-cell { display: inline-block; min-width: 44px; text-align: center; padding: 3px 7px; border-radius: 6px; font-weight: 800; font-size: 11px; }
+  .hype-cell.peak { background: rgba(16,185,129,.22); color: #6ee7b7; border: 1px solid rgba(16,185,129,.45); }
+  .hype-cell.strong { background: rgba(56,189,248,.18); color: #7dd3fc; border: 1px solid rgba(56,189,248,.38); }
+  .hype-cell.mid { background: rgba(245,158,11,.18); color: #fcd34d; border: 1px solid rgba(245,158,11,.38); }
+  .hype-cell.low { background: rgba(148,163,184,.14); color: #94a3b8; border: 1px solid rgba(148,163,184,.28); }
+  .sz-heatmap { display: grid; grid-template-columns: repeat(auto-fill, minmax(74px, 1fr)); gap: 6px; margin-top: 10px; }
+  .sz-tile { border-radius: 10px; padding: 8px 6px; text-align: center; border: 1px solid var(--border); display: flex; flex-direction: column; gap: 2px; }
+  .sz-tile.hot { background: rgba(16,185,129,.24); border-color: rgba(16,185,129,.6); color: #ecfdf5; }
+  .sz-tile.warm { background: rgba(16,185,129,.12); border-color: rgba(16,185,129,.35); color: #a7f3d0; }
+  .sz-tile.mid { background: rgba(56,189,248,.14); border-color: rgba(56,189,248,.38); color: #bae6fd; }
+  .sz-tile.cold { background: rgba(245,158,11,.12); border-color: rgba(245,158,11,.32); color: #fde68a; }
+  .sz-tile.brick { background: rgba(239,68,68,.15); border-color: rgba(239,68,68,.4); color: #fecaca; opacity: .88; }
+  .sz-tile .eu { font-size: 13px; font-weight: 800; }
+  .sz-tile .mult { font-size: 11px; font-weight: 700; }
+  .sz-tile .days { font-size: 10px; opacity: .82; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="topbar">
+    <div class="brand-title">
+      <span>🎯 Perełki Resell Master</span>
+      <span class="badge-v3">UNIFIED v8 · 43 SKLEPY</span>
+    </div>
+    <div class="kpi-row" id="kpiRow"></div>
+  </header>
+
+  <nav class="main-tabs" role="tablist">
+    <button type="button" class="main-tab active" id="tabBtnFeed" data-tab="feed">⚡ Fast Flip Feed &amp; Health <span id="tabFeedBadge"></span></button>
+    <button type="button" class="main-tab" id="tabBtnPortfolio" data-tab="portfolio">💼 Flip Portfolio &amp; Zyski <span id="tabPortfolioBadge"></span></button>
+    <button type="button" class="main-tab" id="tabBtnFinance" data-tab="finance">🇵🇱 Finanse PL, Cło UK/EU &amp; Leaderboard</button>
+    <button type="button" class="main-tab" id="tabBtnHype" data-tab="hype">📅 Hype Calendar &amp; Mapa EU</button>
+    <button type="button" class="main-tab" id="tabBtnStrategy" data-tab="strategy">💎 Hold vs Flip &amp; Alokator</button>
+    <a class="main-tab" id="linkQuickFlip" href="quick_flip.html" style="flex:0 1 auto;">🎯 Quick-Flip &amp; Bookmarklet ↗</a>
+  </nav>
+
+  <!-- TAB 1: FAST FLIP FEED & HEALTH -->
+  <div id="viewFeed" class="view-panel active">
+    <section class="health-section" aria-label="Health Dashboard sklepów">
+      <div class="section-head" id="healthToggle">
+        <h2>🩺 Health Dashboard Sklepów <span id="healthBadgeSummary" style="font-weight:600;color:var(--muted);font-size:12px;"></span></h2>
+        <button type="button" class="toggle-btn" id="healthToggleBtn">Zwiń / Rozwiń</button>
+      </div>
+      <div class="health-layers" id="healthLayers"></div>
+    </section>
+
+    <section class="filters" aria-label="Filtry okazji">
+      <div class="filter-row">
+        <input type="search" id="fSearch" class="input" placeholder="Szukaj SKU (np. DD1391-100, M2002RDA), modelu, sklepu..." autocomplete="off">
+        <select id="fStore" class="select" aria-label="Sklep"><option value="">Wszystkie sklepy</option></select>
+        <select id="fPlatform" class="select" aria-label="Platforma wyceny">
+          <option value="auto" selected>Wycena: Optymalna (Auto)</option>
+          <option value="vinted">Wycena: Vinted PL</option>
+          <option value="allegro_lokalnie">Wycena: Allegro Lokalnie</option>
+          <option value="allegro">Wycena: Allegro</option>
+          <option value="olx">Wycena: OLX</option>
+          <option value="stockx">Wycena: StockX EU</option>
+          <option value="goat">Wycena: GOAT / Alias EU</option>
+          <option value="klekt">Wycena: Klekt / Restocks EU</option>
+        </select>
+        <select id="fMinProfit" class="select" aria-label="Min. zysk netto">
+          <option value="0">Zysk: każdy</option>
+          <option value="50">Zysk: 50+ zł</option>
+          <option value="100" selected>Zysk: 100+ zł</option>
+          <option value="150">Zysk: 150+ zł</option>
+          <option value="200">Zysk: 200+ zł</option>
+          <option value="300">Zysk: 300+ zł</option>
+        </select>
+        <select id="fSort" class="select" aria-label="Sortowanie">
+          <option value="score">Sort: Resell Score ↓</option>
+          <option value="diff">Sort: Price-Drop / Restock ↓</option>
+          <option value="profit">Sort: Najwyższy zysk</option>
+          <option value="roi">Sort: Najwyższe ROI %</option>
+          <option value="price">Sort: Najniższa cena</option>
+          <option value="discount">Sort: Największy rabat %</option>
+        </select>
+      </div>
+      <div class="pills" id="brandPills"></div>
+      <div class="pills" id="quickPills">
+        <button type="button" class="pill shield active" id="btnHideRisky">🛡️ Ukryj ryzykowne / GS / Fake / BRICK</button>
+        <button type="button" class="pill hot" id="btnSafeOnly">✅ Tylko Anti-Fake SAFE</button>
+        <button type="button" class="pill drop" id="btnDiffOnly">🚨 Tylko Price-Drop / Restock</button>
+        <button type="button" class="pill hot" id="btnHotOnly">🔥 Tylko rozmiary HOT (37.5–45)</button>
+        <button type="button" class="pill arb" id="btnArbOnly">⚡ Tylko Arbitraż SKU</button>
+        <button type="button" class="pill active" data-layer="">Wszystkie warstwy</button>
+        <button type="button" class="pill" data-layer="pl_retail">🇵🇱 PL Sklepy</button>
+        <button type="button" class="pill" data-layer="eu_retail">🇪🇺 EU → PL</button>
+        <button type="button" class="pill" data-layer="pl_resale">♻️ Rynek Wtórny</button>
+      </div>
+    </section>
+
+    <div class="feed-meta">
+      <span id="feedCount">Ładowanie ofert...</span>
+      <span id="generatedAt"></span>
+    </div>
+    <main class="feed-grid" id="feedGrid"></main>
+  </div>
+
+  <!-- TAB 2: FLIP PORTFOLIO & PROFIT TRACKER -->
+  <div id="viewPortfolio" class="view-panel">
+    <div class="pf-kpis" id="pfKpis"></div>
+
+    <div class="panel-box">
+      <h3>
+        <span>➕ Dodaj kupioną parę do Flip Portfolio</span>
+        <span style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button type="button" class="btn" id="btnPfExportJson">⬇ Eksport JSON</button>
+          <button type="button" class="btn" id="btnPfExportCsv">⬇ Eksport CSV</button>
+          <label class="btn" style="margin:0;">⬆ Import JSON<input type="file" id="pfImportFile" accept="application/json" style="display:none;"></label>
+        </span>
+      </h3>
+      <form id="pfAddForm" class="pf-form">
+        <label>Data zakupu<input type="date" id="pfDate" class="input" required></label>
+        <label>SKU / Style Code<input type="text" id="pfSku" class="input" placeholder="np. M2002RDA"></label>
+        <label>Marka
+          <select id="pfBrand" class="select">
+            <option value="Nike">Nike</option>
+            <option value="Jordan">Jordan</option>
+            <option value="adidas">adidas</option>
+            <option value="New Balance">New Balance</option>
+            <option value="Asics">Asics</option>
+            <option value="Salomon">Salomon</option>
+            <option value="Inne">Inne</option>
+          </select>
+        </label>
+        <label>Model<input type="text" id="pfModel" class="input" placeholder="np. 2002R / Dunk Low" required></label>
+        <label>Rozmiar EU<input type="text" id="pfSize" class="input" placeholder="np. 43"></label>
+        <label>Sklep zakupu<input type="text" id="pfStore" class="input" placeholder="np. BSTN / eobuwie.pl"></label>
+        <label>Cena zakupu (PLN)<input type="number" step="0.01" min="0" id="pfBuy" class="input" placeholder="320" required></label>
+        <label>Wysyłka zakupu (PLN)<input type="number" step="0.01" min="0" id="pfBuyShip" class="input" value="0"></label>
+        <label style="justify-content:flex-end;"><button type="submit" class="btn btn-buy" style="height:38px;">Dodaj parę</button></label>
+      </form>
+    </div>
+
+    <div class="pf-grid-2">
+      <div class="panel-box">
+        <h3>📅 Podsumowanie miesięczne</h3>
+        <div class="table-wrap" id="pfMonthlyTable"></div>
+      </div>
+      <div class="panel-box">
+        <h3>🏆 Najbardziej dochodowe modele &amp; sklepy</h3>
+        <div class="table-wrap" id="pfRankingsTable"></div>
+      </div>
+    </div>
+
+    <div class="panel-box">
+      <h3>
+        <span>📦 Moje pary (Magazyn &amp; Sprzedane Flipy)</span>
+        <select id="pfFilterStatus" class="select">
+          <option value="">Wszystkie statusy</option>
+          <option value="in_stock">W magazynie</option>
+          <option value="listed">Wystawione</option>
+          <option value="sold">Sprzedane</option>
+          <option value="returned">Zwrócone</option>
+        </select>
+      </h3>
+      <div class="table-wrap" id="pfItemsTable"></div>
+    </div>
+  </div>
+
+  <!-- TAB 3: FINANSE PL, CŁO UK/EU & LEADERBOARD -->
+  <div id="viewFinance" class="view-panel">
+    <div class="panel-box">
+      <h3>
+        <span>🇵🇱 Ewidencja Resellera PL — Limit NDG &amp; Porównywarka JDG</span>
+        <span style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+          <select id="finTaxYear" class="select" aria-label="Rok i tryb limitu NDG">
+            <option value="2026:quarterly" selected>2026 — Limit kwartalny (10 813,50 zł / kw.)</option>
+            <option value="2025:monthly">2025 — Limit miesięczny (3 499,50 zł / mies.)</option>
+          </select>
+          <button type="button" class="btn btn-buy" id="btnTaxExportCsv">⬇ Eksport Ewidencji CSV (Excel UTF-8 BOM)</button>
+        </span>
+      </h3>
+      <div class="pf-kpis" id="finNdgKpis" style="margin-bottom:8px;"></div>
+      <div class="ndg-bar-track"><div class="ndg-bar-fill" id="finNdgBar" style="width:0%;"></div></div>
+      <div id="finNdgBanner" class="fin-banner ok"></div>
+      <div class="pf-grid-2" style="margin-top:12px;margin-bottom:0;">
+        <div class="table-wrap" id="finPeriodsTable"></div>
+        <div class="table-wrap" id="finRegimesTable"></div>
+      </div>
+    </div>
+
+    <div class="panel-box">
+      <h3>🛃 Kalkulator Importu &amp; Cła UK / EU → PLN + Realny Zysk Netto</h3>
+      <div class="pf-form" id="impCalcForm">
+        <label>Sklep / strefa zakupu
+          <select id="impStore" class="select">
+            <option value="footpatrol_uk">Footpatrol UK (GBP — DDU cło/VAT)</option>
+            <option value="size_uk">size? UK (GBP — DDU cło/VAT)</option>
+            <option value="end_clothing_uk">END. Clothing UK (GBP — DDU)</option>
+            <option value="end_clothing_eu">END. Clothing EU (EUR — DDP w cenie)</option>
+            <option value="bstn_eu" selected>BSTN DE (EUR — UE 0% cła)</option>
+            <option value="sns_eu">SNS EU (EUR — UE 0% cła)</option>
+            <option value="svd_eu">SVD ES (EUR — UE 0% cła)</option>
+            <option value="asphaltgold_eu">Asphaltgold DE (EUR — UE 0% cła)</option>
+            <option value="afew_eu">AFEW Store DE (EUR — UE 0% cła)</option>
+            <option value="einhalb43_eu">43einhalb DE (EUR — UE 0% cła)</option>
+            <option value="overkill_eu">Overkill DE (EUR — UE 0% cła)</option>
+            <option value="kith_eu">Kith EU (EUR — UE 0% cła)</option>
+            <option value="footshop_eu">Footshop CZ/EU (EUR — UE 0% cła)</option>
+            <option value="queens_eu">Queens CZ/EU (EUR — UE 0% cła)</option>
+            <option value="sneakerbaas_eu">Sneakerbaas NL (EUR — UE 0% cła)</option>
+            <option value="shinzo_eu">Shinzo Paris FR (EUR — UE 0% cła)</option>
+            <option value="slamjam_eu">Slam Jam IT (EUR — UE 0% cła)</option>
+            <option value="naked_cph_eu">Naked CPH DK (EUR — UE 0% cła)</option>
+            <option value="solebox_eu">Solebox DE (EUR — UE 0% cła)</option>
+            <option value="courir_eu">Courir FR (EUR — UE 0% cła)</option>
+            <option value="footlocker_eu">Foot Locker EU (EUR — UE 0% cła)</option>
+            <option value="asos_eu">ASOS EU (EUR — DDP w cenie)</option>
+          </select>
+        </label>
+        <label>Cena zakupu (waluta sklepu)<input type="number" step="0.01" min="1" id="impPrice" class="input" value="125"></label>
+        <label>Kategoria / materiał (cło UK &gt;150 €)
+          <select id="impCat" class="select">
+            <option value="footwear" selected>Obuwie syntetyk/siatka (16,9%)</option>
+            <option value="footwear_leather">Obuwie skóra naturalna (8,0%)</option>
+            <option value="apparel">Odzież / bluzy (12,0%)</option>
+          </select>
+        </label>
+        <label>Szac. cena sprzedaży (PLN)<input type="number" step="1" min="0" id="impSale" class="input" value="850"></label>
+        <label>Platforma sprzedaży
+          <select id="impSellPlat" class="select">
+            <option value="vinted" selected>Vinted PL</option>
+            <option value="allegro_lokalnie">Allegro Lokalnie</option>
+            <option value="stockx">StockX EU</option>
+            <option value="goat">GOAT / Alias EU</option>
+            <option value="klekt">Klekt / Restocks EU</option>
+          </select>
+        </label>
+        <label style="justify-content:center;"><span style="display:flex;gap:6px;align-items:center;"><input type="checkbox" id="impVatPayer"> Czynny VAT (JDG)</span></label>
+      </div>
+      <div id="impOutput"></div>
+    </div>
+
+    <div class="pf-grid-2">
+      <div class="panel-box">
+        <h3>🏆 Leaderboard Sklepów (Win-Rate &amp; ROI)</h3>
+        <div class="table-wrap" id="lbStoresTable"></div>
+      </div>
+      <div class="panel-box">
+        <h3>💎 Leaderboard Marek &amp; Top Połączenia</h3>
+        <div class="table-wrap" id="lbBrandsTable"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TAB 4: SEASONAL HYPE CALENDAR & EU SIZE-VALUE HEATMAP -->
+  <div id="viewHype" class="view-panel">
+    <div class="panel-box">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+        <h3>📅 Sezonowy Kalendarz Popytu (Q1–Q4) — Kiedy kupować, kiedy sprzedawać</h3>
+        <select id="hypePeriodSelect" class="select" style="max-width:260px;">
+          <option value="now">Bieżący miesiąc (Auto)</option>
+          <option value="Q1">Q1 (Sty–Mar · Zimowe wyprzedaże)</option>
+          <option value="Q2">Q2 (Kwi–Cze · Szczyt wiosenny)</option>
+          <option value="Q3">Q3 (Lip–Wrz · Summer Sale &amp; Back-to-School)</option>
+          <option value="Q4">Q4 (Paź–Gru · Zima/GTX &amp; Prezenty)</option>
+        </select>
+      </div>
+      <div id="hypeQuarterMeta" style="font-size:12px;color:var(--muted);margin:6px 0 10px;"></div>
+      <div class="pf-grid-2" id="hypeActionCards"></div>
+      <div class="table-wrap" id="hypeMatrixTable" style="margin-top:10px;"></div>
+    </div>
+
+    <div class="panel-box">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+        <h3>🔥 Wizualna Mapa Opłacalności Rozmiarów EU (35.5 → 48.5)</h3>
+        <select id="hypeSilhouetteSelect" class="select" style="max-width:300px;"></select>
+      </div>
+      <div id="hypeHeatmapMeta" style="font-size:12px;color:var(--muted);margin:6px 0 4px;"></div>
+      <div class="sz-heatmap" id="hypeSizeHeatmap"></div>
+    </div>
+  </div>
+
+  <!-- TAB 5: HOLD-VS-FLIP FORECASTER & 0-1 KNAPSACK CAPITAL ALLOCATOR -->
+  <div id="viewStrategy" class="view-panel">
+    <div class="panel-box">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+        <h3>⏳ Deadstock Hold-vs-Flip Forecaster (<code>adviseHoldVsFlip</code>)</h3>
+        <span style="font-size:11px;color:var(--muted);">18 profili sylwetek · płynność 0–100 · koszt kapitału · Annualized ROI %</span>
+      </div>
+      <div class="pf-form" style="margin-top:8px;">
+        <label>Model / SKU
+          <select id="holdSku" class="select">
+            <option value="DH6927-111">AJ4 Military Black (DH6927-111)</option>
+            <option value="L41086600">Salomon XT-6 Phantom (L41086600)</option>
+            <option value="1201A019-108">Asics Gel-Kayano 14 (1201A019-108)</option>
+            <option value="M2002RDA">NB 2002R Protection Pack (M2002RDA)</option>
+            <option value="U9060MAC">NB 9060 Sea Salt (U9060MAC)</option>
+            <option value="DD1391-100">Nike Dunk Low Panda (DD1391-100)</option>
+            <option value="B75806">adidas Samba OG (B75806)</option>
+            <option value="DZ5485-612">AJ1 High Lost &amp; Found (DZ5485-612)</option>
+          </select>
+        </label>
+        <label>Rozmiar EU
+          <input type="text" id="holdSize" class="input" value="43">
+        </label>
+        <label>Koszt zakupu (PLN)
+          <input type="number" id="holdBuy" class="input" min="50" step="10" value="720">
+        </label>
+        <label>Zysk teraz (PLN, opcjonalnie)
+          <input type="number" id="holdProfit" class="input" step="10" value="240">
+        </label>
+        <label>Kwartał zakupu
+          <select id="holdQuarter" class="select">
+            <option value="Q1">Q1 (Sty–Mar)</option>
+            <option value="Q2">Q2 (Kwi–Cze)</option>
+            <option value="Q3">Q3 (Lip–Wrz)</option>
+            <option value="Q4">Q4 (Paź–Gru)</option>
+          </select>
+        </label>
+        <label>Stan
+          <select id="holdCondition" class="select">
+            <option value="DS">DS (Nowe z pudełkiem)</option>
+            <option value="NO_BOX">NO_BOX (Brak pudełka)</option>
+            <option value="USED">USED (Używane)</option>
+          </select>
+        </label>
+        <label>Koszt kapitału (%/rok)
+          <input type="number" id="holdCapCost" class="input" min="0" max="100" step="1" value="15">
+        </label>
+        <div style="display:flex;align-items:flex-end;">
+          <button type="button" class="btn btn-buy" id="btnRunHold">Analizuj Hold vs Flip</button>
+        </div>
+      </div>
+      <div id="holdResultBox" style="margin-top:12px;font-size:12px;color:var(--muted);">Wybierz parametry i kliknij „Analizuj Hold vs Flip” (działa na żywo z <code>npm start</code>).</div>
+    </div>
+
+    <div class="panel-box">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+        <h3>🧮 0-1 Branch-and-Bound Capital Allocator (<code>capital_allocator.js</code>)</h3>
+        <span style="font-size:11px;color:var(--muted);">Dokładny plecak 0-1 vs naiwny Greedy · dywersyfikacja marek HHI · blokada fake/GS/BRICK</span>
+      </div>
+      <div class="pf-form" style="margin-top:8px;">
+        <label>Budżet zakupowy (PLN)
+          <input type="number" id="capBudget" class="input" min="200" step="100" value="2000">
+        </label>
+        <label>Profil strategii
+          <select id="capStrategy" class="select">
+            <option value="balanced" selected>Balanced (max 50% marka, max 35% Long Hold)</option>
+            <option value="fast_cashflow">Fast Cashflow (szybki obrót, max 15% Long Hold)</option>
+            <option value="growth_hold">Growth Hold (do 65% DS kolekcjonerski)</option>
+          </select>
+        </label>
+        <label>Kwartał rynku
+          <select id="capQuarter" class="select">
+            <option value="Q1">Q1 (Sty–Mar)</option>
+            <option value="Q2" selected>Q2 (Kwi–Cze)</option>
+            <option value="Q3">Q3 (Lip–Wrz)</option>
+            <option value="Q4">Q4 (Paź–Gru)</option>
+          </select>
+        </label>
+        <div style="display:flex;align-items:flex-end;gap:6px;flex-wrap:wrap;">
+          <button type="button" class="btn" data-cap-preset="2000">2 000 zł</button>
+          <button type="button" class="btn" data-cap-preset="5000">5 000 zł</button>
+          <button type="button" class="btn" data-cap-preset="10000">10 000 zł</button>
+          <button type="button" class="btn btn-buy" id="btnRunCapital">Optymalizuj Koszyk</button>
+        </div>
+      </div>
+      <div id="capResultBox" style="margin-top:12px;font-size:12px;color:var(--muted);">Kliknij „Optymalizuj Koszyk”, aby policzyć optymalny portfel zakupowy Branch-and-Bound + symulację 2k / 5k / 10k zł.</div>
+    </div>
+
+    <div class="panel-box">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+        <h3>📈 Weekly Market Movers &amp; Volatility Analyzer (<code>market_movers.js</code>)</h3>
+        <div style="display:flex;gap:6px;align-items:center;">
+          <select id="moversWindow" class="select" style="max-width:140px;">
+            <option value="7d" selected>Okno 7 dni</option>
+            <option value="30d">Okno 30 dni</option>
+            <option value="90d">Okno 90 dni</option>
+          </select>
+          <button type="button" class="btn btn-buy" id="btnRunMovers">Odśwież Movers</button>
+        </div>
+      </div>
+      <div id="moversResultBox" style="margin-top:10px;font-size:12px;color:var(--muted);">Kliknij „Odśwież Movers”, aby zobaczyć Top Wzrosty, Spadki, Dip-Buy i Volatility Score 0–100 (<code>/api/market-movers</code>).</div>
+    </div>
+
+    <div class="panel-box">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+        <h3>🔐 SHA-256 Vault Backup &amp; Integrity Status (<code>vault_backup.js</code>)</h3>
+        <button type="button" class="btn" id="btnRunVault">Sprawdź Integralność Vault</button>
+      </div>
+      <div id="vaultStatusBox" style="margin-top:10px;font-size:12px;color:var(--muted);">Status chronionych baz JSON i sum SHA-256 (<code>/api/vault-status</code> · read-only). Tworzenie kopii: <code>npm run vault:backup</code>.</div>
+    </div>
+  </div>
+</div>
+
+<!-- Sell Modal -->
+<div class="modal-backdrop" id="sellModal">
+  <div class="modal">
+    <h3>💰 Zaksięguj sprzedaż pary</h3>
+    <div id="sellModalTitle" style="font-size:12px;color:var(--muted);"></div>
+    <form id="pfSellForm" style="display:grid;gap:8px;">
+      <input type="hidden" id="sellItemId">
+      <label style="display:grid;gap:4px;font-size:12px;color:var(--muted);">Platforma sprzedaży
+        <select id="sellPlatform" class="select">
+          <option value="Vinted">Vinted (0% prowizji)</option>
+          <option value="OLX">OLX (0% prowizji)</option>
+          <option value="Allegro Lokalnie">Allegro Lokalnie (7.9% max 50 zł + 3 zł)</option>
+          <option value="Allegro">Allegro (10.5% + 4.99 zł)</option>
+          <option value="StockX">StockX (12.5% + 35 zł wys.)</option>
+          <option value="GOAT">GOAT (12.4% + 22 zł + 40 zł wys.)</option>
+          <option value="Klekt">Klekt (14% + 25 zł wys.)</option>
+        </select>
+      </label>
+      <label style="display:grid;gap:4px;font-size:12px;color:var(--muted);">Cena sprzedaży brutto (PLN)
+        <input type="number" step="0.01" min="1" id="sellPrice" class="input" required>
+      </label>
+      <label style="display:grid;gap:4px;font-size:12px;color:var(--muted);">Prowizja platformy (PLN — puste = auto)
+        <input type="number" step="0.01" min="0" id="sellFee" class="input" placeholder="Auto wg platformy">
+      </label>
+      <label style="display:grid;gap:4px;font-size:12px;color:var(--muted);">Koszt wysyłki / pakowania (PLN)
+        <input type="number" step="0.01" min="0" id="sellShip" class="input" value="8">
+      </label>
+      <label style="display:grid;gap:4px;font-size:12px;color:var(--muted);">Data sprzedaży
+        <input type="date" id="sellDate" class="input" required>
+      </label>
+      <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:4px;">
+        <button type="button" class="btn" id="btnCancelSell">Anuluj</button>
+        <button type="submit" class="btn btn-buy">Zapisz sprzedaż</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(function() {
+  const DATA = /*DASHBOARD_DATA*/null || {
+    offers: [], arbitrage: [], health: { stores: [], green: 0, yellow: 0, red: 0, totalOffers: 0 },
+    resellStats: {}, portfolio: { items: [] }, priceDiff: { summary: {}, events: [], sniperQueue: [] },
+    enabledBrands: ['Nike', 'Jordan', 'adidas', 'New Balance', 'Asics', 'Salomon'], generatedAt: ''
+  };
+
+  const LAYER_LABELS = {
+    pl_retail: '🇵🇱 Warstwa 1 — PL Sklepy / Outlety',
+    eu_retail: '🇪🇺 Warstwa 2 — EU Sklepy z wysyłką do PL',
+    pl_resale: '♻️ Warstwa 3 — Rynek Wtórny PL',
+  };
+
+  const PF_PLATFORM_FEES = {
+    Vinted: { pct: 0.0, cap: null, fixed: 0, ship: 0 },
+    OLX: { pct: 0.0, cap: null, fixed: 0, ship: 0 },
+    'Allegro Lokalnie': { pct: 0.079, cap: 50, fixed: 3, ship: 0 },
+    Allegro: { pct: 0.105, cap: null, fixed: 4.99, ship: 0 },
+    StockX: { pct: 0.125, cap: null, fixed: 0, ship: 35 },
+    GOAT: { pct: 0.124, cap: null, fixed: 22, ship: 40 },
+    Klekt: { pct: 0.14, cap: null, fixed: 0, ship: 25 },
+  };
+  const PF_STORAGE_KEY = 'perelki_flip_portfolio_v1';
+
+  const state = {
+    tab: 'feed', search: '', store: '', brand: '', layer: '', platform: 'auto',
+    hotOnly: false, safeOnly: false, diffOnly: false, arbOnly: false, hideRisky: true, minProfit: 0, sort: 'score', pfStatus: '',
+  };
+
+  const esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const safeHref = u => {
+    try {
+      const p = new URL(String(u || '').trim());
+      return (p.protocol === 'https:' || p.protocol === 'http:') ? esc(p.href) : '#';
+    } catch { return '#'; }
+  };
+  const safeImg = u => {
+    try {
+      const p = new URL(String(u || '').trim());
+      return (p.protocol === 'https:' || p.protocol === 'http:') ? esc(p.href) : '';
+    } catch { return ''; }
+  };
+  const fmtPln = n => Number.isFinite(Number(n)) ? `${Math.round(Number(n))} zł` : '—';
+  const r2 = n => { const v = Number(n || 0); return Math.sign(v) * Math.round(Math.abs(v) * 100 + 1e-9) / 100; };
+  const r1 = n => { const v = Number(n || 0); return Math.sign(v) * Math.round(Math.abs(v) * 10 + 1e-9) / 10; };
+  const todayIso = () => new Date().toISOString().slice(0, 10);
+
+  function showToast(msg) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(t._timer);
+    t._timer = setTimeout(() => t.classList.remove('show'), 2000);
+  }
+
+  function copySku(sku) {
+    if (!sku) return;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(sku).then(() => showToast(`Skopiowano SKU: ${sku}`)).catch(() => fallbackCopy(sku));
+    } else {
+      fallbackCopy(sku);
+    }
+  }
+  function fallbackCopy(text) {
+    const ta = document.createElement('textarea');
+    ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select();
+    try { document.execCommand('copy'); showToast(`Skopiowano SKU: ${text}`); } catch {}
+    document.body.removeChild(ta);
+  }
+
+  function lookupLinksFor(item) {
+    if (item.lookupLinks && item.lookupLinks.stockx) return item.lookupLinks;
+    const sku = item.sku || item.styleCode || '';
+    const q = encodeURIComponent(sku || `${item.brand || ''} ${item.title || ''}`.trim());
+    const qv = encodeURIComponent(sku ? `${item.brand || ''} ${sku}`.trim() : `${item.brand || ''} ${item.title || ''}`.trim());
+    return {
+      stockx: `https://stockx.com/search?s=${q}`,
+      vinted: `https://www.vinted.pl/catalog?search_text=${qv}&status_ids[]=6&status_ids[]=1`,
+      goat: `https://www.goat.com/search?query=${q}`,
+      klekt: `https://www.klekt.com/search?q=${q}`,
+    };
+  }
+
+  // Index Price-Drop / Restock events from DATA.priceDiff
+  const diffKeyOf = x => `${String(x.source || '').toLowerCase()}|${String(x.sku || x.styleCode || '').toUpperCase().replace(/[^A-Z0-9]/g, '')}`;
+  const diffQueueByKey = new Map();
+  for (const q of ((DATA.priceDiff && DATA.priceDiff.sniperQueue) || [])) {
+    diffQueueByKey.set(diffKeyOf(q), q);
+  }
+  function attachDiffFields(item) {
+    const dq = diffQueueByKey.get(diffKeyOf(item));
+    if (!dq) return item;
+    return {
+      ...item,
+      diffEventType: item.diffEventType || dq.diffEventType || '',
+      diffEventTypes: (item.diffEventTypes && item.diffEventTypes.length) ? item.diffEventTypes : (dq.diffEventTypes || []),
+      sniperPriority: item.sniperPriority || dq.sniperPriority || '',
+      sniperTag: item.sniperTag || dq.sniperTag || '',
+      priceDrop24hPct: Number(item.priceDrop24hPct || dq.priceDrop24hPct || 0),
+      restockedHotSizes: (item.restockedHotSizes && item.restockedHotSizes.length) ? item.restockedHotSizes : (dq.restockedHotSizes || []),
+      diffSummaryPl: item.diffSummaryPl || dq.diffSummaryPl || '',
+    };
+  }
+
+  // Build normalized feed items
+  const arbMap = new Map();
+  for (const a of (DATA.arbitrage || [])) arbMap.set(`${a.sku}|${a.source}`, a);
+  const feedItems = [];
+  for (const a of (DATA.arbitrage || [])) {
+    feedItems.push(attachDiffFields({ ...a, isArbitrage: true, pricePLN: a.buyPricePLN }));
+  }
+  for (const o of (DATA.offers || [])) {
+    if (o.sku && arbMap.has(`${o.sku}|${o.source}`)) continue;
+    const estProfit = o.originalPricePLN && o.originalPricePLN > o.totalCostPLN
+      ? Math.round(o.originalPricePLN * 0.78 - o.totalCostPLN) : 0;
+    const estRoi = o.totalCostPLN > 0 ? Math.round((estProfit / o.totalCostPLN) * 100) : 0;
+    feedItems.push(attachDiffFields({
+      ...o, buyPricePLN: o.pricePLN, netProfitPLN: Math.max(0, estProfit), roiPct: Math.max(0, estRoi),
+      bestPlatform: 'vinted', bestPlatformLabel: 'Vinted PL', bestNetProfitPLN: Math.max(0, estProfit), bestRoiPct: Math.max(0, estRoi),
+      antiFakeScore: 100, antiFakeRiskScore: 0, antiFakeVerdict: 'SAFE', antiFakeBlocked: false, antiFakeChecks: [],
+      marketMedianPLN: o.originalPricePLN || 0, peerStoresCount: 0, grade: estProfit >= 150 ? 'B' : 'C',
+      resellScore: estProfit >= 150 ? 60 : 35, sizeTier: (o.hotSizes && o.hotSizes.length) ? 'HOT' : 'MID',
+      isRisky: false, traps: [], isArbitrage: false, lookupLinks: lookupLinksFor(o),
+    }));
+  }
+
+  function hasPriceDiffSignal(item) {
+    return Boolean(
+      item.diffEventType
+      || Number(item.priceDrop24hPct || 0) >= 25
+      || (Array.isArray(item.restockedHotSizes) && item.restockedHotSizes.length > 0)
+    );
+  }
+  function diffPriorityScore(item) {
+    if (item.diffEventType === 'PRICE_ERROR') return 4;
+    if (Array.isArray(item.restockedHotSizes) && item.restockedHotSizes.length) return 3;
+    if (item.diffEventType === 'SHARP_DROP_24H' || Number(item.priceDrop24hPct || 0) >= 25) return 2;
+    if (item.diffEventType === 'NEW_DROP_DEAL') return 1;
+    return 0;
+  }
+
+  function profitForPlatform(item) {
+    if (state.platform === 'auto') {
+      const pLabel = item.bestPlatformLabel || item.bestPlatform || 'Vinted PL';
+      const pNet = item.bestNetProfitPLN !== undefined && item.bestNetProfitPLN !== null ? Number(item.bestNetProfitPLN) : Number(item.netProfitPLN ?? 0);
+      const pRoi = item.bestRoiPct !== undefined && item.bestRoiPct !== null ? Number(item.bestRoiPct) : Number(item.roiPct ?? 0);
+      return { profit: pNet, roi: pRoi, label: pLabel, eligible: true };
+    }
+    if (item.platformProfits && item.platformProfits[state.platform]) {
+      const p = item.platformProfits[state.platform];
+      return { profit: Number(p.net_profit_pln ?? item.netProfitPLN ?? 0), roi: Number(p.roi_pct ?? item.roiPct ?? 0), label: state.platform, eligible: p.eligible !== false };
+    }
+    return { profit: Number(item.netProfitPLN ?? 0), roi: Number(item.roiPct ?? 0), label: state.platform, eligible: true };
+  }
+
+  const has100 = feedItems.some(x => profitForPlatform(x).profit >= 100);
+  state.minProfit = has100 ? 100 : 0;
+  document.getElementById('fMinProfit').value = String(state.minProfit);
+
+  // ---------------- FLIP PORTFOLIO ENGINE (mirrors scripts/flip_tracker.js) ----------------
+  function estimateFee(platform, sellPrice) {
+    const r = PF_PLATFORM_FEES[platform];
+    if (!r || sellPrice <= 0) return 0;
+    let v = sellPrice * r.pct;
+    if (r.cap !== null && v > r.cap) v = r.cap;
+    return r2(v + r.fixed);
+  }
+  function holdDaysOf(buyDate, soldDate) {
+    if (!buyDate || !soldDate) return null;
+    const a = Date.parse(`${buyDate}T00:00:00Z`), b = Date.parse(`${soldDate}T00:00:00Z`);
+    return (Number.isFinite(a) && Number.isFinite(b)) ? Math.max(0, Math.round((b - a) / 86400000)) : null;
+  }
+  function normalizeFlip(raw) {
+    const buyPricePLN = r2(Math.max(0, Number(raw.buyPricePLN || 0)));
+    const buyShippingPLN = r2(Math.max(0, Number(raw.buyShippingPLN || 0)));
+    const totalBuyCostPLN = r2(buyPricePLN + buyShippingPLN);
+    const status = raw.status || 'in_stock';
+    const sellPricePLN = raw.sellPricePLN !== null && raw.sellPricePLN !== undefined && raw.sellPricePLN !== '' ? r2(Number(raw.sellPricePLN)) : null;
+    const feePLN = raw.feePLN !== null && raw.feePLN !== undefined && raw.feePLN !== '' ? r2(Number(raw.feePLN)) : (status === 'sold' && sellPricePLN ? estimateFee(raw.platform, sellPricePLN) : 0);
+    const sellShippingPLN = r2(Math.max(0, Number(raw.sellShippingPLN || 0)));
+    let netProfitPLN = null, roiPct = null, holdDays = null;
+    if (status === 'sold' && sellPricePLN !== null) {
+      netProfitPLN = r2(sellPricePLN - feePLN - sellShippingPLN - totalBuyCostPLN);
+      roiPct = totalBuyCostPLN > 0 ? r1((netProfitPLN / totalBuyCostPLN) * 100) : 0;
+      holdDays = holdDaysOf(raw.purchaseDate, raw.soldDate);
+    } else if (status === 'returned') {
+      netProfitPLN = r2(-buyShippingPLN - sellShippingPLN);
+      roiPct = totalBuyCostPLN > 0 ? r1((netProfitPLN / totalBuyCostPLN) * 100) : 0;
+      holdDays = holdDaysOf(raw.purchaseDate, raw.soldDate);
+    }
+    return {
+      id: raw.id || `flip_${Date.now()}_${Math.random().toString(16).slice(2, 8)}`,
+      purchaseDate: raw.purchaseDate || todayIso(),
+      sku: String(raw.sku || '').toUpperCase().trim(),
+      brand: String(raw.brand || '').trim(),
+      model: String(raw.model || '').trim(),
+      sizeEU: String(raw.sizeEU || '').trim(),
+      sourceStore: String(raw.sourceStore || '').trim(),
+      buyPricePLN, buyShippingPLN, totalBuyCostPLN,
+      status, platform: raw.platform || '', sellPricePLN, feePLN, sellShippingPLN,
+      soldDate: raw.soldDate || null, netProfitPLN, roiPct, holdDays,
+      notes: String(raw.notes || '').trim(),
+    };
+  }
+
+  function loadPortfolio() {
+    const seeded = Array.isArray(DATA.portfolio && DATA.portfolio.items) ? DATA.portfolio.items : [];
+    let local = [];
+    try {
+      const saved = JSON.parse(localStorage.getItem(PF_STORAGE_KEY) || '[]');
+      if (Array.isArray(saved)) local = saved;
+    } catch {}
+    const byId = new Map();
+    for (const x of [...seeded, ...local]) {
+      const n = normalizeFlip(x);
+      byId.set(n.id, n);
+    }
+    return [...byId.values()];
+  }
+  let portfolioItems = loadPortfolio();
+  function savePortfolio() {
+    try { localStorage.setItem(PF_STORAGE_KEY, JSON.stringify(portfolioItems)); } catch {}
+  }
+
+  function computePfStats(items) {
+    const sold = items.filter(x => x.status === 'sold' && x.netProfitPLN !== null);
+    const active = items.filter(x => x.status === 'in_stock' || x.status === 'listed');
+    const totalProfit = r2(sold.reduce((a, x) => a + x.netProfitPLN, 0));
+    const totalCostSold = r2(sold.reduce((a, x) => a + x.totalBuyCostPLN, 0));
+    const capitalActive = r2(active.reduce((a, x) => a + x.totalBuyCostPLN, 0));
+    const weightedRoi = totalCostSold > 0 ? r1((totalProfit / totalCostSold) * 100) : 0;
+    const holds = sold.map(x => x.holdDays).filter(d => d !== null);
+    const avgHold = holds.length ? r1(holds.reduce((a, b) => a + b, 0) / holds.length) : 0;
+    const winRate = sold.length ? r1((sold.filter(x => x.netProfitPLN > 0).length / sold.length) * 100) : 0;
+
+    const months = new Map(), models = new Map(), stores = new Map();
+    for (const x of sold) {
+      const mk = (x.soldDate || x.purchaseDate || 'unknown').slice(0, 7);
+      const m = months.get(mk) || { month: mk, n: 0, rev: 0, cost: 0, fees: 0, profit: 0, hSum: 0, hN: 0 };
+      m.n++; m.rev += x.sellPricePLN || 0; m.cost += x.totalBuyCostPLN; m.fees += x.feePLN || 0; m.profit += x.netProfitPLN;
+      if (x.holdDays !== null) { m.hSum += x.holdDays; m.hN++; }
+      months.set(mk, m);
+
+      const mdlKey = `${x.brand || ''} ${x.model || x.sku || 'Inny'}`.trim();
+      const md = models.get(mdlKey) || { name: mdlKey, n: 0, cost: 0, profit: 0 };
+      md.n++; md.cost += x.totalBuyCostPLN; md.profit += x.netProfitPLN;
+      models.set(mdlKey, md);
+
+      const stKey = x.sourceStore || 'Nieznany sklep';
+      const st = stores.get(stKey) || { name: stKey, n: 0, cost: 0, profit: 0 };
+      st.n++; st.cost += x.totalBuyCostPLN; st.profit += x.netProfitPLN;
+      stores.set(stKey, st);
+    }
+    return {
+      totalPairs: items.length, soldCount: sold.length, activeCount: active.length,
+      totalProfit, weightedRoi, avgHold, capitalActive, winRate,
+      months: [...months.values()].sort((a, b) => b.month.localeCompare(a.month)),
+      topModels: [...models.values()].sort((a, b) => b.profit - a.profit).slice(0, 6),
+      topStores: [...stores.values()].sort((a, b) => b.profit - a.profit).slice(0, 6),
+    };
+  }
+
+  function renderTopKpis() {
+    const h = DATA.health || {};
+    const rs = DATA.resellStats || {};
+    const cb = DATA.circuitBreaker || {};
+    const ds = (DATA.priceDiff && DATA.priceDiff.summary) || {};
+    const diffAlertsCount = Number(ds.priceErrors || rs.priceErrors || 0)
+      + Number(ds.sharpDrops24h || rs.sharpDrops24h || 0)
+      + Number(ds.hotSizeRestocks || rs.hotSizeRestocks || 0);
+    const cbOpen = Number(h.circuitOpen || cb.open || rs.circuitOpenStores || 0);
+    const pfStats = computePfStats(portfolioItems);
+    document.getElementById('kpiRow').innerHTML = `
+      <span class="kpi"><span class="dot green"></span>${Number(h.green) || 0} OK</span>
+      <span class="kpi"><span class="dot yellow"></span>${Number(h.yellow) || 0} Uwaga</span>
+      <span class="kpi"><span class="dot red"></span>${Number(h.red) || 0} Błąd</span>
+      <span class="kpi" title="Sklepy w automatycznym cooldownie Circuit Breaker (0 ms skip)"><span class="dot cooldown"></span>${Number(cbOpen) || 0} Cooldown</span>
+      <span class="kpi">⚡ ${(DATA.arbitrage || []).length} Arbitraż</span>
+      <span class="kpi">🚨 ${Number(diffAlertsCount) || 0} Drop/Restock</span>
+      <span class="kpi">🛡️ ${Number(rs.antiFakeBlocked) || 0} Fake zablok.</span>
+      <span class="kpi">💼 ${pfStats.totalProfit >= 0 ? '+' : ''}${Math.round(pfStats.totalProfit)} zł zysku</span>
+    `;
+    document.getElementById('tabFeedBadge').textContent = `(${feedItems.length})`;
+    document.getElementById('tabPortfolioBadge').textContent = `(${portfolioItems.length})`;
+    document.getElementById('healthBadgeSummary').textContent = `(${h.totalStores || (h.stores || []).length} sklepów${cbOpen ? ` • ⏸ ${cbOpen} w cooldownie` : ''})`;
+    document.getElementById('generatedAt').textContent = DATA.generatedAt ? `Aktualizacja: ${DATA.generatedAt}` : '';
+  }
+
+  function renderHealth() {
+    const stores = (DATA.health && DATA.health.stores) || [];
+    const byLayer = { pl_retail: [], eu_retail: [], pl_resale: [] };
+    for (const s of stores) (byLayer[s.layer] = byLayer[s.layer] || []).push(s);
+    const container = document.getElementById('healthLayers');
+    let html = '';
+    for (const layerKey of ['pl_retail', 'eu_retail', 'pl_resale']) {
+      const list = byLayer[layerKey] || [];
+      if (!list.length) continue;
+      html += `<div><div class="layer-title">${esc(LAYER_LABELS[layerKey] || layerKey)} (${list.length})</div><div class="health-grid">`;
+      for (const s of list) {
+        const isCbOpen = s.circuitState === 'open' || s.skippedByCircuit || s.errorType === 'circuit_open';
+        const isCbProbe = s.circuitState === 'half_open';
+        const st = isCbOpen ? 'cooldown' : (s.status || 'yellow');
+        const errLabel = isCbOpen
+          ? `⏸ COOLDOWN ${Number(s.cooldownRemainingMin || 0) ? `${Number(s.cooldownRemainingMin)}m` : ''}`.trim()
+          : (isCbProbe
+            ? '🔄 PROBE'
+            : (s.errorType && s.errorType !== 'none'
+              ? s.errorType.replace('http_', 'HTTP ').replace('zero_offers', '0 ofert').toUpperCase()
+              : `${s.latencyMs || 0} ms`));
+        const metaRight = isCbOpen
+          ? (s.tripCount ? `trip #${Number(s.tripCount)} • 0 ms` : 'skip 0 ms')
+          : `HTTP ${Number(s.httpStatus || 0)}`;
+        html += `
+          <button type="button" class="store-chip ${isCbOpen ? 'circuit-open' : ''} ${state.store === s.storeId ? 'active' : ''}" data-store-id="${esc(s.storeId)}" title="${esc(s.errorMessage || s.storeName)}">
+            <div class="store-chip-top">
+              <span style="display:flex;align-items:center;gap:6px;min-width:0;">
+                <span class="dot ${esc(st)}"></span>
+                <span class="store-chip-name">${esc(s.storeName)}</span>
+              </span>
+              <span class="err-tag ${esc(st)}">${esc(errLabel)}</span>
+            </div>
+            <div class="store-chip-meta"><span>${Number(s.offersCount || 0)} ofert</span><span>${esc(metaRight)}</span></div>
+          </button>`;
+      }
+      html += '</div></div>';
+    }
+    container.innerHTML = html || '<div style="font-size:12px;color:var(--muted);">Brak danych o zdrowiu sklepów.</div>';
+    container.querySelectorAll('.store-chip').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const id = btn.getAttribute('data-store-id') || '';
+        state.store = state.store === id ? '' : id;
+        document.getElementById('fStore').value = state.store;
+        renderHealth(); renderFeed();
+      });
+    });
+  }
+
+  function populateControls() {
+    const storeSel = document.getElementById('fStore');
+    const seen = new Map();
+    for (const s of ((DATA.health && DATA.health.stores) || [])) seen.set(s.storeId, s.storeName);
+    for (const item of feedItems) if (!seen.has(item.source)) seen.set(item.source, item.sourceName || item.source);
+    for (const [id, name] of [...seen.entries()].sort((a, b) => a[1].localeCompare(b[1]))) {
+      const opt = document.createElement('option'); opt.value = id; opt.textContent = name; storeSel.appendChild(opt);
+    }
+    const brands = DATA.enabledBrands || ['Nike', 'Jordan', 'adidas', 'New Balance', 'Asics', 'Salomon'];
+    const bp = document.getElementById('brandPills');
+    bp.innerHTML = `<button type="button" class="pill active" data-brand="">Wszystkie marki</button>` +
+      brands.map(b => `<button type="button" class="pill" data-brand="${esc(b)}">${esc(b)}</button>`).join('');
+    bp.querySelectorAll('.pill').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.brand = btn.getAttribute('data-brand') || '';
+        bp.querySelectorAll('.pill').forEach(x => x.classList.toggle('active', x === btn));
+        renderFeed();
+      });
+    });
+    document.getElementById('pfDate').value = todayIso();
+    document.getElementById('sellDate').value = todayIso();
+  }
+
+  function renderFeed() {
+    const q = state.search.trim().toLowerCase();
+    let list = feedItems.filter(item => {
+      if (state.store && item.source !== state.store) return false;
+      if (state.brand && item.brand !== state.brand) return false;
+      if (state.layer && item.layer !== state.layer) return false;
+      if (state.hideRisky && (item.isRisky || item.antiFakeBlocked || item.sizeTier === 'BRICK')) return false;
+      if (state.safeOnly && (item.antiFakeVerdict && item.antiFakeVerdict !== 'SAFE')) return false;
+      if (state.diffOnly && !hasPriceDiffSignal(item)) return false;
+      if (state.hotOnly && !(item.sizeTier === 'HOT' || (item.hotSizes && item.hotSizes.length))) return false;
+      if (state.arbOnly && !item.isArbitrage) return false;
+      if (profitForPlatform(item).profit < state.minProfit) return false;
+      if (q) {
+        const hay = `${item.sku || ''} ${item.brand || ''} ${item.model || ''} ${item.colorway || ''} ${item.title || ''} ${item.sourceName || ''} ${item.bestPlatformLabel || ''} ${item.diffEventType || ''}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+
+    list.sort((a, b) => {
+      if (state.sort === 'diff') return (diffPriorityScore(b) - diffPriorityScore(a)) || (Number(b.priceDrop24hPct || 0) - Number(a.priceDrop24hPct || 0)) || (profitForPlatform(b).profit - profitForPlatform(a).profit);
+      if (state.sort === 'profit') return profitForPlatform(b).profit - profitForPlatform(a).profit;
+      if (state.sort === 'roi') return profitForPlatform(b).roi - profitForPlatform(a).roi;
+      if (state.sort === 'price') return (a.totalCostPLN || 99999) - (b.totalCostPLN || 99999);
+      if (state.sort === 'discount') return (b.discountPct || 0) - (a.discountPct || 0);
+      return (Number(b.resellScore || 0) - Number(a.resellScore || 0)) || (profitForPlatform(b).profit - profitForPlatform(a).profit);
+    });
+
+    document.getElementById('feedCount').textContent = `Wyświetlono ${list.length} z ${feedItems.length} okazji`;
+    const grid = document.getElementById('feedGrid');
+    if (!list.length) {
+      grid.innerHTML = '<div class="empty">Brak okazji dla aktywnych filtrów. Zmniejsz próg zysku lub odznacz filtr Anti-Trap/HOT/Drop.</div>';
+      return;
+    }
+
+    grid.innerHTML = list.map((item, idx) => {
+      const sku = item.sku || item.styleCode || '';
+      const links = lookupLinksFor(item);
+      const pf = profitForPlatform(item);
+      const hotSet = new Set(item.hotSizes || []);
+      const restockSet = new Set(item.restockedHotSizes || []);
+      const sizesHtml = (item.sizesEU || []).slice(0, 12).map(sz => {
+        const cls = restockSet.has(sz) ? 'restock' : (hotSet.has(sz) ? 'hot' : '');
+        const label = restockSet.has(sz) ? `🔥 ${sz}` : sz;
+        return `<span class="sz ${cls}">${esc(label)}</span>`;
+      }).join('') || '<span class="sz">Sprawdź rozmiary</span>';
+      const safeImgSrc = safeImg(item.imageUrl);
+      const imgHtml = safeImgSrc
+        ? `<img class="thumb" src="${safeImgSrc}" alt="${esc(item.title)}" loading="lazy">`
+        : `<div class="thumb-fallback">👟</div>`;
+      const scoreBadge = item.resellScore ? `<span class="tag tag-score">🏆 ${Number(item.resellScore)}/100</span>` : '';
+      const sizeBadge = item.sizeTier && item.sizeTier !== 'UNKNOWN' ? `<span class="tag tag-size-${esc(item.sizeTier)}">${esc(item.sizeTier)}</span>` : '';
+      const afVerdict = item.antiFakeVerdict || 'SAFE';
+      const afScore = item.antiFakeScore !== undefined ? Number(item.antiFakeScore) : 100;
+      const afBadge = `<span class="tag tag-af-${esc(afVerdict)}" title="${esc(item.antiFakeSummary || 'Anti-Fake Score')}">🛡️ ${esc(afVerdict)} ${afScore}%</span>`;
+      const bestPlatBadge = item.bestPlatformLabel ? `<span class="tag tag-best-plat">🎯 ${esc(item.bestPlatformLabel)}</span>` : '';
+      const benchBadge = (item.benchmarkMatch && item.benchmarkMatch.targetBuyPLN)
+        ? `<span class="tag tag-bench">📊 Target ≤${Math.round(Number(item.benchmarkMatch.targetBuyPLN) || 0)} zł • ~${esc(item.benchmarkMatch.estSellDays || '?')}d</span>` : '';
+      const arbBadge = item.isArbitrage ? `<span class="tag tag-arb">⚡ ARBITRAŻ (${Number(item.peerStoresCount) || 1} • ${fmtPln(item.marketMedianPLN)})</span>` : '';
+      const discBadge = item.discountPct > 0 ? `<span class="tag tag-disc">-${Math.round(item.discountPct)}%</span>` : '';
+      let diffBadge = '';
+      if (item.diffEventType === 'PRICE_ERROR') {
+        diffBadge = `<span class="tag tag-price-error">🚨 PRICE ERROR -${Math.round(item.priceDrop24hPct || 0)}%</span>`;
+      } else if (item.diffEventType === 'SHARP_DROP_24H' || Number(item.priceDrop24hPct || 0) >= 25) {
+        diffBadge = `<span class="tag tag-sharp-drop">⚡ DROP 24h -${Math.round(item.priceDrop24hPct || 0)}%</span>`;
+      } else if (item.diffEventType === 'NEW_DROP_DEAL') {
+        diffBadge = `<span class="tag tag-new-drop">🆕 NEW DROP</span>`;
+      }
+      const restockBadge = (item.restockedHotSizes && item.restockedHotSizes.length)
+        ? `<span class="tag tag-restock">🔥 RESTOCK: ${esc(item.restockedHotSizes.slice(0, 4).join(', '))}</span>` : '';
+      const trapHtml = (item.traps && item.traps.length)
+        ? `<div class="trap-bar">⚠ Anti-Trap: ${esc(item.traps.map(t => t.code || t.reason).join(' • '))}</div>` : '';
+      const lcHtml = (afVerdict !== 'SAFE' && item.antiFakeChecks && item.antiFakeChecks.length)
+        ? `<div class="lc-bar">🔍 LC Checklista: ${esc(item.antiFakeChecks.slice(0, 3).join(' • '))}</div>` : '';
+      const shipTxt = item.shippingPLN > 0 ? `+ ${Math.round(item.shippingPLN)} zł wys.` : 'darmowa wys.';
+      const skuBtn = sku ? `<button type="button" class="btn btn-sku js-copy-sku" data-sku="${esc(sku)}">📋 ${esc(sku)}</button>` : '';
+
+      return `
+        <article class="card grade-${esc(item.grade || 'C')} ${item.diffEventType === 'PRICE_ERROR' ? 'price-error' : ''} ${(item.isRisky || item.antiFakeBlocked) ? 'risky' : ''}">
+          <div class="card-top">
+            ${imgHtml}
+            <div class="card-info">
+              <div class="card-badges">
+                <span class="tag tag-grade-${esc(item.grade || 'C')}">GRADE ${esc(item.grade || 'C')}</span>
+                ${diffBadge}${restockBadge}${scoreBadge}${afBadge}${sizeBadge}${bestPlatBadge}${benchBadge}${arbBadge}${discBadge}
+              </div>
+              <div class="card-title">${esc(item.title || `${item.brand} ${item.model}`)}</div>
+              <div class="card-sub">
+                <span><b>${esc(item.brand)}</b>${item.model ? ` • ${esc(item.model)}` : ''}</span>
+                <span>🏪 ${esc(item.sourceName || item.source)}</span>
+              </div>
+            </div>
+          </div>
+          ${trapHtml}
+          ${lcHtml}
+          <div class="card-metrics">
+            <div class="metric-box">
+              <div class="metric-label">Koszt zakupu</div>
+              <div class="metric-val">${fmtPln(item.totalCostPLN)}</div>
+              <div class="metric-sub">${fmtPln(item.buyPricePLN)} (${shipTxt})</div>
+            </div>
+            <div class="metric-box">
+              <div class="metric-label">Zysk netto (${esc(pf.label)})</div>
+              <div class="metric-val ${pf.profit >= 0 ? 'profit' : 'loss'}">${pf.profit >= 0 ? '+' : ''}${fmtPln(pf.profit)}</div>
+              <div class="metric-sub">${pf.roi >= 0 ? '+' : ''}${Math.round(pf.roi)}% ROI ${item.marketMedianPLN ? `• rynek ${fmtPln(item.marketMedianPLN)}` : ''}</div>
+            </div>
+          </div>
+          <div class="sizes-row">${sizesHtml}</div>
+          <div class="card-actions">
+            <a class="btn btn-buy" href="${safeHref(item.url)}" target="_blank" rel="noopener noreferrer">Kup teraz ↗</a>
+            <button type="button" class="btn btn-portfolio js-add-pf" data-feed-idx="${idx}">+ Portfolio</button>
+            ${skuBtn}
+            <a class="btn btn-link" href="${safeHref(links.stockx)}" target="_blank" rel="noopener noreferrer">StockX</a>
+            <a class="btn btn-link" href="${safeHref(links.vinted)}" target="_blank" rel="noopener noreferrer">Vinted</a>
+            <a class="btn btn-link" href="${safeHref(links.goat)}" target="_blank" rel="noopener noreferrer">GOAT</a>
+            <a class="btn btn-link" href="${safeHref(links.klekt)}" target="_blank" rel="noopener noreferrer">Klekt</a>
+          </div>
+        </article>`;
+    }).join('');
+
+    grid.querySelectorAll('.js-copy-sku').forEach(btn => {
+      btn.addEventListener('click', () => copySku(btn.getAttribute('data-sku') || ''));
+    });
+    grid.querySelectorAll('.js-add-pf').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const item = list[Number(btn.getAttribute('data-feed-idx'))];
+        if (!item) return;
+        const sizePick = (item.restockedHotSizes && item.restockedHotSizes[0]) || (item.hotSizes && item.hotSizes[0]) || (item.sizesEU && item.sizesEU[0]) || '';
+        portfolioItems.unshift(normalizeFlip({
+          purchaseDate: todayIso(), sku: item.sku || '', brand: item.brand || '', model: item.model || item.title || '',
+          sizeEU: sizePick, sourceStore: item.sourceName || item.source || '',
+          buyPricePLN: item.buyPricePLN || item.pricePLN || 0, buyShippingPLN: item.shippingPLN || 0, status: 'in_stock',
+        }));
+        savePortfolio(); renderTopKpis(); renderPortfolio();
+        showToast(`Dodano do Portfolio: ${item.sku || item.model}`);
+      });
+    });
+  }
+
+  function renderPortfolio() {
+    const st = computePfStats(portfolioItems);
+    document.getElementById('pfKpis').innerHTML = `
+      <div class="pf-kpi-card"><div class="metric-label">Realny Zysk Netto</div><div class="pf-kpi-val ${st.totalProfit >= 0 ? 'profit' : 'loss'}" style="color:${st.totalProfit >= 0 ? 'var(--green)' : 'var(--red)'}">${st.totalProfit >= 0 ? '+' : ''}${fmtPln(st.totalProfit)}</div><div class="metric-sub">${st.soldCount} sprzedanych • Win Rate ${st.winRate}%</div></div>
+      <div class="pf-kpi-card"><div class="metric-label">Średnie ROI %</div><div class="pf-kpi-val" style="color:var(--blue)">${st.weightedRoi >= 0 ? '+' : ''}${st.weightedRoi}%</div><div class="metric-sub">ważone kapitałem</div></div>
+      <div class="pf-kpi-card"><div class="metric-label">Średni czas obrotu</div><div class="pf-kpi-val">${st.avgHold} dni</div><div class="metric-sub">od zakupu do sprzedaży</div></div>
+      <div class="pf-kpi-card"><div class="metric-label">Zamrożony kapitał</div><div class="pf-kpi-val">${fmtPln(st.capitalActive)}</div><div class="metric-sub">${st.activeCount} par w magazynie</div></div>
+    `;
+
+    // Monthly Summary
+    const mEl = document.getElementById('pfMonthlyTable');
+    mEl.innerHTML = st.months.length ? `
+      <table><thead><tr><th>Miesiąc</th><th>Szt.</th><th>Przychód</th><th>Prowizje</th><th>Zysk netto</th><th>ROI</th><th>Obrót</th></tr></thead><tbody>
+      ${st.months.map(m => `<tr><td><b>${esc(m.month)}</b></td><td>${m.n}</td><td>${fmtPln(m.rev)}</td><td>${fmtPln(m.fees)}</td><td style="color:${m.profit >= 0 ? 'var(--green)' : 'var(--red)'};font-weight:700;">${m.profit >= 0 ? '+' : ''}${fmtPln(m.profit)}</td><td>${m.cost > 0 ? r1((m.profit / m.cost) * 100) : 0}%</td><td>${m.hN ? r1(m.hSum / m.hN) : 0}d</td></tr>`).join('')}
+      </tbody></table>` : '<div style="font-size:12px;color:var(--muted);">Brak sprzedanych par — oznacz parę jako sprzedaną, aby zobaczyć raport miesięczny.</div>';
+
+    // Top Models & Stores
+    const rEl = document.getElementById('pfRankingsTable');
+    rEl.innerHTML = (st.topModels.length || st.topStores.length) ? `
+      <table><thead><tr><th>Top Modele</th><th>Szt.</th><th>Zysk</th><th>ROI</th></tr></thead><tbody>
+      ${st.topModels.map(m => `<tr><td><b>${esc(m.name)}</b></td><td>${m.n}</td><td style="color:var(--green);font-weight:700;">+${fmtPln(m.profit)}</td><td>${m.cost > 0 ? r1((m.profit / m.cost) * 100) : 0}%</td></tr>`).join('')}
+      </tbody></table>
+      <table style="margin-top:10px;"><thead><tr><th>Top Sklepy zakupu</th><th>Szt.</th><th>Zysk</th><th>ROI</th></tr></thead><tbody>
+      ${st.topStores.map(s => `<tr><td><b>${esc(s.name)}</b></td><td>${s.n}</td><td style="color:var(--green);font-weight:700;">+${fmtPln(s.profit)}</td><td>${s.cost > 0 ? r1((s.profit / s.cost) * 100) : 0}%</td></tr>`).join('')}
+      </tbody></table>` : '<div style="font-size:12px;color:var(--muted);">Ranking modeli i sklepów pojawi się po pierwszej sprzedaży.</div>';
+
+    // Items Table
+    const rows = portfolioItems.filter(x => !state.pfStatus || x.status === state.pfStatus);
+    const tEl = document.getElementById('pfItemsTable');
+    tEl.innerHTML = rows.length ? `
+      <table><thead><tr><th>Data</th><th>SKU / Model</th><th>Rozm.</th><th>Sklep</th><th>Zakup</th><th>Status / Platf.</th><th>Sprzedaż</th><th>Zysk / ROI</th><th>Obrót</th><th>Akcje</th></tr></thead><tbody>
+      ${rows.map(x => `
+        <tr>
+          <td>${esc(x.purchaseDate)}</td>
+          <td><b>${esc(x.brand)} ${esc(x.model)}</b><br><span style="font-family:var(--mono);color:var(--muted);font-size:11px;">${esc(x.sku || '—')}</span></td>
+          <td>${esc(x.sizeEU || '—')}</td>
+          <td>${esc(x.sourceStore || '—')}</td>
+          <td>${fmtPln(x.totalBuyCostPLN)}</td>
+          <td><span class="status-pill status-${esc(x.status)}">${esc(x.status)}</span>${x.platform ? `<br><span style="font-size:11px;color:var(--muted);">${esc(x.platform)}</span>` : ''}</td>
+          <td>${x.sellPricePLN !== null ? fmtPln(x.sellPricePLN) : '—'}${x.feePLN ? `<br><span style="font-size:10px;color:var(--muted);">prow. ${fmtPln(x.feePLN)}</span>` : ''}</td>
+          <td style="font-weight:700;color:${(x.netProfitPLN || 0) >= 0 ? 'var(--green)' : 'var(--red)'}">${x.netProfitPLN !== null ? `${x.netProfitPLN >= 0 ? '+' : ''}${fmtPln(x.netProfitPLN)} (${x.roiPct}%)` : '—'}</td>
+          <td>${x.holdDays !== null ? `${x.holdDays} dni` : '—'}</td>
+          <td>
+            ${x.status !== 'sold' ? `<button type="button" class="btn btn-buy js-sell-pf" data-id="${esc(x.id)}" style="padding:4px 8px;min-height:28px;">Sprzedano</button>` : ''}
+            <button type="button" class="btn btn-danger js-del-pf" data-id="${esc(x.id)}" style="padding:4px 8px;min-height:28px;">✕</button>
+          </td>
+        </tr>`).join('')}
+      </tbody></table>` : '<div class="empty">Twoje Flip Portfolio jest puste. Dodaj pierwszą parę powyżej albo kliknij <b>+ Portfolio</b> na karcie okazji!</div>';
+
+    tEl.querySelectorAll('.js-sell-pf').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const item = portfolioItems.find(x => x.id === btn.getAttribute('data-id'));
+        if (!item) return;
+        document.getElementById('sellItemId').value = item.id;
+        document.getElementById('sellModalTitle').textContent = `${item.brand} ${item.model} (${item.sku}) • EU ${item.sizeEU} • Zakup: ${fmtPln(item.totalBuyCostPLN)}`;
+        document.getElementById('sellPrice').value = '';
+        document.getElementById('sellFee').value = '';
+        document.getElementById('sellShip').value = '8';
+        document.getElementById('sellDate').value = todayIso();
+        document.getElementById('sellModal').classList.add('open');
+      });
+    });
+    tEl.querySelectorAll('.js-del-pf').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const id = btn.getAttribute('data-id');
+        portfolioItems = portfolioItems.filter(x => x.id !== id);
+        savePortfolio(); renderTopKpis(); renderPortfolio();
+        showToast('Usunięto pozycję z Portfolio');
+      });
+    });
+  }
+
+  // Tab switching
+  document.querySelectorAll('.main-tab[data-tab]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      state.tab = btn.getAttribute('data-tab');
+      document.querySelectorAll('.main-tab[data-tab]').forEach(x => x.classList.toggle('active', x === btn));
+      document.getElementById('viewFeed').classList.toggle('active', state.tab === 'feed');
+      document.getElementById('viewPortfolio').classList.toggle('active', state.tab === 'portfolio');
+      document.getElementById('viewFinance').classList.toggle('active', state.tab === 'finance');
+      document.getElementById('viewHype').classList.toggle('active', state.tab === 'hype');
+      document.getElementById('viewStrategy').classList.toggle('active', state.tab === 'strategy');
+      if (state.tab === 'portfolio') renderPortfolio();
+      if (state.tab === 'finance') renderFinancePanel();
+      if (state.tab === 'hype') renderHypePanel();
+      if (state.tab === 'strategy') renderStrategyPanel();
+    });
+  });
+
+  // ---------------- WAVE 4: FINANSE PL, CŁO UK/EU & LEADERBOARD ----------------
+  const FIN_NDG_PRESETS = {
+    '2026:quarterly': { year: 2026, mode: 'quarterly', minWage: 4806, limitPln: 10813.5, label: 'kwartał 2026 (225% × 4 806 zł)', vatPln: 240000, healthTier1: 498.35, minHealth: 432.54 },
+    '2025:monthly': { year: 2025, mode: 'monthly', minWage: 4666, limitPln: 3499.5, label: 'miesiąc 2025 (75% × 4 666 zł)', vatPln: 200000, healthTier1: 461.66, minHealth: 314.96 },
+  };
+  const IMP_STORES = {
+    footpatrol_uk: { name: 'Footpatrol UK', zone: 'UK_DDU', cur: 'GBP', fx: 5.05, ship: 11.99, free: 150, ddp: false, broker: 75 },
+    size_uk: { name: 'size? UK', zone: 'UK_DDU', cur: 'GBP', fx: 5.05, ship: 9.99, free: 150, ddp: false, broker: 75 },
+    end_clothing_uk: { name: 'END. Clothing UK', zone: 'UK_DDU', cur: 'GBP', fx: 5.05, ship: 14.95, free: 250, ddp: false, broker: 65 },
+    end_clothing_eu: { name: 'END. Clothing EU (DDP)', zone: 'UK_DDP', cur: 'EUR', fx: 4.30, ship: 14.0, free: 250, ddp: true, broker: 0 },
+    bstn_eu: { name: 'BSTN DE', zone: 'EU', cur: 'EUR', fx: 4.30, ship: 9.99, free: 150, ddp: true, broker: 0 },
+    sns_eu: { name: 'SNS EU', zone: 'EU', cur: 'EUR', fx: 4.30, ship: 12.0, free: 200, ddp: true, broker: 0 },
+    svd_eu: { name: 'SVD ES', zone: 'EU', cur: 'EUR', fx: 4.30, ship: 15.0, free: 250, ddp: true, broker: 0 },
+    asphaltgold_eu: { name: 'Asphaltgold DE', zone: 'EU', cur: 'EUR', fx: 4.30, ship: 9.90, free: 150, ddp: true, broker: 0 },
+    afew_eu: { name: 'AFEW Store DE', zone: 'EU', cur: 'EUR', fx: 4.30, ship: 9.95, free: 150, ddp: true, broker: 0 },
+    einhalb43_eu: { name: '43einhalb DE', zone: 'EU', cur: 'EUR', fx: 4.30, ship: 9.95, free: 150, ddp: true, broker: 0 },
+    overkill_eu: { name: 'Overkill DE', zone: 'EU', cur: 'EUR', fx: 4.30, ship: 9.90, free: 150, ddp: true, broker: 0 },
+    kith_eu: { name: 'Kith EU', zone: 'EU', cur: 'EUR', fx: 4.30, ship: 10.0, free: 250, ddp: true, broker: 0 },
+    footshop_eu: { name: 'Footshop CZ/EU', zone: 'EU', cur: 'EUR', fx: 4.30, ship: 9.0, free: 140, ddp: true, broker: 0 },
+    queens_eu: { name: 'Queens CZ/EU', zone: 'EU', cur: 'EUR', fx: 4.30, ship: 9.0, free: 140, ddp: true, broker: 0 },
+    sneakerbaas_eu: { name: 'Sneakerbaas NL', zone: 'EU', cur: 'EUR', fx: 4.30, ship: 12.95, free: 150, ddp: true, broker: 0 },
+    shinzo_eu: { name: 'Shinzo Paris FR', zone: 'EU', cur: 'EUR', fx: 4.30, ship: 15.0, free: 200, ddp: true, broker: 0 },
+    slamjam_eu: { name: 'Slam Jam IT', zone: 'EU', cur: 'EUR', fx: 4.30, ship: 15.0, free: 250, ddp: true, broker: 0 },
+    naked_cph_eu: { name: 'Naked CPH DK', zone: 'EU', cur: 'EUR', fx: 4.30, ship: 15.0, free: 200, ddp: true, broker: 0 },
+    solebox_eu: { name: 'Solebox DE', zone: 'EU', cur: 'EUR', fx: 4.30, ship: 10.0, free: 150, ddp: true, broker: 0 },
+    courir_eu: { name: 'Courir FR', zone: 'EU', cur: 'EUR', fx: 4.30, ship: 10.0, free: 150, ddp: true, broker: 0 },
+    footlocker_eu: { name: 'Foot Locker EU', zone: 'EU', cur: 'EUR', fx: 4.30, ship: 6.99, free: 85, ddp: true, broker: 0 },
+    asos_eu: { name: 'ASOS EU (DDP)', zone: 'UK_DDP', cur: 'EUR', fx: 4.30, ship: 5.0, free: 45, ddp: true, broker: 0 },
+  };
+  const IMP_DUTY = { footwear: 0.169, footwear_leather: 0.08, apparel: 0.12 };
+  const IMP_SELL_FEES = {
+    vinted: { label: 'Vinted PL', pct: 0.0, cap: null, fixed: 0, ship: 8, neg: 0.06, fx: 0 },
+    allegro_lokalnie: { label: 'Allegro Lokalnie', pct: 0.079, cap: 50, fixed: 3.99, ship: 8, neg: 0.03, fx: 0 },
+    stockx: { label: 'StockX EU', pct: 0.12, cap: null, fixed: 0, ship: 40, neg: 0, fx: 0.015 },
+    goat: { label: 'GOAT / Alias EU', pct: 0.124, cap: null, fixed: 24, ship: 40, neg: 0, fx: 0.015 },
+    klekt: { label: 'Klekt / Restocks EU', pct: 0.125, cap: null, fixed: 0, ship: 47, neg: 0, fx: 0.015 },
+  };
+
+  function finQuarterOf(ym) {
+    const m = String(ym || '').match(/^(\d{4})-(\d{2})$/);
+    return m ? `${m[1]}-Q${Math.ceil(Number(m[2]) / 3)}` : 'unknown';
+  }
+  function finAlertFor(pct) {
+    if (pct >= 100) return { sev: 'critical', cls: 'crit', badge: '🚨 PRZEKROCZONO 100%', msg: `PRZEKROCZONO limit NDG (${pct}%)! Masz 7 dni na rejestrację JDG w CEIDG.` };
+    if (pct >= 95) return { sev: 'danger', cls: 'crit', badge: '🔴 ALARM ≥95%', msg: `Osiągnięto ${pct}% limitu NDG — wstrzymaj sprzedaż lub zarejestruj JDG!` };
+    if (pct >= 85) return { sev: 'high', cls: 'danger', badge: '🟠 UWAGA ≥85%', msg: `Wykorzystano ${pct}% limitu NDG — bardzo mały zapas przychodu na bieżący okres.` };
+    if (pct >= 70) return { sev: 'warning', cls: 'warn', badge: '⚠️ OSTRZEŻENIE ≥70%', msg: `Wykorzystano ${pct}% limitu NDG — kontroluj tempo wystawiania ofert.` };
+    return { sev: 'ok', cls: '', badge: '✅ BEZPIECZNIE', msg: `Bezpieczny poziom wykorzystania limitu NDG (${pct}%).` };
+  }
+
+  function renderFinanceNdg() {
+    const selKey = document.getElementById('finTaxYear').value;
+    const cfg = FIN_NDG_PRESETS[selKey] || FIN_NDG_PRESETS['2026:quarterly'];
+    const soldAll = portfolioItems.filter(x => x.status === 'sold' && Number(x.sellPricePLN || 0) > 0);
+    const soldYear = soldAll.filter(x => Number(String(x.soldDate || x.purchaseDate || '').slice(0, 4)) === cfg.year);
+    const periodMap = new Map();
+    const platMap = new Map();
+    for (const s of soldYear) {
+      const ym = String(s.soldDate || s.purchaseDate || todayIso()).slice(0, 7);
+      const pk = cfg.mode === 'quarterly' ? finQuarterOf(ym) : ym;
+      const cur = periodMap.get(pk) || { period: pk, n: 0, rev: 0, profit: 0 };
+      cur.n += 1; cur.rev = r2(cur.rev + Number(s.sellPricePLN || 0)); cur.profit = r2(cur.profit + Number(s.netProfitPLN || 0));
+      periodMap.set(pk, cur);
+      const pl = s.platform || 'Vinted';
+      const pc = platMap.get(pl) || { plat: pl, n: 0, rev: 0 };
+      pc.n += 1; pc.rev = r2(pc.rev + Number(s.sellPricePLN || 0));
+      platMap.set(pl, pc);
+    }
+    const periods = [...periodMap.values()].sort((a, b) => b.period.localeCompare(a.period));
+    const latest = periods[0] || { period: cfg.mode === 'quarterly' ? finQuarterOf(todayIso().slice(0, 7)) : todayIso().slice(0, 7), n: 0, rev: 0, profit: 0 };
+    const pct = cfg.limitPln > 0 ? r1((latest.rev / cfg.limitPln) * 100) : 0;
+    const rem = r2(Math.max(0, cfg.limitPln - latest.rev));
+    const al = finAlertFor(pct);
+
+    const annRev = r2(soldYear.reduce((a, x) => a + Number(x.sellPricePLN || 0), 0));
+    const annCost = r2(soldYear.reduce((a, x) => a + Number(x.totalBuyCostPLN || 0) + Number(x.feePLN || 0) + Number(x.sellShippingPLN || 0), 0));
+    const annInc = Math.max(0, r2(annRev - annCost));
+    const dac7Hot = [...platMap.values()].filter(p => p.n >= 30 || p.rev > 8600);
+
+    document.getElementById('finNdgKpis').innerHTML = `
+      <div class="pf-kpi-card"><div class="metric-label">Przychód (${esc(latest.period)})</div><div class="pf-kpi-val">${fmtPln(latest.rev)}</div><div class="metric-sub">${latest.n} sprzedaży • limit ${cfg.limitPln.toFixed(2)} zł</div></div>
+      <div class="pf-kpi-card"><div class="metric-label">Pozostały limit NDG</div><div class="pf-kpi-val" style="color:${rem > 0 ? 'var(--green)' : 'var(--red)'}">${fmtPln(rem)}</div><div class="metric-sub">wykorzystanie ${pct}%</div></div>
+      <div class="pf-kpi-card"><div class="metric-label">Przychód roczny ${cfg.year}</div><div class="pf-kpi-val">${fmtPln(annRev)}</div><div class="metric-sub">VAT: ${r1((annRev / cfg.vatPln) * 100)}% z ${fmtPln(cfg.vatPln)}</div></div>
+      <div class="pf-kpi-card"><div class="metric-label">Raportowanie DAC7</div><div class="pf-kpi-val" style="color:${dac7Hot.length ? 'var(--yellow)' : 'var(--green)'}">${dac7Hot.length ? `${dac7Hot.length} platf.` : 'Poniżej progu'}</div><div class="metric-sub">próg: 30 szt. lub 2 000 € / rok</div></div>
+    `;
+    const bar = document.getElementById('finNdgBar');
+    bar.style.width = `${Math.min(100, pct)}%`;
+    bar.className = `ndg-bar-fill ${al.cls}`;
+    const banner = document.getElementById('finNdgBanner');
+    banner.className = `fin-banner ${al.sev}`;
+    banner.textContent = `${al.badge} — ${al.msg} (Limit NDG liczy się od PRZYCHODU ze sprzedaży, nie od zysku netto!)`;
+
+    document.getElementById('finPeriodsTable').innerHTML = periods.length ? `
+      <table><thead><tr><th>Okres (${cfg.mode === 'quarterly' ? 'Kwartał' : 'Miesiąc'})</th><th>Szt.</th><th>Przychód</th><th>% Limitu</th><th>Zapas</th><th>Status</th></tr></thead><tbody>
+      ${periods.map(p => {
+        const pp = r1((p.rev / cfg.limitPln) * 100);
+        const pa = finAlertFor(pp);
+        return `<tr><td><b>${esc(p.period)}</b></td><td>${p.n}</td><td>${fmtPln(p.rev)}</td><td><b>${pp}%</b></td><td>${fmtPln(Math.max(0, cfg.limitPln - p.rev))}</td><td>${esc(pa.badge)}</td></tr>`;
+      }).join('')}
+      </tbody></table>` : `<div style="font-size:12px;color:var(--muted);">Brak sprzedanych par w roku ${cfg.year} — oznacz sprzedane flipy w zakładce Portfolio, aby śledzić limit NDG.</div>`;
+
+    const monthsAct = Math.max(1, new Set(soldYear.map(s => String(s.soldDate || '').slice(0, 7))).size);
+    const ndgTax = r2(Math.max(0, annInc - 30000) * 0.12);
+    const ryczHealth = r2(cfg.healthTier1 * monthsAct);
+    const ryczTax = r2(Math.max(0, annRev - ryczHealth * 0.5) * 0.03);
+    const skalaHealth = r2(Math.max(annInc * 0.09, cfg.minHealth * monthsAct));
+    const skalaTax = r2(Math.max(0, annInc - 30000) * 0.12);
+    const linHealth = r2(Math.max(annInc * 0.049, cfg.minHealth * monthsAct));
+    const linTax = r2(Math.max(0, annInc - Math.min(linHealth, 12900)) * 0.19);
+    document.getElementById('finRegimesTable').innerHTML = `
+      <table><thead><tr><th>Forma opodatkowania (${cfg.year})</th><th>Podatek</th><th>Zdrowotna</th><th>Łącznie</th></tr></thead><tbody>
+        <tr><td><b>NDG (PIT-36 12%)</b>${pct >= 100 ? ' <span style="color:var(--red);">(przekroczony!)</span>' : ''}</td><td>${fmtPln(ndgTax)}</td><td>0 zł</td><td><b>${fmtPln(ndgTax)}</b></td></tr>
+        <tr><td><b>JDG Ryczałt 3% (handel)</b></td><td>${fmtPln(ryczTax)}</td><td>${fmtPln(ryczHealth)}</td><td><b>${fmtPln(ryczTax + ryczHealth)}</b></td></tr>
+        <tr><td><b>JDG Skala (12% + 9%)</b></td><td>${fmtPln(skalaTax)}</td><td>${fmtPln(skalaHealth)}</td><td><b>${fmtPln(skalaTax + skalaHealth)}</b></td></tr>
+        <tr><td><b>JDG Liniowy (19% + 4,9%)</b></td><td>${fmtPln(linTax)}</td><td>${fmtPln(linHealth)}</td><td><b>${fmtPln(linTax + linHealth)}</b></td></tr>
+      </tbody></table>`;
+  }
+
+  function renderImportCalc() {
+    const storeKey = document.getElementById('impStore').value;
+    const st = IMP_STORES[storeKey] || IMP_STORES.bstn_eu;
+    const priceNative = Math.max(0, Number(document.getElementById('impPrice').value || 0));
+    const cat = document.getElementById('impCat').value;
+    const salePln = Math.max(0, Number(document.getElementById('impSale').value || 0));
+    const sellKey = document.getElementById('impSellPlat').value;
+    const isVatPayer = document.getElementById('impVatPayer').checked;
+
+    const shipNative = (st.free !== null && priceNative >= st.free) ? 0 : st.ship;
+    const goodsPln = r2(priceNative * st.fx);
+    const shipPln = r2(shipNative * st.fx);
+    const fxSpread = r2((goodsPln + shipPln) * 0.005);
+    const valEur = r2(goodsPln / 4.30);
+    const isDdu = st.zone === 'UK_DDU' && !st.ddp;
+    const dutyRate = (isDdu && valEur > 150) ? (IMP_DUTY[cat] || 0.169) : 0;
+    const dutyPln = isDdu ? r2((goodsPln + shipPln) * dutyRate) : 0;
+    const vatPln = isDdu ? r2((goodsPln + shipPln + dutyPln) * 0.23) : 0;
+    const brokerPln = isDdu ? st.broker : 0;
+    const extrasPln = r2(dutyPln + vatPln + brokerPln);
+    const landedPln = r2(goodsPln + shipPln + fxSpread + extrasPln - (isVatPayer ? vatPln : 0));
+
+    const sp = IMP_SELL_FEES[sellKey] || IMP_SELL_FEES.vinted;
+    let sellComm = salePln * sp.pct;
+    if (sp.cap !== null) sellComm = Math.min(sellComm, sp.cap);
+    const sellCosts = r2(sellComm + sp.fixed + sp.ship + salePln * sp.neg + salePln * sp.fx + salePln * 0.03);
+    const netProfit = salePln > 0 ? r2(salePln - sellCosts - landedPln) : 0;
+    const roi = landedPln > 0 && salePln > 0 ? r1((netProfit / landedPln) * 100) : 0;
+
+    const warnCls = isDdu && valEur > 150 ? 'high' : (isDdu ? 'warning' : 'ok');
+    const warnMsg = isDdu && valEur > 150
+      ? `⚠️ UK DDU powyżej progu 150 EUR (${valEur} €): doliczono cło ${r1(dutyRate * 100)}% (${dutyPln} zł) + 23% VAT (${vatPln} zł) + odprawę (${brokerPln} zł) = +${extrasPln} zł!`
+      : (isDdu
+        ? `ℹ️ UK DDU ≤ 150 EUR (${valEur} €): 0% cła, ale doliczono 23% VAT PL (${vatPln} zł) + odprawę kuriera (${brokerPln} zł) = +${extrasPln} zł.`
+        : `✅ ${st.name}: 0% cła i 0 zł dopłaty VAT przy doręczeniu (${st.zone}).`);
+
+    document.getElementById('impOutput').innerHTML = `
+      <div class="import-out-grid">
+        <div class="metric-box"><div class="metric-label">Towar + wysyłka (${esc(st.cur)})</div><div class="metric-val">${fmtPln(goodsPln + shipPln)}</div><div class="metric-sub">${priceNative} + ${shipNative} ${esc(st.cur)} (kurs ${st.fx})</div></div>
+        <div class="metric-box"><div class="metric-label">Cło + VAT + agencja</div><div class="metric-val" style="color:${extrasPln > 0 ? 'var(--red)' : 'var(--green)'}">+${fmtPln(extrasPln)}</div><div class="metric-sub">cło ${dutyPln} • VAT ${vatPln} • odprawa ${brokerPln} zł</div></div>
+        <div class="metric-box"><div class="metric-label">Pełny Landed Cost</div><div class="metric-val">${fmtPln(landedPln)}</div><div class="metric-sub">${isVatPayer && vatPln > 0 ? 'po odliczeniu VAT JDG' : 'realny koszt zakupu w PL'}</div></div>
+        <div class="metric-box"><div class="metric-label">Realny Zysk (${esc(sp.label)})</div><div class="metric-val ${netProfit >= 0 ? 'profit' : 'loss'}">${netProfit >= 0 ? '+' : ''}${fmtPln(netProfit)}</div><div class="metric-sub">ROI ${roi >= 0 ? '+' : ''}${roi}% (po prowizji i ryczałcie 3%)</div></div>
+      </div>
+      <div class="fin-banner ${warnCls}">${esc(warnMsg)}</div>`;
+  }
+
+  function renderLeaderboard() {
+    const storeMap = new Map();
+    const brandMap = new Map();
+    const touch = (m, key, label) => {
+      if (!m.has(key)) m.set(key, { label, scanned: 0, wins: 0, traps: 0, roiSum: 0, sold: 0, soldProfit: 0, soldCost: 0 });
+      return m.get(key);
+    };
+    for (const d of feedItems) {
+      const sk = String(d.source || d.sourceName || 'other').toLowerCase();
+      const sb = touch(storeMap, sk, d.sourceName || d.source || 'Inny');
+      const bk = String(d.brand || 'Inne').toLowerCase();
+      const bb = touch(brandMap, bk, d.brand || 'Inne');
+      const prof = Number(d.bestNetProfitPLN ?? d.netProfitPLN ?? 0);
+      const roi = Number(d.bestRoiPct ?? d.roiPct ?? 0);
+      const risky = Boolean(d.isRisky || d.antiFakeBlocked || d.sizeTier === 'BRICK');
+      const isWin = !risky && prof >= 80 && roi >= 25;
+      for (const b of [sb, bb]) {
+        b.scanned += 1;
+        if (risky) b.traps += 1;
+        if (isWin) { b.wins += 1; b.roiSum += roi; }
+      }
+    }
+    for (const f of portfolioItems) {
+      if (f.status !== 'sold') continue;
+      const sk = String(f.sourceStore || 'other').toLowerCase();
+      const sb = touch(storeMap, sk, f.sourceStore || 'Inny');
+      const bk = String(f.brand || 'Inne').toLowerCase();
+      const bb = touch(brandMap, bk, f.brand || 'Inne');
+      for (const b of [sb, bb]) {
+        b.sold += 1; b.soldProfit = r2(b.soldProfit + Number(f.netProfitPLN || 0)); b.soldCost = r2(b.soldCost + Number(f.totalBuyCostPLN || 0));
+      }
+    }
+    const finalize = arr => arr.map(b => {
+      const winRate = b.scanned > 0 ? r1((b.wins / b.scanned) * 100) : (b.sold > 0 ? 100 : 0);
+      const avgRoi = b.wins > 0 ? r1(b.roiSum / b.wins) : (b.soldCost > 0 ? r1((b.soldProfit / b.soldCost) * 100) : 0);
+      const trapRate = b.scanned > 0 ? r1((b.traps / b.scanned) * 100) : 0;
+      const score = Math.max(0, Math.min(100, Math.round((b.wins / (b.scanned + 2)) * 55 + Math.min(35, avgRoi * 0.5) + Math.min(20, b.sold * 5) - trapRate * 0.35)));
+      return { ...b, winRate, avgRoi, trapRate, score };
+    }).sort((a, b) => b.score - a.score || b.soldProfit - a.soldProfit || b.wins - a.wins);
+
+    const stores = finalize([...storeMap.values()]).slice(0, 10);
+    const brands = finalize([...brandMap.values()]).slice(0, 8);
+    document.getElementById('lbStoresTable').innerHTML = stores.length ? `
+      <table><thead><tr><th>#</th><th>Sklep</th><th>Perełki / Skan</th><th>Win-Rate</th><th>Śr. ROI</th><th>Pułapki</th><th>Score</th></tr></thead><tbody>
+      ${stores.map((s, i) => `<tr><td><b>${i + 1}</b></td><td><b>${esc(s.label)}</b></td><td>${s.wins} / ${s.scanned}${s.sold ? ` (+${s.sold} sprz.)` : ''}</td><td style="color:var(--green);font-weight:700;">${s.winRate}%</td><td>${s.avgRoi}%</td><td>${s.trapRate}%</td><td><span class="tag tag-score">${s.score}/100</span></td></tr>`).join('')}
+      </tbody></table>` : '<div style="font-size:12px;color:var(--muted);">Brak danych do rankingu sklepów.</div>';
+
+    document.getElementById('lbBrandsTable').innerHTML = brands.length ? `
+      <table><thead><tr><th>#</th><th>Marka</th><th>Perełki</th><th>Win-Rate</th><th>Śr. ROI</th><th>Realny Zysk</th><th>Score</th></tr></thead><tbody>
+      ${brands.map((b, i) => `<tr><td><b>${i + 1}</b></td><td><b>${esc(b.label)}</b></td><td>${b.wins} / ${b.scanned}</td><td style="color:var(--green);font-weight:700;">${b.winRate}%</td><td>${b.avgRoi}%</td><td>${b.sold ? `+${fmtPln(b.soldProfit)}` : '—'}</td><td><span class="tag tag-score">${b.score}/100</span></td></tr>`).join('')}
+      </tbody></table>` : '<div style="font-size:12px;color:var(--muted);">Brak danych do rankingu marek.</div>';
+  }
+
+  function renderFinancePanel() {
+    renderFinanceNdg();
+    renderImportCalc();
+    renderLeaderboard();
+  }
+
+  document.getElementById('finTaxYear').addEventListener('change', renderFinanceNdg);
+  ['impStore', 'impPrice', 'impCat', 'impSale', 'impSellPlat', 'impVatPayer'].forEach(id => {
+    document.getElementById(id).addEventListener('input', renderImportCalc);
+    document.getElementById(id).addEventListener('change', renderImportCalc);
+  });
+  document.getElementById('btnTaxExportCsv').addEventListener('click', () => {
+    const sold = portfolioItems.filter(x => x.status === 'sold').sort((a, b) => String(a.soldDate || '').localeCompare(String(b.soldDate || '')));
+    const csvCellPl = (v, isNum) => {
+      if (v === null || v === undefined) return '';
+      if (isNum) return Number(v).toFixed(2).replace('.', ',');
+      let s = String(v);
+      if (/^[\t\r\n ]*[=+\-@]|^[\t\r]/.test(s)) s = `'${s}`;
+      return /[;"\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+    };
+    const head = ['Lp.', 'Data sprzedaży', 'SKU', 'Opis', 'Cena zakupu (PLN)', 'Platforma', 'Prowizja (PLN)', 'Wysyłka sprzedawcy (PLN)', 'Cena sprzedaży (PLN)', 'Zysk netto (PLN)', 'ROI (%)', 'Sklep zakupu'].join(';');
+    const lines = sold.map((x, i) => [
+      i + 1,
+      csvCellPl(x.soldDate || x.purchaseDate, false),
+      csvCellPl(x.sku, false),
+      csvCellPl(`${x.brand || ''} ${x.model || ''}${x.sizeEU ? ` EU ${x.sizeEU}` : ''}`.trim(), false),
+      csvCellPl(x.totalBuyCostPLN || 0, true),
+      csvCellPl(x.platform || 'Vinted', false),
+      csvCellPl(x.feePLN || 0, true),
+      csvCellPl(x.sellShippingPLN || 0, true),
+      csvCellPl(x.sellPricePLN || 0, true),
+      csvCellPl(x.netProfitPLN || 0, true),
+      csvCellPl(x.roiPct || 0, true),
+      csvCellPl(x.sourceStore || '', false),
+    ].join(';'));
+    const csv = `\uFEFF${[head, ...lines].join('\r\n')}\r\n`;
+    downloadBlob(`ewidencja_sprzedazy_resell_${todayIso().slice(0, 4)}.csv`, csv, 'text/csv;charset=utf-8');
+    showToast(`Wyeksportowano ewidencję Excel UTF-8 BOM (${sold.length} sprzedaży)`);
+  });
+
+  // Feed controls
+  document.getElementById('healthToggle').addEventListener('click', () => document.getElementById('healthLayers').classList.toggle('collapsed'));
+  document.getElementById('fSearch').addEventListener('input', e => { state.search = e.target.value; renderFeed(); });
+  document.getElementById('fStore').addEventListener('change', e => { state.store = e.target.value; renderHealth(); renderFeed(); });
+  document.getElementById('fPlatform').addEventListener('change', e => { state.platform = e.target.value; renderFeed(); });
+  document.getElementById('fMinProfit').addEventListener('change', e => { state.minProfit = Number(e.target.value) || 0; renderFeed(); });
+  document.getElementById('fSort').addEventListener('change', e => { state.sort = e.target.value; renderFeed(); });
+  document.getElementById('btnHideRisky').addEventListener('click', e => { state.hideRisky = !state.hideRisky; e.currentTarget.classList.toggle('active', state.hideRisky); renderFeed(); });
+  document.getElementById('btnSafeOnly').addEventListener('click', e => { state.safeOnly = !state.safeOnly; e.currentTarget.classList.toggle('active', state.safeOnly); renderFeed(); });
+  document.getElementById('btnDiffOnly').addEventListener('click', e => { state.diffOnly = !state.diffOnly; e.currentTarget.classList.toggle('active', state.diffOnly); renderFeed(); });
+  document.getElementById('btnHotOnly').addEventListener('click', e => { state.hotOnly = !state.hotOnly; e.currentTarget.classList.toggle('active', state.hotOnly); renderFeed(); });
+  document.getElementById('btnArbOnly').addEventListener('click', e => { state.arbOnly = !state.arbOnly; e.currentTarget.classList.toggle('active', state.arbOnly); renderFeed(); });
+  document.querySelectorAll('#quickPills [data-layer]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      state.layer = btn.getAttribute('data-layer') || '';
+      document.querySelectorAll('#quickPills [data-layer]').forEach(x => x.classList.toggle('active', x === btn));
+      renderFeed();
+    });
+  });
+
+  // Portfolio forms & export/import
+  document.getElementById('pfAddForm').addEventListener('submit', e => {
+    e.preventDefault();
+    portfolioItems.unshift(normalizeFlip({
+      purchaseDate: document.getElementById('pfDate').value,
+      sku: document.getElementById('pfSku').value,
+      brand: document.getElementById('pfBrand').value,
+      model: document.getElementById('pfModel').value,
+      sizeEU: document.getElementById('pfSize').value,
+      sourceStore: document.getElementById('pfStore').value,
+      buyPricePLN: document.getElementById('pfBuy').value,
+      buyShippingPLN: document.getElementById('pfBuyShip').value,
+      status: 'in_stock',
+    }));
+    savePortfolio(); renderTopKpis(); renderPortfolio(); renderFinancePanel();
+    e.target.reset(); document.getElementById('pfDate').value = todayIso(); document.getElementById('pfBuyShip').value = '0';
+    showToast('Dodano parę do Flip Portfolio');
+  });
+  document.getElementById('btnCancelSell').addEventListener('click', () => document.getElementById('sellModal').classList.remove('open'));
+  document.getElementById('sellPlatform').addEventListener('change', e => {
+    const rule = PF_PLATFORM_FEES[e.target.value];
+    if (rule) document.getElementById('sellShip').value = String(rule.ship > 0 ? rule.ship : 8);
+  });
+  document.getElementById('pfSellForm').addEventListener('submit', e => {
+    e.preventDefault();
+    const id = document.getElementById('sellItemId').value;
+    const idx = portfolioItems.findIndex(x => x.id === id);
+    if (idx >= 0) {
+      const plat = document.getElementById('sellPlatform').value;
+      const sellP = Number(document.getElementById('sellPrice').value);
+      const rawFee = document.getElementById('sellFee').value;
+      const fee = rawFee !== '' ? Number(rawFee) : estimateFee(plat, sellP);
+      portfolioItems[idx] = normalizeFlip({
+        ...portfolioItems[idx], status: 'sold', platform: plat, sellPricePLN: sellP, feePLN: fee,
+        sellShippingPLN: Number(document.getElementById('sellShip').value || 0),
+        soldDate: document.getElementById('sellDate').value,
+      });
+      savePortfolio(); renderTopKpis(); renderPortfolio(); renderFinancePanel();
+      showToast('Sprzedaż zapisana — zysk przeliczony!');
+    }
+    document.getElementById('sellModal').classList.remove('open');
+  });
+  document.getElementById('pfFilterStatus').addEventListener('change', e => { state.pfStatus = e.target.value; renderPortfolio(); });
+
+  function downloadBlob(name, content, type) {
+    const blob = new Blob([content], { type });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+  }
+  document.getElementById('btnPfExportJson').addEventListener('click', () => {
+    downloadBlob('flip_portfolio.json', JSON.stringify({ version: '1.0.0', updatedAt: new Date().toISOString(), items: portfolioItems }, null, 2), 'application/json');
+  });
+  document.getElementById('btnPfExportCsv').addEventListener('click', () => {
+    const cols = ['id', 'purchaseDate', 'sku', 'brand', 'model', 'sizeEU', 'sourceStore', 'buyPricePLN', 'buyShippingPLN', 'totalBuyCostPLN', 'status', 'platform', 'sellPricePLN', 'feePLN', 'sellShippingPLN', 'soldDate', 'netProfitPLN', 'roiPct', 'holdDays'];
+    const csvEsc = v => {
+      if (v === null || v === undefined) return '';
+      if (typeof v === 'number') return Number.isFinite(v) ? String(v) : '';
+      let s = String(v);
+      if (/^[\t\r\n ]*[=+\-@]|^[\t\r]/.test(s) && !/^-?\d+(?:\.\d+)?$/.test(s.trim())) s = `'${s}`;
+      return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+    };
+    const csv = [cols.join(','), ...portfolioItems.map(x => cols.map(c => csvEsc(x[c])).join(','))].join('\n');
+    downloadBlob('flip_portfolio.csv', csv, 'text/csv;charset=utf-8');
+  });
+  document.getElementById('pfImportFile').addEventListener('change', e => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const parsed = JSON.parse(String(reader.result || '{}'));
+        const arr = Array.isArray(parsed) ? parsed : (Array.isArray(parsed.items) ? parsed.items : []);
+        const byId = new Map(portfolioItems.map(x => [x.id, x]));
+        for (const row of arr) { const n = normalizeFlip(row); byId.set(n.id, n); }
+        portfolioItems = [...byId.values()];
+        savePortfolio(); renderTopKpis(); renderPortfolio(); renderFinancePanel();
+        showToast(`Zaimportowano ${arr.length} pozycji do Portfolio`);
+      } catch { showToast('Błąd formatu JSON'); }
+    };
+    reader.readAsText(file);
+  });
+
+  // ---------------- WAVE 7: SEASONAL HYPE CALENDAR & EU SIZE-VALUE HEATMAP ----------------
+  const HYPE_EU_GRID = ['35.5','36','36.5','37.5','38','38.5','39','40','40.5','41','42','42.5','43','44','44.5','45','45.5','46','47','47.5','48.5'];
+  const HYPE_Q_META = {
+    Q1: { months: [1,2,3], label: 'Q1 (Sty–Mar) · Wyprzedaże zimowe & wczesna wiosna — najlepsze okno akumulacji na wiosnę' },
+    Q2: { months: [4,5,6], label: 'Q2 (Kwi–Cze) · Szczyt wiosenno-letni (Samba / Kayano 14 / NB 2002R / Dunk) + letnie sale Salomon XT-6' },
+    Q3: { months: [7,8,9], label: 'Q3 (Lip–Wrz) · Summer Sale EU (Lip) → pik Back-to-School (Sie–Wrz: Campus, NB 9060, Dunk, AJ4)' },
+    Q4: { months: [10,11,12], label: 'Q4 (Paź–Gru) · Szczyt Salomon XT-6/GTX, Black Friday & szczyt prezentowy AJ4 / NB 9060' },
+  };
+  const HYPE_PROFILES = {
+    mens_street: { label: 'Męskie / Streetwear (HOT: EU 42–45)', hot: new Set(['42','42.5','43','44','44.5','45']), peak: new Set(['42.5','43','44']), mid: new Set(['40','40.5','41','45.5','46']) },
+    unisex_hype: { label: 'Unisex Hype (HOT: EU 37.5–40 oraz 42–45)', hot: new Set(['37.5','38','38.5','39','40','42','42.5','43','44','44.5','45']), peak: new Set(['38','38.5','42.5','43','44']), mid: new Set(['36.5','40.5','41','45.5','46']) },
+    wmns_terrace: { label: 'Damskie / Terrace (HOT: EU 37.5–40.5 + 42–43)', hot: new Set(['37.5','38','38.5','39','40','40.5','42','42.5','43']), peak: new Set(['37.5','38','38.5','39','40']), mid: new Set(['36','36.5','41','44','44.5','45']) },
+    tech_runner: { label: 'Tech Runner / Trail (HOT: EU 41–45 + 38–39)', hot: new Set(['38','38.5','39','41','42','42.5','43','44','44.5','45']), peak: new Set(['42','42.5','43','44']), mid: new Set(['37.5','40','40.5','45.5','46']) },
+  };
+  const HYPE_SILHOUETTES = [
+    { id: 'nike_dunk_low', brand: 'Nike', name: 'Nike Dunk Low (Retro / SB)', profile: 'unisex_hype', m: [64,66,78,88,91,84,76,94,93,82,86,90], tip: 'Nike TTS — WMNS (DD1503) poluj na EU 37.5–40; męskie EU 42–44.5.' },
+    { id: 'jordan_1', brand: 'Jordan', name: 'Air Jordan 1 (High / Low OG)', profile: 'mens_street', m: [68,70,79,86,87,81,74,89,91,88,90,93], tip: 'High OG najlepsze w EU 42.5–45 (uwaga na tańsze Mid/GS!).' },
+    { id: 'jordan_4', brand: 'Jordan', name: 'Air Jordan 4 Retro', profile: 'unisex_hype', m: [78,76,84,89,88,82,80,93,95,92,96,98], tip: 'Wąski toebox (+0.5) → EU 43, 44, 44.5 znikają błyskawicznie. Wysoki fake-risk P2P!' },
+    { id: 'nb_2002r', brand: 'New Balance', name: 'New Balance 2002R (Protection Pack)', profile: 'tech_runner', m: [66,68,82,92,91,80,72,88,95,93,84,78], tip: 'TTS — szczyty: wiosna (Kwi–Maj) i jesień (Wrz–Paź). Skupuj w Sty i Lip.' },
+    { id: 'nb_9060', brand: 'New Balance', name: 'New Balance 9060', profile: 'unisex_hype', m: [71,73,84,90,88,82,78,95,96,93,94,95], tip: 'Król Unisex: 37.5–40 i 42–44.5 rotują w 3–5 dni. Szczyt Back-to-School i Q4.' },
+    { id: 'nb_1906r', brand: 'New Balance', name: 'New Balance 1906R / 990v6', profile: 'tech_runner', m: [63,66,81,93,94,90,84,90,86,76,70,68], tip: 'Mesh runner — szczyt Kwi–Sie; skupuj zimą na wyprzedażach EU (-40%).' },
+    { id: 'asics_kayano14', brand: 'Asics', name: 'Asics Gel-Kayano 14 / Gel-NYC / GT-2160', profile: 'tech_runner', m: [64,67,83,95,97,94,88,93,90,78,70,66], tip: 'Asics nie ma EU 41 (jest 40.5, 41.5, 42, 42.5, 43.5, 44) — zawsze sprawdzaj CM/US!' },
+    { id: 'salomon_xt6', brand: 'Salomon', name: 'Salomon XT-6 / GTX / ACS Pro', profile: 'tech_runner', m: [89,84,78,70,62,58,60,74,90,96,97,94], tip: 'Ułamki 42 2/3, 43 1/3 (+0.5 do góry). Kontr-sezon: kupuj Maj–Lip, sprzedawaj Paź–Sty!' },
+    { id: 'adidas_terrace', brand: 'adidas', name: 'adidas Samba OG / Gazelle / Spezial', profile: 'wmns_terrace', m: [62,66,85,96,98,94,86,92,88,76,68,66], tip: 'Ułamki 1/3 i 2/3 — najmocniejsze DAMSKIE 37 1/3 – 40 2/3 w Kwi–Cze!' },
+    { id: 'adidas_campus', brand: 'adidas', name: 'adidas Campus 00s', profile: 'wmns_terrace', m: [68,70,78,82,76,70,74,95,96,89,91,93], tip: 'Hit Back-to-School & Q4: 37 1/3 – 40 2/3 oraz 42 – 43 1/3.' },
+  ];
+
+  function qAvg(arr, q) {
+    const ms = HYPE_Q_META[q].months;
+    return Math.round(ms.reduce((s, mo) => s + arr[mo - 1], 0) / ms.length);
+  }
+  function heatCls(v) { return v >= 90 ? 'peak' : (v >= 80 ? 'strong' : (v >= 70 ? 'mid' : 'low')); }
+
+  function renderHypePanel() {
+    const selEl = document.getElementById('hypeSilhouetteSelect');
+    if (selEl && !selEl.options.length) {
+      selEl.innerHTML = HYPE_SILHOUETTES.map(s => `<option value="${s.id}">${esc(s.name)} (${esc(s.brand)})</option>`).join('');
+    }
+    const periodVal = (document.getElementById('hypePeriodSelect') || {}).value || 'now';
+    const curMonth = new Date().getMonth() + 1;
+    const autoQ = curMonth <= 3 ? 'Q1' : (curMonth <= 6 ? 'Q2' : (curMonth <= 9 ? 'Q3' : 'Q4'));
+    const activeQ = periodVal === 'now' ? autoQ : periodVal;
+    const nextQ = ['Q1','Q2','Q3','Q4'][(['Q1','Q2','Q3','Q4'].indexOf(activeQ) + 1) % 4];
+
+    document.getElementById('hypeQuarterMeta').textContent = HYPE_Q_META[activeQ].label;
+
+    const rows = HYPE_SILHOUETTES.map(s => {
+      const qs = { Q1: qAvg(s.m, 'Q1'), Q2: qAvg(s.m, 'Q2'), Q3: qAvg(s.m, 'Q3'), Q4: qAvg(s.m, 'Q4') };
+      const nowScore = periodVal === 'now' ? s.m[curMonth - 1] : qs[activeQ];
+      const uplift = qs[nextQ] - nowScore;
+      let badge = '🟡 SELEKTYWNIE';
+      let mode = 'sel';
+      if (nowScore >= 88) { badge = '🔥 SZCZYT — SPRZEDAWAJ'; mode = 'sell'; }
+      else if (nowScore <= 72 && uplift >= 10) { badge = `🛒 AKUMULUJ (+${uplift} w ${nextQ})`; mode = 'buy'; }
+      else if (nowScore >= 78) { badge = '🟢 DOBRY POPYT'; mode = 'sell'; }
+      return { ...s, qs, nowScore, uplift, badge, mode };
+    });
+
+    const topSell = rows.filter(r => r.mode === 'sell').sort((a, b) => b.nowScore - a.nowScore).slice(0, 4);
+    const topBuy = rows.filter(r => r.mode === 'buy').sort((a, b) => b.uplift - a.uplift).slice(0, 4);
+
+    document.getElementById('hypeActionCards').innerHTML = `
+      <div class="pf-kpi-card"><div class="metric-label">🔥 Sprzedawaj teraz (${activeQ})</div><div style="font-size:12px;margin-top:6px;line-height:1.5;">${topSell.map(x => `<div><b>${esc(x.name)}</b> — popyt <span style="color:var(--green);font-weight:800;">${x.nowScore}/100</span></div>`).join('') || 'Brak szczytów w tym oknie'}</div></div>
+      <div class="pf-kpi-card"><div class="metric-label">🛒 Akumuluj pod ${nextQ} (dołki cenowe)</div><div style="font-size:12px;margin-top:6px;line-height:1.5;">${topBuy.map(x => `<div><b>${esc(x.name)}</b> — teraz ${x.nowScore} → ${nextQ}: <span style="color:var(--blue);font-weight:800;">${x.qs[nextQ]}/100 (+${x.uplift})</span></div>`).join('') || 'Wszystkie główne sylwetki w aktywnym popycie — poluj na błędy cenowe!'}</div></div>
+    `;
+
+    document.getElementById('hypeMatrixTable').innerHTML = `
+      <table><thead><tr><th>Sylwetka</th><th>Marka</th><th>Q1</th><th>Q2</th><th>Q3</th><th>Q4</th><th>Teraz</th><th>Rekomendacja</th></tr></thead><tbody>
+      ${rows.map(r => `<tr>
+        <td><b>${esc(r.name)}</b></td><td>${esc(r.brand)}</td>
+        <td><span class="hype-cell ${heatCls(r.qs.Q1)}">${r.qs.Q1}</span></td>
+        <td><span class="hype-cell ${heatCls(r.qs.Q2)}">${r.qs.Q2}</span></td>
+        <td><span class="hype-cell ${heatCls(r.qs.Q3)}">${r.qs.Q3}</span></td>
+        <td><span class="hype-cell ${heatCls(r.qs.Q4)}">${r.qs.Q4}</span></td>
+        <td><b>${r.nowScore}</b></td>
+        <td>${esc(r.badge)}</td>
+      </tr>`).join('')}
+      </tbody></table>`;
+
+    const activeSil = HYPE_SILHOUETTES.find(s => s.id === (selEl && selEl.value)) || HYPE_SILHOUETTES[0];
+    const prof = HYPE_PROFILES[activeSil.profile] || HYPE_PROFILES.unisex_hype;
+    document.getElementById('hypeHeatmapMeta').innerHTML = `<b>${esc(prof.label)}</b> • 💡 ${esc(activeSil.tip)}`;
+    document.getElementById('hypeSizeHeatmap').innerHTML = HYPE_EU_GRID.map(sz => {
+      const n = Number(sz);
+      let cls = 'brick', tier = 'BRICK', mult = 0.78, days = 42;
+      if (prof.peak.has(sz)) { cls = 'hot'; tier = 'HOT★'; mult = 1.07; days = 4; }
+      else if (prof.hot.has(sz)) { cls = 'warm'; tier = 'HOT'; mult = 1.02; days = 7; }
+      else if (prof.mid.has(sz)) { cls = 'mid'; tier = 'MID'; mult = 0.92; days = 16; }
+      else if (n <= 36 || n >= 47.5) { cls = 'brick'; tier = 'BRICK'; mult = 0.72; days = 55; }
+      else { cls = 'cold'; tier = 'BRICK'; mult = 0.80; days = 36; }
+      const pct = Math.round((mult - 1) * 100);
+      return `<div class="sz-tile ${cls}"><span class="eu">EU ${sz}</span><span class="mult">${pct >= 0 ? '+' : ''}${pct}%</span><span class="days">${tier} • ~${days}d</span></div>`;
+    }).join('');
+  }
+
+  document.getElementById('hypePeriodSelect').addEventListener('change', renderHypePanel);
+  document.getElementById('hypeSilhouetteSelect').addEventListener('change', renderHypePanel);
+
+  // ---------------- ULTIMATE SYNC: HOLD-VS-FLIP & 0-1 KNAPSACK CAPITAL ALLOCATOR ----------------
+  let strategyLoadedOnce = false;
+  function isCommandCenterHttp() {
+    return typeof location !== 'undefined' && /^https?:$/i.test(location.protocol || '');
+  }
+
+  async function runHoldAdvisorUi() {
+    const box = document.getElementById('holdResultBox');
+    if (!box) return;
+    if (!isCommandCenterHttp()) {
+      box.innerHTML = '<div class="fin-banner warn">Tryb statycznego pliku (file://): uruchom <code>npm start</code> i otwórz <code>http://127.0.0.1:4343/</code>, aby korzystać z live API <code>/api/hold-advisor</code>.</div>';
+      return;
+    }
+    const qs = new URLSearchParams({
+      sku: document.getElementById('holdSku').value,
+      size: document.getElementById('holdSize').value || '43',
+      buy: document.getElementById('holdBuy').value || '720',
+      profit: document.getElementById('holdProfit').value || '',
+      quarter: document.getElementById('holdQuarter').value || 'Q1',
+      condition: document.getElementById('holdCondition').value || 'DS',
+      capcost: document.getElementById('holdCapCost').value || '15',
+    });
+    box.innerHTML = '<div style="color:var(--muted);">Obliczam prognozę Hold-vs-Flip...</div>';
+    try {
+      const resp = await fetch(`/api/hold-advisor?${qs.toString()}`);
+      const payload = await resp.json();
+      if (!resp.ok || !payload.ok) throw new Error(payload.error || 'Błąd API');
+      const a = payload.advice;
+      const sc = a.scenarios || {};
+      const badgeCls = a.recommendation === 'LONG_HOLD' ? 'ok' : (a.recommendation === 'SHORT_HOLD' ? 'warn' : 'ok');
+      const rows = ['QUICK_FLIP', 'SHORT_HOLD', 'LONG_HOLD'].filter(k => sc[k]).map(k => {
+        const s = sc[k];
+        const mark = a.recommendation === k ? ' ⭐' : '';
+        return `<tr>
+          <td><b>${esc(s.labelPl || k)}${mark}</b></td>
+          <td>${esc(s.targetQuarter || a.input.quarter)} (${s.holdMonths ?? 0} mies.)</td>
+          <td><b>${s.projectedNetProfitPln >= 0 ? '+' : ''}${fmtPln(s.projectedNetProfitPln)}</b></td>
+          <td style="color:${(s.economicNetProfitPln ?? 0) >= 0 ? 'var(--green)' : 'var(--red)'};font-weight:700;">${(s.economicNetProfitPln ?? 0) >= 0 ? '+' : ''}${fmtPln(s.economicNetProfitPln)}</td>
+          <td>${s.annualizedRoiPct != null ? `${Math.round(s.annualizedRoiPct)}%/rok` : '—'}</td>
+        </tr>`;
+      }).join('');
+      box.innerHTML = `
+        <div class="fin-banner ${badgeCls}">💎 Decyzja: <b>${esc(a.recommendationLabelPl)}</b> (Pewność: ${a.confidence}% • Płynność: ${a.liquidity.liquidityScore}/100 · ~${a.liquidity.estSellDays} dni)</div>
+        <div style="margin:8px 0;color:var(--text);">${esc(a.summaryPl)}</div>
+        <div class="table-wrap"><table><thead><tr><th>Horyzont</th><th>Okno</th><th>Zysk nominalny</th><th>Zysk ekonomiczny</th><th>Annualized ROI</th></tr></thead><tbody>${rows}</tbody></table></div>
+        ${(a.reasonsPl && a.reasonsPl.length) ? `<div style="margin-top:8px;"><b>Uzasadnienie:</b> ${a.reasonsPl.map(r => esc(r)).join(' · ')}</div>` : ''}
+        ${(a.risksPl && a.risksPl.length) ? `<div style="margin-top:4px;color:#fcd34d;"><b>Ryzyka:</b> ${a.risksPl.map(r => esc(r)).join(' · ')}</div>` : ''}`;
+    } catch (err) {
+      box.innerHTML = `<div class="fin-banner crit">Błąd Hold-vs-Flip API: ${esc(err && err.message ? err.message : err)}</div>`;
+    }
+  }
+
+  async function runCapitalAllocatorUi() {
+    const box = document.getElementById('capResultBox');
+    if (!box) return;
+    if (!isCommandCenterHttp()) {
+      box.innerHTML = '<div class="fin-banner warn">Tryb statycznego pliku (file://): uruchom <code>npm start</code> i otwórz <code>http://127.0.0.1:4343/</code>, aby uruchomić 0-1 Branch-and-Bound Capital Allocator.</div>';
+      return;
+    }
+    const qs = new URLSearchParams({
+      budget: document.getElementById('capBudget').value || '2000',
+      strategy: document.getElementById('capStrategy').value || 'balanced',
+      quarter: document.getElementById('capQuarter').value || 'Q2',
+      simulate: '2000,5000,10000',
+    });
+    box.innerHTML = '<div style="color:var(--muted);">Optymalizuję koszyk 0-1 Branch-and-Bound...</div>';
+    try {
+      const resp = await fetch(`/api/capital-allocator?${qs.toString()}`);
+      const payload = await resp.json();
+      if (!resp.ok || !payload.ok) throw new Error(payload.error || 'Błąd API');
+      const r = payload.result;
+      const m = r.metrics || {};
+      const opt = r.optimization || {};
+      const div = r.diversification || {};
+      const srcLabel = payload.poolSource === 'live' ? `Live oferty (${payload.candidateCount})` : `Pula pokazowa 6 marek (${payload.candidateCount} par — uruchom npm run scan:all dla live)`;
+      const selRows = (r.selected || []).map(x => `<tr>
+        <td><code>${esc(x.sku)}</code></td>
+        <td><b>${esc(x.brand)}</b> ${esc(x.title || '')}</td>
+        <td>EU ${esc(x.size)}</td>
+        <td>${fmtPln(x.buyCostPln)}</td>
+        <td style="color:var(--green);font-weight:700;">+${fmtPln(x.plannedProfitPln ?? x.netProfitPln)} (${Math.round(x.roiPct || 0)}%)</td>
+        <td>${esc(x.holdRecommendation || 'QUICK_FLIP')}</td>
+      </tr>`).join('');
+      const simRows = (payload.simulation && payload.simulation.tiers || []).map(t => `<tr>
+        <td><b>${fmtPln(t.budgetPln)}</b></td>
+        <td>${t.selectedCount ?? 0} par</td>
+        <td>${fmtPln(t.totalCostPln)} (${Math.round(t.capitalUtilizationPct || 0)}%)</td>
+        <td style="color:var(--green);font-weight:700;">+${fmtPln(t.totalExpectedNetProfitPln)}</td>
+        <td>${Math.round(t.portfolioRoiPct || 0)}%</td>
+      </tr>`).join('');
+      const extraGreedy = Number(opt.extraProfitVsGreedyPln || 0);
+      box.innerHTML = `
+        <div class="fin-banner ok">🧮 ${esc(r.strategyLabelPl || r.strategy)} • Koszyk: <b>${(r.selected || []).length} par</b> za <b>${fmtPln(m.totalCostPln)}</b> (${Math.round(m.capitalUtilizationPct || 0)}% budżetu) → Zysk netto: <b>+${fmtPln(m.totalExpectedNetProfitPln)}</b> (${Math.round(m.portfolioRoiPct || 0)}% ROI)${extraGreedy > 0 ? ` • 🏆 +${fmtPln(extraGreedy)} lepiej niż Greedy!` : ''}</div>
+        <div style="margin:6px 0;font-size:11px;color:var(--muted);">Źródło puli: ${esc(srcLabel)} · HHI: <b>${div.hhiBrandIndex ?? '—'}</b> (${esc(div.grade || '')}) · Śr. obrót: <b>~${m.weightedAvgSellDays ?? '—'} dni</b> · Odrzucono filtrami: ${(r.rejected || []).length}</div>
+        ${selRows ? `<div class="table-wrap" style="margin-top:8px;"><table><thead><tr><th>SKU</th><th>Model</th><th>Rozmiar</th><th>Koszt</th><th>Zysk / ROI</th><th>Strategia</th></tr></thead><tbody>${selRows}</tbody></table></div>` : '<div class="empty">Brak par mieszczących się w tym budżecie.</div>'}
+        ${simRows ? `<h4 style="margin:12px 0 6px;font-size:12px;color:var(--muted);">📊 Symulacja progów budżetowych (2 000 / 5 000 / 10 000 zł)</h4><div class="table-wrap"><table><thead><tr><th>Budżet</th><th>Wybrane pary</th><th>Wydano</th><th>Zysk netto</th><th>ROI portfela</th></tr></thead><tbody>${simRows}</tbody></table></div>` : ''}`;
+    } catch (err) {
+      box.innerHTML = `<div class="fin-banner crit">Błąd Capital Allocator API: ${esc(err && err.message ? err.message : err)}</div>`;
+    }
+  }
+
+  async function runMarketMoversUi() {
+    const box = document.getElementById('moversResultBox');
+    if (!box) return;
+    if (!isCommandCenterHttp()) {
+      box.innerHTML = '<div class="fin-banner warn">Tryb statycznego pliku (file://): uruchom <code>npm start</code> i otwórz <code>http://127.0.0.1:4343/</code>, aby pobrać live <code>/api/market-movers</code>.</div>';
+      return;
+    }
+    const win = (document.getElementById('moversWindow') || {}).value || '7d';
+    box.innerHTML = '<div style="color:var(--muted);">Analizuję szeregi czasowe Market Movers...</div>';
+    try {
+      const resp = await fetch(`/api/market-movers?window=${encodeURIComponent(win)}&limit=6`);
+      const payload = await resp.json();
+      if (!resp.ok || !payload.ok) throw new Error(payload.error || 'Błąd API');
+      const rep = payload.report || {};
+      const ov = rep.marketOverview || {};
+      const gKey = win === '90d' ? 'topGainers90d' : (win === '30d' ? 'topGainers30d' : 'topGainers7d');
+      const lKey = win === '90d' ? 'topLosers90d' : (win === '30d' ? 'topLosers30d' : 'topLosers7d');
+      const chKey = win === '90d' ? 'change90dPct' : (win === '30d' ? 'change30dPct' : 'change7dPct');
+      const gainers = rep[gKey] || [];
+      const losers = rep[lKey] || [];
+      const rowFn = (x) => `<tr>
+        <td><code>${esc(x.sku)}</code></td>
+        <td><b>${esc(x.brand || '')}</b> ${esc((x.title || '').slice(0, 42))}</td>
+        <td>${fmtPln(x.currentPricePln)}</td>
+        <td style="color:${Number(x[chKey] || 0) >= 0 ? 'var(--green)' : 'var(--red)'};font-weight:700;">${Number(x[chKey] || 0) >= 0 ? '+' : ''}${Number(x[chKey] || 0).toFixed(1)}%</td>
+        <td>${x.volatilityScore ?? 0}/100</td>
+        <td>${esc(x.signalCode || x.trendDirection || '')}</td>
+      </tr>`;
+      box.innerHTML = `
+        <div class="fin-banner ok">📈 ${esc(ov.marketSentimentPl || ov.marketSentiment || 'NEUTRAL')} · Przeanalizowano <b>${rep.totalSkusAnalyzed ?? 0} SKU</b> (${rep.totalObservations ?? 0} obserwacji) · Śr. zmiana 7d: <b>${ov.avg7dPct >= 0 ? '+' : ''}${ov.avg7dPct ?? 0}%</b> · Śr. zmienność: <b>${ov.avgVolatilityScore ?? 0}/100</b></div>
+        <div class="pf-grid-2" style="margin-top:8px;">
+          <div><div style="font-weight:700;margin-bottom:4px;color:var(--green);">🚀 Top Wzrosty (${esc(win)})</div>${gainers.length ? `<div class="table-wrap"><table><thead><tr><th>SKU</th><th>Model</th><th>Cena</th><th>Zmiana</th><th>Vol</th><th>Sygnał</th></tr></thead><tbody>${gainers.map(rowFn).join('')}</tbody></table></div>` : '<div style="color:var(--muted);">Brak danych wzrostowych</div>'}</div>
+          <div><div style="font-weight:700;margin-bottom:4px;color:var(--red);">📉 Top Spadki / Dip-Buy (${esc(win)})</div>${losers.length ? `<div class="table-wrap"><table><thead><tr><th>SKU</th><th>Model</th><th>Cena</th><th>Zmiana</th><th>Vol</th><th>Sygnał</th></tr></thead><tbody>${losers.map(rowFn).join('')}</tbody></table></div>` : '<div style="color:var(--muted);">Brak spadków w oknie</div>'}</div>
+        </div>`;
+    } catch (err) {
+      box.innerHTML = `<div class="fin-banner crit">Błąd Market Movers API: ${esc(err && err.message ? err.message : err)}</div>`;
+    }
+  }
+
+  async function runVaultStatusUi() {
+    const box = document.getElementById('vaultStatusBox');
+    if (!box) return;
+    if (!isCommandCenterHttp()) {
+      box.innerHTML = '<div class="fin-banner warn">Tryb statycznego pliku (file://): uruchom <code>npm start</code> dla live <code>/api/vault-status</code> lub wykonaj <code>npm run vault:backup</code> w terminalu.</div>';
+      return;
+    }
+    box.innerHTML = '<div style="color:var(--muted);">Sprawdzam status SHA-256 Vault...</div>';
+    try {
+      const resp = await fetch('/api/vault-status');
+      const d = await resp.json();
+      if (!resp.ok || !d.ok) throw new Error(d.error || 'Błąd API');
+      const v = d.latestVerification;
+      const verBadge = v
+        ? (v.ok ? `<span style="color:var(--green);font-weight:800;">✅ SHA-256 VERIFIED (${esc(v.snapshotName)}, ${v.checkedFiles} plików)</span>` : `<span style="color:var(--red);font-weight:800;">❌ BŁĄD INTEGRALNOŚCI (${esc(v.snapshotName)})</span>`)
+        : 'Brak lokalnych snapshotów — utwórz pierwszy komendą <code>npm run vault:backup</code>';
+      const filesRows = (d.protectedFiles || []).map(f => `<tr><td><b>${esc(f.targetKey)}</b></td><td><code>${esc(f.relativePath)}</code></td><td>${Math.round((f.bytes || 0) / 1024)} KB</td></tr>`).join('');
+      box.innerHTML = `
+        <div class="fin-banner ${v && !v.ok ? 'crit' : 'ok'}">🔐 Chronione bazy: <b>${(d.protectedFiles || []).length}</b> · Snapshoty w <code>backups/</code>: <b>${d.backupsCount ?? 0}</b> · Weryfikacja: ${verBadge}</div>
+        ${filesRows ? `<div class="table-wrap" style="margin-top:8px;"><table><thead><tr><th>Baza Vault</th><th>Ścieżka</th><th>Rozmiar</th></tr></thead><tbody>${filesRows}</tbody></table></div>` : ''}
+        <div style="margin-top:6px;font-size:11px;color:var(--muted);">Komendy CLI: <code>npm run vault:backup</code> · <code>npm run vault:list</code> · <code>npm run vault:verify -- &lt;dir&gt;</code> · <code>npm run vault:restore -- &lt;dir&gt; --dry-run</code></div>`;
+    } catch (err) {
+      box.innerHTML = `<div class="fin-banner crit">Błąd Vault Status API: ${esc(err && err.message ? err.message : err)}</div>`;
+    }
+  }
+
+  function renderStrategyPanel() {
+    if (!strategyLoadedOnce) {
+      strategyLoadedOnce = true;
+      runHoldAdvisorUi();
+      runCapitalAllocatorUi();
+      runMarketMoversUi();
+      runVaultStatusUi();
+    }
+  }
+
+  document.getElementById('btnRunHold').addEventListener('click', runHoldAdvisorUi);
+  document.getElementById('btnRunCapital').addEventListener('click', runCapitalAllocatorUi);
+  document.getElementById('btnRunMovers').addEventListener('click', runMarketMoversUi);
+  document.getElementById('moversWindow').addEventListener('change', runMarketMoversUi);
+  document.getElementById('btnRunVault').addEventListener('click', runVaultStatusUi);
+  document.querySelectorAll('[data-cap-preset]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.getElementById('capBudget').value = btn.getAttribute('data-cap-preset');
+      runCapitalAllocatorUi();
+    });
+  });
+
+  renderTopKpis();
+  populateControls();
+  renderHealth();
+  renderFeed();
+  renderPortfolio();
+  renderFinancePanel();
+  renderHypePanel();
+})();
+</script>
+</body>
+</html>

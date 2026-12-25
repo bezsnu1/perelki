@@ -17,41 +17,52 @@ jobs:
       actions: write
     steps:
       - uses: actions/checkout@v5
+        with:
+          fetch-depth: 10
       - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
           cache: pip
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
       - run: pip install -r requirements.txt
-      - run: python -m unittest discover -s tests
+      - name: Weryfikacja testów (Python + Node.js)
+        run: |
+          python -m unittest discover -s tests
+          node --test tests/test_js_tools.test.js tests/test_antifake_and_pricing.test.js tests/test_price_diff_tracker.test.js tests/test_resell_finance_polish.test.js tests/test_circuit_breaker.test.js tests/test_quick_flip_evaluator.test.js tests/test_brand_size_matrix_and_chaos.test.js tests/test_wave7_readiness_and_hype.test.js tests/test_wave8_command_center_and_stores.test.js tests/test_hold_and_capital_allocator.test.js tests/test_ultimate_sync_release.test.js tests/test_market_movers_and_vault.test.js tests/test_final_sync_movers_vault.test.js tests/test_store_smoke_matrix.test.js tests/test_final_blitz_audit.test.js
       - uses: actions/cache/restore@v5
         with:
-          path: data/history7.db
+          path: |
+            data/history7.db
+            data/circuit_breaker.json
           key: prices-v7-${{ github.run_id }}
           restore-keys: prices-v7-
       - run: python -m scanner --mode cloud --out data --site build7
       - uses: actions/cache/save@v5
+        if: always()
         with:
-          path: data/history7.db
+          path: |
+            data/history7.db
+            data/circuit_breaker.json
           key: prices-v7-${{ github.run_id }}
-      - name: Zapisz tylko oferty z GitHuba
+      - name: Zapisz tylko oferty z GitHuba (bezkonfliktowy plumbing push z retry)
+        if: github.ref == 'refs/heads/main'
         run: |
-          git config user.name "perelki-bot"
-          git config user.email "bot@perelki.local"
-          git add -- data/feeds7/cloud-full.json
-          if git diff --cached --quiet; then exit 0; fi
-          git commit -m "Perełki · skan z GitHuba" -m "Co-authored-by: OpenBot <335604065+openbotgit[bot]@users.noreply.github.com>"
-          for i in 1 2 3; do
-            git pull --rebase origin main && git push origin HEAD:main && exit 0
-            sleep 5
-          done
-          exit 1
+          python scripts/push_prices.py --feed data/feeds7/cloud-full.json --message "Perełki · skan z GitHuba"
       - name: Odśwież ceny na stronach sklepów
         # Dodatek: gdy sklepy albo Git zawioda, oferty i tak ida na strone.
+        # Pobierz najnowsze ceny i feedy z origin/main, zeby nie sprawdzac linkow odswiezonych przed chwila przez serwer/laptop.
+        if: github.ref == 'refs/heads/main'
         continue-on-error: true
         run: |
+          git fetch -q origin main
+          git restore --source=FETCH_HEAD --worktree -- data/lens_live.json data/store_prices.json data/feeds7
           python scripts/price_recheck.py --budget 180
+          python scripts/merge_data_json.py --verify
           python scripts/push_prices.py --push --message "Perełki · odświeżone ceny w sklepach"
       - name: Opublikuj stronę z najnowszych danych
+        if: github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh workflow run deploy-site.yml --repo "$GITHUB_REPOSITORY" --ref main

@@ -572,26 +572,32 @@ def is_new_condition(cond: str) -> bool:
 # New Balance: U9060ECA, M2002RDA, BB550WWG
 _STYLE_CODE_PATTERNS = (
     re.compile(r"(?<![A-Za-z0-9])([A-Z]{2}\d{4}-\d{3})(?![A-Za-z0-9])"),
+    re.compile(r"(?<![A-Za-z0-9])(\d{6}-\d{3})(?![A-Za-z0-9])"),
     re.compile(r"(?<![A-Za-z0-9])(\d{6}-\d{2})(?![A-Za-z0-9])"),
     re.compile(r"(?<![A-Za-z0-9])(NF0A[A-Z0-9]{4})(?![A-Za-z0-9])"),
     re.compile(r"(?<![A-Za-z0-9])([A-Z]{1,2}\d{3,4}[A-Z]{2,3})(?![A-Za-z0-9])"),
     re.compile(r"(?<![A-Za-z0-9])([A-Z]{2}\d{4})(?![A-Za-z0-9])"),
 )
+_FALSE_STYLE_CODE_RE = re.compile(
+    r"^(?:(?:SS|FW|AW|SP|FA|HO|SU|EU|PL|UK|US|DE|XL|XS|XX)20[123]\d|(?:PL|EU|UK|US|XL|XS|XX|NO)\d{4})$"
+)
 
 
 def extract_style_code(sku: str = "", title: str = "", url: str = "") -> str:
     """Wyciaga prawdziwy kod modelu producenta (np. CW2288-111, JP7998, 403475-02).
-    Odrzuca wewnetrzne kody sklepow typu XYZ-123-INTERNAL i czyste ciagi cyfr."""
+    Odrzuca wewnetrzne kody sklepow typu XYZ-123-INTERNAL, kody sezonow i czyste ciagi cyfr."""
     for source in (sku or "", title or "", url or ""):
         if not source:
             continue
         up = source.upper()
         for rx in _STYLE_CODE_PATTERNS:
-            m = rx.search(up)
-            if m:
+            for m in rx.finditer(up):
                 code = m.group(1)
-                if "INTERNAL" not in up and not code.isdigit():
-                    return code
+                if code.isdigit() or _FALSE_STYLE_CODE_RE.match(code):
+                    continue
+                if "INTERNAL" in up and (source == (sku or "") or "INTERNAL" in up[max(0, m.start() - 12):m.end() + 12]):
+                    continue
+                return code
     return ""
 
 

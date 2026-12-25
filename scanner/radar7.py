@@ -22,7 +22,8 @@ BAD = re.compile(
     r'compression|sporttight\w*|tights?|leggings?|leggins\w*|capri|radlerhose|bluzk\w*|b ware|'
     r'trainingsmatte|fitnessmatte|high visibility|hi ?vis|sicherheitsweste|warnweste|'
     r'odblaskow\w*|trainingsleibchen|leibchen|znacznik\w*|szalik|komin|opaska|getry|'
-    r'ochraniacz\w*|poncho|maseczk\w*|short sleeve hood\w*|badeschlappen|klapki|flip ?flop\w*|spodnic\w*|skirt|sukienk\w*|dress|122 128|128 137|137 147|147 158|158 170)\b'
+    r'ochraniacz\w*|poncho|maseczk\w*|short sleeve hood\w*|badeschlappen|klapki|flip ?flop\w*|spodnic\w*|skirt|sukienk\w*|dress|'
+    r'sac a dos|sedziowsk\w*|122 128|128 137|137 147|147 158|158 170)\b'
 )
 SHORT_SLEEVE_HOODIE_RE = re.compile(r'(?:bluz\w*.{0,45}krotki\w*\s+rekaw\w*|krotki\w*\s+rekaw\w*.{0,45}bluz\w*)')
 CLOTH = re.compile(r'\b(?:tee|t ?shirt\w*|koszul\w*|jack\w*|kurt\w*|spodn\w*|jogger\w*|dres\w*|hood\w*|sweatshirt\w*|shorts?|szorty|pants?|shirts?|pol[o]|top|bluz(?:a|y|e|ie|o)?|polar\w*|fleece|swet\w*|jeans|tracksuit|kamizel\w*|west[e]|hose|trouser\w*|crewneck|windbreaker|pullover|bomber|track ?tops?)\b')
@@ -30,11 +31,11 @@ SHOE = re.compile(r'\b(?:shoes?|schuh\w*|obuwie|buty|sneakers\w*|klapki|boots?|s
 # Wzrost dziecka w tytule ('na 158 cm', 'rozm. 152'), nawet gdy sklep podaje dorosly rozmiar S.
 KIDS_CM_RE = re.compile(r'\b(?:(?:8[06]|9[28]|1[0-5]\d|16[0-4]) ?cm|(?:rozm\w*|roz|wzrost\w*|size|gr) (?:8[06]|9[28]|1[0-5]\d|16[0-4]))\b')
 LETTER_SZ_RE = re.compile(r'(?:\d?X{0,3}[SL]|M)')
-KIDS_SZ_RE = re.compile(r'(?:122|128|137|140|147|152|158|164|170|\bCM\b|\bYTH\b|\bJR\b)', re.I)
+KIDS_SZ_RE = re.compile(r'(?:\b(?:122|128|137|140|147|152|158|164|170)\b|\b(?:8[06]|9[28]|1[0-6]\d|170)\s*cm\b|\bYTH\b|\bJR\b)', re.I)
 MEN_RE = re.compile(r'\b(?:mesk\w*|mezczyzn\w*|herren|men|mens|homme|uomo|hombre|dla niego)\b')
 WOMEN_RE = re.compile(r'\b(?:damsk\w*|kobiet\w*|damen|women|womens|femme|donna|mujer|dla niej)\b')
 LIQUID_SIZES = {'S','M','L','XL','28','29','30','31','32','33','34','36','38','39','40','41','42','43','44','45','46'}
-KIT_RE = re.compile(r'\b(?:replica|replic[ak]|trikot|jersey|club kit|teamwear|heimtrikot|auswarts|auswartstrikot|domow[ae]|wyjazdow[ae]|spanien|spain|deutschland|dfb|fef|ffr|rugby|arsenal|chelsea|bayern|juventus|barcelona|real madrid|atletico|madryt|psg|liverpool|borussia|bvb|legia|inter milan|ac milan|manchester)\b')
+KIT_RE = re.compile(r'\b(?:replica|replic[ak]|trikot|jersey|club kit|teamwear|heimtrikot|auswarts|auswartstrikot|domow[aey]|wyjazdow[aey]|spanien|spain|deutschland|dfb|fef|ffr|rugby|arsenal|chelsea|bayern|juventus|barcelona|real madrid|atletico|madryt|psg|liverpool|borussia|bvb|legia|inter milan|ac milan|manchester)\b')
 
 # 'Single jersey' to nazwa dzianiny, a nie koszulka klubowa.
 JERSEY_FABRIC_RE = re.compile(

@@ -9,7 +9,12 @@ FIELDS = ('id', 'domain', 'brand', 'title', 'url', 'price', 'original', 'discoun
           'promo', 'promo_price', 'sku', 'sku_hint', 'gender', 'sizes', 'fee', 'free', 'image', 'shipping_unknown', 'vinted', 'garment',
           'band', 'basket_fee', 'basket_cost', 'est_mid', 'hype_line', 'color_tier', 'liquidity', 'first_seen', 'shoe', 'kit', 'radar',
           'shops', 'peers', 'proof', 'clash', 'lens_confidence', 'lens_anchor', 'lens_med', 'lens_resale', 'lens_resale_max', 'lens_profit',
-          'lens_profit_max', 'sure', 'tier', 'buy_grade', 'est_grade')
+          'lens_profit_max', 'sure', 'tier', 'buy_grade', 'est_grade',
+          'resell_score', 'net_profit_pln', 'roi_pct', 'margin_pct', 'resell_gross_pln', 'resell_base_pln', 'total_buy_cost_pln',
+          'selling_costs_pln', 'platform_fee_pln', 'negotiation_buffer_pln', 'packaging_pln', 'return_risk_pln', 'return_risk_tier',
+          'return_risk_label', 'resell_platform', 'resell_source', 'platform_profits', 'size_tier', 'size_score', 'hot_sizes',
+          'mid_sizes', 'brick_sizes', 'size_note', 'condition_grade', 'traps', 'trap_codes', 'risk_level', 'is_risky',
+          'confidence_score', 'confidence_label', 'resell_label', 'sku_cache_used')
 
 
 def _slim(d):
@@ -29,6 +34,17 @@ def _checks(items):
     seen = [int((d.get('lens_live') or {}).get('stamp') or 0) for d in items]
     shops = [int(x.get('at') or 0) for d in items for x in d.get('shops') or [] if x.get('live')]
     return dict(total=len(good), done=sum(1 for d in good if d.get('tier') != 'guess'), last=max(seen, default=0), shops=max(shops, default=0))
+
+
+def _resell_stats(items):
+    """Podsumowanie silnika resell dla KPI na stronie."""
+    return dict(
+        top_gems=sum(1 for d in items if not d.get('is_risky') and (d.get('resell_score') or 0) >= 65 and (d.get('net_profit_pln') or 0) >= 50),
+        hot_sizes=sum(1 for d in items if d.get('size_tier') == 'HOT' and not d.get('is_risky')),
+        risky_blocked=sum(1 for d in items if d.get('is_risky')),
+        brick_only=sum(1 for d in items if d.get('size_tier') == 'BRICK'),
+        sku_cache_hits=sum(1 for d in items if d.get('sku_cache_used')),
+    )
 
 
 def _health(feeds, items):
@@ -55,10 +71,13 @@ def render(feeds,cfg,site,now):
     data={'items':[_slim(d) for d in items],'stamp':now,'links':cfg['manual'],'reserve':cfg['buffer'],
           'nodes':{f['node']+('-fast' if f['fast'] else '-full'):f['stamp'] for f in feeds},
           'rules':{'trap':valuation7.TRAP_BELOW,'hero':valuation7.SURE_FROM[True],'shoe':60,'other':valuation7.SURE_FROM[False],'thin':valuation7.THIN_FROM},
-          'checks':_checks(items),'health':_health(feeds,items)}
+          'checks':_checks(items),'resell_stats':_resell_stats(items),'health':_health(feeds,items)}
     template=Path(__file__).with_name('board7.html').read_text('utf8')
     payload=json.dumps(data,ensure_ascii=False,allow_nan=False,separators=(',',':')).replace('<',r'\u003c')
     result=template.replace('/*SNAPSHOT*/null',payload)
     (path/'index.html').write_text(result,'utf8')
     (path/'data.json').write_text(json.dumps(data,ensure_ascii=False,allow_nan=False,separators=(',',':')),'utf8')
     write_json(path/'deals.json',items)
+    quick_flip_src=Path(__file__).with_name('quick_flip.html')
+    if quick_flip_src.exists():
+        (path/'quick_flip.html').write_text(quick_flip_src.read_text('utf8'),'utf8')

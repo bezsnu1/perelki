@@ -1,0 +1,1908 @@
+{
+  "version": 1,
+  "updated_at": "2026-12-25",
+  "currency": "PLN",
+  "methodology": {
+    "tax_mode": "ryczalt_3",
+    "return_risk_origin": "pl",
+    "condition": "DS",
+    "targets": {
+      "HOT": {
+        "targetProfitPln": 70,
+        "targetRoiPct": 25
+      },
+      "MID": {
+        "targetProfitPln": 80,
+        "targetRoiPct": 30
+      },
+      "BRICK": {
+        "targetProfitPln": 95,
+        "targetRoiPct": 40
+      }
+    },
+    "note": "Progi break_even_buy_pln (zysk netto = 0 zł) i target_buy_pln (docelowy zysk i ROI) wyliczone przez scripts/platform_fees.js dla najlepszej platformy modelu."
+  },
+  "count": 50,
+  "brands": {
+    "Nike": 14,
+    "Jordan": 10,
+    "adidas": 10,
+    "New Balance": 8,
+    "Asics": 4,
+    "Salomon": 4
+  },
+  "models": [
+    {
+      "id": "nike-dunk-low-panda",
+      "brand": "Nike",
+      "model": "Dunk Low Retro",
+      "colorway": "White / Black (Panda)",
+      "category": "footwear",
+      "gender": "u",
+      "sku": "DD1391-100",
+      "alt_skus": [
+        "DD1503-101"
+      ],
+      "retail_pln": 499,
+      "demand_tier": "S",
+      "fake_risk_level": "extreme",
+      "best_platform_hint": "vinted",
+      "sizes": {
+        "HOT": {
+          "size_range": "EU 37.5–40 / 42–45",
+          "market_resale_pln": 420,
+          "break_even_buy_pln": 365,
+          "target_buy_pln": 294,
+          "est_sell_days": 4
+        },
+        "MID": {
+          "size_range": "EU 36.5–37, 40.5–41.5, 45.5–46",
+          "market_resale_pln": 385,
+          "break_even_buy_pln": 334,
+          "target_buy_pln": 256,
+          "est_sell_days": 12
+        },
+        "BRICK": {
+          "size_range": "EU ≤36, ≥47",
+          "market_resale_pln": 310,
+          "break_even_buy_pln": 267,
+          "target_buy_pln": 175,
+          "est_sell_days": 50
+        }
+      }
+    },
+    {
+      "id": "nike-dunk-low-grey-fog",
+      "brand": "Nike",
+      "model": "Dunk Low Retro",
+      "colorway": "Grey Fog / White",
+      "category": "footwear",
+      "gender": "u",
+      "sku": "DD1391-103",
+      "alt_skus": [],
+      "retail_pln": 499,
+      "demand_tier": "S",
+      "fake_risk_level": "extreme",
+      "best_platform_hint": "vinted",
+      "sizes": {
+        "HOT": {
+          "size_range": "EU 37.5–40 / 42–45",
+          "market_resale_pln": 460,
+          "break_even_buy_pln": 401,
+          "target_buy_pln": 322,
+          "est_sell_days": 4
+        },
+        "MID": {
+          "size_range": "EU 36.5–37, 40.5–41.5, 45.5–46",
+          "market_resale_pln": 420,
+          "break_even_buy_pln": 365,
+          "target_buy_pln": 283,
+          "est_sell_days": 12
+        },
+        "BRICK": {
+          "size_range": "EU ≤36, ≥47",
+          "market_resale_pln": 340,
+          "break_even_buy_pln": 294,
+          "target_buy_pln": 201,
+          "est_sell_days": 48
+        }
+      }
+    },
+    {
+      "id": "nike-dunk-low-wmns-rose-whisper",
+      "brand": "Nike",
+      "model": "Dunk Low (W)",
+      "colorway": "Rose Whisper / White",
+      "category": "footwear",
+      "gender": "w",
+      "sku": "DD1503-118",
+      "alt_skus": [],
+      "retail_pln": 499,
+      "demand_tier": "A",
+      "fake_risk_level": "high",
+      "best_platform_hint": "vinted",
+      "sizes": {
+        "HOT": {
+          "size_range": "EU 37.5–40",
+          "market_resale_pln": 430,
+          "break_even_buy_pln": 374,
+          "target_buy_pln": 301,
+          "est_sell_days": 5
+        },
+        "MID": {
+          "size_range": "EU 36–37, 40.5–42",
+          "market_resale_pln": 390,
+          "break_even_buy_pln": 339,
+          "target_buy_pln": 261,
+          "est_sell_days": 14
+        },
+        "BRICK": {
+          "size_range": "EU ≤35.5, ≥42.5",
+          "market_resale_pln": 305,
+          "break_even_buy_pln": 263,
+          "target_buy_pln": 170,
+          "est_sell_days": 55
+        }
+      }
+    },
+    {
+      "id": "nike-sb-dunk-low-black-gum",
+      "brand": "Nike",
+      "model": "SB Dunk Low Pro",
+      "colorway": "Black / White Gum",
+      "category": "footwear",
+      "gender": "u",
+      "sku": "CD2563-006",
+      "alt_skus": [],
+      "retail_pln": 529,
+      "demand_tier": "S",
+      "fake_risk_level": "extreme",
+      "best_platform_hint": "vinted",
+      "sizes": {
+        "HOT": {
+          "size_range": "EU 37.5–40 / 42–45",
+          "market_resale_pln": 540,
+          "break_even_buy_pln": 472,
+          "target_buy_pln": 380,
+          "est_sell_days": 4
+        },
+        "MID": {
+          "size_range": "EU 36.5–37, 40.5–41.5, 45.5–46",
+          "market_resale_pln": 495,
+          "break_even_buy_pln": 432,
+          "target_buy_pln": 334,
+          "est_sell_days": 10
+        },
+        "BRICK": {
+          "size_range": "EU ≤36, ≥47",
+          "market_resale_pln": 400,
+          "break_even_buy_pln": 348,
+          "target_buy_pln": 250,
+          "est_sell_days": 45
+        }
+      }
+    },
+    {
+      "id": "nike-sb-dunk-low-white-gum",
+      "brand": "Nike",
+      "model": "SB Dunk Low Pro",
+      "colorway": "White / Black Gum",
+      "category": "footwear",
+      "gender": "u",
+      "sku": "CD2563-101",
+      "alt_skus": [],
+      "retail_pln": 529,
+      "demand_tier": "S",
+      "fake_risk_level": "high",
+      "best_platform_hint": "vinted",
+      "sizes": {
+        "HOT": {
+          "size_range": "EU 37.5–40 / 42–45",
+          "market_resale_pln": 530,
+          "break_even_buy_pln": 463,
+          "target_buy_pln": 372,
+          "est_sell_days": 4
+        },
+        "MID": {
+          "size_range": "EU 36.5–37, 40.5–41.5, 45.5–46",
+          "market_resale_pln": 485,
+          "break_even_buy_pln": 423,
+          "target_buy_pln": 327,
+          "est_sell_days": 11
+        },
+        "BRICK": {
+          "size_range": "EU ≤36, ≥47",
+          "market_resale_pln": 395,
+          "break_even_buy_pln": 343,
+          "target_buy_pln": 247,
+          "est_sell_days": 45
+        }
+      }
+    },
+    {
+      "id": "nike-af1-07-triple-white",
+      "brand": "Nike",
+      "model": "Air Force 1 '07",
+      "colorway": "Triple White",
+      "category": "footwear",
+      "gender": "u",
+      "sku": "CW2288-111",
+      "alt_skus": [
+        "DD8959-100"
+      ],
+      "retail_pln": 529,
+      "demand_tier": "S",
+      "fake_risk_level": "extreme",
+      "best_platform_hint": "vinted",
+      "sizes": {
+        "HOT": {
+          "size_range": "EU 37.5–40 / 42–45",
+          "market_resale_pln": 430,
+          "break_even_buy_pln": 374,
+          "target_buy_pln": 301,
+          "est_sell_days": 3
+        },
+        "MID": {
+          "size_range": "EU 36.5–37, 40.5–41.5, 45.5–46",
+          "market_resale_pln": 395,
+          "break_even_buy_pln": 343,
+          "target_buy_pln": 265,
+          "est_sell_days": 9
+        },
+        "BRICK": {
+          "size_range": "EU ≤36, ≥47",
+          "market_resale_pln": 320,
+          "break_even_buy_pln": 276,
+          "target_buy_pln": 184,
+          "est_sell_days": 42
+        }
+      }
+    },
+    {
+      "id": "nike-af1-07-triple-black",
+      "brand": "Nike",
+      "model": "Air Force 1 '07",
+      "colorway": "Triple Black",
+      "category": "footwear",
+      "gender": "u",
+      "sku": "CW2288-001",
+      "alt_skus": [
+        "DD8959-001"
+      ],
+      "retail_pln": 529,
+      "demand_tier": "A",
+      "fake_risk_level": "extreme",
+      "best_platform_hint": "vinted",
+      "sizes": {
+        "HOT": {
+          "size_range": "EU 37.5–40 / 42–45",
+          "market_resale_pln": 420,
+          "break_even_buy_pln": 365,
+          "target_buy_pln": 294,
+          "est_sell_days": 4
+        },
+        "MID": {
+          "size_range": "EU 36.5–37, 40.5–41.5, 45.5–46",
+          "market_resale_pln": 385,
+          "break_even_buy_pln": 334,
+          "target_buy_pln": 256,
+          "est_sell_days": 11
+        },
+        "BRICK": {
+          "size_range": "EU ≤36, ≥47",
+          "market_resale_pln": 315,
+          "break_even_buy_pln": 272,
+          "target_buy_pln": 179,
+          "est_sell_days": 45
+        }
+      }
+    },
+    {
+      "id": "nike-af1-07-wb-flax",
+      "brand": "Nike",
+      "model": "Air Force 1 '07 WB",
+      "colorway": "Flax / Wheat Gum",
+      "category": "footwear",
+      "gender": "m",
+      "sku": "CJ9179-200",
+      "alt_skus": [],
+      "retail_pln": 579,
+      "demand_tier": "A",
+      "fake_risk_level": "high",
+      "best_platform_hint": "vinted",
+      "sizes": {
+        "HOT": {
+          "size_range": "EU 42–45",
+          "market_resale_pln": 490,
+          "break_even_buy_pln": 428,
+          "target_buy_pln": 344,
+          "est_sell_days": 5
+        },
+        "MID": {
+          "size_range": "EU 40.5–41.5, 45.5–46",
+          "market_resale_pln": 450,
+          "break_even_buy_pln": 392,
+          "target_buy_pln": 303,
+          "est_sell_days": 14
+        },
+        "BRICK": {
+          "size_range": "EU ≤40, ≥47",
+          "market_resale_pln": 360,
+          "break_even_buy_pln": 312,
+          "target_buy_pln": 219,
+          "est_sell_days": 52
+        }
+      }
+    },
+    {
+      "id": "nike-air-max-90-triple-white",
+      "brand": "Nike",
+      "model": "Air Max 90",
+      "colorway": "Triple White",
+      "category": "footwear",
+      "gender": "m",
+      "sku": "CN8490-100",
+      "alt_skus": [
+        "DQ4071-100"
+      ],
+      "retail_pln": 649,
+      "demand_tier": "A",
+      "fake_risk_level": "high",
+      "best_platform_hint": "vinted",
+      "sizes": {
+        "HOT": {
+          "size_range": "EU 42–45",
+          "market_resale_pln": 470,
+          "break_even_buy_pln": 410,
+          "target_buy_pln": 329,
+          "est_sell_days": 6
+        },
+        "MID": {
+          "size_range": "EU 40.5–41.5, 45.5–46",
+          "market_resale_pln": 430,
+          "break_even_buy_pln": 374,
+          "target_buy_pln": 289,
+          "est_sell_days": 15
+        },
+        "BRICK": {
+          "size_range": "EU ≤40, ≥47",
+          "market_resale_pln": 340,
+          "break_even_buy_pln": 294,
+          "target_buy_pln": 201,
+          "est_sell_days": 55
+        }
+      }
+    },
+    {
+      "id": "nike-air-max-95-essential-black",
+      "brand": "Nike",
+      "model": "Air Max 95 Essential",
+      "colorway": "Triple Black",
+      "category": "footwear",
+      "gender": "m",
+      "sku": "CI3705-001",
+      "alt_skus": [
+        "DQ3982-001"
+      ],
+      "retail_pln": 849,
+      "demand_tier": "A",
+      "fake_risk_level": "extreme",
+      "best_platform_hint": "vinted",
+      "sizes": {
+        "HOT": {
+          "size_range": "EU 42–45",
+          "market_resale_pln": 640,
+          "break_even_buy_pln": 561,
+          "target_buy_pln": 451,
+          "est_sell_days": 5
+        },
+        "MID": {
+          "size_range": "EU 40.5–41.5, 45.5–46",
+          "market_resale_pln": 590,
+          "break_even_buy_pln": 517,
+          "target_buy_pln": 400,
+          "est_sell_days": 14
+        },
+        "BRICK": {
+          "size_range": "EU ≤40, ≥47",
+          "market_resale_pln": 470,
+          "break_even_buy_pln": 410,
+          "target_buy_pln": 295,
+          "est_sell_days": 50
+        }
+      }
+    },
+    {
+      "id": "nike-air-max-plus-tn-black",
+      "brand": "Nike",
+      "model": "Air Max Plus TN",
+      "colorway": "Triple Black",
+      "category": "footwear",
+      "gender": "m",
+      "sku": "604133-050",
+      "alt_skus": [],
+      "retail_pln": 849,
+      "demand_tier": "S",
+      "fake_risk_level": "extreme",
+      "best_platform_hint": "vinted",
+      "sizes": {
+        "HOT": {
+          "size_range": "EU 42–45",
+          "market_resale_pln": 690,
+          "break_even_buy_pln": 606,
+          "target_buy_pln": 487,
+          "est_sell_days": 4
+        },
+        "MID": {
+          "size_range": "EU 40.5–41.5, 45.5–46",
+          "market_resale_pln": 635,
+          "break_even_buy_pln": 557,
+          "target_buy_pln": 431,
+          "est_sell_days": 12
+        },
+        "BRICK": {
+          "size_range": "EU ≤40, ≥47",
+          "market_resale_pln": 510,
+          "break_even_buy_pln": 445,
+          "target_buy_pln": 320,
+          "est_sell_days": 45
+        }
+      }
+    },
+    {
+      "id": "nike-p-6000-metallic-silver",
+      "brand": "Nike",
+      "model": "P-6000",
+      "colorway": "Metallic Silver / Flat Pewter",
+      "category": "footwear",
+      "gender": "u",
+      "sku": "CD6404-002",
+      "alt_skus": [
+        "CN0149-001"
+      ],
+      "retail_pln": 499,
+      "demand_tier": "S",
+      "fake_risk_level": "high",
+      "best_platform_hint": "vinted",
+      "sizes": {
+        "HOT": {
+          "size_range": "EU 37.5–40 / 42–45",
+          "market_resale_pln": 460,
+          "break_even_buy_pln": 401,
+          "target_buy_pln": 322,
+          "est_sell_days": 4
+        },
+        "MID": {
+          "size_range": "EU 36.5–37, 40.5–41.5, 45.5–46",
+          "market_resale_pln": 420,
+          "break_even_buy_pln": 365,
+          "target_buy_pln": 283,
+          "est_sell_days": 12
+        },
+        "BRICK": {
+          "size_range": "EU ≤36, ≥47",
+          "market_resale_pln": 335,
+          "break_even_buy_pln": 290,
+          "target_buy_pln": 197,
+          "est_sell_days": 48
+        }
+      }
+    },
+    {
+      "id": "nike-zoom-vomero-5-photon-dust",
+      "brand": "Nike",
+      "model": "Zoom Vomero 5 (W)",
+      "colorway": "Photon Dust / Metallic Silver",
+      "category": "footwear",
+      "gender": "w",
+      "sku": "FD0884-025",
+      "alt_skus": [
+        "FQ6868-111"
+      ],
+      "retail_pln": 699,
+      "demand_tier": "S",
+      "fake_risk_level": "high",
+      "best_platform_hint": "vinted",
+      "sizes": {
+        "HOT": {
+          "size_range": "EU 37.5–40",
+          "market_resale_pln": 580,
+          "break_even_buy_pln": 508,
+          "target_buy_pln": 408,
+          "est_sell_days": 5
+        },
+        "MID": {
+          "size_range": "EU 36–37, 40.5–42",
+          "market_resale_pln": 530,
+          "break_even_buy_pln": 463,
+          "target_buy_pln": 358,
+          "est_sell_days": 13
+        },
+        "BRICK": {
+          "size_range": "EU ≤35.5, ≥42.5",
+          "market_resale_pln": 420,
+          "break_even_buy_pln": 365,
+          "target_buy_pln": 263,
+          "est_sell_days": 50
+        }
+      }
+    },
+    {
+      "id": "nike-tech-fleece-hoodie-black",
+      "brand": "Nike",
+      "model": "Tech Fleece Full-Zip Hoodie",
+      "colorway": "Black",
+      "category": "apparel",
+      "gender": "m",
+      "sku": "FB7921-010",
+      "alt_skus": [
+        "CU4489-010"
+      ],
+      "retail_pln": 549,
+      "demand_tier": "S",
+      "fake_risk_level": "extreme",
+      "best_platform_hint": "vinted",
+      "sizes": {
+        "HOT": {
+          "size_range": "M, L, XL",
+          "market_resale_pln": 340,
+          "break_even_buy_pln": 298,
+          "target_buy_pln": 229,
+          "est_sell_days": 4
+        },
+        "MID": {
+          "size_range": "S, XXL",
+          "market_resale_pln": 305,
+          "break_even_buy_pln": 266,
+          "target_buy_pln": 188,
+          "est_sell_days": 10
+        },
+        "BRICK": {
+          "size_range": "XXS, XS, 3XL+",
+          "market_resale_pln": 235,
+          "break_even_buy_pln": 204,
+          "target_buy_pln": 111,
+          "est_sell_days": 45
+        }
+      }
+    },
+    {
+      "id": "jordan-1-high-og-lost-and-found",
+      "brand": "Jordan",
+      "model": "Air Jordan 1 Retro High OG",
+      "colorway": "Chicago Lost & Found",
+      "category": "footwear",
+      "gender": "m",
+      "sku": "DZ5485-612",
+      "alt_skus": [],
+      "retail_pln": 849,
+      "demand_tier": "S",
+      "fake_risk_level": "extreme",
+      "best_platform_hint": "stockx",
+      "sizes": {
+        "HOT": {
+          "size_range": "EU 42–45",
+          "market_resale_pln": 1450,
+          "break_even_buy_pln": 1158,
+          "target_buy_pln": 927,
+          "est_sell_days": 4
+        },
+        "MID": {
+          "size_range": "EU 40.5–41.5, 45.5–46",
+          "market_resale_pln": 1320,
+          "break_even_buy_pln": 1050,
+          "target_buy_pln": 808,
+          "est_sell_days": 10
+        },
+        "BRICK": {
+          "size_range": "EU ≤40, ≥47",
+          "market_resale_pln": 1050,
+          "break_even_buy_pln": 824,
+          "target_buy_pln": 589,
+          "est_sell_days": 40
+        }
+      }
+    },
+    {
+      "id": "jordan-1-high-og-unc-toe",
+      "brand": "Jordan",
+      "model": "Air Jordan 1 Retro High OG",
+      "colorway": "UNC Toe / University Blue",
+      "category": "footwear",
+      "gender": "m",
+      "sku": "DZ5485-400",
+      "alt_skus": [],
+      "retail_pln": 849,
+      "demand_tier": "A",
+      "fake_risk_level": "extreme",
+      "best_platform_hint": "vinted",
+      "sizes": {
+        "HOT": {
+          "size_range": "EU 42–45",
+          "market_resale_pln": 820,
+          "break_even_buy_pln": 724,
+          "target_buy_pln": 580,
+          "est_sell_days": 6
+        },
+        "MID": {
+          "size_range": "EU 40.5–41.5, 45.5–46",
+          "market_resale_pln": 760,
+          "break_even_buy_pln": 669,
+          "target_buy_pln": 517,
+          "est_sell_days": 15
+        },
+        "BRICK": {
+          "size_range": "EU ≤40, ≥47",
+          "market_resale_pln": 610,
+          "break_even_buy_pln": 534,
+          "target_buy_pln": 384,
+          "est_sell_days": 55
+        }
+      }
+    },
+    {
+      "id": "jordan-1-high-og-black-toe-reimagined",
+      "brand": "Jordan",
+      "model": "Air Jordan 1 Retro High OG",
+      "colorway": "Black Toe Reimagined",
+      "category": "footwear",
+      "gender": "m",
+      "sku": "DZ5485-106",
+      "alt_skus": [],
+      "retail_pln": 849,
+      "demand_tier": "A",
+      "fake_risk_level": "extreme",
+      "best_platform_hint": "vinted",
+      "sizes": {
+        "HOT": {
+          "size_range": "EU 42–45",
+          "market_resale_pln": 790,
+          "break_even_buy_pln": 697,
+          "target_buy_pln": 558,
+          "est_sell_days": 6
+        },
+        "MID": {
+          "size_range": "EU 40.5–41.5, 45.5–46",
+          "market_resale_pln": 730,
+          "break_even_buy_pln": 642,
+          "target_buy_pln": 496,
+          "est_sell_days": 15
+        },
+        "BRICK": {
+          "size_range": "EU ≤40, ≥47",
+          "market_resale_pln": 590,
+          "break_even_buy_pln": 517,
+          "target_buy_pln": 372,
+          "est_sell_days": 52
+        }
+      }
+    },
+    {
+      "id": "jordan-1-low-og-black-toe",
+      "brand": "Jordan",
+      "model": "Air Jordan 1 Retro Low OG",
+      "colorway": "Black Toe",
+      "category": "footwear",
+      "gender": "m",
+      "sku": "CZ0790-106",
+      "alt_skus": [],
+      "retail_pln": 699,
+      "demand_tier": "S",
+      "fake_risk_level": "extreme",
+      "best_platform_hint": "vinted",
+      "sizes": {
+        "HOT": {
+          "size_range": "EU 42–45",
+          "market_resale_pln": 640,
+          "break_even_buy_pln": 561,
+          "target_buy_pln": 451,
+          "est_sell_days": 5
+        },
+        "MID": {
+          "size_range": "EU 40.5–41.5, 45.5–46",
+          "market_resale_pln": 590,
+          "break_even_buy_pln": 517,
+          "target_buy_pln": 400,
+          "est_sell_days": 13
+        },
+        "BRICK": {
+          "size_range": "EU ≤40, ≥47",
+          "market_resale_pln": 470,
+          "break_even_buy_pln": 410,
+          "target_buy_pln": 295,
+          "est_sell_days": 48
+        }
+      }
+    },
+    {
+      "id": "jordan-1-low-og-mocha",
+      "brand": "Jordan",
+      "model": "Air Jordan 1 Retro Low OG",
+      "colorway": "Mocha",
+      "category": "footwear",
+      "gender": "m",
+      "sku": "CZ0790-102",
+      "alt_skus": [],
+      "retail_pln": 699,
+      "demand_tier": "S",
+      "fake_risk_level": "extreme",
+      "best_platform_hint": "vinted",
+      "sizes": {
+        "HOT": {
+          "size_range": "EU 42–45",
+          "market_resale_pln": 680,
+          "break_even_buy_pln": 597,
+          "target_buy_pln": 480,
+          "est_sell_days": 4
+        },
+        "MID": {
+          "size_range": "EU 40.5–41.5, 45.5–46",
+          "market_resale_pln": 625,
+          "break_even_buy_pln": 548,
+          "target_buy_pln": 424,
+          "est_sell_days": 12
+        },
+        "BRICK": {
+          "size_range": "EU ≤40, ≥47",
+          "market_resale_pln": 500,
+          "break_even_buy_pln": 436,
+          "target_buy_pln": 314,
+          "est_sell_days": 45
+        }
+      }
+    },
+    {
+      "id": "jordan-1-mid-panda-wmns",
+      "brand": "Jordan",
+      "model": "Air Jordan 1 Mid (W)",
+      "colorway": "Black / White (Panda)",
+      "category": "footwear",
+      "gender": "w",
+      "sku": "DV0991-101",
+      "alt_skus": [
+        "BQ6472-101"
+      ],
+      "retail_pln": 599,
+      "demand_tier": "A",
+      "fake_risk_level": "high",
+      "best_platform_hint": "vinted",
+      "sizes": {
+        "HOT": {
+          "size_range": "EU 37.5–40",
+          "market_resale_pln": 460,
+          "break_even_buy_pln": 401,
+          "target_buy_pln": 322,
+          "est_sell_days": 6
+        },
+        "MID": {
+          "size_range": "EU 36–37, 40.5–42",
+          "market_resale_pln": 420,
+          "break_even_buy_pln": 365,
+          "target_buy_pln": 283,
+          "est_sell_days": 16
+        },
+        "BRICK": {
+          "size_range": "EU ≤35.5, ≥42.5",
+          "market_resale_pln": 330,
+          "break_even_buy_pln": 285,
+          "target_buy_pln": 193,
+          "est_sell_days": 60
+        }
+      }
+    },
+    {
+      "id": "jordan-3-retro-white-cement",
+      "brand": "Jordan",
+      "model": "Air Jordan 3 Retro",
+      "colorway": "White Cement Reimagined",
+      "category": "footwear",
+      "gender": "m",
+      "sku": "DN3707-100",
+      "alt_skus": [],
+      "retail_pln": 999,
+      "demand_tier": "S",
+      "fake_risk_level": "extreme",
+      "best_platform_hint": "stockx",
+      "sizes": {
+        "HOT": {
+          "size_range": "EU 42–45",
+          "market_resale_pln": 1280,
+          "break_even_buy_pln": 1016,
+          "target_buy_pln": 813,
+          "est_sell_days": 4
+        },
+        "MID": {
+          "size_range": "EU 40.5–41.5, 45.5–46",
+          "market_resale_pln": 1180,
+          "break_even_buy_pln": 932,
+          "target_buy_pln": 717,
+          "est_sell_days": 11
+        },
+        "BRICK": {
+          "size_range": "EU ≤40, ≥47",
+          "market_resale_pln": 940,
+          "break_even_buy_pln": 732,
+          "target_buy_pln": 524,
+          "est_sell_days": 42
+        }
+      }
+    },
+    {
+      "id": "jordan-4-retro-military-black",
+      "brand": "Jordan",
+      "model": "Air Jordan 4 Retro",
+      "colorway": "Military Black",
+      "category": "footwear",
+      "gender": "m",
+      "sku": "DH6927-111",
+      "alt_skus": [],
+      "retail_pln": 999,
+      "demand_tier": "S",
+      "fake_risk_level": "extreme",
+      "best_platform_hint": "stockx",
+      "sizes": {
+        "HOT": {
+          "size_range": "EU 42–45",
+          "market_resale_pln": 1480,
+          "break_even_buy_pln": 1183,
+          "target_buy_pln": 947,
+          "est_sell_days": 3
+        },
+        "MID": {
+          "size_range": "EU 40.5–41.5, 45.5–46",
+          "market_resale_pln": 1360,
+          "break_even_buy_pln": 1083,
+          "target_buy_pln": 833,
+          "est_sell_days": 9
+        },
+        "BRICK": {
+          "size_range": "EU ≤40, ≥47",
+          "market_resale_pln": 1080,
+          "break_even_buy_pln": 849,
+          "target_buy_pln": 606,
+          "est_sell_days": 38
+        }
+      }
+    },
+    {
+      "id": "jordan-4-retro-bred-reimagined",
+      "brand": "Jordan",
+      "model": "Air Jordan 4 Retro",
+      "colorway": "Bred Reimagined",
+      "category": "footwear",
+      "gender": "m",
+      "sku": "FV5029-006",
+      "alt_skus": [],
+      "retail_pln": 1049,
+      "demand_tier": "S",
+      "fake_risk_level": "extreme",
+      "best_platform_hint": "stockx",
+      "sizes": {
+        "HOT": {
+          "size_range": "EU 42–45",
+          "market_resale_pln": 1180,
+          "break_even_buy_pln": 932,
+          "target_buy_pln": 746,
+          "est_sell_days": 4
+        },
+        "MID": {
+          "size_range": "EU 40.5–41.5, 45.5–46",
+          "market_resale_pln": 1080,
+          "break_even_buy_pln": 849,
+          "target_buy_pln": 653,
+          "est_sell_days": 10
+        },
+        "BRICK": {
+          "size_range": "EU ≤40, ≥47",
+          "market_resale_pln": 860,
+          "break_even_buy_pln": 665,
+          "target_buy_pln": 477,
+          "est_sell_days": 40
+        }
+      }
+    },
+    {
+      "id": "jordan-4-retro-white-thunder",
+      "brand": "Jordan",
+      "model": "Air Jordan 4 Retro",
+      "colorway": "White Thunder",
+      "category": "footwear",
+      "gender": "m",
+      "sku": "FQ8138-001",
+      "alt_skus": [],
+      "retail_pln": 1049,
+      "demand_tier": "S",
+      "fake_risk_level": "extreme",
+      "best_platform_hint": "stockx",
+      "sizes": {
+        "HOT": {
+          "size_range": "EU 42–45",
+          "market_resale_pln": 1150,
+          "break_even_buy_pln": 907,
+          "target_buy_pln": 726,
+          "est_sell_days": 4
+        },
+        "MID": {
+          "size_range": "EU 40.5–41.5, 45.5–46",
+          "market_resale_pln": 1060,
+          "break_even_buy_pln": 832,
+          "target_buy_pln": 640,
+          "est_sell_days": 11
+        },
+        "BRICK": {
+          "size_range": "EU ≤40, ≥47",
+          "market_resale_pln": 840,
+          "break_even_buy_pln": 648,
+          "target_buy_pln": 465,
+          "est_sell_days": 42
+        }
+      }
+    },
+    {
+      "id": "adidas-samba-og-white-black",
+      "brand": "adidas",
+      "model": "Samba OG",
+      "colorway": "Cloud White / Core Black",
+      "category": "footwear",
+      "gender": "u",
+      "sku": "B75806",
+      "alt_skus": [],
+      "retail_pln": 499,
+      "demand_tier": "S",
+      "fake_risk_level": "extreme",
+      "best_platform_hint": "vinted",
+      "sizes": {
+        "HOT": {
+          "size_range": "EU 37.5–40 / 42–45",
+          "market_resale_pln": 420,
+          "break_even_buy_pln": 365,
+          "target_buy_pln": 294,
+          "est_sell_days": 3
+        },
+        "MID": {
+          "size_range": "EU 36.5–37, 40.5–41.5, 45.5–46",
+          "market_resale_pln": 385,
+          "break_even_buy_pln": 334,
+          "target_buy_pln": 256,
+          "est_sell_days": 9
+        },
+        "BRICK": {
+          "size_range": "EU ≤36, ≥47",
+          "market_resale_pln": 310,
+          "break_even_buy_pln": 267,
+          "target_buy_pln": 175,
+          "est_sell_days": 42
+        }
+      }
+    },
+    {
+      "id": "adidas-samba-og-black-white",
+      "brand": "adidas",
+      "model": "Samba OG",
+      "colorway": "Core Black / Cloud White",
+      "category": "footwear",
+      "gender": "u",
+      "sku": "B75807",
+      "alt_skus": [],
+      "retail_pln": 499,
+      "demand_tier": "S",
+      "fake_risk_level": "extreme",
+      "best_platform_hint": "vinted",
+      "sizes": {
+        "HOT": {
+          "size_range": "EU 37.5–40 / 42–45",
+          "market_resale_pln": 410,
+          "break_even_buy_pln": 356,
+          "target_buy_pln": 287,
+          "est_sell_days": 3
+        },
+        "MID": {
+          "size_range": "EU 36.5–37, 40.5–41.5, 45.5–46",
+          "market_resale_pln": 375,
+          "break_even_buy_pln": 325,
+          "target_buy_pln": 247,
+          "est_sell_days": 10
+        },
+        "BRICK": {
+          "size_range": "EU ≤36, ≥47",
+          "market_resale_pln": 300,
+          "break_even_buy_pln": 259,
+          "target_buy_pln": 166,
+          "est_sell_days": 44
+        }
+      }
+    },
+    {
+      "id": "adidas-gazelle-indoor-green",
+      "brand": "adidas",
+      "model": "Gazelle Indoor",
+      "colorway": "Collegiate Green / Gum",
+      "category": "footwear",
+      "gender": "u",
+      "sku": "HQ8717",
+      "alt_skus": [],
+      "retail_pln": 499,
+      "demand_tier": "A",
+      "fake_risk_level": "high",
+      "best_platform_hint": "vinted",
+      "sizes": {
+        "HOT": {
+          "size_range": "EU 37.5–40 / 42–45",
+          "market_resale_pln": 430,
+          "break_even_buy_pln": 374,
+          "target_buy_pln": 301,
+          "est_sell_days": 5
+        },
+        "MID": {
+          "size_range": "EU 36.5–37, 40.5–41.5, 45.5–46",
+          "market_resale_pln": 395,
+          "break_even_buy_pln": 343,
+          "target_buy_pln": 265,
+          "est_sell_days": 13
+        },
+        "BRICK": {
+          "size_range": "EU ≤36, ≥47",
+          "market_resale_pln": 315,
+          "break_even_buy_pln": 272,
+          "target_buy_pln": 179,
+          "est_sell_days": 50
+        }
+      }
+    },
+    {
+      "id": "adidas-gazelle-indoor-bliss-pink",
+      "brand": "adidas",
+      "model": "Gazelle Indoor (W)",
+      "colorway": "Bliss Pink / Core Black",
+      "category": "footwear",
+      "gender": "w",
+      "sku": "IE7002",
+      "alt_skus": [],
+      "retail_pln": 499,
+      "demand_tier": "S",
+      "fake_risk_level": "high",
+      "best_platform_hint": "vinted",
+      "sizes": {
+        "HOT": {
+          "size_range": "EU 37.5–40",
+          "market_resale_pln": 470,
+          "break_even_buy_pln": 410,
+          "target_buy_pln": 329,
+          "est_sell_days": 4
+        },
+        "MID": {
+          "size_range": "EU 36–37, 40.5–42",
+          "market_resale_pln": 430,
+          "break_even_buy_pln": 374,
+          "target_buy_pln": 289,
+          "est_sell_days": 11
+        },
+        "BRICK": {
+          "size_range": "EU ≤35.5, ≥42.5",
+          "market_resale_pln": 340,
+          "break_even_buy_pln": 294,
+          "target_buy_pln": 201,
+          "est_sell_days": 46
+        }
+      }
+    },
+    {
+      "id": "adidas-handball-spezial-earth-strata",
+      "brand": "adidas",
+      "model": "Handball Spezial (W)",
+      "colorway": "Earth Strata / Gum",
+      "category": "footwear",
+      "gender": "w",
+      "sku": "IF6490",
+      "alt_skus": [],
+      "retail_pln": 479,
+      "demand_tier": "S",
+      "fake_risk_level": "high",
+      "best_platform_hint": "vinted",
+      "sizes": {
+        "HOT": {
+          "size_range": "EU 37.5–40",
+          "market_resale_pln": 460,
+          "break_even_buy_pln": 401,
+          "target_buy_pln": 322,
+          "est_sell_days": 4
+        },
+        "MID": {
+          "size_range": "EU 36–37, 40.5–42",
+          "market_resale_pln": 420,
+          "break_even_buy_pln": 365,
+          "target_buy_pln": 283,
+          "est_sell_days": 11
+        },
+        "BRICK": {
+          "size_range": "EU ≤35.5, ≥42.5",
+          "market_resale_pln": 330,
+          "break_even_buy_pln": 285,
+          "target_buy_pln": 193,
+          "est_sell_days": 46
+        }
+      }
+    },
+    {
+      "id": "adidas-handball-spezial-light-blue",
+      "brand": "adidas",
+      "model": "Handball Spezial",
+      "colorway": "Light Blue / Gum",
+      "category": "footwear",
+      "gender": "u",
+      "sku": "BD7632",
+      "alt_skus": [],
+      "retail_pln": 479,
+      "demand_tier": "A",
+      "fake_risk_level": "high",
+      "best_platform_hint": "vinted",
+      "sizes": {
+        "HOT": {
+          "size_range": "EU 37.5–40 / 42–45",
+          "market_resale_pln": 430,
+          "break_even_buy_pln": 374,
+          "target_buy_pln": 301,
+          "est_sell_days": 5
+        },
+        "MID": {
+          "size_range": "EU 36.5–37, 40.5–41.5, 45.5–46",
+          "market_resale_pln": 395,
+          "break_even_buy_pln": 343,
+          "target_buy_pln": 265,
+          "est_sell_days": 13
+        },
+        "BRICK": {
+          "size_range": "EU ≤36, ≥47",
+          "market_resale_pln": 315,
+          "break_even_buy_pln": 272,
+          "target_buy_pln": 179,
+          "est_sell_days": 50
+        }
+      }
+    },
+    {
+      "id": "adidas-campus-00s-core-black",
+      "brand": "adidas",
+      "model": "Campus 00s",
+      "colorway": "Core Black / Cloud White",
+      "category": "footwear",
+      "gender": "u",
+      "sku": "HQ8708",
+      "alt_skus": [],
+      "retail_pln": 499,
+      "demand_tier": "S",
+      "fake_risk_level": "extreme",
+      "best_platform_hint": "vinted",
+      "sizes": {
+        "HOT": {
+          "size_range": "EU 37.5–40 / 42–45",
+          "market_resale_pln": 420,
+          "break_even_buy_pln": 365,
+          "target_buy_pln": 294,
+          "est_sell_days": 3
+        },
+        "MID": {
+          "size_range": "EU 36.5–37, 40.5–41.5, 45.5–46",
+          "market_resale_pln": 385,
+          "break_even_buy_pln": 334,
+          "target_buy_pln": 256,
+          "est_sell_days": 10
+        },
+        "BRICK": {
+          "size_range": "EU ≤36, ≥47",
+          "market_resale_pln": 305,
+          "break_even_buy_pln": 263,
+          "target_buy_pln": 170,
+          "est_sell_days": 44
+        }
+      }
+    },
+    {
+      "id": "adidas-campus-00s-grey-white",
+      "brand": "adidas",
+      "model": "Campus 00s",
+      "colorway": "Grey Three / Cloud White",
+      "category": "footwear",
+      "gender": "u",
+      "sku": "HQ8707",
+      "alt_skus": [],
+      "retail_pln": 499,
+      "demand_tier": "S",
+      "fake_risk_level": "high",
+      "best_platform_hint": "vinted",
+      "sizes": {
+        "HOT": {
+          "size_range": "EU 37.5–40 / 42–45",
+          "market_resale_pln": 410,
+          "break_even_buy_pln": 356,
+          "target_buy_pln": 287,
+          "est_sell_days": 4
+        },
+        "MID": {
+          "size_range": "EU 36.5–37, 40.5–41.5, 45.5–46",
+          "market_resale_pln": 375,
+          "break_even_buy_pln": 325,
+          "target_buy_pln": 247,
+          "est_sell_days": 11
+        },
+        "BRICK": {
+          "size_range": "EU ≤36, ≥47",
+          "market_resale_pln": 300,
+          "break_even_buy_pln": 259,
+          "target_buy_pln": 166,
+          "est_sell_days": 46
+        }
+      }
+    },
+    {
+      "id": "adidas-sl-72-rs-blue",
+      "brand": "adidas",
+      "model": "SL 72 RS",
+      "colorway": "Blue / Cloud White",
+      "category": "footwear",
+      "gender": "m",
+      "sku": "IG2132",
+      "alt_skus": [],
+      "retail_pln": 449,
+      "demand_tier": "B",
+      "fake_risk_level": "medium",
+      "best_platform_hint": "vinted",
+      "sizes": {
+        "HOT": {
+          "size_range": "EU 42–45",
+          "market_resale_pln": 380,
+          "break_even_buy_pln": 330,
+          "target_buy_pln": 261,
+          "est_sell_days": 7
+        },
+        "MID": {
+          "size_range": "EU 40.5–41.5, 45.5–46",
+          "market_resale_pln": 350,
+          "break_even_buy_pln": 303,
+          "target_buy_pln": 225,
+          "est_sell_days": 18
+        },
+        "BRICK": {
+          "size_range": "EU ≤40, ≥47",
+          "market_resale_pln": 275,
+          "break_even_buy_pln": 236,
+          "target_buy_pln": 144,
+          "est_sell_days": 60
+        }
+      }
+    },
+    {
+      "id": "adidas-yeezy-slide-onyx",
+      "brand": "adidas",
+      "model": "Yeezy Slide",
+      "colorway": "Onyx",
+      "category": "footwear",
+      "gender": "u",
+      "sku": "HQ6448",
+      "alt_skus": [],
+      "retail_pln": 329,
+      "demand_tier": "S",
+      "fake_risk_level": "extreme",
+      "best_platform_hint": "vinted",
+      "sizes": {
+        "HOT": {
+          "size_range": "EU 37.5–40 / 42–45",
+          "market_resale_pln": 460,
+          "break_even_buy_pln": 401,
+          "target_buy_pln": 322,
+          "est_sell_days": 4
+        },
+        "MID": {
+          "size_range": "EU 36.5–37, 40.5–41.5, 45.5–46",
+          "market_resale_pln": 420,
+          "break_even_buy_pln": 365,
+          "target_buy_pln": 283,
+          "est_sell_days": 10
+        },
+        "BRICK": {
+          "size_range": "EU ≤36, ≥47",
+          "market_resale_pln": 330,
+          "break_even_buy_pln": 285,
+          "target_buy_pln": 193,
+          "est_sell_days": 45
+        }
+      }
+    },
+    {
+      "id": "nb-9060-sea-salt",
+      "brand": "New Balance",
+      "model": "9060",
+      "colorway": "Sea Salt / White",
+      "category": "footwear",
+      "gender": "u",
+      "sku": "U9060MAC",
+      "alt_skus": [],
+      "retail_pln": 849,
+      "demand_tier": "S",
+      "fake_risk_level": "extreme",
+      "best_platform_hint": "vinted",
+      "sizes": {
+        "HOT": {
+          "size_range": "EU 37.5–40 / 42–45",
+          "market_resale_pln": 740,
+          "break_even_buy_pln": 651,
+          "target_buy_pln": 523,
+          "est_sell_days": 4
+        },
+        "MID": {
+          "size_range": "EU 36.5–37, 40.5–41.5, 45.5–46",
+          "market_resale_pln": 680,
+          "break_even_buy_pln": 597,
+          "target_buy_pln": 462,
+          "est_sell_days": 12
+        },
+        "BRICK": {
+          "size_range": "EU ≤36, ≥47",
+          "market_resale_pln": 540,
+          "break_even_buy_pln": 472,
+          "target_buy_pln": 340,
+          "est_sell_days": 48
+        }
+      }
+    },
+    {
+      "id": "nb-9060-rain-cloud",
+      "brand": "New Balance",
+      "model": "9060",
+      "colorway": "Rain Cloud / Castlerock",
+      "category": "footwear",
+      "gender": "u",
+      "sku": "U9060GRY",
+      "alt_skus": [],
+      "retail_pln": 849,
+      "demand_tier": "S",
+      "fake_risk_level": "high",
+      "best_platform_hint": "vinted",
+      "sizes": {
+        "HOT": {
+          "size_range": "EU 37.5–40 / 42–45",
+          "market_resale_pln": 720,
+          "break_even_buy_pln": 633,
+          "target_buy_pln": 508,
+          "est_sell_days": 5
+        },
+        "MID": {
+          "size_range": "EU 36.5–37, 40.5–41.5, 45.5–46",
+          "market_resale_pln": 665,
+          "break_even_buy_pln": 583,
+          "target_buy_pln": 451,
+          "est_sell_days": 13
+        },
+        "BRICK": {
+          "size_range": "EU ≤36, ≥47",
+          "market_resale_pln": 530,
+          "break_even_buy_pln": 463,
+          "target_buy_pln": 333,
+          "est_sell_days": 50
+        }
+      }
+    },
+    {
+      "id": "nb-9060-triple-black",
+      "brand": "New Balance",
+      "model": "9060",
+      "colorway": "Triple Black",
+      "category": "footwear",
+      "gender": "u",
+      "sku": "U9060BPM",
+      "alt_skus": [],
+      "retail_pln": 849,
+      "demand_tier": "S",
+      "fake_risk_level": "high",
+      "best_platform_hint": "vinted",
+      "sizes": {
+        "HOT": {
+          "size_range": "EU 37.5–40 / 42–45",
+          "market_resale_pln": 750,
+          "break_even_buy_pln": 660,
+          "target_buy_pln": 530,
+          "est_sell_days": 4
+        },
+        "MID": {
+          "size_range": "EU 36.5–37, 40.5–41.5, 45.5–46",
+          "market_resale_pln": 690,
+          "break_even_buy_pln": 606,
+          "target_buy_pln": 468,
+          "est_sell_days": 11
+        },
+        "BRICK": {
+          "size_range": "EU ≤36, ≥47",
+          "market_resale_pln": 550,
+          "break_even_buy_pln": 481,
+          "target_buy_pln": 346,
+          "est_sell_days": 46
+        }
+      }
+    },
+    {
+      "id": "nb-2002r-protection-pack-rain-cloud",
+      "brand": "New Balance",
+      "model": "2002R Protection Pack",
+      "colorway": "Rain Cloud",
+      "category": "footwear",
+      "gender": "u",
+      "sku": "M2002RDA",
+      "alt_skus": [],
+      "retail_pln": 799,
+      "demand_tier": "S",
+      "fake_risk_level": "extreme",
+      "best_platform_hint": "stockx",
+      "sizes": {
+        "HOT": {
+          "size_range": "EU 37.5–40 / 42–45",
+          "market_resale_pln": 980,
+          "break_even_buy_pln": 765,
+          "target_buy_pln": 612,
+          "est_sell_days": 5
+        },
+        "MID": {
+          "size_range": "EU 36.5–37, 40.5–41.5, 45.5–46",
+          "market_resale_pln": 900,
+          "break_even_buy_pln": 698,
+          "target_buy_pln": 538,
+          "est_sell_days": 13
+        },
+        "BRICK": {
+          "size_range": "EU ≤36, ≥47",
+          "market_resale_pln": 720,
+          "break_even_buy_pln": 549,
+          "target_buy_pln": 395,
+          "est_sell_days": 48
+        }
+      }
+    },
+    {
+      "id": "nb-2002r-grey-core",
+      "brand": "New Balance",
+      "model": "2002R",
+      "colorway": "Grey / Marblehead",
+      "category": "footwear",
+      "gender": "u",
+      "sku": "ML2002RC",
+      "alt_skus": [],
+      "retail_pln": 699,
+      "demand_tier": "A",
+      "fake_risk_level": "high",
+      "best_platform_hint": "vinted",
+      "sizes": {
+        "HOT": {
+          "size_range": "EU 37.5–40 / 42–45",
+          "market_resale_pln": 560,
+          "break_even_buy_pln": 490,
+          "target_buy_pln": 394,
+          "est_sell_days": 6
+        },
+        "MID": {
+          "size_range": "EU 36.5–37, 40.5–41.5, 45.5–46",
+          "market_resale_pln": 515,
+          "break_even_buy_pln": 450,
+          "target_buy_pln": 348,
+          "est_sell_days": 15
+        },
+        "BRICK": {
+          "size_range": "EU ≤36, ≥47",
+          "market_resale_pln": 410,
+          "break_even_buy_pln": 356,
+          "target_buy_pln": 256,
+          "est_sell_days": 55
+        }
+      }
+    },
+    {
+      "id": "nb-1906r-metallic-silver",
+      "brand": "New Balance",
+      "model": "1906R",
+      "colorway": "White / Metallic Silver Gold",
+      "category": "footwear",
+      "gender": "u",
+      "sku": "M1906RA",
+      "alt_skus": [
+        "M1906REE"
+      ],
+      "retail_pln": 699,
+      "demand_tier": "S",
+      "fake_risk_level": "high",
+      "best_platform_hint": "vinted",
+      "sizes": {
+        "HOT": {
+          "size_range": "EU 37.5–40 / 42–45",
+          "market_resale_pln": 640,
+          "break_even_buy_pln": 561,
+          "target_buy_pln": 451,
+          "est_sell_days": 5
+        },
+        "MID": {
+          "size_range": "EU 36.5–37, 40.5–41.5, 45.5–46",
+          "market_resale_pln": 590,
+          "break_even_buy_pln": 517,
+          "target_buy_pln": 400,
+          "est_sell_days": 13
+        },
+        "BRICK": {
+          "size_range": "EU ≤36, ≥47",
+          "market_resale_pln": 470,
+          "break_even_buy_pln": 410,
+          "target_buy_pln": 295,
+          "est_sell_days": 50
+        }
+      }
+    },
+    {
+      "id": "nb-530-white-silver-navy",
+      "brand": "New Balance",
+      "model": "530",
+      "colorway": "White / Silver Navy",
+      "category": "footwear",
+      "gender": "u",
+      "sku": "MR530SG",
+      "alt_skus": [],
+      "retail_pln": 499,
+      "demand_tier": "S",
+      "fake_risk_level": "extreme",
+      "best_platform_hint": "vinted",
+      "sizes": {
+        "HOT": {
+          "size_range": "EU 37.5–40 / 42–45",
+          "market_resale_pln": 420,
+          "break_even_buy_pln": 365,
+          "target_buy_pln": 294,
+          "est_sell_days": 3
+        },
+        "MID": {
+          "size_range": "EU 36.5–37, 40.5–41.5, 45.5–46",
+          "market_resale_pln": 385,
+          "break_even_buy_pln": 334,
+          "target_buy_pln": 256,
+          "est_sell_days": 9
+        },
+        "BRICK": {
+          "size_range": "EU ≤36, ≥47",
+          "market_resale_pln": 305,
+          "break_even_buy_pln": 263,
+          "target_buy_pln": 170,
+          "est_sell_days": 42
+        }
+      }
+    },
+    {
+      "id": "nb-550-white-green",
+      "brand": "New Balance",
+      "model": "550",
+      "colorway": "White / Green",
+      "category": "footwear",
+      "gender": "u",
+      "sku": "BB550WT1",
+      "alt_skus": [],
+      "retail_pln": 549,
+      "demand_tier": "B",
+      "fake_risk_level": "high",
+      "best_platform_hint": "vinted",
+      "sizes": {
+        "HOT": {
+          "size_range": "EU 37.5–40 / 42–45",
+          "market_resale_pln": 410,
+          "break_even_buy_pln": 356,
+          "target_buy_pln": 287,
+          "est_sell_days": 8
+        },
+        "MID": {
+          "size_range": "EU 36.5–37, 40.5–41.5, 45.5–46",
+          "market_resale_pln": 375,
+          "break_even_buy_pln": 325,
+          "target_buy_pln": 247,
+          "est_sell_days": 20
+        },
+        "BRICK": {
+          "size_range": "EU ≤36, ≥47",
+          "market_resale_pln": 295,
+          "break_even_buy_pln": 254,
+          "target_buy_pln": 161,
+          "est_sell_days": 65
+        }
+      }
+    },
+    {
+      "id": "asics-gel-kayano-14-cream-black",
+      "brand": "Asics",
+      "model": "Gel-Kayano 14",
+      "colorway": "Cream / Black Metallic Plum",
+      "category": "footwear",
+      "gender": "u",
+      "sku": "1201A019-108",
+      "alt_skus": [],
+      "retail_pln": 699,
+      "demand_tier": "S",
+      "fake_risk_level": "extreme",
+      "best_platform_hint": "stockx",
+      "sizes": {
+        "HOT": {
+          "size_range": "EU 37.5–40 / 42–45",
+          "market_resale_pln": 880,
+          "break_even_buy_pln": 681,
+          "target_buy_pln": 546,
+          "est_sell_days": 4
+        },
+        "MID": {
+          "size_range": "EU 36.5–37, 40.5–41.5, 45.5–46",
+          "market_resale_pln": 810,
+          "break_even_buy_pln": 623,
+          "target_buy_pln": 481,
+          "est_sell_days": 11
+        },
+        "BRICK": {
+          "size_range": "EU ≤36, ≥47",
+          "market_resale_pln": 650,
+          "break_even_buy_pln": 492,
+          "target_buy_pln": 354,
+          "est_sell_days": 45
+        }
+      }
+    },
+    {
+      "id": "asics-gel-nyc-oyster-grey",
+      "brand": "Asics",
+      "model": "Gel-NYC",
+      "colorway": "Cream / Oyster Grey",
+      "category": "footwear",
+      "gender": "u",
+      "sku": "1201A789-103",
+      "alt_skus": [],
+      "retail_pln": 649,
+      "demand_tier": "S",
+      "fake_risk_level": "high",
+      "best_platform_hint": "vinted",
+      "sizes": {
+        "HOT": {
+          "size_range": "EU 37.5–40 / 42–45",
+          "market_resale_pln": 620,
+          "break_even_buy_pln": 543,
+          "target_buy_pln": 437,
+          "est_sell_days": 5
+        },
+        "MID": {
+          "size_range": "EU 36.5–37, 40.5–41.5, 45.5–46",
+          "market_resale_pln": 570,
+          "break_even_buy_pln": 499,
+          "target_buy_pln": 386,
+          "est_sell_days": 13
+        },
+        "BRICK": {
+          "size_range": "EU ≤36, ≥47",
+          "market_resale_pln": 455,
+          "break_even_buy_pln": 396,
+          "target_buy_pln": 285,
+          "est_sell_days": 50
+        }
+      }
+    },
+    {
+      "id": "asics-gel-1130-white-cloud-grey",
+      "brand": "Asics",
+      "model": "Gel-1130",
+      "colorway": "White / Cloud Grey",
+      "category": "footwear",
+      "gender": "u",
+      "sku": "1201A256-113",
+      "alt_skus": [
+        "1201A256-118"
+      ],
+      "retail_pln": 499,
+      "demand_tier": "S",
+      "fake_risk_level": "high",
+      "best_platform_hint": "vinted",
+      "sizes": {
+        "HOT": {
+          "size_range": "EU 37.5–40 / 42–45",
+          "market_resale_pln": 470,
+          "break_even_buy_pln": 410,
+          "target_buy_pln": 329,
+          "est_sell_days": 4
+        },
+        "MID": {
+          "size_range": "EU 36.5–37, 40.5–41.5, 45.5–46",
+          "market_resale_pln": 430,
+          "break_even_buy_pln": 374,
+          "target_buy_pln": 289,
+          "est_sell_days": 12
+        },
+        "BRICK": {
+          "size_range": "EU ≤36, ≥47",
+          "market_resale_pln": 345,
+          "break_even_buy_pln": 299,
+          "target_buy_pln": 206,
+          "est_sell_days": 48
+        }
+      }
+    },
+    {
+      "id": "asics-gt-2160-white-pure-silver",
+      "brand": "Asics",
+      "model": "GT-2160",
+      "colorway": "White / Pure Silver",
+      "category": "footwear",
+      "gender": "u",
+      "sku": "1203A275-100",
+      "alt_skus": [],
+      "retail_pln": 549,
+      "demand_tier": "A",
+      "fake_risk_level": "medium",
+      "best_platform_hint": "vinted",
+      "sizes": {
+        "HOT": {
+          "size_range": "EU 37.5–40 / 42–45",
+          "market_resale_pln": 490,
+          "break_even_buy_pln": 428,
+          "target_buy_pln": 344,
+          "est_sell_days": 6
+        },
+        "MID": {
+          "size_range": "EU 36.5–37, 40.5–41.5, 45.5–46",
+          "market_resale_pln": 450,
+          "break_even_buy_pln": 392,
+          "target_buy_pln": 303,
+          "est_sell_days": 15
+        },
+        "BRICK": {
+          "size_range": "EU ≤36, ≥47",
+          "market_resale_pln": 360,
+          "break_even_buy_pln": 312,
+          "target_buy_pln": 219,
+          "est_sell_days": 55
+        }
+      }
+    },
+    {
+      "id": "salomon-xt-6-triple-black",
+      "brand": "Salomon",
+      "model": "XT-6",
+      "colorway": "Black / Phantom",
+      "category": "footwear",
+      "gender": "u",
+      "sku": "L41086600",
+      "alt_skus": [],
+      "retail_pln": 849,
+      "demand_tier": "S",
+      "fake_risk_level": "extreme",
+      "best_platform_hint": "vinted",
+      "sizes": {
+        "HOT": {
+          "size_range": "EU 37.5–40 / 42–45",
+          "market_resale_pln": 720,
+          "break_even_buy_pln": 633,
+          "target_buy_pln": 508,
+          "est_sell_days": 5
+        },
+        "MID": {
+          "size_range": "EU 36.5–37, 40.5–41.5, 45.5–46",
+          "market_resale_pln": 660,
+          "break_even_buy_pln": 579,
+          "target_buy_pln": 448,
+          "est_sell_days": 13
+        },
+        "BRICK": {
+          "size_range": "EU ≤36, ≥47",
+          "market_resale_pln": 530,
+          "break_even_buy_pln": 463,
+          "target_buy_pln": 333,
+          "est_sell_days": 50
+        }
+      }
+    },
+    {
+      "id": "salomon-xt-6-vanilla-ice",
+      "brand": "Salomon",
+      "model": "XT-6",
+      "colorway": "Vanilla Ice / Almond Milk",
+      "category": "footwear",
+      "gender": "u",
+      "sku": "L41252900",
+      "alt_skus": [],
+      "retail_pln": 849,
+      "demand_tier": "S",
+      "fake_risk_level": "extreme",
+      "best_platform_hint": "vinted",
+      "sizes": {
+        "HOT": {
+          "size_range": "EU 37.5–40 / 42–45",
+          "market_resale_pln": 740,
+          "break_even_buy_pln": 651,
+          "target_buy_pln": 523,
+          "est_sell_days": 5
+        },
+        "MID": {
+          "size_range": "EU 36.5–37, 40.5–41.5, 45.5–46",
+          "market_resale_pln": 680,
+          "break_even_buy_pln": 597,
+          "target_buy_pln": 462,
+          "est_sell_days": 13
+        },
+        "BRICK": {
+          "size_range": "EU ≤36, ≥47",
+          "market_resale_pln": 540,
+          "break_even_buy_pln": 472,
+          "target_buy_pln": 340,
+          "est_sell_days": 50
+        }
+      }
+    },
+    {
+      "id": "salomon-acs-pro-metal",
+      "brand": "Salomon",
+      "model": "ACS Pro",
+      "colorway": "Metal / Frost Gray",
+      "category": "footwear",
+      "gender": "u",
+      "sku": "L47179900",
+      "alt_skus": [],
+      "retail_pln": 899,
+      "demand_tier": "A",
+      "fake_risk_level": "high",
+      "best_platform_hint": "vinted",
+      "sizes": {
+        "HOT": {
+          "size_range": "EU 37.5–40 / 42–45",
+          "market_resale_pln": 760,
+          "break_even_buy_pln": 669,
+          "target_buy_pln": 537,
+          "est_sell_days": 6
+        },
+        "MID": {
+          "size_range": "EU 36.5–37, 40.5–41.5, 45.5–46",
+          "market_resale_pln": 700,
+          "break_even_buy_pln": 615,
+          "target_buy_pln": 475,
+          "est_sell_days": 16
+        },
+        "BRICK": {
+          "size_range": "EU ≤36, ≥47",
+          "market_resale_pln": 560,
+          "break_even_buy_pln": 490,
+          "target_buy_pln": 352,
+          "est_sell_days": 55
+        }
+      }
+    },
+    {
+      "id": "salomon-xt-4-og-white",
+      "brand": "Salomon",
+      "model": "XT-4 OG",
+      "colorway": "White / Lunar Rock",
+      "category": "footwear",
+      "gender": "u",
+      "sku": "L47132900",
+      "alt_skus": [],
+      "retail_pln": 899,
+      "demand_tier": "A",
+      "fake_risk_level": "high",
+      "best_platform_hint": "vinted",
+      "sizes": {
+        "HOT": {
+          "size_range": "EU 37.5–40 / 42–45",
+          "market_resale_pln": 730,
+          "break_even_buy_pln": 642,
+          "target_buy_pln": 515,
+          "est_sell_days": 6
+        },
+        "MID": {
+          "size_range": "EU 36.5–37, 40.5–41.5, 45.5–46",
+          "market_resale_pln": 670,
+          "break_even_buy_pln": 588,
+          "target_buy_pln": 455,
+          "est_sell_days": 16
+        },
+        "BRICK": {
+          "size_range": "EU ≤36, ≥47",
+          "market_resale_pln": 535,
+          "break_even_buy_pln": 468,
+          "target_buy_pln": 336,
+          "est_sell_days": 55
+        }
+      }
+    }
+  ]
+}
