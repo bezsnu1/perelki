@@ -260,7 +260,9 @@ function formatTelegramMessage(deal, { priceDropPct = 0 } = {}) {
   const scoreBadge = scoreVal > 0 ? ` • 🏆 ${scoreVal}/100` : '';
   const headerPrefix = priceDropPct > 0
     ? `🔥 <b>PRICE DROP -${priceDropPct}%</b> | SNIPER [${escapeHtml(grade)}]${scoreBadge}`
-    : `🎯 <b>PEREŁKA SNIPER [${escapeHtml(grade)}]${scoreBadge}</b>`;
+    : (deal.sniperTag
+      ? `<b>${escapeHtml(deal.sniperTag)}</b> | SNIPER [${escapeHtml(grade)}]${scoreBadge}`
+      : `🎯 <b>PEREŁKA SNIPER [${escapeHtml(grade)}]${scoreBadge}</b>`);
 
   const buyPrice = Number(deal.buyPricePLN ?? deal.pricePLN ?? 0).toFixed(0);
   const ship = Number(deal.shippingPLN ?? 0).toFixed(0);
@@ -315,7 +317,9 @@ function formatDiscordPayload(deal, { priceDropPct = 0 } = {}) {
   const afVerdict = deal.antiFakeVerdict || 'SAFE';
   const afSafety = deal.antiFakeScore !== undefined ? `${deal.antiFakeScore}/100` : 'OK';
 
-  const prefix = priceDropPct > 0 ? `🔥 PRICE DROP -${priceDropPct}% | ` : '🎯 ';
+  const prefix = priceDropPct > 0
+    ? `🔥 PRICE DROP -${priceDropPct}% | `
+    : (deal.sniperTag ? `${deal.sniperTag} | ` : '🎯 ');
   const scoreTag = scoreVal > 0 ? ` [${scoreVal}/100]` : '';
   const embed = {
     title: `${prefix}[${grade}]${scoreTag} ${deal.title || `${deal.brand} ${deal.model}`.trim()}`.slice(0, 250),

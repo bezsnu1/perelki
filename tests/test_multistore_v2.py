@@ -69,7 +69,7 @@ class ConfigAndRegistryTest(unittest.TestCase):
     def test_all_23_stores_configured_and_registered(self):
         cfg = load_stores_config(BASE / "config" / "stores.json")
         stores = cfg["stores"]
-        self.assertEqual(len(stores), 23)
+        self.assertEqual(len(stores), 33)
         by_layer = {"pl_retail": 0, "eu_retail": 0, "pl_resale": 0}
         ids = set()
         for st in stores:
@@ -77,8 +77,8 @@ class ConfigAndRegistryTest(unittest.TestCase):
             self.assertNotIn(st["id"], ids)
             ids.add(st["id"])
             by_layer[st["layer"]] += 1
-        self.assertEqual(by_layer["pl_retail"], 12)
-        self.assertEqual(by_layer["eu_retail"], 8)
+        self.assertEqual(by_layer["pl_retail"], 14)
+        self.assertEqual(by_layer["eu_retail"], 16)
         self.assertEqual(by_layer["pl_resale"], 3)
 
     def test_enable_disable_toggle_and_brand_filtering(self):
@@ -86,11 +86,11 @@ class ConfigAndRegistryTest(unittest.TestCase):
         cfg_copy = json.loads(json.dumps(cfg))
         cfg_copy["stores"][0]["enabled"] = False
         adapters = build_adapters(cfg_copy, only_enabled=True)
-        self.assertEqual(len(adapters), 22)
+        self.assertEqual(len(adapters), 32)
         self.assertNotIn(cfg_copy["stores"][0]["id"], {a.store_id for a in adapters})
 
         eu_only = build_adapters(cfg, layers=["eu_retail"])
-        self.assertEqual(len(eu_only), 8)
+        self.assertEqual(len(eu_only), 16)
         self.assertTrue(all(a.layer == "eu_retail" for a in eu_only))
 
     def test_env_example_contains_no_real_secrets(self):

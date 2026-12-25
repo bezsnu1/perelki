@@ -128,8 +128,8 @@ def normalize_size_to_eu(
     # Handle Shopify style "42 / Black / White" or "Black / L"
     if " / " in s or "/" in s:
         parts = [p.strip() for p in re.split(r"\s*/\s*", s) if p.strip()]
-        # Keep fractional sizes like "42 2/3" intact!
-        if not re.match(r"^\d{2}\s+[12]/3$", s):
+        # Keep fractional sizes like "42 2/3" or "EU 38 2/3" intact!
+        if not re.match(r"^(?:(?:EU|EUR|FR)\s*)?\d{2}\s+[12]/3$", s, re.I):
             for p in parts:
                 if re.search(r"^(?:EU|EUR|US|UK|CM|JP|M|W|FR|IT)?\s*\d|^(?:XXS|2XS|XS|S|M|L|XL|XXL|2XL|3XL)$", p, re.I):
                     s = p
