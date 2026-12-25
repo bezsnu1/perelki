@@ -35,6 +35,7 @@ from ..base import (
     extract_attr,
     extract_embedded_json,
     extract_next_data,
+    parse_price,
 )
 
 
@@ -290,7 +291,40 @@ class _CatalogAndHtmlAdapter(StoreAdapter):
 # ---------------------------------------------------------------------------
 # PL Retail / Basketball & Sneaker Boutiques (5 new -> 19 PL retail total)
 # ---------------------------------------------------------------------------
-class SkstorePlAdapter(_CatalogAndHtmlAdapter):
+class _PolishListingAdapter(_CatalogAndHtmlAdapter):
+    """SK Store and Warsaw Sneaker Store attach product data to the main link, not colour swatches."""
+
+    _LISTING = re.compile(r'<div\b[^>]*\sclass="listing-product(?:\s[^"]*)?"', re.I)
+
+    def _parse_html_cards(self, body: str, url: str) -> list[NormalizedOffer]:
+        cards = _split_chunks(body, self._LISTING, 48000)
+        if not cards:
+            return super()._parse_html_cards(body, url)
+        offers = []
+        for card in cards:
+            link = re.search(r'<a\b[^>]*\sclass="listing-product__link(?:\s[^"]*)?"[^>]*>', card, re.I)
+            if not link:
+                continue
+            href = extract_attr(link.group(), "href")
+            item = _as_dict(_try_json(extract_attr(link.group(), "data-ga")))
+            price = parse_price(item.get("price"))
+            if not href or not price or item.get("currency", "PLN") != "PLN":
+                continue
+            sizes = re.findall(r'<li class="listing-product__size">\s*([\d.,]+)\s*</li>', card)
+            discount = parse_price(item.get("discount"))
+            offer = self.build_offer(
+                title=item.get("item_name") or extract_attr(link.group(), "title"),
+                url=href, base_url=url, price=price,
+                original_price=price + discount if discount else None,
+                brand_hint=item.get("item_brand") or "", sku_hint=str(item.get("item_id") or ""),
+                sizes=sizes, image_url=extract_attr(card, "data-src"),
+            )
+            if offer:
+                offers.append(offer)
+        return offers
+
+
+class SkstorePlAdapter(_PolishListingAdapter):
     """Sklep Koszykarza (skstore.eu) — PL basketball & Jordan/Nike retro drops & sale."""
     adapter_name = "skstore_pl"
 
@@ -299,8 +333,28 @@ class AtafPlAdapter(_CatalogAndHtmlAdapter):
     """ATAF (ataf.pl) — Polish hyped sneaker boutique (Nike/Jordan/NB/Asics/adidas)."""
     adapter_name = "ataf_pl"
 
+    def _parse_html_cards(self, body: str, url: str) -> list[NormalizedOffer]:
+        cards = _split_chunks(body, re.compile(r'<div\b[^>]*\sdata-producer="[^"]*"[^>]*\bproduct-main-wrap\b', re.I))
+        if not cards:
+            return super()._parse_html_cards(body, url)
+        offers = []
+        for card in cards:
+            link = re.search(r'<a\b[^>]*\sclass="prodimage\b[^"]*"[^>]*>', card, re.I)
+            # Ignore prices requiring a coupon, delivery fees and the 30-day reference price.
+            price = re.search(r'<div class="price f-row"[^>]*>.{0,400}?<em[^>]*>([^<]+)<', card, re.S)
+            if not link or not price or not extract_attr(link.group(), "href"):
+                continue
+            offer = self.build_offer(
+                title=extract_attr(link.group(), "title"), brand_hint=extract_attr(card, "data-producer"),
+                price=price[1], url=extract_attr(link.group(), "href"), base_url=url,
+                image_url=extract_attr(card, "data-src"),
+            )
+            if offer:
+                offers.append(offer)
+        return offers
 
-class Chmielna20PlAdapter(_CatalogAndHtmlAdapter):
+
+class Chmielna20PlAdapter(_PolishListingAdapter):
     """Chmielna20 Lab (chmielna20.pl) — Warsaw flagship streetwear & sneaker boutique."""
     adapter_name = "chmielna20_pl"
 
@@ -327,18 +381,80 @@ class FootshopEuAdapter(_CatalogAndHtmlAdapter):
 class QueensEuAdapter(_CatalogAndHtmlAdapter):
     """Queens (queens.global) — CZ/EU -> PL streetwear & sneaker store (EUR, 0% duty)."""
     adapter_name = "queens_eu"
-    accept_json = True
+    accept_json = False
+
+    _MICRODATA = re.compile(r'<div\b[^>]*itemtype="[^"]*schema\.org/Product\b[^"]*"', re.I)
+
+    def _parse_html_cards(self, body: str, url: str) -> list[NormalizedOffer]:
+        cards = _split_chunks(body, self._MICRODATA, 32000)
+        if not cards:
+            return super()._parse_html_cards(body, url)
+        offers = []
+        for card in cards:
+            tags = re.findall(r'<(?:meta|link)\b[^>]*\sitemprop="[^"]+"[^>]*>', card, re.I)
+            data = {extract_attr(t, "itemprop"): extract_attr(t, "content") or extract_attr(t, "href") for t in tags}
+            if not data.get("url") or not data.get("availability", "").lower().endswith("/instock"):
+                continue
+            original = re.search(r'class="ProductPrice_oldPrice_[^"]*">([^<]+)<', card)
+            offer = self.build_offer(
+                title=data.get("name", ""), sku_hint=data.get("sku", ""), brand_hint=data.get("brand", ""),
+                price=data.get("price"), currency=data.get("priceCurrency", "EUR"),
+                original_price=original[1] if original else None, image_url=data.get("image", ""),
+                url=data["url"], base_url=url,
+            )
+            if offer:
+                offers.append(offer)
+        return offers
 
 
 class SneakerbaasEuAdapter(_CatalogAndHtmlAdapter):
-    """Sneakerbaas (sneakerbaas.com) — NL/EU -> PL Shopify boutique (EUR, 0% duty)."""
+    """Sneakerbaas (sneakerbaas.com) — NL/EU -> PL sneaker boutique (EUR, 0% duty)."""
     adapter_name = "sneakerbaas_eu"
-    accept_json = True
+
+    _THUMB = re.compile(r'<div class="product-overview__product(?:\s[^"]*)?"', re.I)
+
+    def _parse_html_cards(self, body: str, url: str) -> list[NormalizedOffer]:
+        cards = _split_chunks(body, self._THUMB)
+        if not cards:
+            return super()._parse_html_cards(body, url)
+        offers = []
+        for card in cards:
+            link = re.search(r'<a\b[^>]*class="thumbnail__anchor"[^>]*>', card)
+            price = re.search(r'class="thumbnail__special-price">([^<]+)<', card)
+            regular = re.search(r'class="thumbnail__price(?:\s[^"]*)?">([^<]+)<', card)
+            if not link or not price or not extract_attr(link.group(), "href"):
+                continue
+            offer = self.build_offer(
+                title=extract_attr(link.group(), "title"), price=price[1],
+                original_price=regular[1] if regular else None,
+                url=extract_attr(link.group(), "href"), base_url=url, image_url=extract_attr(card, "src"),
+            )
+            if offer:
+                offers.append(offer)
+        return offers
 
 
 class ShinzoEuAdapter(_CatalogAndHtmlAdapter):
     """Shinzo Paris (shinzo.paris) — FR/EU -> PL Tier-0 hoops & sneaker boutique (EUR, 0% duty)."""
     adapter_name = "shinzo_eu"
+
+    def _parse_html_cards(self, body: str, url: str) -> list[NormalizedOffer]:
+        if "product_img_link" not in body:
+            return super()._parse_html_cards(body, url)
+        offers = []
+        for card in _split_chunks(body, self._CARD_RX):
+            link = re.search(r'<a\b[^>]*class="product_img_link\b[^"]*"[^>]*>', card)
+            price = re.search(r'<span class="price product-price\b[^"]*"[^>]*>([^<]+)<', card)
+            old = re.search(r'<span class="old-price product-price\b[^"]*"[^>]*>([^<]+)<', card)
+            if not link or not price or not extract_attr(link.group(), "href"):
+                continue
+            offer = self.build_offer(
+                title=extract_attr(link.group(), "title"), price=price[1], original_price=old[1] if old else None,
+                url=extract_attr(link.group(), "href"), base_url=url, image_url=extract_attr(card, "src"),
+            )
+            if offer:
+                offers.append(offer)
+        return offers
 
 
 class SlamJamEuAdapter(_CatalogAndHtmlAdapter):

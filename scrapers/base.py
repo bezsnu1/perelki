@@ -541,6 +541,7 @@ class StoreAdapter(abc.ABC):
         collected: list[NormalizedOffer] = []
         raw_total = 0
         urls_ok = 0
+        urls_checked = 0
         last_status = 0
         last_err_type = "none"
         last_err_msg = ""
@@ -548,6 +549,7 @@ class StoreAdapter(abc.ABC):
         total_retries = 0
 
         for url in self.urls:
+            urls_checked += 1
             res: FetchResult = client.get(
                 url,
                 rate_limit_ms=self.rate_limit_ms,
@@ -560,6 +562,9 @@ class StoreAdapter(abc.ABC):
                 last_status = res.status
                 last_err_type = res.error_type
                 last_err_msg = res.error_message
+                # A block or unresolved rate limit applies to the whole store, not just this category.
+                if res.blocked or res.status in (401, 403, 429):
+                    break
                 continue
             if last_status == 0:
                 last_status = res.status
@@ -574,7 +579,7 @@ class StoreAdapter(abc.ABC):
                 last_err_msg = str(exc)
 
         deduped = self.deduplicate(collected)
-        avg_latency = int(total_latency / max(1, len(self.urls)))
+        avg_latency = int(total_latency / max(1, urls_checked))
         if health_monitor is not None:
             health_monitor.record(
                 store_id=self.store_id,
@@ -586,7 +591,7 @@ class StoreAdapter(abc.ABC):
                 latency_ms=avg_latency,
                 error_type=last_err_type if (urls_ok < len(self.urls) or not deduped) else "none",
                 error_message=last_err_msg if (urls_ok < len(self.urls) or not deduped) else "",
-                urls_checked=len(self.urls),
+                urls_checked=urls_checked,
                 urls_ok=urls_ok,
                 retries=total_retries,
             )

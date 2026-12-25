@@ -87,6 +87,87 @@ class Wave8FortyThreeStoresSuite(unittest.TestCase):
     # ------------------------------------------------------------------
     # 1. Registry & Config integrity (43 stores total)
     # ------------------------------------------------------------------
+    def test_listing_sale_cards(self):
+        for sid in ("skstore_pl", "chmielna20_pl"):
+            with self.subTest(sid=sid):
+                ad = self._adapter(sid)
+                card = """<div class="listing-product ">
+                    <a href="/shoes" class="listing-product__link" data-ga='{&quot;item_id&quot;:"DD1391-100",
+                    "item_brand":"Nike","item_name":"Dunk Low","price":299,"currency":"PLN","discount":100}'></a>
+                    <li class="listing-product__size">42.5</li>
+                    <a class="listing-product__version-link" href="/other"></a></div>"""
+                (offer,) = ad.parse(card, ad.urls[0])
+                self.assertEqual((offer.sku, offer.pricePLN, offer.originalPricePLN), ("DD1391-100", 299, 399))
+                self.assertIn("42.5", offer.sizesEU)
+                self.assertTrue(offer.url.endswith("/shoes"))
+                self.assertEqual(ad.parse(card.replace("PLN", "EUR"), ad.urls[0]), [])
+
+    def test_sportano_nested_offer_ignores_coupon(self):
+        ad = self._adapter("sportano_pl")
+        card = """<div data-product='{"attributes":{"brand":"Nike","name":"Nike Dunk Low DD1391-100"},
+            "finalPrice":325.50,"price":470,"stockStatus":true}'>
+            <a href="/shoe" class="product-card__name">Nike</a><div class="c-price__current">240</div></div>"""
+        (offer,) = ad.parse(card, ad.urls[0])
+        self.assertEqual((offer.pricePLN, offer.originalPricePLN), (325.50, 470))
+        self.assertEqual(ad.parse(card.replace("true", "false"), ad.urls[0]), [])
+
+    def test_queens_microdata_requires_stock(self):
+        ad = self._adapter("queens_eu")
+        card = """<div itemType="http://schema.org/Product http://schema.org/ListItem">
+          <meta itemProp="name" content="Nike Dunk Low"/><meta itemProp="sku" content="DD1391-100"/>
+          <meta itemProp="url" content="/dunk"/><meta itemProp="price" content="79.90"/>
+          <link itemProp="availability" href="https://schema.org/InStock"/></div>"""
+        (offer,) = ad.parse(card, ad.urls[0])
+        self.assertEqual((offer.sku, offer.rawPrice, offer.currency), ("DD1391-100", 79.9, "EUR"))
+        self.assertEqual(ad.parse(card.replace("InStock", "OutOfStock"), ad.urls[0]), [])
+
+    def test_eu_discount_not_regular_price(self):
+        for sid, body in (
+            ("sneakerbaas_eu", """<div class="product-overview__product">
+                <a class="thumbnail__anchor" href="/shoe" title="adidas Samba OG"></a>
+                <span class="thumbnail__price">€110</span><span class="thumbnail__special-price">€72</span></div>"""),
+            ("shinzo_eu", """<div class="product-item">
+                <a class="product_img_link" href="/shoe" title="adidas Samba OG"></a>
+                <span class="price product-price reduce-price">72,00 €</span>
+                <span class="old-price product-price">110 €</span></div>"""),
+        ):
+            with self.subTest(sid=sid):
+                ad = self._adapter(sid)
+                (offer,) = ad.parse(body, ad.urls[0])
+                self.assertEqual(offer.rawPrice, 72)
+                self.assertGreater(offer.originalPricePLN, offer.pricePLN)
+
+    def test_ataf_excludes_children_and_coupon(self):
+        ad = self._adapter("ataf_pl")
+        card = """<div data-producer="adidas" class="product product-main-wrap">
+            <a class="prodimage f-row" href="/shoe" title="adidas Stan Smith"></a>
+            <span>140 zł z kodem</span><div class="price f-row"><p><em>249,00 zł</em></p></div></div>"""
+        (offer,) = ad.parse(card, ad.urls[0])
+        self.assertEqual(offer.pricePLN, 249)
+        self.assertEqual(ad.parse(card.replace('Smith', 'Smith Children'), ad.urls[0]), [])
+
+    def test_store_alias_cannot_be_its_own_comparison(self):
+        def sample(sid, price):
+            return self._adapter(sid).build_offer(title="Nike Dunk Low DD1391-100", url="https://warsawsneakerstore.com/dunk",
+                                                  price=price, sizes=["43"])
+        def compare(sid):
+            return find_cross_store_arbitrage([sample("chmielna20_pl", 190), sample(sid, 680)],
+                                              use_benchmarks=False, use_antifake_and_fees=False)
+        self.assertTrue(compare("skstore_pl"))
+        self.assertFalse(compare("ws2_pl"))
+
+    def test_stop_after_block_or_unresolved_rate_limit(self):
+        ad = self._adapter("sportano_pl")
+        for code, headers in [(403, {}), (429, {}), (429, {"Retry-After": "7200"})]:
+            with self.subTest(code=code, headers=headers):
+                calls = []
+                def transport(url, _headers, timeout):
+                    calls.append(url)
+                    return FetchResult(url=url, status=code, headers=headers, error_type=f"http_{code}")
+                client = RateLimitedHttpClient(transport=transport, sleep_fn=lambda _: None, max_retries=2)
+                self.assertEqual(ad.fetch_offers(client), [])
+                self.assertEqual(calls, [ad.urls[0]])
+
     def test_01_registry_has_43_adapters_and_10_wave8_adapters(self):
         self.assertEqual(len(ADAPTER_REGISTRY), 43)
         self.assertEqual(len(WAVE8_PL_ADAPTERS), 5)

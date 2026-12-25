@@ -92,6 +92,7 @@
     { match: 'halfprice.eu', store: 'pl_domestic', platform: 'authorized_retail', isP2P: false, defaultCurrency: 'PLN' },
     { match: 'skstore.eu', store: 'pl_domestic', platform: 'authorized_retail', isP2P: false, defaultCurrency: 'PLN' },
     { match: 'ataf.pl', store: 'pl_domestic', platform: 'authorized_retail', isP2P: false, defaultCurrency: 'PLN' },
+    { match: 'warsawsneakerstore.com', store: 'pl_domestic', platform: 'authorized_retail', isP2P: false, defaultCurrency: 'PLN' },
     { match: 'chmielna20.pl', store: 'pl_domestic', platform: 'authorized_retail', isP2P: false, defaultCurrency: 'PLN' },
     { match: 'runcolors.pl', store: 'pl_domestic', platform: 'authorized_retail', isP2P: false, defaultCurrency: 'PLN' },
     { match: 'basketzone.pl', store: 'pl_domestic', platform: 'authorized_retail', isP2P: false, defaultCurrency: 'PLN' },

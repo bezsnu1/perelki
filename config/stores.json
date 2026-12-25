@@ -274,8 +274,10 @@
       "rateLimitMs": 1000,
       "extraction": "data_product_json+json_ld+html",
       "urls": [
-        "https://sportano.pl/wyprzedaz/buty-sportowe",
-        "https://sportano.pl/wyprzedaz/odziez-sportowa"
+        "https://sportano.pl/mezczyzna/obuwie-meskie?wyprzedaze=1",
+        "https://sportano.pl/kobieta/obuwie-damskie?wyprzedaze=1",
+        "https://sportano.pl/mezczyzna/odziez-meska?wyprzedaze=1",
+        "https://sportano.pl/kobieta/odziez-damska?wyprzedaze=1"
       ],
       "notes": "Mocne ceny na Salomon XT-6, Asics Gel, Nike i adidas Terrex."
     },
@@ -328,8 +330,8 @@
       "rateLimitMs": 1100,
       "extraction": "catalog_json+json_ld+html",
       "urls": [
-        "https://skstore.eu/pl/wyprzedaz/buty",
-        "https://skstore.eu/pl/wyprzedaz/odziez"
+        "https://skstore.eu/menu/meskie/sale/obuwie",
+        "https://skstore.eu/menu/meskie/sale/odziez"
       ],
       "notes": "Topowy polski sklep koszykarski — Air Jordan Retro, Nike Kobe/Dunk/AF1 i czeste wyprzedaze rozmiarow HOT."
     },
@@ -346,14 +348,14 @@
       "rateLimitMs": 1100,
       "extraction": "catalog_json+json_ld+html",
       "urls": [
-        "https://www.ataf.pl/wyprzedaz/obuwie",
-        "https://www.ataf.pl/wyprzedaz/odziez"
+        "https://www.ataf.pl/pl/c/Obuwie/81",
+        "https://www.ataf.pl/pl/c/Odziez/82"
       ],
       "notes": "Kultowy polski sklep sneakerowy — szybkie dropy i promocje na Air Jordan, Nike Dunk, NB 2002R/9060 i Asics."
     },
     {
       "id": "chmielna20_pl",
-      "name": "Chmielna20 Lab (chmielna20.pl)",
+      "name": "Chmielna20 / Warsaw Sneaker Store",
       "adapter": "chmielna20_pl",
       "layer": "pl_retail",
       "country": "PL",
@@ -364,8 +366,10 @@
       "rateLimitMs": 1100,
       "extraction": "next_data+json_ld+html",
       "urls": [
-        "https://chmielna20.pl/wyprzedaz/obuwie",
-        "https://chmielna20.pl/wyprzedaz/odziez"
+        "https://warsawsneakerstore.com/menu/obuwie/meskie/wyprzedaz",
+        "https://warsawsneakerstore.com/menu/obuwie/damskie/wyprzedaz",
+        "https://warsawsneakerstore.com/menu/odziez/meskie/wyprzedaz",
+        "https://warsawsneakerstore.com/menu/odziez/damskie/wyprzedaz"
       ],
       "notes": "Warszawski flagship streetwear — limitowane wydania Nike, Jordan, New Balance, Asics i Salomon XT-6."
     },
@@ -718,8 +722,8 @@
       "rateLimitMs": 1100,
       "extraction": "catalog_json+json_ld+html",
       "urls": [
-        "https://www.queens.global/en/sale/sneakers",
-        "https://www.queens.global/en/sale/clothing"
+        "https://www.queens.global/en/4-shoes/sale-all_sales",
+        "https://www.queens.global/en/609-clothing/sale-all_sales"
       ],
       "notes": "Czeski boutique UE (grupa Footshop, 0% cla) — mocne ceny na Nike Dunk, Jordan, NB 550/9060 i adidas."
     },
@@ -734,11 +738,11 @@
       "shippingCost": 12.95,
       "freeShippingFrom": 150.0,
       "rateLimitMs": 1100,
-      "extraction": "shopify_json+json_ld+html",
+      "extraction": "html+json_ld",
       "urls": [
-        "https://www.sneakerbaas.com/collections/sale/products.json?limit=100"
+        "https://www.sneakerbaas.com/collections/sale"
       ],
-      "notes": "Holenderski boutique UE (Shopify JSON, 0% cla) — czeste obnizki -35/-50% na Nike Air Max, NB i Asics."
+      "notes": "Katalog wyprzedaży w EUR. Odczyt ceny promocyjnej i regularnej bezpośrednio z karty produktu."
     },
     {
       "id": "shinzo_eu",
@@ -753,8 +757,8 @@
       "rateLimitMs": 1200,
       "extraction": "catalog_json+json_ld+html",
       "urls": [
-        "https://www.shinzo.paris/en/32-sale-sneakers",
-        "https://www.shinzo.paris/en/33-sale-basketball"
+        "https://www.shinzo.paris/en/68-sportswear-sales",
+        "https://www.shinzo.paris/en/50-basketball-sales"
       ],
       "notes": "Paryski Tier-0 basketball/sneaker boutique UE (0% cla) — unikatowe Jordan Retro, Nike SB/Dunk i Asics."
     },

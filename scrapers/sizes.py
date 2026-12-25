@@ -187,7 +187,7 @@ _APPAREL_SET = frozenset(APPAREL_ORDER)
 # Kids / GS / TD / PS / Infant / Junior detection (both EN and PL).
 _KIDS_TITLE_RE = re.compile(
     r"(?<![A-Za-z0-9ąćęłńóśźż])(?:"
-    r"gs|td|ps|bg|bp|bt|cb|infant|toddler|preschool|pre[\s-]*school|"
+    r"gs|td|ps|bg|bp|bt|cb|child(?:ren)?|infant|toddler|preschool|pre[\s-]*school|"
     r"grade\s*school|big\s*kids?|little\s*kids?|younger\s*kids?|older\s*kids?|"
     r"kids?|youth|junior|jr\.?|dzieci[eę]c\w*|m[łl]odzie[żz]ow\w*|ch[łl]opi[eę]c\w*|"
     r"dziewcz[eę]c\w*|niemowl[eę]c\w*|dla\s+dzieci"

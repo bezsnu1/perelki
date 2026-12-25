@@ -219,9 +219,11 @@ def find_cross_store_arbitrage(
         for of in items:
             if of.layer == "pl_resale":
                 resale_prices.append(of.pricePLN)
-            prev = best_per_store.get(of.source)
+            # Chmielna20 redirects to Warsaw Sneaker Store. Never count the same shop twice.
+            seller = "ws2_pl" if of.source == "chmielna20_pl" else of.source
+            prev = best_per_store.get(seller)
             if prev is None or of.totalCostPLN < prev.totalCostPLN:
-                best_per_store[of.source] = of
+                best_per_store[seller] = of
 
         ranked = sorted(best_per_store.values(), key=lambda x: x.totalCostPLN)
         candidates: list[NormalizedOffer] = [ranked[0]]

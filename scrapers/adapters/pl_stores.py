@@ -794,17 +794,21 @@ class SportanoPlAdapter(StoreAdapter):
                 continue
             if not isinstance(data, dict) or data.get("stockStatus") is False:
                 continue
-            href_m = re.search(r'<a\b[^>]*class="[^"]*product-card__name[^"]*"[^>]*href="([^"]+)"', card, re.I)
+            attrs = _as_dict(data.get("attributes"))
+            link = re.search(r'<a\b[^>]*\bclass="[^"]*\bproduct-card__name\b[^"]*"[^>]*>', card, re.I)
+            href = (extract_attr(link.group(), "href") if link else "") or data.get("url")
+            if not href:
+                continue
             img_m = re.search(r'<img\b[^>]*(?:data-src|src)="([^"]+)"', card, re.I)
             cur_m = re.search(r'class="c-price__current"[^>]*>([^<]+)<', card, re.I)
             old_m = re.search(r'class="c-price__old"[^>]*>([^<]+)<', card, re.I)
             sizes = re.findall(r'data-size="([^"]+)"', card, re.I)
             o = self.build_offer(
-                title=data.get("name") or "",
-                url=href_m.group(1) if href_m else (data.get("url") or ""),
-                price=cur_m.group(1) if cur_m else (data.get("price") or 0),
-                original_price=old_m.group(1) if old_m else (data.get("regularPrice") or data.get("oldPrice")),
-                brand_hint=data.get("brand") or "",
+                title=data.get("name") or attrs.get("name") or "",
+                url=href,
+                price=data.get("finalPrice") or (cur_m.group(1) if cur_m else data.get("price")),
+                original_price=old_m.group(1) if old_m else (data.get("regularPrice") or data.get("oldPrice") or data.get("price")),
+                brand_hint=data.get("brand") or attrs.get("brand") or "",
                 sku_hint=str(data.get("sku") or data.get("mpn") or ""),
                 colorway_hint=str(data.get("color") or ""),
                 sizes=sizes or data.get("sizes") or [],

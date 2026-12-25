@@ -291,8 +291,13 @@ class RateLimitedHttpClient:
                     break
             delay = self.backoff_base_sec * (2 ** attempt) + random.uniform(0.0, 0.25)
             parsed_ra = _parse_retry_after_seconds(retry_after)
+            # Never shorten the server's wait window or retry a 429 with no wait guidance.
+            if res.status == 429 and parsed_ra is None:
+                return res
             if parsed_ra is not None:
-                delay = max(delay, min(parsed_ra, 30.0))
+                if parsed_ra > 30:
+                    return res
+                delay = max(delay, parsed_ra)
             self._sleep(delay)
 
         return last_res
