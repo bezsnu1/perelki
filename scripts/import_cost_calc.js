@@ -154,7 +154,7 @@
     svd_eu: { id: 'svd_eu', name: 'SVD Sivasdescalzo (ES -> PL)', country: 'ES', zone: 'EU', currency: 'EUR', shippingNative: 15.0, freeShippingFromNative: 250.0, ddpIncluded: true, carrier: 'none', notes: 'UE (Hiszpania) — 0% cła, VAT w cenie.' },
     asphaltgold_eu: { id: 'asphaltgold_eu', name: 'Asphaltgold (DE -> PL)', country: 'DE', zone: 'EU', currency: 'EUR', shippingNative: 9.90, freeShippingFromNative: 150.0, ddpIncluded: true, carrier: 'none', notes: 'UE (Niemcy) — 0% cła, VAT w cenie.' },
     solebox_eu: { id: 'solebox_eu', name: 'Solebox (DE -> PL)', country: 'DE', zone: 'EU', currency: 'EUR', shippingNative: 12.0, freeShippingFromNative: 200.0, ddpIncluded: true, carrier: 'none', notes: 'UE (Niemcy) — 0% cła, VAT w cenie.' },
-    footlocker_eu: { id: 'footlocker_eu', name: 'Foot Locker EU', country: 'DE', zone: 'EU', currency: 'EUR', shippingNative: 9.99, freeShippingFromNative: 120.0, ddpIncluded: true, carrier: 'none', notes: 'UE — 0% cła, VAT w cenie.' },
+    footlocker_eu: { id: 'footlocker_eu', name: 'Foot Locker EU', country: 'EU', zone: 'EU', currency: 'EUR', shippingNative: 9.99, freeShippingFromNative: 120.0, ddpIncluded: true, carrier: 'none', notes: 'UE — 0% cła, VAT w cenie.' },
     courir_eu: { id: 'courir_eu', name: 'Courir (FR/EU -> PL)', country: 'FR', zone: 'EU', currency: 'EUR', shippingNative: 12.0, freeShippingFromNative: 150.0, ddpIncluded: true, carrier: 'none', notes: 'UE (Francja) — 0% cła, VAT w cenie.' },
     afew_eu: { id: 'afew_eu', name: 'AFEW Store (DE -> PL)', country: 'DE', zone: 'EU', currency: 'EUR', shippingNative: 9.95, freeShippingFromNative: 150.0, ddpIncluded: true, carrier: 'none', notes: 'UE (Niemcy) — 0% cła, VAT w cenie.' },
     einhalb43_eu: { id: 'einhalb43_eu', name: '43einhalb (DE -> PL)', country: 'DE', zone: 'EU', currency: 'EUR', shippingNative: 9.95, freeShippingFromNative: 150.0, ddpIncluded: true, carrier: 'none', notes: 'UE (Niemcy) — 0% cła, VAT w cenie.' },
@@ -170,6 +170,11 @@
     // --- Polska ---
     pl_domestic: { id: 'pl_domestic', name: 'Sklep PL (krajowy)', country: 'PL', zone: 'PL', currency: 'PLN', shippingNative: 0.0, freeShippingFromNative: 0.0, ddpIncluded: true, carrier: 'none', notes: 'Zakup krajowy PL — 0% cła, 0% FX.' },
   };
+
+  const EU_COUNTRY_CODES = new Set([
+    'AT', 'BE', 'BG', 'HR', 'CY', 'CZ', 'DK', 'EE', 'FI', 'FR', 'DE', 'GR', 'HU',
+    'IE', 'IT', 'LV', 'LT', 'LU', 'MT', 'NL', 'PL', 'PT', 'RO', 'SK', 'SI', 'ES', 'SE', 'EU',
+  ]);
 
   const STORE_ALIASES = {
     footpatrol: 'footpatrol_uk',
@@ -202,15 +207,19 @@
   };
 
   function r2(n) {
-    return Math.round((Number(n) + Number.EPSILON) * 100) / 100;
+    const v = Number(n);
+    if (!Number.isFinite(v)) return 0;
+    return Math.sign(v) * Math.round(Math.abs(v) * 100 + 1e-9) / 100;
   }
 
   function r1(n) {
-    return Math.round((Number(n) + Number.EPSILON) * 10) / 10;
+    const v = Number(n);
+    if (!Number.isFinite(v)) return 0;
+    return Math.sign(v) * Math.round(Math.abs(v) * 10 + 1e-9) / 10;
   }
 
   function num(val, fallback = 0) {
-    if (val === undefined || val === null || val === '') return fallback;
+    if (val === undefined || val === null || val === '' || typeof val === 'boolean') return fallback;
     const n = Number(String(val).replace(',', '.'));
     return Number.isFinite(n) ? n : fallback;
   }
@@ -222,18 +231,34 @@
   }
 
   /**
-   * Oblicza pełny koszt lądowania (Landed Cost PLN) dla oferty ze sklepu UK / EU / PL.
+   * Oblicza pełny koszt lądowania (Landed Cost PLN) dla oferty ze sklepu UK / EU / US / non-EU / PL.
    */
   function calculateImportCost(opts = {}) {
     const profile = resolveStoreProfile(opts.store || opts.storeId || '');
     const fxRates = { ...DEFAULT_FX_RATES, ...(opts.fxRates || {}) };
 
-    const zone = String(opts.zone || (profile ? profile.zone : '') || '').toUpperCase() ||
-      (String(opts.country || '').toUpperCase() === 'GB' || String(opts.country || '').toUpperCase() === 'UK'
-        ? (opts.ddpIncluded ? 'UK_DDP' : 'UK_DDU')
-        : (String(opts.currency || '').toUpperCase() === 'PLN' ? 'PL' : 'EU'));
+    const rawCountry = String(opts.country || (profile ? profile.country : '') || '').trim().toUpperCase();
+    let zone = String(opts.zone || (profile ? profile.zone : '') || '').trim().toUpperCase();
+    if (!zone) {
+      if (rawCountry === 'GB' || rawCountry === 'UK') {
+        zone = opts.ddpIncluded ? 'UK_DDP' : 'UK_DDU';
+      } else if (rawCountry === 'US' || rawCountry === 'USA') {
+        zone = opts.ddpIncluded ? 'US_DDP' : 'US_DDU';
+      } else if (rawCountry === 'PL') {
+        zone = 'PL';
+      } else if (rawCountry && EU_COUNTRY_CODES.has(rawCountry)) {
+        zone = 'EU';
+      } else if (rawCountry) {
+        zone = opts.ddpIncluded ? 'NON_EU_DDP' : 'NON_EU_DDU';
+      } else {
+        zone = String(opts.currency || '').toUpperCase() === 'PLN' ? 'PL' : 'EU';
+      }
+    }
 
-    const currency = String(opts.currency || (profile ? profile.currency : (zone.startsWith('UK') ? 'GBP' : (zone === 'PL' ? 'PLN' : 'EUR')))).toUpperCase();
+    const defaultCurForZone = zone.startsWith('UK')
+      ? 'GBP'
+      : (zone.startsWith('US') ? 'USD' : (zone === 'PL' ? 'PLN' : 'EUR'));
+    const currency = String(opts.currency || (profile ? profile.currency : defaultCurForZone)).toUpperCase();
     const fxRate = num(fxRates[currency], 0);
     if (fxRate <= 0) {
       throw new Error(`Unsupported currency or FX rate: ${currency}`);
@@ -246,11 +271,16 @@
 
     const shippingDefault = profile ? profile.shippingNative : (zone === 'PL' ? 0 : 10);
     const freeFromDefault = profile ? profile.freeShippingFromNative : null;
-    const shippingCfg = opts.shippingNative != null ? Math.max(0, num(opts.shippingNative, 0)) : shippingDefault;
-    const freeFrom = opts.freeShippingFromNative !== undefined ? opts.freeShippingFromNative : freeFromDefault;
-    const shippingNative = (freeFrom !== null && freeFrom !== undefined && priceNativeEffective >= Number(freeFrom))
+    const explicitShipping = opts.shippingNative != null;
+    const shippingCfg = explicitShipping ? Math.max(0, num(opts.shippingNative, 0)) : shippingDefault;
+    const freeFrom = opts.freeShippingFromNative !== undefined
+      ? opts.freeShippingFromNative
+      : (explicitShipping ? null : freeFromDefault);
+    const shippingNative = priceNativeEffective <= 0
       ? 0.0
-      : r2(shippingCfg);
+      : ((freeFrom !== null && freeFrom !== undefined && priceNativeEffective >= Number(freeFrom))
+        ? 0.0
+        : r2(shippingCfg));
 
     const goodsPln = r2(priceNativeEffective * fxRate);
     const shippingPln = r2(shippingNative * fxRate);
@@ -263,27 +293,35 @@
 
     const ddpIncluded = opts.ddpIncluded !== undefined
       ? Boolean(opts.ddpIncluded)
-      : (profile ? Boolean(profile.ddpIncluded) : (zone === 'EU' || zone === 'PL' || zone === 'UK_DDP'));
+      : (profile ? Boolean(profile.ddpIncluded) : (zone === 'EU' || zone === 'PL' || zone.endsWith('_DDP')));
 
     const category = String(opts.category || 'footwear').toLowerCase();
-    const isNonEuDdu = (zone === 'UK_DDU' || zone === 'NON_EU_DDU' || zone === 'US_DDU') && !ddpIncluded;
+    const isNonEuZone = zone !== 'EU' && zone !== 'PL';
+    const isNonEuDdu = isNonEuZone && !ddpIncluded;
 
-    const eurRate = num(fxRates.EUR, DEFAULT_FX_RATES.EUR);
-    const intrinsicValueEur = eurRate > 0 ? r2(goodsPln / eurRate) : 0;
-    const exceedsDutyThreshold = isNonEuDdu && intrinsicValueEur > EU_CUSTOMS_DUTY_THRESHOLD_EUR;
+    const eurRate = num(fxRates.EUR, 0);
+    if (isNonEuDdu && eurRate <= 0) {
+      throw new Error(`Invalid EUR FX rate required for 150 EUR customs threshold evaluation: ${fxRates.EUR}`);
+    }
+    const rawIntrinsicEur = currency === 'EUR' ? priceNativeEffective : (eurRate > 0 ? goodsPln / eurRate : 0);
+    const intrinsicValueEur = r2(rawIntrinsicEur);
+    const exceedsDutyThreshold = isNonEuDdu && rawIntrinsicEur > EU_CUSTOMS_DUTY_THRESHOLD_EUR + 1e-9;
 
-    let dutyRatePct = 0.0;
+    let dutyRateFraction = 0.0;
     let customsDutyPln = 0.0;
     let importVatPln = 0.0;
     let courierClearanceFeePln = 0.0;
 
     if (isNonEuDdu && goodsPln > 0) {
       if (exceedsDutyThreshold) {
-        dutyRatePct = opts.dutyRatePct != null
-          ? Math.max(0, num(opts.dutyRatePct, 0))
-          : (EU_DUTY_RATES[category] ?? EU_DUTY_RATES.footwear);
+        if (opts.dutyRatePct != null) {
+          const rawDuty = Math.max(0, num(opts.dutyRatePct, 0));
+          dutyRateFraction = rawDuty > 1 ? rawDuty / 100 : rawDuty;
+        } else {
+          dutyRateFraction = EU_DUTY_RATES[category] ?? EU_DUTY_RATES.footwear;
+        }
         // Wartość celna CIF = towar + koszt przesyłki do granicy UE
-        customsDutyPln = r2((goodsPln + shippingPln) * dutyRatePct);
+        customsDutyPln = r2((goodsPln + shippingPln) * dutyRateFraction);
       }
       const vatBasePln = goodsPln + shippingPln + customsDutyPln;
       importVatPln = r2(vatBasePln * POLISH_IMPORT_VAT_RATE);
@@ -303,13 +341,14 @@
     const effectiveLandedCostPln = r2(grossLandedCostPln - recoverableVatPln);
     const landedOverheadPct = goodsPln > 0 ? r1(((effectiveLandedCostPln - goodsPln) / goodsPln) * 100) : 0;
 
+    const originLabel = zone.startsWith('UK') ? 'UK' : (zone.startsWith('US') ? 'USA' : 'spoza UE');
     let warningPl = '';
     if (isNonEuDdu && exceedsDutyThreshold) {
-      warningPl = `⚠️ Przesyłka z UK (DDU) > 150 EUR (${intrinsicValueEur} €): doliczono cło ${(dutyRatePct * 100).toFixed(1)}% (${customsDutyPln} zł) + 23% VAT (${importVatPln} zł) + odprawę (${courierClearanceFeePln} zł) = +${totalImportExtrasPln} zł!`;
+      warningPl = `⚠️ Przesyłka z ${originLabel} (DDU) > 150 EUR (${intrinsicValueEur} €): doliczono cło ${(dutyRateFraction * 100).toFixed(1)}% (${customsDutyPln} zł) + 23% VAT (${importVatPln} zł) + odprawę (${courierClearanceFeePln} zł) = +${totalImportExtrasPln} zł!`;
     } else if (isNonEuDdu) {
-      warningPl = `ℹ️ Przesyłka z UK (DDU) ≤ 150 EUR (${intrinsicValueEur} €): 0% cła, ale doliczono 23% VAT PL (${importVatPln} zł) + odprawę kuriera (${courierClearanceFeePln} zł) = +${totalImportExtrasPln} zł.`;
-    } else if (zone === 'UK_DDP') {
-      warningPl = '✅ Sklep UK w trybie DDP — VAT i cło rozliczone w cenie koszyka (0 zł dopłat przy doręczeniu).';
+      warningPl = `ℹ️ Przesyłka z ${originLabel} (DDU) ≤ 150 EUR (${intrinsicValueEur} €): 0% cła, ale doliczono 23% VAT PL (${importVatPln} zł) + odprawę kuriera (${courierClearanceFeePln} zł) = +${totalImportExtrasPln} zł.`;
+    } else if (isNonEuZone && ddpIncluded) {
+      warningPl = `✅ Sklep ${originLabel} w trybie DDP — VAT i cło rozliczone w cenie koszyka (0 zł dopłat przy doręczeniu).`;
     } else if (zone === 'EU') {
       warningPl = '✅ Jednolity Rynek UE (strefa EUR) — 0% cła, 0 zł agencji celnej, VAT w cenie.';
     } else {
@@ -333,7 +372,7 @@
       intrinsicValueEur,
       dutyThresholdEur: EU_CUSTOMS_DUTY_THRESHOLD_EUR,
       exceedsDutyThreshold,
-      dutyRatePct: r1(dutyRatePct * 100),
+      dutyRatePct: r1(dutyRateFraction * 100),
       customsDutyPln,
       importVatPln,
       courierClearanceFeePln,
@@ -377,7 +416,8 @@
         goatSellerRating: opts.goatSellerRating || 95,
       };
       if (opts.sellPlatform && platformFees.PLATFORMS[opts.sellPlatform]) {
-        platformResult = platformFees.calculatePlatformNet(opts.sellPlatform, feeOpts);
+        const specific = platformFees.calculatePlatformNet(opts.sellPlatform, feeOpts);
+        platformResult = specific.eligible !== false ? specific : null;
       } else {
         comparison = platformFees.compareAllPlatforms(feeOpts);
         platformResult = comparison.ranked[0] || null;
@@ -389,6 +429,7 @@
       platformResult = {
         platform: opts.sellPlatform || 'vinted',
         platform_label: 'Vinted PL (est.)',
+        eligible: true,
         net_profit_pln: netProfit,
         roi_pct: imp.effectiveLandedCostPln > 0 ? r1((netProfit / imp.effectiveLandedCostPln) * 100) : 0,
       };

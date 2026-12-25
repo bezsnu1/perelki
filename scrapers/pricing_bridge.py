@@ -164,6 +164,8 @@ def infer_return_origin(layer: str, source: str, url: str) -> str:
             "afew-store.com",
             "43einhalb.com",
             "overkillshop.com",
+            "footshop.eu",
+            "queens.global",
         )
     ):
         return "de_cz"
@@ -351,12 +353,13 @@ process.stdin.on('end', () => {
   const req = JSON.parse(raw || '{}');
   const store = new cb.CircuitBreakerStore(req.statePath || '', req.config || {});
   const nowMs = req.nowMs ? Number(req.nowMs) : Date.now();
-  const res = store.recordBatch(req.outcomes || [], { nowMs });
-  if (req.saveState && req.statePath) {
+  const totalConfigured = Number(req.totalConfigured || 0);
+  const res = store.recordBatch(req.outcomes || [], { nowMs, totalConfigured });
+  if (req.saveState && req.statePath && !res.massOutageAborted) {
     store.save(nowMs);
   }
-  const summary = store.summary({ nowMs, totalConfigured: Number(req.totalConfigured || 0) });
-  process.stdout.write(JSON.stringify({ updated: res.updated, summary }));
+  const summary = store.summary({ nowMs, totalConfigured });
+  process.stdout.write(JSON.stringify({ updated: res.updated, massOutageAborted: Boolean(res.massOutageAborted), summary }));
 });
 """
 
@@ -400,8 +403,10 @@ def check_circuit_breaker(
         parsed = json.loads(proc.stdout)
         if isinstance(parsed, dict) and isinstance(parsed.get("decisions"), dict):
             return parsed
-    except Exception:
-        pass
+    except Exception as exc:
+        import sys
+        print(f"[pricing_bridge] circuit_breaker check failed (failing open): {exc}", file=sys.stderr)
+        fallback["bridgeError"] = str(exc)
     return fallback
 
 
@@ -417,6 +422,7 @@ def update_circuit_breaker(
     """Record per-store scan outcomes into canonical circuit_breaker.js and optionally persist atomically."""
     fallback = {
         "updated": {},
+        "massOutageAborted": False,
         "summary": {"trackedStores": 0, "closed": 0, "open": 0, "halfOpen": 0, "totalSkippedScans": 0, "openStores": [], "halfOpenStores": [], "massOutageDetected": False},
     }
     if not outcomes:
@@ -445,8 +451,10 @@ def update_circuit_breaker(
         parsed = json.loads(proc.stdout)
         if isinstance(parsed, dict) and isinstance(parsed.get("summary"), dict):
             return parsed
-    except Exception:
-        pass
+    except Exception as exc:
+        import sys
+        print(f"[pricing_bridge] circuit_breaker update failed: {exc}", file=sys.stderr)
+        fallback["bridgeError"] = str(exc)
     return fallback
 
 

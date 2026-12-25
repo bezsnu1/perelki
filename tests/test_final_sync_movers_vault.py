@@ -180,9 +180,9 @@ class FinalSyncMoversAndVaultTest(unittest.TestCase):
         )
         self.assertEqual(r.returncode, 0, f"Node Final Sync suite failed:\n{r.stdout}\n{r.stderr}")
 
-    def test_10_lint_js_passes_all_26_js_scripts_and_43_stores(self):
+    def test_10_lint_js_passes_all_27_js_scripts_and_43_stores(self):
         r = subprocess.run(["npm", "run", "--silent", "lint:js"], cwd=str(ROOT), capture_output=True, text=True, check=True)
-        self.assertIn("43 stores, 50 benchmarks, all 26 JS scripts", r.stdout)
+        self.assertIn("43 stores, 50 benchmarks, all 27 JS scripts", r.stdout)
 
     def test_11_ag_master_pr_md_documents_market_movers_vault_and_1_click_start(self):
         md = (ROOT / "AG_MASTER_PR.md").read_text(encoding="utf-8")

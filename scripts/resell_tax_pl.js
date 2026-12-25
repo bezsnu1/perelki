@@ -48,6 +48,7 @@
       taxFreeAllowancePln: 30000,
       healthRyczaltMonthly: { tier1: 461.66, tier2: 769.43, tier3: 1384.97 },
       minHealthMonthlyPln: 314.96,
+      liniowyHealthCapPln: 12900,
     },
     2026: {
       year: 2026,
@@ -59,6 +60,7 @@
       taxFreeAllowancePln: 30000,
       healthRyczaltMonthly: { tier1: 498.35, tier2: 830.58, tier3: 1495.04 },
       minHealthMonthlyPln: 432.54,
+      liniowyHealthCapPln: 14100,
     },
   };
 
@@ -76,15 +78,19 @@
   };
 
   function r2(n) {
-    return Math.round((Number(n) + Number.EPSILON) * 100) / 100;
+    const v = Number(n);
+    if (!Number.isFinite(v)) return 0;
+    return Math.sign(v) * Math.round(Math.abs(v) * 100 + 1e-9) / 100;
   }
 
   function r1(n) {
-    return Math.round((Number(n) + Number.EPSILON) * 10) / 10;
+    const v = Number(n);
+    if (!Number.isFinite(v)) return 0;
+    return Math.sign(v) * Math.round(Math.abs(v) * 10 + 1e-9) / 10;
   }
 
   function num(val, fallback = 0) {
-    if (val === undefined || val === null || val === '') return fallback;
+    if (val === undefined || val === null || val === '' || typeof val === 'boolean') return fallback;
     const n = Number(String(val).replace(',', '.'));
     return Number.isFinite(n) ? n : fallback;
   }
@@ -115,25 +121,61 @@
     };
   }
 
+  function formatLocalDate(d) {
+    const yyyy = d.getFullYear();
+    const mm = String(d.getMonth() + 1).padStart(2, '0');
+    const dd = String(d.getDate()).padStart(2, '0');
+    return `${yyyy}-${mm}-${dd}`;
+  }
+
+  function todayPlIso() {
+    try {
+      return new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Warsaw' }).format(new Date());
+    } catch {
+      return formatLocalDate(new Date());
+    }
+  }
+
+  function isValidYmd(yyyy, mm, dd) {
+    if (!Number.isInteger(yyyy) || !Number.isInteger(mm) || !Number.isInteger(dd)) return false;
+    if (yyyy < 1970 || yyyy > 2100 || mm < 1 || mm > 12 || dd < 1 || dd > 31) return false;
+    const dt = new Date(Date.UTC(yyyy, mm - 1, dd));
+    return dt.getUTCFullYear() === yyyy && (dt.getUTCMonth() + 1) === mm && dt.getUTCDate() === dd;
+  }
+
   function parseIsoDate(raw) {
+    if (raw instanceof Date) {
+      return Number.isNaN(raw.getTime()) ? '' : formatLocalDate(raw);
+    }
     const s = String(raw || '').trim();
-    const m = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
-    if (m) return `${m[1]}-${m[2]}-${m[3]}`;
+    if (!s) return '';
+    const m = s.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})(?:$|T|\s)/);
+    if (m) {
+      const yyyy = Number(m[1]);
+      const mm = Number(m[2]);
+      const dd = Number(m[3]);
+      if (!isValidYmd(yyyy, mm, dd)) return '';
+      return `${String(yyyy).padStart(4, '0')}-${String(mm).padStart(2, '0')}-${String(dd).padStart(2, '0')}`;
+    }
     const d = new Date(s);
-    if (!Number.isNaN(d.getTime())) return d.toISOString().slice(0, 10);
+    if (!Number.isNaN(d.getTime())) return formatLocalDate(d);
     return '';
   }
 
   function quarterOfMonth(ym) {
     const m = String(ym || '').match(/^(\d{4})-(\d{2})$/);
     if (!m) return 'unknown';
-    const q = Math.ceil(Number(m[2]) / 3);
+    const mo = Number(m[2]);
+    if (!Number.isInteger(mo) || mo < 1 || mo > 12) return 'unknown';
+    const q = Math.ceil(mo / 3);
     return `${m[1]}-Q${q}`;
   }
 
-  function classifyLimitAlert(utilizationPct, periodLabel = 'okresu') {
-    const pct = r1(utilizationPct);
-    if (pct >= ALERT_THRESHOLDS.exceeded) {
+  function classifyLimitAlert(utilizationPct, periodLabel = 'okresu', { isExceeded = null } = {}) {
+    const rawPct = Number(utilizationPct) || 0;
+    const exceeded = isExceeded !== null ? Boolean(isExceeded) : rawPct > ALERT_THRESHOLDS.exceeded;
+    const pct = (!exceeded && r1(rawPct) >= 100 && rawPct < 100) ? 99.9 : r1(rawPct);
+    if (exceeded) {
       return {
         level: 'LIMIT_EXCEEDED',
         severity: 'critical',
@@ -216,7 +258,7 @@
 
     return {
       id: String(raw.id || ''),
-      saleDate: saleDate || new Date().toISOString().slice(0, 10),
+      saleDate: saleDate || todayPlIso(),
       purchaseDate: parseIsoDate(raw.purchaseDate || raw.purchase_date || '') || '',
       sku,
       brand,
@@ -253,10 +295,12 @@
     const income = Math.max(0, r2(rev - cost));
     const months = Math.max(1, Math.min(12, Math.round(num(monthsActive, 12))));
 
-    // 1. Działalność nierejestrowana (PIT-36 wg skali: 12% od dochodu po kwocie wolnej, 0 zł składki zdrowotnej!)
-    const freeAllowance = hasOtherEmploymentIncome ? 0 : cfg.taxFreeAllowancePln;
-    const ndgTaxBase = Math.max(0, income - freeAllowance);
-    const ndgPit = r2(ndgTaxBase * 0.12);
+    // 1. Działalność nierejestrowana (PIT-36 wg skali: 12% do 120k minus kwota zmniejszająca 3600 zł, 32% > 120k; 0 zł zdrowotnej!)
+    const taxReduction = hasOtherEmploymentIncome ? 0 : r2(cfg.taxFreeAllowancePln * 0.12);
+    const pitByScaleGross = income <= 120000
+      ? income * 0.12
+      : (120000 * 0.12 + (income - 120000) * 0.32);
+    const ndgPit = r2(Math.max(0, pitByScaleGross - taxReduction));
     const ndgTotal = ndgPit;
 
     // 2. JDG Ryczałt 3% (handel) + składka zdrowotna wg progu przychodu (<60k / 60-300k / >300k)
@@ -268,17 +312,15 @@
     const ryczaltTaxAdjusted = r2(Math.max(0, rev - ryczaltHealth * 0.5) * 0.03);
     const ryczaltTotal = r2(ryczaltTaxAdjusted + ryczaltHealth);
 
-    // 3. JDG Skala podatkowa (12% do 120k, 32% powyżej + 9% zdrowotna min. ustawowe)
-    const skalaTaxable = Math.max(0, income - freeAllowance);
-    const skalaPit = skalaTaxable <= 120000
-      ? r2(skalaTaxable * 0.12)
-      : r2(120000 * 0.12 + (skalaTaxable - 120000) * 0.32);
+    // 3. JDG Skala podatkowa (art. 27 ust. 1 PIT: 12% do 120k - 3600 zł, 10 800 + 32% nadwyżki ponad 120k + 9% zdrowotna)
+    const skalaPit = r2(Math.max(0, pitByScaleGross - taxReduction));
     const skalaHealth = r2(Math.max(income * 0.09, cfg.minHealthMonthlyPln * months));
     const skalaTotal = r2(skalaPit + skalaHealth);
 
-    // 4. JDG Podatek liniowy (19% od dochodu + 4,9% zdrowotna, min. ustawowe)
+    // 4. JDG Podatek liniowy (19% od dochodu + 4,9% zdrowotna, limit odliczenia zdrowotnej wg roku: 12 900 w 2025 / 14 100 w 2026)
     const linHealth = r2(Math.max(income * 0.049, cfg.minHealthMonthlyPln * months));
-    const linHealthDeduct = Math.min(linHealth, 12900);
+    const linHealthCap = cfg.liniowyHealthCapPln || 14100;
+    const linHealthDeduct = Math.min(linHealth, linHealthCap);
     const linPit = r2(Math.max(0, income - linHealthDeduct) * 0.19);
     const linTotal = r2(linPit + linHealth);
 
@@ -346,7 +388,7 @@
 
   /**
    * Główna funkcja analityczna ewidencji resellera PL:
-   * wylicza przychód miesięczny i kwartalny vs limit NDG (z alertami 70%/85%/95%/100%),
+   * wylicza przychód miesięczny i kwartalny vs limit NDG (z alertami 70%/85%/95%/>100%),
    * status DAC7 per platforma, limit VAT oraz porównanie form opodatkowania JDG.
    */
   function analyzeResellerFinances(entries, opts = {}) {
@@ -358,12 +400,16 @@
       .filter(Boolean)
       .sort((a, b) => a.saleDate.localeCompare(b.saleDate));
 
-    const refDate = parseIsoDate(opts.referenceDate || '') || (sales.length ? sales[sales.length - 1].saleDate : new Date().toISOString().slice(0, 10));
-    const targetYear = Number(opts.year) || Number(refDate.slice(0, 4)) || 2026;
+    const explicitRefDate = parseIsoDate(opts.referenceDate || '');
+    const defaultRefDate = explicitRefDate || (sales.length ? sales[sales.length - 1].saleDate : todayPlIso());
+    const targetYear = Number(opts.year) || Number(defaultRefDate.slice(0, 4)) || 2026;
     const cfg = resolveYearConfig(targetYear, opts);
 
     const yearSales = sales.filter((s) => Number(s.saleDate.slice(0, 4)) === cfg.year);
-    const activeMonth = opts.month || refDate.slice(0, 7);
+    const yearRefDate = explicitRefDate && Number(explicitRefDate.slice(0, 4)) === cfg.year
+      ? explicitRefDate
+      : (yearSales.length ? yearSales[yearSales.length - 1].saleDate : `${cfg.year}-01-01`);
+    const activeMonth = opts.month || yearRefDate.slice(0, 7);
     const activeQuarter = opts.quarter || quarterOfMonth(activeMonth);
 
     // Agregacja miesięczna
@@ -409,13 +455,15 @@
     const monthlyBreakdown = [...monthMap.values()]
       .sort((a, b) => a.period.localeCompare(b.period))
       .map((m) => {
-        const pct = cfg.monthlyLimitPln > 0 ? r1((m.revenuePln / cfg.monthlyLimitPln) * 100) : 0;
-        const alert = classifyLimitAlert(pct, `miesiąca ${m.period}`);
+        const isExceeded = cfg.monthlyLimitPln > 0 && m.revenuePln > cfg.monthlyLimitPln + 1e-9;
+        const rawPct = cfg.monthlyLimitPln > 0 ? (m.revenuePln / cfg.monthlyLimitPln) * 100 : 0;
+        const pct = (!isExceeded && m.revenuePln < cfg.monthlyLimitPln && r1(rawPct) >= 100) ? 99.9 : r1(rawPct);
+        const alert = classifyLimitAlert(pct, `miesiąca ${m.period}`, { isExceeded });
         return {
           ...m,
           limitPln: cfg.monthlyLimitPln,
           remainingPln: r2(Math.max(0, cfg.monthlyLimitPln - m.revenuePln)),
-          overLimitPln: r2(Math.max(0, m.revenuePln - cfg.monthlyLimitPln)),
+          overLimitPln: isExceeded ? r2(m.revenuePln - cfg.monthlyLimitPln) : 0,
           utilizationPct: pct,
           alert,
         };
@@ -424,13 +472,15 @@
     const quarterlyBreakdown = [...quarterMap.values()]
       .sort((a, b) => a.period.localeCompare(b.period))
       .map((q) => {
-        const pct = cfg.quarterlyLimitPln > 0 ? r1((q.revenuePln / cfg.quarterlyLimitPln) * 100) : 0;
-        const alert = classifyLimitAlert(pct, `kwartału ${q.period}`);
+        const isExceeded = cfg.quarterlyLimitPln > 0 && q.revenuePln > cfg.quarterlyLimitPln + 1e-9;
+        const rawPct = cfg.quarterlyLimitPln > 0 ? (q.revenuePln / cfg.quarterlyLimitPln) * 100 : 0;
+        const pct = (!isExceeded && q.revenuePln < cfg.quarterlyLimitPln && r1(rawPct) >= 100) ? 99.9 : r1(rawPct);
+        const alert = classifyLimitAlert(pct, `kwartału ${q.period}`, { isExceeded });
         return {
           ...q,
           limitPln: cfg.quarterlyLimitPln,
           remainingPln: r2(Math.max(0, cfg.quarterlyLimitPln - q.revenuePln)),
-          overLimitPln: r2(Math.max(0, q.revenuePln - cfg.quarterlyLimitPln)),
+          overLimitPln: isExceeded ? r2(q.revenuePln - cfg.quarterlyLimitPln) : 0,
           utilizationPct: pct,
           alert,
         };
@@ -449,7 +499,7 @@
       remainingPln: cfg.monthlyLimitPln,
       overLimitPln: 0,
       utilizationPct: 0,
-      alert: classifyLimitAlert(0, `miesiąca ${activeMonth}`),
+      alert: classifyLimitAlert(0, `miesiąca ${activeMonth}`, { isExceeded: false }),
     };
 
     const activeQuarterObj = quarterlyBreakdown.find((q) => q.period === activeQuarter) || {
@@ -464,20 +514,21 @@
       remainingPln: cfg.quarterlyLimitPln,
       overLimitPln: 0,
       utilizationPct: 0,
-      alert: classifyLimitAlert(0, `kwartału ${activeQuarter}`),
+      alert: classifyLimitAlert(0, `kwartału ${activeQuarter}`, { isExceeded: false }),
     };
 
     const primaryPeriod = cfg.limitMode === 'quarterly' ? activeQuarterObj : activeMonthObj;
     const anyPeriodExceeded = cfg.limitMode === 'quarterly'
-      ? quarterlyBreakdown.some((q) => q.utilizationPct >= 100)
-      : monthlyBreakdown.some((m) => m.utilizationPct >= 100);
+      ? quarterlyBreakdown.some((q) => q.overLimitPln > 0)
+      : monthlyBreakdown.some((m) => m.overLimitPln > 0);
 
     // DAC7 per platforma (próg: >= 30 sprzedaży LUB > 2000 EUR rocznie)
-    const eurRate = num(opts.eurPlnRate, DAC7_LIMITS.defaultEurPln);
+    const rawEurRate = num(opts.eurPlnRate, DAC7_LIMITS.defaultEurPln);
+    const eurRate = rawEurRate > 0 ? rawEurRate : DAC7_LIMITS.defaultEurPln;
     const dac7ThresholdPln = r2(DAC7_LIMITS.maxRevenueEurPerYear * eurRate);
     const dac7ByPlatform = [...platformMap.values()].map((p) => {
       const txPct = r1((p.salesCount / DAC7_LIMITS.maxTransactionsPerYear) * 100);
-      const revPct = r1((p.revenuePln / dac7ThresholdPln) * 100);
+      const revPct = dac7ThresholdPln > 0 ? r1((p.revenuePln / dac7ThresholdPln) * 100) : 0;
       const triggered = p.salesCount >= DAC7_LIMITS.maxTransactionsPerYear || p.revenuePln > dac7ThresholdPln;
       return {
         ...p,
@@ -500,11 +551,12 @@
     const annualNetProfitPln = r2(yearSales.reduce((a, s) => a + s.netProfitPLN, 0));
     const vatUtilizationPct = cfg.vatExemptionPln > 0 ? r1((annualRevenuePln / cfg.vatExemptionPln) * 100) : 0;
 
+    const monthsActive = opts.monthsActive != null ? num(opts.monthsActive, 12) : 12;
     const taxComparison = comparePolishTaxRegimes({
       annualRevenuePln,
       annualCostPln: annualTotalCostPln,
       year: cfg.year,
-      monthsActive: Math.max(1, monthlyBreakdown.length || 1),
+      monthsActive,
       fitsNdgLimit: !anyPeriodExceeded,
       hasOtherEmploymentIncome: Boolean(opts.hasOtherEmploymentIncome),
     });
@@ -535,7 +587,7 @@
         roiPct: annualBuyCostPln > 0 ? r1((annualNetProfitPln / annualBuyCostPln) * 100) : 0,
         vatExemptionPln: cfg.vatExemptionPln,
         vatUtilizationPct,
-        vatThresholdExceeded: annualRevenuePln >= cfg.vatExemptionPln,
+        vatThresholdExceeded: annualRevenuePln > cfg.vatExemptionPln + 1e-9,
       },
       monthlyBreakdown,
       quarterlyBreakdown,
@@ -546,7 +598,7 @@
   }
 
   /**
-   * Neutralizuje CSV Formula Injection (pola tekstowe zaczynające się od =, +, -, @, \t, \r)
+   * Neutralizuje CSV Formula Injection (pola tekstowe zaczynające się od opcjonalnych spacji/nowych linii + =, +, -, @, \t, \r)
    * oraz bezpiecznie escapuje znaki specjalne zgodnie z RFC-4180.
    */
   function csvCell(val, { delimiter = ';', isNumeric = false, decimalComma = true } = {}) {
@@ -556,7 +608,7 @@
       return decimalComma ? formatted.replace('.', ',') : formatted;
     }
     let s = String(val);
-    if (!isNumeric && /^[=+\-@\t\r]/.test(s)) {
+    if (!isNumeric && /^[\t\r\n ]*[=+\-@]|^[\t\r]/.test(s)) {
       s = `'${s}`;
     }
     const mustQuote = s.includes(delimiter) || s.includes('"') || s.includes('\n') || s.includes('\r');

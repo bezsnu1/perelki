@@ -373,26 +373,43 @@
    */
   function diffSnapshots(currentOffers, previousState = null, opts = {}) {
     const cfg = { ...DEFAULT_CONFIG, ...opts };
-    const nowMs = Number.isFinite(Number(opts.nowMs)) ? Number(opts.nowMs) : Date.now();
+    const rawNow = opts.nowMs;
+    const nowMs = (
+      rawNow !== undefined
+      && rawNow !== null
+      && rawNow !== ''
+      && Number.isFinite(Number(rawNow))
+      && Number(rawNow) > 0
+    ) ? Math.trunc(Number(rawNow)) : Date.now();
     const nowIso = new Date(nowMs).toISOString();
     const windowMs = cfg.dropWindowHours * 3600 * 1000;
     const maxAgeMs = cfg.maxHistoryAgeDays * 24 * 3600 * 1000;
 
     const benchmarks = opts.benchmarks !== undefined ? opts.benchmarks : loadBenchmarks(cfg.benchmarksFile);
 
-    const prevOffers = previousState && typeof previousState === 'object'
-      ? (previousState.offers && typeof previousState.offers === 'object' ? previousState.offers : previousState)
+    const prevOffers = previousState && typeof previousState === 'object' && !Array.isArray(previousState)
+      ? (previousState.offers && typeof previousState.offers === 'object' && !Array.isArray(previousState.offers)
+        ? previousState.offers
+        : previousState)
       : {};
 
-    // Skopiuj poprzedni stan, aby nie mutować wejścia i zachować historię nieobecnych ofert (potrzebną m.in. do wykrywania restocków).
+    // Skopiuj poprzedni stan jako niemutowalny baseline (aby duplikaty tego samego klucza w JEDNYM skanie
+    // nie porównywały się ze sobą nawzajem, generując fałszywe PRICE_ERROR / SHARP_DROP_24H).
+    const baselineOffers = {};
     const nextOffers = {};
     for (const [k, rec] of Object.entries(prevOffers)) {
-      if (!rec || typeof rec !== 'object') continue;
+      if (!rec || typeof rec !== 'object' || Array.isArray(rec)) continue;
       if (rec.lastSeenMs && nowMs - Number(rec.lastSeenMs) > maxAgeMs) continue;
-      nextOffers[k] = {
+      const cloned = {
         ...rec,
         lastSizesEU: Array.isArray(rec.lastSizesEU) ? [...rec.lastSizesEU] : [],
         priceHistory: Array.isArray(rec.priceHistory) ? rec.priceHistory.map((h) => ({ ...h })) : [],
+      };
+      baselineOffers[k] = cloned;
+      nextOffers[k] = {
+        ...cloned,
+        lastSizesEU: [...cloned.lastSizesEU],
+        priceHistory: cloned.priceHistory.map((h) => ({ ...h })),
       };
     }
 
@@ -400,13 +417,31 @@
     const sniperQueue = [];
     const seenCurrentKeys = new Set();
 
-    const offerList = Array.isArray(currentOffers) ? currentOffers : [];
+    // Zdeduplikuj duplikaty tego samego klucza w ramach pojedynczego skanu (np. nakładające się strony paginacji):
+    // zachowaj najtańszą poprawną ofertę i sumę rozmiarów EU.
+    const rawOfferList = Array.isArray(currentOffers) ? currentOffers : [];
+    const dedupByKey = new Map();
+    for (const offer of rawOfferList) {
+      if (!offer || typeof offer !== 'object' || Array.isArray(offer)) continue;
+      const key = offerKey(offer);
+      const price = Math.max(0, num(offer.pricePLN ?? offer.price_pln ?? offer.price, 0));
+      const existing = dedupByKey.get(key);
+      if (!existing) {
+        dedupByKey.set(key, offer);
+      } else {
+        const prevPrice = Math.max(0, num(existing.pricePLN ?? existing.price_pln ?? existing.price, 0));
+        const mergedSizes = [...new Set([...extractOfferSizes(existing), ...extractOfferSizes(offer)])];
+        const chosen = (price > 0 && (prevPrice <= 0 || price < prevPrice)) ? offer : existing;
+        dedupByKey.set(key, { ...chosen, sizesEU: mergedSizes });
+      }
+    }
+    const offerList = [...dedupByKey.values()];
+
     for (const offer of offerList) {
-      if (!offer || typeof offer !== 'object') continue;
       const key = offerKey(offer);
       seenCurrentKeys.add(key);
 
-      const prev = nextOffers[key] || null;
+      const prev = baselineOffers[key] || null;
       const benchMatch = matchBenchmark(offer, benchmarks);
       const benchEntry = benchMatch ? benchMatch.entry : null;
       const gender = inferGender(offer, benchEntry);
@@ -429,7 +464,12 @@
         const recentPoints = (prev.priceHistory || []).filter(
           (pt) => pt && Number(pt.pricePLN) > 0 && nowMs - Number(pt.tsMs || 0) <= windowMs && Number(pt.tsMs || 0) <= nowMs
         );
-        if (prev.lastPricePLN > 0 && prev.lastSeenMs && nowMs - Number(prev.lastSeenMs) <= windowMs) {
+        if (
+          prev.lastPricePLN > 0
+          && prev.lastSeenMs
+          && Number(prev.lastSeenMs) <= nowMs
+          && nowMs - Number(prev.lastSeenMs) <= windowMs
+        ) {
           recentPoints.push({ tsMs: Number(prev.lastSeenMs), pricePLN: Number(prev.lastPricePLN) });
         }
         for (const pt of recentPoints) {
@@ -751,16 +791,27 @@
       try {
         if (fs.existsSync(this.filePath)) {
           const parsed = JSON.parse(fs.readFileSync(this.filePath, 'utf8'));
-          if (parsed && typeof parsed === 'object') {
+          if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
             this.state = {
               version: parsed.version || 1,
               updatedAt: parsed.updatedAt || null,
-              updatedMs: parsed.updatedMs || 0,
-              offers: parsed.offers && typeof parsed.offers === 'object' ? parsed.offers : {},
+              updatedMs: Number.isFinite(Number(parsed.updatedMs)) ? Number(parsed.updatedMs) : 0,
+              offers: parsed.offers && typeof parsed.offers === 'object' && !Array.isArray(parsed.offers) ? parsed.offers : {},
             };
+          } else {
+            throw new Error('Snapshot JSON root is not an object');
           }
         }
-      } catch {
+      } catch (err) {
+        try {
+          if (fs.existsSync(this.filePath)) {
+            const quarantine = `${this.filePath}.corrupt.${Date.now()}`;
+            fs.copyFileSync(this.filePath, quarantine);
+            if (typeof process !== 'undefined' && process.stderr) {
+              process.stderr.write(`[price_diff_tracker] Corrupt snapshot quarantined to ${quarantine}: ${err && err.message ? err.message : err}\n`);
+            }
+          }
+        } catch { /* ignore quarantine error */ }
         this.state = { version: 1, updatedAt: null, updatedMs: 0, offers: {} };
       }
       return this.state;
@@ -776,9 +827,23 @@
       if (!fs || !path || !this.filePath) return;
       const dir = path.dirname(this.filePath);
       fs.mkdirSync(dir, { recursive: true });
-      const tmp = `${this.filePath}.tmp`;
-      fs.writeFileSync(tmp, `${JSON.stringify(this.state, null, 2)}\n`, 'utf8');
-      fs.renameSync(tmp, this.filePath);
+      const payload = `${JSON.stringify(this.state, null, 2)}\n`;
+      const tmp = `${this.filePath}.${process.pid}.${Date.now()}.${Math.random().toString(36).slice(2, 8)}.tmp`;
+      let fd = null;
+      try {
+        fd = fs.openSync(tmp, 'w', 0o644);
+        fs.writeSync(fd, payload, null, 'utf8');
+        fs.fsyncSync(fd);
+        fs.closeSync(fd);
+        fd = null;
+        fs.renameSync(tmp, this.filePath);
+      } catch (err) {
+        if (fd !== null) {
+          try { fs.closeSync(fd); } catch { /* ignore */ }
+        }
+        try { if (fs.existsSync(tmp)) fs.unlinkSync(tmp); } catch { /* ignore */ }
+        throw err;
+      }
     }
   }
 
@@ -818,8 +883,14 @@ if (typeof require !== 'undefined' && typeof module !== 'undefined' && require.m
   const saveFlag = args.includes('--save');
   const markMissingOos = args.includes('--mark-missing-oos');
 
-  const raw = JSON.parse(fs.readFileSync(inputPath, 'utf8'));
-  const offers = Array.isArray(raw) ? raw : (raw.offers || raw.deals || raw.arbitrage || []);
+  let raw;
+  try {
+    raw = JSON.parse(fs.readFileSync(inputPath, 'utf8'));
+  } catch (err) {
+    console.error(`[price_diff_tracker] Failed to read/parse --input ${inputPath}: ${err.message}`);
+    process.exit(1);
+  }
+  const offers = Array.isArray(raw) ? raw : (raw && typeof raw === 'object' ? (raw.offers || raw.deals || raw.arbitrage || []) : []);
   const store = new api.PriceSnapshotStore(snapshotsPath);
   const res = store.processScan(offers, {
     benchmarks: api.loadBenchmarks(benchmarksPath),

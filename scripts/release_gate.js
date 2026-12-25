@@ -31,24 +31,38 @@ const readiness = require('./live_readiness_check.js');
 const ROOT = path.resolve(__dirname, '..');
 
 const SECRET_PATTERNS = [
-  ['telegram_token', /\b\d{8,11}:[A-Za-z0-9_-]{30,}\b/],
+  ['telegram_token', /\b\d{8,12}:[A-Za-z0-9_-]{30,}/],
   ['discord_webhook', /https:\/\/(?:ptb\.|canary\.)?discord(?:app)?\.com\/api\/webhooks\/\d+\/[A-Za-z0-9_-]+/],
-  ['github_pat', /\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{20,}\b/],
-  ['aws_key', /\bAKIA[0-9A-Z]{16}\b/],
-  ['private_key', /-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----/],
-  ['api_secret_key', /\b(?:sk-live|sk_live|sk-proj)-[A-Za-z0-9]{20,}\b/],
+  ['github_pat', /\b(?:(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{22,})\b/],
+  ['aws_key', /\b(?:AKIA|ASIA)[0-9A-Z]{16}\b/],
+  ['private_key', /-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----/],
+  ['api_secret_key', /\b(?:sk[-_]live|sk-proj)[-_]?[A-Za-z0-9]{20,}\b/],
+  ['slack_token', /\bxox[baprs]-[0-9A-Za-z-]{10,}\b/],
+  ['proxy_credentials', /\b(?:https?|socks5h?):\/\/(?!\*{2,}:\*{2,}@|user(?:name)?:pass(?:word)?@)[^:\s/@"'`<>]{1,64}:[^@\s/"'`<>]{4,128}@(?!localhost\b|127\.|10\.|192\.168\.|[a-z0-9.-]+\.(?:example|invalid|test|local)\b|[a-z0-9.-]*example\.com\b)[a-z0-9.-]+(?::\d{2,5})?/i],
 ];
 
 const CONFLICT_MARKER_RX = /^(?:<{7}|={7}|>{7})(?:\s|$)/m;
+const MD_CONFLICT_MARKER_RX = /^(?:<{7}|>{7})(?:\s|$)/m;
 const BINARY_EXTS = new Set(['.png', '.jpg', '.jpeg', '.webp', '.ico', '.db', '.gz', '.zip', '.woff2']);
 
 function auditStoresConfig(configPath = path.join(ROOT, 'config', 'stores.json')) {
   const errors = [];
-  const cfg = JSON.parse(fs.readFileSync(configPath, 'utf8'));
-  const stores = Array.isArray(cfg.stores) ? cfg.stores : [];
+  let cfg;
+  try {
+    cfg = JSON.parse(fs.readFileSync(configPath, 'utf8'));
+  } catch (err) {
+    return {
+      ok: false,
+      totalStores: 0,
+      enabledStores: 0,
+      layers: { pl_retail: 0, eu_retail: 0, pl_resale: 0 },
+      errors: [`Failed to read/parse stores config (${configPath}): ${err.message}`],
+    };
+  }
+  const stores = Array.isArray(cfg && cfg.stores) ? cfg.stores : [];
   const seenIds = new Set();
   const layers = { pl_retail: 0, eu_retail: 0, pl_resale: 0 };
-  const validCurrencies = new Set(['PLN', 'EUR', 'GBP', 'USD']);
+  const validCurrencies = new Set(['PLN', 'EUR', 'GBP', 'USD', 'CZK', 'SEK', 'DKK']);
 
   if (stores.length !== 43) {
     errors.push(`Expected 43 configured stores, found ${stores.length}`);
@@ -88,8 +102,15 @@ function auditStoresConfig(configPath = path.join(ROOT, 'config', 'stores.json')
 }
 
 function auditSecretsAndConflicts(rootDir = ROOT) {
-  const trackedRes = spawnSync('git', ['ls-files'], { cwd: rootDir, encoding: 'utf8' });
-  const untrackedRes = spawnSync('git', ['ls-files', '--others', '--exclude-standard'], { cwd: rootDir, encoding: 'utf8' });
+  const trackedRes = spawnSync('git', ['ls-files'], { cwd: rootDir, encoding: 'utf8', timeout: 30000 });
+  const untrackedRes = spawnSync('git', ['ls-files', '--others', '--exclude-standard'], { cwd: rootDir, encoding: 'utf8', timeout: 30000 });
+  const gitErrors = [];
+  if (trackedRes.error || trackedRes.status !== 0) {
+    gitErrors.push(`git ls-files failed: ${(trackedRes.stderr || (trackedRes.error && trackedRes.error.message) || `exit ${trackedRes.status}`).trim()}`);
+  }
+  if (untrackedRes.error || untrackedRes.status !== 0) {
+    gitErrors.push(`git ls-files --others failed: ${(untrackedRes.stderr || (untrackedRes.error && untrackedRes.error.message) || `exit ${untrackedRes.status}`).trim()}`);
+  }
   const files = Array.from(new Set([
     ...(trackedRes.stdout || '').split(/\r?\n/),
     ...(untrackedRes.stdout || '').split(/\r?\n/),
@@ -101,24 +122,43 @@ function auditSecretsAndConflicts(rootDir = ROOT) {
 
   for (const rel of files) {
     const abs = path.join(rootDir, rel);
-    if (!fs.existsSync(abs) || !fs.statSync(abs).isFile()) continue;
+    let st;
+    try {
+      st = fs.lstatSync(abs);
+    } catch {
+      continue;
+    }
+    if (!st.isFile()) continue;
     const ext = path.extname(rel).toLowerCase();
     if (BINARY_EXTS.has(ext)) continue;
     scannedFiles += 1;
-    const txt = fs.readFileSync(abs, 'utf8');
+    let txt;
+    try {
+      txt = fs.readFileSync(abs, 'utf8');
+    } catch (err) {
+      gitErrors.push(`Failed to read ${rel}: ${err.message}`);
+      continue;
+    }
     for (const [name, rx] of SECRET_PATTERNS) {
       if (rx.test(txt)) secretHits.push(`${name}:${rel}`);
     }
-    if (ext !== '.md' && CONFLICT_MARKER_RX.test(txt)) {
+    if (ext === '.md') {
+      if (MD_CONFLICT_MARKER_RX.test(txt)) conflictHits.push(rel);
+    } else if (CONFLICT_MARKER_RX.test(txt)) {
       conflictHits.push(rel);
     }
   }
 
+  if (scannedFiles === 0) {
+    gitErrors.push('Zero files scanned by auditSecretsAndConflicts (fail-closed)');
+  }
+
   return {
-    ok: secretHits.length === 0 && conflictHits.length === 0,
+    ok: gitErrors.length === 0 && secretHits.length === 0 && conflictHits.length === 0 && scannedFiles > 0,
     scannedFiles,
     secretHits,
     conflictHits,
+    gitErrors,
   };
 }
 
@@ -152,29 +192,45 @@ function auditHtmlCspAndSecurity(rootDir = ROOT) {
   }
 
   // Zero external npm dependencies
-  const pkg = JSON.parse(fs.readFileSync(path.join(rootDir, 'package.json'), 'utf8'));
-  if (Object.keys(pkg.dependencies || {}).length > 0 || Object.keys(pkg.devDependencies || {}).length > 0) {
-    errors.push('package.json must have zero external dependencies');
+  try {
+    const pkg = JSON.parse(fs.readFileSync(path.join(rootDir, 'package.json'), 'utf8'));
+    if (Object.keys(pkg.dependencies || {}).length > 0 || Object.keys(pkg.devDependencies || {}).length > 0) {
+      errors.push('package.json must have zero external dependencies');
+    }
+  } catch (err) {
+    errors.push(`Failed to read/parse package.json: ${err.message}`);
   }
 
   // .gitignore protects secrets & runtime files
-  const gi = fs.readFileSync(path.join(rootDir, '.gitignore'), 'utf8');
-  for (const req of ['.env', 'data/circuit_breaker.json', 'data/alert_history.json', 'build_master/', 'backups/']) {
-    if (!gi.includes(req)) errors.push(`.gitignore missing protection for ${req}`);
+  try {
+    const gi = fs.readFileSync(path.join(rootDir, '.gitignore'), 'utf8');
+    for (const req of ['.env', 'data/circuit_breaker.json', 'data/alert_history.json', 'build_master/', 'backups/']) {
+      if (!gi.includes(req)) errors.push(`.gitignore missing protection for ${req}`);
+    }
+  } catch (err) {
+    errors.push(`Missing or unreadable .gitignore: ${err.message}`);
   }
+
+  // Wave 9 Anti-Bot Rollout Matrix & Guide presence
+  const smokeMatrixPath = path.join(rootDir, 'scripts', 'store_smoke_matrix.js');
+  const guidePath = path.join(rootDir, 'AG_ANTIBOT_PROXY_GUIDE.md');
+  if (!fs.existsSync(smokeMatrixPath)) errors.push('Missing scripts/store_smoke_matrix.js');
+  if (!fs.existsSync(guidePath)) errors.push('Missing AG_ANTIBOT_PROXY_GUIDE.md');
 
   return { ok: errors.length === 0, htmlAppsChecked: htmlApps.length, errors };
 }
 
-function runSubprocess(cmd, args, { cwd = ROOT } = {}) {
+function runSubprocess(cmd, args, { cwd = ROOT, timeout = 300000 } = {}) {
   const t0 = Date.now();
-  const r = spawnSync(cmd, args, { cwd, encoding: 'utf8', maxBuffer: 25 * 1024 * 1024 });
+  const r = spawnSync(cmd, args, { cwd, encoding: 'utf8', maxBuffer: 25 * 1024 * 1024, timeout });
+  const signalNote = r.signal ? `Terminated by signal ${r.signal}` : '';
   return {
-    ok: r.status === 0 && !r.error,
+    ok: r.status === 0 && !r.error && !r.signal,
     status: r.status,
+    signal: r.signal || null,
     durationMs: Date.now() - t0,
     stdout: r.stdout || '',
-    stderr: r.stderr || (r.error ? r.error.message : ''),
+    stderr: r.stderr || (r.error ? r.error.message : signalNote),
   };
 }
 
@@ -243,11 +299,15 @@ async function runReleaseGate({
     error: rLint.ok ? '' : (rLint.stderr || rLint.stdout).slice(-600),
   });
 
-  // 4. Live Readiness Switchboard
+  // 4. Live Readiness Switchboard (izolowany do rootDir)
   const readyRep = await readiness.runLiveReadinessCheck({
+    envPath: path.join(rootDir, '.env'),
+    baseEnv: {},
     configPath: path.join(rootDir, 'config', 'stores.json'),
+    cbPath: path.join(rootDir, 'data', 'circuit_breaker.json'),
     benchmarksPath: path.join(rootDir, 'data', 'resell_benchmarks.json'),
     skuCachePath: path.join(rootDir, 'data', 'sku_price_cache.json'),
+    dealsPath: path.join(rootDir, 'data', 'multistore_deals.json'),
     gitignorePath: path.join(rootDir, '.gitignore'),
   });
   const readyOk = readyRep.verdict !== 'NO-GO'
@@ -263,12 +323,13 @@ async function runReleaseGate({
   const rData = runSubprocess('python3', ['scripts/merge_data_json.py', '--verify'], { cwd: rootDir });
   let dataParsed = null;
   try { dataParsed = JSON.parse(rData.stdout); } catch { dataParsed = null; }
+  const verifiedFilesCount = dataParsed && Array.isArray(dataParsed.files) ? dataParsed.files.length : 0;
   gates.push({
     id: 'data_integrity',
     label: 'Data JSON Integrity (merge_data_json --verify)',
-    ok: rData.ok && Boolean(dataParsed && dataParsed.ok),
+    ok: rData.ok && Boolean(dataParsed && dataParsed.ok && verifiedFilesCount > 0),
     durationMs: rData.durationMs,
-    details: { filesCount: dataParsed && Array.isArray(dataParsed.files) ? dataParsed.files.length : 0 },
+    details: { filesCount: verifiedFilesCount },
   });
 
   // 6. Isolated Build Smoke Tests

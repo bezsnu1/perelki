@@ -337,7 +337,14 @@ function computePortfolioStats(entries) {
 }
 
 function csvEscape(val) {
-  const s = val === null || val === undefined ? '' : String(val);
+  if (val === null || val === undefined) return '';
+  if (typeof val === 'number') {
+    return Number.isFinite(val) ? String(val) : '';
+  }
+  let s = String(val);
+  if (/^[\t\r\n ]*[=+\-@]|^[\t\r]/.test(s) && !/^-?\d+(?:\.\d+)?$/.test(s.trim())) {
+    s = `'${s}`;
+  }
   if (/[",\r\n]/.test(s)) {
     return `"${s.replace(/"/g, '""')}"`;
   }

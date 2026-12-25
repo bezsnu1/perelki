@@ -37,12 +37,14 @@ const holdAdvisor = require('./hold_vs_flip_advisor.js');
 const capitalAllocator = require('./capital_allocator.js');
 const marketMovers = require('./market_movers.js');
 const vaultBackup = require('./vault_backup.js');
+const smokeMatrix = require('./store_smoke_matrix.js');
 
 const ROOT = path.resolve(__dirname, '..');
 const DEFAULT_HOST = '127.0.0.1';
 const DEFAULT_PORT = 4343;
 
 const LOCALHOST_ORIGIN_RX = /^http:\/\/(?:127\.0\.0\.1|localhost)(?::\d{1,5})?$/i;
+const LOCALHOST_HOST_RX = /^(?:127\.0\.0\.1|localhost|\[::1\])(?::\d{1,5})?$/i;
 
 const HTML_CSP = [
   "default-src 'none'",
@@ -332,7 +334,7 @@ function ensureCommandCenterBuild({
   if (shouldBuild) {
     snapshot = buildCommandCenterSnapshot({ rootDir, ...snapshotOptions });
     const tpl = fs.readFileSync(tplPath, 'utf8');
-    const html = tpl.replace('/*DASHBOARD_DATA*/null', safeInlineJson(snapshot));
+    const html = tpl.replace('/*DASHBOARD_DATA*/null', () => safeInlineJson(snapshot));
     fs.writeFileSync(indexPath, html, 'utf8');
     fs.writeFileSync(dataPath, `${JSON.stringify(snapshot, null, 2)}\n`, 'utf8');
   }
@@ -426,7 +428,15 @@ function createCommandCenterServer(options = {}) {
   const server = http.createServer(async (req, res) => {
     try {
       const method = String(req.method || 'GET').toUpperCase();
+      const hostHeader = req.headers ? String(req.headers.host || '').trim() : '';
       const origin = req.headers ? String(req.headers.origin || '').trim() : '';
+      const fetchSite = req.headers ? String(req.headers['sec-fetch-site'] || '').trim().toLowerCase() : '';
+
+      // Ochrona przed DNS rebinding: akceptuj wyłącznie Host localhost / 127.0.0.1 / [::1]
+      if (hostHeader && !LOCALHOST_HOST_RX.test(hostHeader)) {
+        sendJson(req, res, 403, { ok: false, error: 'Forbidden Host header (localhost-only Command Center)' });
+        return;
+      }
 
       // Ścisły CORS localhost-only: blokuj obce Origin na każdym zapytaniu (ochrona przed cross-origin exfiltracją!)
       if (origin && !isAllowedLocalhostOrigin(origin)) {
@@ -449,13 +459,32 @@ function createCommandCenterServer(options = {}) {
       }
 
       const rawUrl = String(req.url || '/');
-      if (rawUrl.includes('\0') || /%2e%2e|\.\./i.test(rawUrl)) {
+      if (rawUrl.includes('\0')) {
+        sendJson(req, res, 403, { ok: false, error: 'Forbidden path' });
+        return;
+      }
+      const rawPathPart = rawUrl.split(/[?#]/)[0];
+      if (/(?:%2e%2e|\.%2e|%2e\.|\.\.)/i.test(rawPathPart)) {
         sendJson(req, res, 403, { ok: false, error: 'Forbidden path' });
         return;
       }
 
-      const parsedUrl = new URL(rawUrl, 'http://127.0.0.1');
+      let parsedUrl;
+      try {
+        parsedUrl = new URL(rawUrl, 'http://127.0.0.1');
+      } catch {
+        sendJson(req, res, 400, { ok: false, error: 'Malformed request URL' });
+        return;
+      }
       const pathname = parsedUrl.pathname;
+      if (/(?:^|\/)\.\.(?:\/|$)/.test(pathname) || pathname.includes('\0')) {
+        sendJson(req, res, 403, { ok: false, error: 'Forbidden path' });
+        return;
+      }
+      if (pathname.startsWith('/api/') && fetchSite === 'cross-site') {
+        sendJson(req, res, 403, { ok: false, error: 'Cross-site API request blocked' });
+        return;
+      }
 
       // --- API Endpoints ---
       if (pathname === '/api/status') {
@@ -476,6 +505,7 @@ function createCommandCenterServer(options = {}) {
             readOnly: true,
             cspEnforced: true,
             strictLocalhostCors: true,
+            dnsRebindingProtected: true,
           },
           modules: [
             'fast_flip_feed',
@@ -491,6 +521,7 @@ function createCommandCenterServer(options = {}) {
             'knapsack_capital_allocator',
             'time_series_market_movers',
             'sha256_vault_backup',
+            'store_smoke_matrix_43',
           ],
           endpoints: [
             '/',
@@ -507,6 +538,7 @@ function createCommandCenterServer(options = {}) {
             '/api/capital-allocator',
             '/api/market-movers',
             '/api/vault-status',
+            '/api/smoke-matrix',
           ],
         });
         return;
@@ -542,11 +574,35 @@ function createCommandCenterServer(options = {}) {
         return;
       }
 
+      if (pathname === '/api/smoke-matrix') {
+        const tiers = parsedUrl.searchParams.get('tier') || parsedUrl.searchParams.get('tiers') || 'all';
+        const layers = parsedUrl.searchParams.get('layers') || null;
+        const countries = parsedUrl.searchParams.get('countries') || null;
+        const report = await smokeMatrix.runSmokeDiagnostics({
+          configPath,
+          source: 'merged',
+          tiers,
+          layers,
+          countries,
+          dryRun: true,
+          env: {},
+        });
+        sendJson(req, res, 200, { ok: true, report });
+        return;
+      }
+
       if (pathname === '/api/hype') {
         const monthParam = parsedUrl.searchParams.get('month');
         const quarterParam = parsedUrl.searchParams.get('quarter');
         const silParam = parsedUrl.searchParams.get('silhouette') || 'nike_dunk_low';
-        const month = monthParam ? Number(monthParam) : null;
+        let month = null;
+        if (monthParam !== null && monthParam !== '') {
+          month = Number(monthParam);
+          if (!Number.isInteger(month) || month < 1 || month > 12) {
+            sendJson(req, res, 400, { ok: false, error: 'Parameter `month` must be an integer between 1 and 12' });
+            return;
+          }
+        }
         sendJson(req, res, 200, {
           ok: true,
           snapshot: hype.getSeasonalSnapshot({ month, quarter: quarterParam || null }),
@@ -558,7 +614,12 @@ function createCommandCenterServer(options = {}) {
       if (pathname === '/api/portfolio') {
         const pfRaw = readJsonSafe(portfolioPath, { items: [] });
         const items = Array.isArray(pfRaw) ? pfRaw : (Array.isArray(pfRaw.items) ? pfRaw.items : []);
-        const year = Number(parsedUrl.searchParams.get('year') || 2026);
+        const yearParam = parsedUrl.searchParams.get('year');
+        const year = yearParam !== null && yearParam !== '' ? Number(yearParam) : 2026;
+        if (!Number.isInteger(year) || year < 2020 || year > 2100) {
+          sendJson(req, res, 400, { ok: false, error: 'Parameter `year` must be a valid integer year (2020-2100)' });
+          return;
+        }
         const finance = taxPl.analyzeResellerFinances(items, { year });
         sendJson(req, res, 200, { ok: true, count: items.length, items, finance });
         return;
@@ -621,10 +682,22 @@ function createCommandCenterServer(options = {}) {
           }
           params.buyCostPln = buyNum;
         }
-        if (profitRaw !== null && profitRaw !== '') params.netProfitPln = Number(profitRaw);
-        if (resaleRaw !== null && resaleRaw !== '') params.marketResalePln = Number(resaleRaw);
-        if (capCostRaw !== null && capCostRaw !== '') params.capitalCostAnnualPct = Number(capCostRaw);
-        if (storageRaw !== null && storageRaw !== '') params.storagePlnPerMonth = Number(storageRaw);
+        const optionalNums = [
+          ['profit', profitRaw, 'netProfitPln', false],
+          ['resale', resaleRaw, 'marketResalePln', true],
+          ['capcost', capCostRaw, 'capitalCostAnnualPct', false],
+          ['storage', storageRaw, 'storagePlnPerMonth', false],
+        ];
+        for (const [label, rawVal, key, mustBePositive] of optionalNums) {
+          if (rawVal !== null && rawVal !== '') {
+            const n = Number(rawVal);
+            if (!Number.isFinite(n) || (mustBePositive && n <= 0)) {
+              sendJson(req, res, 400, { ok: false, error: `Parameter \`${label}\` must be a valid finite number` });
+              return;
+            }
+            params[key] = n;
+          }
+        }
 
         const advice = holdAdvisor.adviseHoldVsFlip(params);
         sendJson(req, res, 200, {
@@ -655,8 +728,22 @@ function createCommandCenterServer(options = {}) {
         const poolSource = useLive ? 'live' : 'demo_catalog';
 
         const allocOpts = { budgetPln, strategy, quarter };
-        if (reserveRaw !== null && reserveRaw !== '') allocOpts.reserveCashPct = Number(reserveRaw);
-        if (maxBrandRaw !== null && maxBrandRaw !== '') allocOpts.maxBrandSharePct = Number(maxBrandRaw);
+        if (reserveRaw !== null && reserveRaw !== '') {
+          const n = Number(reserveRaw);
+          if (!Number.isFinite(n) || n < 0 || n >= 100) {
+            sendJson(req, res, 400, { ok: false, error: 'Parameter `reservePct` must be between 0 and 99' });
+            return;
+          }
+          allocOpts.reserveCashPct = n;
+        }
+        if (maxBrandRaw !== null && maxBrandRaw !== '') {
+          const n = Number(maxBrandRaw);
+          if (!Number.isFinite(n) || n <= 0 || n > 100) {
+            sendJson(req, res, 400, { ok: false, error: 'Parameter `maxBrandPct` must be between 1 and 100' });
+            return;
+          }
+          allocOpts.maxSharePerBrandPct = n;
+        }
 
         const result = capitalAllocator.optimizeBasket(rawPool, allocOpts);
         let simulation = null;
@@ -664,9 +751,10 @@ function createCommandCenterServer(options = {}) {
           const tiers = simulateRaw
             .split(',')
             .map((x) => Number(x.trim()))
-            .filter((n) => Number.isFinite(n) && n > 0);
+            .filter((n) => Number.isFinite(n) && n > 0)
+            .slice(0, 8);
           if (tiers.length) {
-            simulation = capitalAllocator.simulateBudgetTiers(rawPool, { tiers, strategy, quarter });
+            simulation = capitalAllocator.simulateBudgetTiers(rawPool, { budgets: tiers, tiers, strategy, quarter });
           }
         }
         sendJson(req, res, 200, {
@@ -756,7 +844,7 @@ function createCommandCenterServer(options = {}) {
       // --- Static UI Routes ---
       if (pathname === '/board.html') {
         const boardPath = path.join(rootDir, 'build7', 'index.html');
-        if (fs.existsSync(boardPath)) {
+        if (fs.existsSync(boardPath) && !fs.lstatSync(boardPath).isSymbolicLink()) {
           sendFile(req, res, boardPath, method);
         } else {
           sendJson(req, res, 404, { ok: false, error: 'build7/index.html not built yet — run `python3 scripts/build_site.py build7`' });
@@ -770,13 +858,26 @@ function createCommandCenterServer(options = {}) {
         sendJson(req, res, 403, { ok: false, error: 'Forbidden path' });
         return;
       }
-      if (fs.existsSync(fullPath) && fs.statSync(fullPath).isFile()) {
-        sendFile(req, res, fullPath, method);
-        return;
+      if (fs.existsSync(fullPath)) {
+        const st = fs.lstatSync(fullPath);
+        if (st.isSymbolicLink()) {
+          sendJson(req, res, 403, { ok: false, error: 'Forbidden path (symlink blocked)' });
+          return;
+        }
+        const realOut = fs.realpathSync(resolvedOutDir);
+        const realFile = fs.realpathSync(fullPath);
+        if (!realFile.startsWith(realOut + path.sep) && realFile !== realOut) {
+          sendJson(req, res, 403, { ok: false, error: 'Forbidden path' });
+          return;
+        }
+        if (st.isFile()) {
+          sendFile(req, res, realFile, method);
+          return;
+        }
       }
       sendJson(req, res, 404, { ok: false, error: `Not Found: ${pathname}` });
-    } catch (err) {
-      sendJson(req, res, 500, { ok: false, error: err && err.message ? err.message : 'Internal server error' });
+    } catch {
+      sendJson(req, res, 500, { ok: false, error: 'Internal server error' });
     }
   });
 

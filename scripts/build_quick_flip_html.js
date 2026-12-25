@@ -213,6 +213,9 @@ function buildQuickFlipHtml() {
           <option value="shinzo_eu">Shinzo Paris FR (EUR — 0% cła)</option>
           <option value="slamjam_eu">Slam Jam IT (EUR — 0% cła)</option>
           <option value="courir_eu">Courir FR (EUR — 0% cła)</option>
+          <option value="solebox_eu">Solebox DE (EUR — 0% cła)</option>
+          <option value="footlocker_eu">Foot Locker EU (EUR — 0% cła)</option>
+          <option value="asos_eu">ASOS EU (EUR — DDP w cenie)</option>
         </select>
       </label>
       <label>Stan towaru

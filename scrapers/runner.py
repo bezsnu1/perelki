@@ -10,6 +10,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import tempfile
 from pathlib import Path
 from typing import Any, Iterable
 
@@ -62,8 +63,10 @@ def run_scan(
         layers=layers,
         enabled_brands=enabled_brands,
     )
+    env_rate_floor = int(os.environ["SCRAPER_DEFAULT_RATE_LIMIT_MS"]) if "SCRAPER_DEFAULT_RATE_LIMIT_MS" in os.environ else 0
     http_client = client or RateLimitedHttpClient(
         default_rate_limit_ms=int(os.environ.get("SCRAPER_DEFAULT_RATE_LIMIT_MS", "900")),
+        min_rate_limit_ms=env_rate_floor,
         timeout_sec=float(os.environ.get("SCRAPER_TIMEOUT_SEC", "18")),
         max_retries=int(os.environ.get("SCRAPER_MAX_RETRIES", "3")),
     )
@@ -74,43 +77,57 @@ def run_scan(
         cache_p = Path(sku_cache_path) if sku_cache_path else default_cache_path(Path(__file__).resolve().parents[1])
         sku_cache = SkuPriceCache(cache_p) if cache_p.exists() else SkuPriceCache()
 
-    # Per-Store Circuit Breaker check: OPEN stores skip in 0 ms without blocking the other 32 stores
+    # Anchor timestamp once per run so Circuit Breaker check & post-scan update stay consistent (no mid-scan drift!)
+    import time as _time
+    scan_now_ms = int(circuit_now_ms) if circuit_now_ms is not None else int(_time.time() * 1000)
+
+    # Per-Store Circuit Breaker check: OPEN stores skip in 0 ms without blocking the other 42 stores
     cb_enabled = circuit_breaker_path is not None
     cb_plan = (
         check_circuit_breaker(
             [a.store_id for a in adapters],
             state_path=circuit_breaker_path,
             config=circuit_config,
-            now_ms=circuit_now_ms,
+            now_ms=scan_now_ms,
         )
         if cb_enabled
         else {"decisions": {}, "active": [a.store_id for a in adapters], "probes": [], "skipped": []}
     )
     cb_decisions = cb_plan.get("decisions") or {}
+    mass_outage_canary_mode = bool((cb_plan.get("summary") or {}).get("massOutageDetected"))
 
     all_offers: list[NormalizedOffer] = []
+    skipped_ids: set[str] = set()
+    canary_budget = 2 if mass_outage_canary_mode else 0
     for adapter in adapters:
         dec = cb_decisions.get(adapter.store_id)
+        is_canary_probe = False
         if cb_enabled and dec and not dec.get("allow", True):
-            health.record_circuit_skipped(
-                store_id=adapter.store_id,
-                store_name=adapter.store_name,
-                layer=adapter.layer,
-                decision=dec,
-            )
-            continue
+            if canary_budget > 0:
+                canary_budget -= 1
+                is_canary_probe = True
+            else:
+                skipped_ids.add(adapter.store_id)
+                health.record_circuit_skipped(
+                    store_id=adapter.store_id,
+                    store_name=adapter.store_name,
+                    layer=adapter.layer,
+                    decision=dec,
+                )
+                continue
 
-        # Graceful degradation: HALF_OPEN probes use 1 URL & 0 retries; every store is crash-isolated
+        # Graceful degradation: HALF_OPEN / mass-outage canary probes use 1 URL & 0 retries; every store is crash-isolated
         orig_urls = adapter.urls
         probe_client = http_client
-        is_probe = bool(cb_enabled and dec and dec.get("isProbe"))
+        is_probe = is_canary_probe or bool(cb_enabled and dec and dec.get("isProbe"))
         if is_probe:
-            max_urls = max(1, int(dec.get("probeMaxUrls") or 1))
+            max_urls = max(1, int((dec or {}).get("probeMaxUrls") or 1))
             adapter.urls = orig_urls[:max_urls]
             probe_client = RateLimitedHttpClient(
                 default_rate_limit_ms=http_client.default_rate_limit_ms,
+                min_rate_limit_ms=http_client.min_rate_limit_ms,
                 timeout_sec=min(http_client.timeout_sec, 10.0),
-                max_retries=int(dec.get("probeMaxRetries") or 0),
+                max_retries=int((dec or {}).get("probeMaxRetries") or 0),
                 transport=http_client._transport,
                 sleep_fn=http_client._sleep,
                 clock_fn=http_client._clock,
@@ -120,7 +137,7 @@ def run_scan(
             fetched = adapter.fetch_offers(probe_client, health_monitor=health)
             all_offers.extend(fetched)
         except Exception as exc:
-            # Never allow 1 broken store to crash or stall the remaining 32 stores
+            # Never allow 1 broken store to crash or stall the remaining 42 stores
             health.record(
                 store_id=adapter.store_id,
                 store_name=adapter.store_name,
@@ -145,6 +162,7 @@ def run_scan(
         "skippedThisRun": 0,
         "totalSkippedScans": 0,
         "massOutageDetected": False,
+        "massOutageAborted": False,
         "openStores": [],
         "halfOpenStores": [],
     }
@@ -156,13 +174,16 @@ def run_scan(
             save_state=save_circuit_breaker,
             total_configured=len(cfg.get("stores") or []),
             config=circuit_config,
-            now_ms=circuit_now_ms,
+            now_ms=scan_now_ms,
         )
         for sid, upd_dec in (cb_res.get("updated") or {}).items():
+            if sid in skipped_ids and upd_dec.get("state") != "open":
+                continue
             health.attach_circuit_info(sid, upd_dec)
         circuit_summary = {
             "enabled": True,
-            "skippedThisRun": len(cb_plan.get("skipped") or []),
+            "skippedThisRun": len(skipped_ids),
+            "massOutageAborted": bool(cb_res.get("massOutageAborted")),
             **(cb_res.get("summary") or {}),
         }
 
@@ -316,9 +337,30 @@ def run_scan(
     if output_path:
         out = Path(output_path)
         out.parent.mkdir(parents=True, exist_ok=True)
-        tmp = out.with_suffix(out.suffix + ".tmp")
-        tmp.write_text(json.dumps(snapshot, ensure_ascii=False, indent=2), encoding="utf-8")
-        os.replace(tmp, out)
+        payload = json.dumps(snapshot, ensure_ascii=False, indent=2)
+        tmp_path: str | None = None
+        try:
+            with tempfile.NamedTemporaryFile(
+                mode="w",
+                encoding="utf-8",
+                dir=out.parent,
+                prefix=f".{out.name}.",
+                suffix=".tmp",
+                delete=False,
+            ) as fh:
+                tmp_path = fh.name
+                fh.write(payload)
+                fh.flush()
+                os.fsync(fh.fileno())
+            os.chmod(tmp_path, 0o644)
+            os.replace(tmp_path, out)
+            tmp_path = None
+        finally:
+            if tmp_path and os.path.exists(tmp_path):
+                try:
+                    os.unlink(tmp_path)
+                except OSError:
+                    pass
 
     return snapshot
 

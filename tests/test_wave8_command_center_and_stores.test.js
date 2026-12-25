@@ -210,13 +210,14 @@ test('command_center_server: GET /api/status reports 43 stores, layers 19/21/3, 
       assert.equal(d.configuredStores, 43);
       assert.equal(d.enabledStores, 43);
       assert.deepEqual(d.layers, { pl_retail: 19, eu_retail: 21, pl_resale: 3 });
-      assert.equal(d.modules.length, 13);
+      assert.equal(d.modules.length, 14);
       assert.ok(d.modules.includes('store_health_43'));
       assert.ok(d.modules.includes('seasonal_hype_calendar'));
       assert.ok(d.modules.includes('hold_vs_flip_advisor'));
       assert.ok(d.modules.includes('knapsack_capital_allocator'));
       assert.ok(d.modules.includes('time_series_market_movers'));
       assert.ok(d.modules.includes('sha256_vault_backup'));
+      assert.ok(d.modules.includes('store_smoke_matrix_43'));
     });
   } finally {
     fs.rmSync(ws.dir, { recursive: true, force: true });

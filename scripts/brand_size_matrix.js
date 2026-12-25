@@ -402,7 +402,7 @@
     return String(val).replace(/\0/g, '').replace(/^\ufeff/, '').slice(0, maxLen);
   }
 
-  function canonicalBrand(brandRaw = '', { sku = '', title = '' } = {}) {
+  function detectKnownBrand(brandRaw = '', { sku = '', title = '' } = {}) {
     const b = safeStr(brandRaw, 120).trim().toLowerCase();
     const t = safeStr(title, 240).toLowerCase();
     const s = safeStr(sku, 60).trim().toUpperCase();
@@ -431,24 +431,29 @@
       if (/^\d{4}[A-Z]\d{3}-\d{3}$/.test(s)) return 'asics';
       if (/^L\d{8}$/.test(s)) return 'salomon';
       if (/^(?:[A-Z]{2}\d{4}-\d{3}|\d{6}-\d{3})$/.test(s)) return 'nike';
-      if (/^(?:U|M|ML|MR|BB|W|CM|GC)\d{3,4}[A-Z]{1,3}\d?$/.test(s)) return 'new_balance';
+      if (/^(?:U|M|ML|MR|MT|MS|BB|W|WS|WL|CM|GC)\d{3,4}[A-Z]{1,3}\d?$/.test(s)) return 'new_balance';
       if (/^(?:[A-Z]{2}\d{4}|[A-Z]\d{5})$/.test(s)) return 'adidas';
     }
 
     const fromT = check(t);
     if (fromT) return fromT;
 
-    return 'nike';
+    return '';
+  }
+
+  function canonicalBrand(brandRaw = '', { sku = '', title = '' } = {}) {
+    return detectKnownBrand(brandRaw, { sku, title }) || 'nike';
   }
 
   /**
-   * Parsuje surowy token rozmiaru (np. "US 10.5", "US W 8.5", "6.5Y", "UK 9", "44⅔", "27.5 CM", "JP 285", "EU 43 1/3", "L").
+   * Parsuje surowy token rozmiaru (np. "US 10.5", "US W 8.5", "6.5Y", "GS 6.5", "TD 10C", "UK 9", "44⅔", "27.5 CM", "JP 285", "EU 43 1/3", "L").
    */
   function parseRawSizeToken(rawInput) {
     const cleaned = safeStr(rawInput, 120)
       .replace(/⅓/g, ' 1/3')
       .replace(/⅔/g, ' 2/3')
       .replace(/½/g, '.5')
+      .replace(/(\d{1,2})\s+1\/2\b/g, '$1.5')
       .replace(/\s+/g, ' ')
       .trim();
 
@@ -456,16 +461,21 @@
       return { valid: false, system: 'unknown', value: null, euString: '', genderHint: '', isYouthToken: false, isApparel: false, raw: '' };
     }
 
-    // Obsługa wielosegmentowego zapisu Shopify ("42 / Black / White", ale NIE rozbijaj "42 2/3" ani "EU 42 2/3")
+    // Obsługa wielosegmentowego zapisu ("42 2/3 / Black", "US 9.5 / UK 7 / EU 41")
+    // NIE rozbijaj ułamków 1/3 i 2/3! Preferuj jawne EU/EUR/FR jeśli obecne.
     let token = cleaned;
-    if (token.includes('/') && !/^(?:(?:EU|EUR|FR)\s*)?\d{2}\s+[12]\/3$/i.test(token)) {
-      const parts = token.split(/\s*\/\s*/).map((p) => p.trim()).filter(Boolean);
-      const picked = parts.find((p) => /^(?:EU|EUR|FR|US|UK|CM|JP|M|W|Y|GS)?\s*\d|^(?:XXS|2XS|XS|S|M|L|XL|XXL|2XL|3XL)$/i.test(p));
+    if (token.includes('/') && !/^(?:(?:EU|EUR|FR)\s*)?\d{2}\s+[12]\/3(?:\s*(?:EU|EUR|FR))?$/i.test(token)) {
+      const parts = token.split(/\s+\/\s+/).map((p) => p.trim()).filter(Boolean);
+      const splitParts = parts.length > 1
+        ? parts
+        : (/[12]\/3/.test(token) ? [token] : token.split(/\s*\/\s*/).map((p) => p.trim()).filter(Boolean));
+      const explicitEu = splitParts.find((p) => /^(?:EU|EUR|FR)\s*[:=]?\s*\d{2}|\d{2}(?:[.,]\d{1,2}|\s+[12]\/3)?\s*(?:EU|EUR|FR)$/i.test(p));
+      const picked = explicitEu || splitParts.find((p) => /^(?:EU|EUR|FR|US|UK|CM|JP|M|W|Y|GS|TD|PS)?\s*\d|^(?:XXS|2XS|XS|S|M|L|XL|XXL|2XL|3XL)$/i.test(p));
       if (picked) token = picked;
     }
 
     // Zapis wieloregionowy po przecinku ("US9.0,EU42.5,UK8.0") -> preferuj jawne EU
-    const multiEu = token.match(/(?:EU|EUR|FR)\s*[:=]?\s*(\d{2}(?:[.,]\d)?(?:\s+[12]\/3)?)/i);
+    const multiEu = token.match(/(?:EU|EUR|FR)\s*[:=]?\s*(\d{2}(?:[.,]\d{1,2})?(?:\s+[12]\/3)?)/i);
     if (multiEu && token.includes(',')) {
       const euTok = multiEu[1].replace(',', '.').replace(/\s+/g, ' ').trim();
       const euNum = euTokenToNum(euTok);
@@ -499,15 +509,17 @@
       };
     }
 
-    // Youth / GS tokeny: "6.5Y", "7Y", "US 6.5Y", "6.5 Y", "GS 6.5", "12C", "5K"
-    const mYouth = token.match(/^(?:(?:US|GS|YOUTH)\s*)?(\d{1,2}(?:[.,]5)?)\s*([YC]|K)\b/i);
+    // Youth / GS / TD / PS tokeny: "6.5Y", "7Y", "US 6.5Y", "GS 6.5", "TD 10C", "PS 2Y", "12C", "5K"
+    const mYouth = token.match(/^(?:(?:US|GS|TD|PS|YOUTH|KIDS)\s*)?(\d{1,2}(?:[.,]5)?)\s*([YC]|K)\b/i)
+      || token.match(/^(?:GS|TD|PS|YOUTH|KIDS)\s*[:#-]?\s*(?:US\s*)?(\d{1,2}(?:[.,]5)?)$/i);
     if (mYouth) {
       const v = Number(mYouth[1].replace(',', '.'));
-      const suffix = mYouth[2].toUpperCase();
+      const suffix = (mYouth[2] || '').toUpperCase();
+      const isGs = suffix === 'Y' || /^GS\b/i.test(token);
       if (Number.isFinite(v) && v >= 1 && v <= 15) {
         return {
           valid: true,
-          system: suffix === 'Y' ? 'US_GS' : 'US_KIDS',
+          system: isGs ? 'US_GS' : 'US_KIDS',
           value: v,
           euString: '',
           genderHint: 'gs',
@@ -518,8 +530,8 @@
       }
     }
 
-    // Jawny ułamek EU ("44 2/3", "EU 43 1/3", "FR 42 2/3")
-    const mEuFrac = token.match(/^(?:(?:EU|EUR|FR)\s*[:=]?\s*)?(\d{2})\s*([12]\/3)$/i);
+    // Jawny ułamek EU ("44 2/3", "EU 43 1/3", "42 2/3 EU", "FR 42 2/3")
+    const mEuFrac = token.match(/^(?:(?:EU|EUR|FR)\s*[:=]?\s*)?(\d{2})\s*([12]\/3)(?:\s*(?:EU|EUR|FR))?$/i);
     if (mEuFrac) {
       const base = Number(mEuFrac[1]);
       const frac = mEuFrac[2] === '1/3' ? 1 / 3 : 2 / 3;
@@ -538,8 +550,8 @@
       }
     }
 
-    // Jawny prefiks EU / EUR / FR ("EU 43", "EUR 42.5", "43 EU")
-    const mEu = token.match(/^(?:(?:EU|EUR|FR)\s*[:=]?\s*(\d{2}(?:[.,]\d)?)|(\d{2}(?:[.,]\d)?)\s*(?:EU|EUR|FR))$/i);
+    // Jawny prefiks EU / EUR / FR ("EU 43", "EUR 42.5", "EU 43.33", "43 EU")
+    const mEu = token.match(/^(?:(?:EU|EUR|FR)\s*[:=]?\s*(\d{2}(?:[.,]\d{1,2})?)|(\d{2}(?:[.,]\d{1,2})?)\s*(?:EU|EUR|FR))$/i);
     if (mEu) {
       const v = Number((mEu[1] || mEu[2]).replace(',', '.'));
       if (Number.isFinite(v) && v >= 16 && v <= 52) {
@@ -646,8 +658,8 @@
       }
     }
 
-    // Czysta liczba ("43", "44.5", "10.5")
-    const mPlain = token.match(/^(\d{1,2}(?:[.,]\d)?)$/);
+    // Czysta liczba ("43", "44.5", "44.67", "10.5")
+    const mPlain = token.match(/^(\d{1,2}(?:[.,]\d{1,2})?)$/);
     if (mPlain) {
       const v = Number(mPlain[1].replace(',', '.'));
       if (Number.isFinite(v)) {
@@ -693,12 +705,13 @@
     const p = parsedSize || parseRawSizeToken(size);
     const cleanSku = safeStr(sku, 60).trim().toUpperCase();
     const cleanTitle = safeStr(title, 300);
+    const cleanSize = safeStr(size, 120);
     const gRaw = safeStr(gender, 30).trim().toLowerCase();
 
     const youthReasons = [];
     if (p.isYouthToken) youthReasons.push(`size_token:${p.raw}`);
     if (cleanSku && GS_SKU_PATTERNS.some((rx) => rx.test(cleanSku))) youthReasons.push(`gs_sku:${cleanSku}`);
-    const mGsText = cleanTitle.match(GS_TEXT_RE);
+    const mGsText = `${cleanTitle} ${cleanSize}`.match(GS_TEXT_RE);
     if (mGsText) youthReasons.push(`gs_title:${mGsText[1].toLowerCase()}`);
     if (['gs', 'youth', 'kids', 'jr', 'td', 'ps'].includes(gRaw)) youthReasons.push(`explicit_gender:${gRaw}`);
 
@@ -1057,6 +1070,25 @@
       };
     }
 
+    // Pułapka GS / Youth — NIGDY nie oznaczaj jako dorosły HOT (również dla odzieży dziecięcej/młodzieżowej)!
+    if (conv.isYouthGS) {
+      return {
+        sizeNormalized: conv.eu || conv.inputRaw,
+        sizeEuNum: conv.euNum,
+        brand: conv.brand,
+        brandLabel: conv.brandLabel,
+        gender: 'gs',
+        genderShort: 'gs',
+        isYouthGS: true,
+        tier: 'BRICK',
+        liquidityCode: 'YOUTH_GS',
+        labelPl: LABELS.YOUTH_GS,
+        estSellDays: DAYS.YOUTH_GS,
+        conversion: conv,
+        warningsPl: conv.warningsPl,
+      };
+    }
+
     if (conv.isApparel || category === 'apparel') {
       const sz = conv.eu;
       let tier = 'BRICK';
@@ -1074,25 +1106,6 @@
         liquidityCode: tier,
         labelPl: LABELS[tier],
         estSellDays: DAYS[tier],
-        conversion: conv,
-        warningsPl: conv.warningsPl,
-      };
-    }
-
-    // Pułapka GS / Youth — NIGDY nie oznaczaj jako dorosły HOT!
-    if (conv.isYouthGS) {
-      return {
-        sizeNormalized: conv.eu || conv.inputRaw,
-        sizeEuNum: conv.euNum,
-        brand: conv.brand,
-        brandLabel: conv.brandLabel,
-        gender: 'gs',
-        genderShort: 'gs',
-        isYouthGS: true,
-        tier: 'BRICK',
-        liquidityCode: 'YOUTH_GS',
-        labelPl: LABELS.YOUTH_GS,
-        estSellDays: DAYS.YOUTH_GS,
         conversion: conv,
         warningsPl: conv.warningsPl,
       };
@@ -1166,6 +1179,7 @@
 
   return {
     BRAND_MATRICES,
+    detectKnownBrand,
     canonicalBrand,
     parseRawSizeToken,
     detectGenderAndYouth,

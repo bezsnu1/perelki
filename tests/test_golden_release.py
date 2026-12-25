@@ -151,14 +151,16 @@ class GoldenReleaseAuditTest(unittest.TestCase):
         self.assertIn("BLOCKED_OK", r.stdout)
 
     def test_06_quick_flip_cli_vinted_buy_verdict(self):
+        # 260 PLN + 12 PLN P2P InPost shipping = 272 PLN landed (<= 277 PLN target buy -> KUP)
         r = subprocess.run(
-            ["node", "scripts/quick_flip_evaluator.js", "--price", "275", "--currency", "PLN", "--source", "vinted", "--sku", "DD1391-100", "--size", "43"],
+            ["node", "scripts/quick_flip_evaluator.js", "--price", "260", "--currency", "PLN", "--source", "vinted", "--sku", "DD1391-100", "--size", "43"],
             cwd=str(ROOT),
             capture_output=True,
             text=True,
             check=True,
         )
         out = json.loads(r.stdout)
+        self.assertEqual(out["importCost"]["shippingPln"], 12)
         self.assertEqual(out["decision"], "KUP")
         self.assertEqual(out["decisionCode"], "BUY")
         self.assertEqual(out["sizeLiquidity"]["tier"], "HOT")

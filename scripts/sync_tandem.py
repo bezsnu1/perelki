@@ -12,6 +12,7 @@ import os
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 
 SRC = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -45,9 +46,31 @@ def _read_json(path: str):
 
 
 def _write_json(path: str, payload) -> None:
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    with open(path, "w", encoding="utf-8") as f:
-        json.dump(payload, f, ensure_ascii=False, indent=2)
+    parent = os.path.dirname(os.path.abspath(path))
+    os.makedirs(parent, exist_ok=True)
+    tmp_name: str | None = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            "w",
+            encoding="utf-8",
+            dir=parent,
+            prefix=f".{os.path.basename(path)}.",
+            suffix=".tmp",
+            delete=False,
+        ) as f:
+            tmp_name = f.name
+            json.dump(payload, f, ensure_ascii=False, indent=2)
+            f.flush()
+            os.fsync(f.fileno())
+        os.chmod(tmp_name, 0o644)
+        os.replace(tmp_name, path)
+        tmp_name = None
+    finally:
+        if tmp_name and os.path.exists(tmp_name):
+            try:
+                os.unlink(tmp_name)
+            except OSError:
+                pass
 
 
 def _parse_iso_ts(val: str | None, fallback: float) -> float:
@@ -220,8 +243,7 @@ def _filter_new_code_deals(code_deals: list[dict], sent_path: str) -> list[dict]
     if dirty:
         try:
             payload = {"updated_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(now)), "sent": sent_map}
-            with open(sent_path, "w", encoding="utf-8") as f:
-                json.dump(payload, f, ensure_ascii=False, indent=2)
+            _write_json(sent_path, payload)
         except Exception:
             pass
     return fresh
@@ -262,13 +284,13 @@ def main() -> int:
     pushed = False
     git_note = "brak zmian w cenniku"
     if os.path.isdir(os.path.join(DEPLOY, ".git")):
-        pull = _run(["git", "pull", "--rebase", "-X", "theirs", "origin", "main"], DEPLOY)
+        pull = _run(["git", "pull", "--rebase", "origin", "main"], DEPLOY)
         if pull.returncode != 0:
+            _run(["git", "rebase", "--abort"], DEPLOY)
             print(json.dumps({"ok": False, "stage": "git_pull", "err": (pull.stderr or pull.stdout)[-300:]}, ensure_ascii=False))
             return 2
         os.makedirs(os.path.join(DEPLOY, "data"), exist_ok=True)
         copied = []
-        same_repo = os.path.abspath(DEPLOY) == os.path.abspath(SRC)
         for fname in ("vinted_prices.json", "sent_alerts.json", "scanner_brain.json", "local_picks.json"):
             sp = os.path.join(SRC, "data", fname)
             dp = os.path.join(DEPLOY, "data", fname)
@@ -291,15 +313,23 @@ def main() -> int:
                 if cm.returncode != 0:
                     print(json.dumps({"ok": False, "stage": "git_commit", "err": (cm.stderr or cm.stdout)[-300:]}, ensure_ascii=False))
                     return 2
+                last_err = ""
                 for attempt in range(3):
-                    pr = _run(["git", "pull", "--rebase", "-X", "theirs", "origin", "main"], DEPLOY)
+                    pr = _run(["git", "pull", "--rebase", "origin", "main"], DEPLOY)
+                    if pr.returncode != 0:
+                        _run(["git", "rebase", "--abort"], DEPLOY)
+                        last_err = (pr.stderr or pr.stdout)[-300:]
+                        time.sleep(1.5 * (attempt + 1))
+                        continue
                     ps = _run(["git", "push", "origin", "HEAD:main"], DEPLOY)
-                    if pr.returncode == 0 and ps.returncode == 0:
+                    if ps.returncode == 0:
                         pushed = True
                         git_note = f"wyslano cennik ({pb_count} modeli) i lokalne okazje PL"
                         break
+                    last_err = (ps.stderr or ps.stdout)[-300:]
+                    time.sleep(1.5 * (attempt + 1))
                 if not pushed:
-                    print(json.dumps({"ok": False, "stage": "git_push", "err": (ps.stderr or ps.stdout)[-300:]}, ensure_ascii=False))
+                    print(json.dumps({"ok": False, "stage": "git_push", "err": last_err}, ensure_ascii=False))
                     return 2
     else:
         git_note = f"brak repo git w {DEPLOY}"

@@ -40,6 +40,7 @@ const JS_SCRIPTS = [
   'scripts/capital_allocator.js',
   'scripts/market_movers.js',
   'scripts/vault_backup.js',
+  'scripts/store_smoke_matrix.js',
   'scripts/command_center_server.js',
   'scripts/release_gate.js',
   'scripts/perelki_cli.js',
@@ -59,6 +60,8 @@ const NODE_TEST_FILES = [
   'tests/test_ultimate_sync_release.test.js',
   'tests/test_market_movers_and_vault.test.js',
   'tests/test_final_sync_movers_vault.test.js',
+  'tests/test_store_smoke_matrix.test.js',
+  'tests/test_final_blitz_audit.test.js',
 ];
 
 function runOrExit(cmd, args, { label = '', cwd = ROOT } = {}) {
@@ -68,6 +71,10 @@ function runOrExit(cmd, args, { label = '', cwd = ROOT } = {}) {
   const res = spawnSync(cmd, args, { cwd, stdio: 'inherit', env: process.env });
   if (res.error) {
     console.error(`Command failed (${cmd}): ${res.error.message}`);
+    process.exit(1);
+  }
+  if (res.signal) {
+    console.error(`Command terminated by signal (${cmd}): ${res.signal}`);
     process.exit(1);
   }
   if (res.status !== 0) {
@@ -103,7 +110,7 @@ function cmdScanAll(extraArgs) {
     '--html', 'build_master',
     ...extraArgs,
   ];
-  runOrExit('python3', pyArgs, { label: 'Running Unified 33-Store Scan + Circuit Breaker + Price-Drop/Restock + Dashboard' });
+  runOrExit('python3', pyArgs, { label: 'Running Unified 43-Store Scan + Circuit Breaker + Price-Drop/Restock + Dashboard' });
 }
 
 function cmdScanHealth(extraArgs) {
@@ -112,7 +119,15 @@ function cmdScanHealth(extraArgs) {
   const cbPath = path.resolve(ROOT, getArg(extraArgs, '--circuit-breaker', 'data/circuit_breaker.json'));
   const asJson = extraArgs.includes('--json');
 
-  const cfg = fs.existsSync(configPath) ? JSON.parse(fs.readFileSync(configPath, 'utf8')) : { stores: [] };
+  let cfg = { stores: [] };
+  if (fs.existsSync(configPath)) {
+    try {
+      cfg = JSON.parse(fs.readFileSync(configPath, 'utf8')) || { stores: [] };
+    } catch (err) {
+      console.error(`Failed to parse stores config ${configPath}: ${err.message}`);
+      cfg = { stores: [] };
+    }
+  }
   const configured = Array.isArray(cfg.stores) ? cfg.stores : [];
   const byLayer = { pl_retail: 0, eu_retail: 0, pl_resale: 0 };
   for (const s of configured) {
@@ -129,12 +144,19 @@ function cmdScanHealth(extraArgs) {
   }
 
   const cb = require('./circuit_breaker.js');
-  const cbSummary = fs.existsSync(cbPath)
+  const cbExists = fs.existsSync(cbPath);
+  const cbSummary = cbExists
     ? new cb.CircuitBreakerStore(cbPath).summary({ totalConfigured: configured.length })
     : { open: 0, halfOpen: 0, closed: configured.length, openStores: [], massOutageDetected: false };
 
   const storesHealth = (health && Array.isArray(health.stores)) ? health.stores : [];
-  const circuitOpenCount = Number((health && health.circuitOpen) || cbSummary.open || 0);
+  // Preferuj live stan z data/circuit_breaker.json (np. po `circuit:reset` lub wygaśnięciu cooldownu)
+  const circuitOpenCount = cbExists
+    ? Number(cbSummary.open || 0)
+    : Number((health && health.circuitOpen) || 0);
+  const circuitHalfOpenCount = cbExists
+    ? Number(cbSummary.halfOpen || 0)
+    : Number((health && health.circuitHalfOpen) || 0);
   const report = {
     configuredStores: configured.length,
     enabledStores: configured.filter(s => s.enabled !== false).length,
@@ -145,7 +167,7 @@ function cmdScanHealth(extraArgs) {
     yellow: Number((health && health.yellow) || 0),
     red: Number((health && health.red) || 0),
     circuitOpen: circuitOpenCount,
-    circuitHalfOpen: Number((health && health.circuitHalfOpen) || cbSummary.halfOpen || 0),
+    circuitHalfOpen: circuitHalfOpenCount,
     massOutageDetected: Boolean(cbSummary.massOutageDetected),
     totalOffers: Number((health && health.totalOffers) || 0),
     storesNeedingAttention: storesHealth
@@ -237,12 +259,16 @@ for html_path in ("scanner/board7.html", "scanner/flip_dashboard.html", "scanner
     for s in scripts:
         if not s.strip():
             continue
-        with tempfile.NamedTemporaryFile("w", suffix=".js", delete=False) as tf:
-            tf.write(s)
-            tmp = tf.name
-        r = subprocess.run(["node", "--check", tmp], capture_output=True, text=True)
-        pathlib.Path(tmp).unlink(missing_ok=True)
-        assert r.returncode == 0, f"Inline JS syntax error in {html_path}: {r.stderr}"
+        tmp = None
+        try:
+            with tempfile.NamedTemporaryFile("w", suffix=".js", delete=False) as tf:
+                tf.write(s)
+                tmp = tf.name
+            r = subprocess.run(["node", "--check", tmp], capture_output=True, text=True)
+            assert r.returncode == 0, f"Inline JS syntax error in {html_path}: {r.stderr}"
+        finally:
+            if tmp:
+                pathlib.Path(tmp).unlink(missing_ok=True)
 stores = json.loads(pathlib.Path("config/stores.json").read_text(encoding="utf-8"))["stores"]
 assert len(stores) == 43, f"Expected 43 stores, got {len(stores)}"
 bench = json.loads(pathlib.Path("data/resell_benchmarks.json").read_text(encoding="utf-8"))["models"]
@@ -261,14 +287,14 @@ function cmdTestAll() {
 
 function printHelp() {
   process.stdout.write(
-    'Perelki Unified Resell Master v8 CLI\n'
+    'Perelki Unified Resell Master v9 CLI\n'
     + 'Usage: node scripts/perelki_cli.js <command> [options]\n\n'
     + 'Commands:\n'
     + '  scan-all        Run full 43-store scan + Circuit Breaker + Price-Drop/Restock + Fast Flip Dashboard\n'
     + '  scan-health     Print 43-store Health Monitor & Circuit Breaker status summary (--json supported)\n'
     + '  digest-daily    Generate Daily Resell Market Digest (Markdown/Telegram/Discord/JSON)\n'
     + '  alerts-dry-run  Run Sniper Alerts in safe dry-run mode (never sends messages)\n'
-    + '  lint-js         Run node --check on all 21 JS scripts & 3 inline HTML apps + config validation\n'
+    + `  lint-js         Run node --check on all ${JS_SCRIPTS.length} JS scripts & 3 inline HTML apps + config validation\n`
     + '  test-all        Run full Python + Node.js test suite + data integrity checks\n',
   );
 }

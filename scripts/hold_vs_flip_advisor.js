@@ -279,11 +279,15 @@
   };
 
   function r2(n) {
-    return Math.round((Number(n) + Number.EPSILON) * 100) / 100;
+    const v = Number(n);
+    if (!Number.isFinite(v)) return 0;
+    return Math.sign(v) * Math.round(Math.abs(v) * 100 + 1e-9) / 100;
   }
 
   function r1(n) {
-    return Math.round((Number(n) + Number.EPSILON) * 10) / 10;
+    const v = Number(n);
+    if (!Number.isFinite(v)) return 0;
+    return Math.sign(v) * Math.round(Math.abs(v) * 10 + 1e-9) / 10;
   }
 
   function clamp(v, lo, hi) {
@@ -566,12 +570,14 @@
     });
 
     // 4. Ustalenie bazy kosztowej, ceny rynkowej i obecnego zysku netto PLN
-    const marketResalePln = num(input.marketResalePln ?? input.resalePricePln, 0)
+    const rawMarketResale = num(input.marketResalePln ?? input.resalePricePln, 0);
+    const marketResalePln = (rawMarketResale > 0 ? rawMarketResale : 0)
       || (benchTier ? num(benchTier.market_resale_pln, 0) : 0);
 
+    const rawBuyInput = num(input.buyCostPln ?? input.buyPricePln ?? input.landedCostPln, 0);
     const buyCostPln = Math.max(
       1,
-      num(input.buyCostPln ?? input.buyPricePln ?? input.landedCostPln, 0)
+      (rawBuyInput > 0 ? rawBuyInput : 0)
         || (benchTier ? num(benchTier.target_buy_pln, 0) : 0)
         || (marketResalePln > 0 ? r2(marketResalePln * 0.72) : 400)
     );
@@ -582,7 +588,10 @@
       : null;
 
     let quickNetProfitPln = 0;
-    let effectiveMarketResalePln = marketResalePln;
+    const condFactor = (explicitNetProfit === null && condition !== 'DS' && platformFees && typeof platformFees.conditionMultiplier === 'function')
+      ? platformFees.conditionMultiplier(condition, profile.category || 'footwear')
+      : 1.0;
+    let effectiveMarketResalePln = r2(marketResalePln * condFactor);
     if (explicitNetProfit !== null) {
       quickNetProfitPln = r2(explicitNetProfit);
       if (effectiveMarketResalePln <= 0) {
@@ -595,6 +604,7 @@
         platform: preferredPlatform,
         taxMode,
         condition,
+        salePriceIsConditionAdjusted: condFactor !== 1.0,
       });
       quickNetProfitPln = est.netProfitPln;
     }
@@ -621,9 +631,21 @@
     const shortApprecFactor = 1 + ((profile.annualAppreciationPct / 100) * (shortMonths / 12) * szMod.appreciationMult);
     const shortCondMult = condition === 'DS' ? 1.0 : 0.94;
     const shortProjResalePln = r2(effectiveMarketResalePln * shortApprecFactor * shortSeasonalFactor * (1 - riskDrag.shortPct) * shortCondMult);
-    // Różnica ceny netto przenosi się z mnożnikiem marginalnym po prowizji/podatku
-    const shortNetDeltaPln = r2((shortProjResalePln - effectiveMarketResalePln) * 0.88);
-    const shortGrossNetProfitPln = r2(quickNetProfitPln + shortNetDeltaPln);
+    // Jeśli nie podano ręcznego zysku, przelicz dokładny zysk netto przez platform_fees.js (zamiast sztywnego 0.88!)
+    let shortGrossNetProfitPln;
+    if (explicitNetProfit === null && shortProjResalePln > 0) {
+      shortGrossNetProfitPln = estimateNetProfitForSalePrice({
+        buyCostPln,
+        salePricePln: shortProjResalePln,
+        platform: preferredPlatform,
+        taxMode,
+        condition,
+        salePriceIsConditionAdjusted: true,
+      }).netProfitPln;
+    } else {
+      const shortNetDeltaPln = r2((shortProjResalePln - effectiveMarketResalePln) * 0.88);
+      shortGrossNetProfitPln = r2(quickNetProfitPln + shortNetDeltaPln);
+    }
     const shortCapCostPln = r2(buyCostPln * (capitalCostAnnualPct / 100) * (shortDays / 365));
     const shortStoragePln = r2(storagePlnPerMonth * shortMonths);
     const shortEconProfitPln = r2(shortGrossNetProfitPln - shortCapCostPln - shortStoragePln);
@@ -631,17 +653,33 @@
     const shortEconRoiPct = r1((shortEconProfitPln / buyCostPln) * 100);
     const shortAnnualizedRoiPct = r1(shortEconRoiPct * (365 / shortDays));
 
-    // --- Scenariusz C: LONG HOLD (6–12 mies., domyślnie 9 mies., celuje w szczyt sezonowy) ---
+    // --- Scenariusz C: LONG HOLD (6–12 mies., domyślnie 9 mies., celuje w szczyt sezonowy lub dokładny horyzont) ---
+    const hasExplicitLongMonths = (input.longHoldMonths != null && input.longHoldMonths !== '')
+      || (opts.longHoldMonths != null && opts.longHoldMonths !== '');
     const longMonths = clamp(num(input.longHoldMonths ?? opts.longHoldMonths, 9), 6, 18);
     const longDays = Math.round(longMonths * 30) + Math.min(20, liquidity.estSellDays);
-    const longTargetQuarter = profile.peakQuarter || advanceQuarter(quarter, 3);
+    const longTargetQuarter = hasExplicitLongMonths
+      ? advanceQuarter(quarter, Math.round(longMonths / 3))
+      : (profile.peakQuarter || advanceQuarter(quarter, 3));
     const longTargetSeasonMult = (profile.seasonality && profile.seasonality[longTargetQuarter]) || 1.05;
     const longSeasonalFactor = longTargetSeasonMult / currentSeasonMult;
     const longApprecFactor = 1 + ((profile.annualAppreciationPct / 100) * (longMonths / 12) * szMod.appreciationMult);
     const longCondMult = condition === 'DS' ? 1.0 : 0.88;
     const longProjResalePln = r2(effectiveMarketResalePln * longApprecFactor * longSeasonalFactor * (1 - riskDrag.longPct) * longCondMult);
-    const longNetDeltaPln = r2((longProjResalePln - effectiveMarketResalePln) * 0.88);
-    const longGrossNetProfitPln = r2(quickNetProfitPln + longNetDeltaPln);
+    let longGrossNetProfitPln;
+    if (explicitNetProfit === null && longProjResalePln > 0) {
+      longGrossNetProfitPln = estimateNetProfitForSalePrice({
+        buyCostPln,
+        salePricePln: longProjResalePln,
+        platform: preferredPlatform,
+        taxMode,
+        condition,
+        salePriceIsConditionAdjusted: true,
+      }).netProfitPln;
+    } else {
+      const longNetDeltaPln = r2((longProjResalePln - effectiveMarketResalePln) * 0.88);
+      longGrossNetProfitPln = r2(quickNetProfitPln + longNetDeltaPln);
+    }
     const longCapCostPln = r2(buyCostPln * (capitalCostAnnualPct / 100) * (longDays / 365));
     const longStoragePln = r2(storagePlnPerMonth * longMonths);
     const longEconProfitPln = r2(longGrossNetProfitPln - longCapCostPln - longStoragePln);
@@ -700,6 +738,8 @@
       },
     };
 
+    const fmtSigned = (v) => `${v >= 0 ? '+' : ''}${v}`;
+
     // 6. Silnik decyzji: QUICK_FLIP vs SHORT_HOLD vs LONG_HOLD
     let recommendation = 'QUICK_FLIP';
     let recommendationLabelPl = 'QUICK FLIP TERAZ';
@@ -729,7 +769,7 @@
     } else if (capitalCostAnnualPct >= 30 && quickNetProfitPln >= 70 && quickRoiPct >= 18) {
       risksPl.push(`Wysoki koszt kapitału (${capitalCostAnnualPct}%/rok): przy aktywnym obrocie małe budżety zarabiają wielokrotnie więcej na szybkiej rotacji.`);
       reasonsPl.push(
-        `Quick Flip teraz daje +${quickNetProfitPln} zł (${quickRoiPct}% ROI, Annualized ROI ${quickAnnualizedRoiPct}%) i pozwala szybko obrócić gotówkę ponownie.`
+        `Quick Flip teraz daje ${fmtSigned(quickNetProfitPln)} zł (${quickRoiPct}% ROI, Annualized ROI ${quickAnnualizedRoiPct}%) i pozwala szybko obrócić gotówkę ponownie.`
       );
       confidence = 87;
     } else if (canHold) {
@@ -740,15 +780,19 @@
         && profile.annualAppreciationPct >= 16
         && sizeCode === 'HOT';
 
-      // Czy LONG HOLD wyraźnie bije SHORT HOLD i QUICK FLIP?
+      // Czy LONG HOLD wyraźnie bije SHORT HOLD i QUICK FLIP (i jest realnie zyskowny > 0)?
       const longQualifies = longCollector
+        && longEconProfitPln > 0
+        && longGrossNetProfitPln > 0
         && longInc >= Math.max(95, buyCostPln * 0.14)
         && longEconProfitPln > shortEconProfitPln + 45
         && longAnnualizedRoiPct >= Math.max(16, capitalCostAnnualPct * 0.9)
         && !(quickRoiPct >= 45 && quickAnnualizedRoiPct >= 600);
 
-      // Czy SHORT HOLD (1–3 mies.) łapie silny katalizator sezonowy (np. Q1->Q2 lub Q2->Q3/Q4)?
-      const shortQualifies = shortInc >= Math.max(45, buyCostPln * 0.065)
+      // Czy SHORT HOLD (1–3 mies.) łapie silny katalizator sezonowy (i jest realnie zyskowny > 0)?
+      const shortQualifies = shortEconProfitPln > 0
+        && shortGrossNetProfitPln > 0
+        && shortInc >= Math.max(45, buyCostPln * 0.065)
         && (shortCatalyst || shortAnnualizedRoiPct >= 35)
         && shortEconProfitPln > quickEconProfitPln + 40
         && !(quickRoiPct >= 50 && !shortCatalyst);
@@ -761,24 +805,24 @@
           `${profile.labelPl} w rozmiarze HOT (${sizeNormalized || 'HOT'}) i stanie DS ma niskie ryzyko restocku oraz prognozowaną aprecjację +${profile.annualAppreciationPct}%/rok.`
         );
         reasonsPl.push(
-          `Po ${longMonths} mies. (cel ${longTargetQuarter}) szacowany zysk ekonomiczny po koszcie kapitału (${longCapCostPln} zł) wynosi +${longEconProfitPln} zł (dodatkowe +${longInc} zł względem flipa teraz; Annualized ROI ${longAnnualizedRoiPct}%).`
+          `Po ${longMonths} mies. (cel ${longTargetQuarter}) szacowany zysk ekonomiczny po koszcie kapitału (${longCapCostPln} zł) wynosi ${fmtSigned(longEconProfitPln)} zł (dodatkowe ${fmtSigned(longInc)} zł względem flipa teraz; Annualized ROI ${longAnnualizedRoiPct}%).`
         );
       } else if (shortQualifies) {
         recommendation = 'SHORT_HOLD';
         recommendationLabelPl = 'SHORT HOLD (1–3 mies.)';
         confidence = clamp(Math.round(72 + Math.min(20, (shortSeasonalFactor - 1) * 140)), 68, 93);
         reasonsPl.push(
-          `Wyraźny katalizator sezonowy ${quarter} → ${nextQuarter} (${scenarios.SHORT_HOLD.seasonalLiftPct >= 0 ? '+' : ''}${scenarios.SHORT_HOLD.seasonalLiftPct}% popytu dla ${profile.labelPl}).`
+          `Wyraźny katalizator sezonowy ${quarter} → ${nextQuarter} (${fmtSigned(scenarios.SHORT_HOLD.seasonalLiftPct)}% popytu dla ${profile.labelPl}).`
         );
         reasonsPl.push(
-          `Przytrzymanie przez ~${shortMonths} mies. zwiększa zysk ekonomiczny o +${shortInc} zł (do +${shortEconProfitPln} zł, Annualized ROI ${shortAnnualizedRoiPct}% po koszcie kapitału ${shortCapCostPln} zł).`
+          `Przytrzymanie przez ~${shortMonths} mies. zwiększa zysk ekonomiczny o ${fmtSigned(shortInc)} zł (do ${fmtSigned(shortEconProfitPln)} zł, Annualized ROI ${shortAnnualizedRoiPct}% po koszcie kapitału ${shortCapCostPln} zł).`
         );
       } else {
         recommendation = 'QUICK_FLIP';
         recommendationLabelPl = 'QUICK FLIP TERAZ';
         confidence = 85;
         reasonsPl.push(
-          `Obecny zysk +${quickNetProfitPln} zł (${quickRoiPct}% ROI) przy ~${liquidity.estSellDays} dniach sprzedaży daje Annualized ROI ${quickAnnualizedRoiPct}% — premia z mrożenia kapitału nie rekompensuje utraconej rotacji.`
+          `Obecny wynik ${fmtSigned(quickNetProfitPln)} zł (${quickRoiPct}% ROI) przy ~${liquidity.estSellDays} dniach sprzedaży daje Annualized ROI ${quickAnnualizedRoiPct}% — premia z mrożenia kapitału nie uzasadnia holda.`
         );
       }
 
@@ -791,7 +835,7 @@
     }
 
     const activeScenario = scenarios[recommendation];
-    const summaryPl = `${recommendationLabelPl} • ${profile.labelPl} (${sizeCode}${sizeNormalized ? ` EU ${sizeNormalized}` : ''}) • Teraz: ${quickNetProfitPln >= 0 ? '+' : ''}${quickNetProfitPln} zł (${quickAnnualizedRoiPct}%/rok) → Rekomendowany horyzont (${activeScenario.holdMonths} mies.): ${activeScenario.economicNetProfitPln >= 0 ? '+' : ''}${activeScenario.economicNetProfitPln} zł netto ekon. (${activeScenario.annualizedRoiPct}%/rok)`;
+    const summaryPl = `${recommendationLabelPl} • ${profile.labelPl} (${sizeCode}${sizeNormalized ? ` EU ${sizeNormalized}` : ''}) • Teraz: ${fmtSigned(quickNetProfitPln)} zł (${quickAnnualizedRoiPct}%/rok) → Rekomendowany horyzont (${activeScenario.holdMonths} mies.): ${fmtSigned(activeScenario.economicNetProfitPln)} zł netto ekon. (${activeScenario.annualizedRoiPct}%/rok)`;
 
     return {
       recommendation,

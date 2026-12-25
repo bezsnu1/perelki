@@ -1,13 +1,16 @@
 #!/usr/bin/env node
 /**
- * Perelki Unified Resell Master v6 — Per-Store Circuit Breaker & Graceful Degradation (`scripts/circuit_breaker.js`).
+ * Perelki Unified Resell Master v9 — Per-Store Circuit Breaker & Graceful Degradation (`scripts/circuit_breaker.js`).
  *
- * Chroni cykliczne skany 33 sklepów (lokalnie i w GitHub Actions):
+ * Chroni cykliczne skany 43 sklepów (lokalnie i w GitHub Actions):
  *   - Gdy dowolny sklep zwraca powtarzające się błędy 403 / 429 / timeout / 5xx / 0 ofert,
  *     automatycznie przechodzi w tymczasowy stan `OPEN` (cooldown z backoffem wykładniczym),
- *     NIE blokując ani nie opóźniając pozostałych 32 sklepów.
+ *     NIE blokując ani nie opóźniając pozostałych 42 sklepów.
  *   - Po upływie cooldownu sklep przechodzi w stan `HALF_OPEN` (1 lekki probe bez retry).
  *     Sukces przywraca `CLOSED`; porażka natychmiast wydłuża cooldown (max 6h).
+ *   - Proaktywna ochrona mass-outage: gdy >=65% batcha (min. 5 sklepów) pada na błędach
+ *     transportowych (network_error / timeout bez odpowiedzi HTTP), przerywa trippowanie,
+ *     chroniąc 43 sklepy przed fałszywym cooldownem podczas awarii sieci runnera.
  *   - Atomowy zapis stanu w `data/circuit_breaker.json` + pełne statystyki dla Health Dashboardu i Daily Digestu.
  *
  * Zero zewnętrznych zależności npm (czysty Node.js 22 CommonJS + UMD `globalThis.PerelkiCircuitBreaker` + CLI).
@@ -60,40 +63,74 @@
     },
     maxCooldownMinutes: 360, // Maksymalnie 6 godzin cooldownu (zawsze auto-odzyskuje się samo)
     backoffMultiplier: 2,
-    massOutageRatio: 0.65,   // Ostrzeżenie gdy >=65% sklepów naraz w OPEN (sugeruje awarię sieci runnera)
+    massOutageRatio: 0.65,   // Ostrzeżenie / ochrona gdy >=65% sklepów naraz w OPEN lub błędach transportowych
     probeMaxUrls: 1,
     probeMaxRetries: 0,
   });
 
+  function isPlainObject(val) {
+    return Boolean(val) && typeof val === 'object' && !Array.isArray(val);
+  }
+
+  function safeNowMs(nowMs) {
+    if (nowMs === undefined || nowMs === null || nowMs === '') return Date.now();
+    const n = Number(nowMs);
+    if (!Number.isFinite(n) || n <= 0) return Date.now();
+    return Math.trunc(n);
+  }
+
   function mergeConfig(custom = {}) {
+    const src = isPlainObject(custom) ? custom : {};
     return {
       ...DEFAULT_CONFIG,
-      ...custom,
-      thresholds: { ...DEFAULT_CONFIG.thresholds, ...(custom.thresholds || {}) },
-      baseCooldownMinutes: { ...DEFAULT_CONFIG.baseCooldownMinutes, ...(custom.baseCooldownMinutes || {}) },
+      ...src,
+      thresholds: { ...DEFAULT_CONFIG.thresholds, ...(isPlainObject(src.thresholds) ? src.thresholds : {}) },
+      baseCooldownMinutes: { ...DEFAULT_CONFIG.baseCooldownMinutes, ...(isPlainObject(src.baseCooldownMinutes) ? src.baseCooldownMinutes : {}) },
     };
   }
 
   function normalizeErrorType(errorType, httpStatus = 0) {
     const raw = String(errorType || '').trim().toLowerCase();
     const status = Number(httpStatus || 0);
+    // Sprawdź wyraźne znaczniki WAF/anti-bot ZANIM zaklasyfikujesz jako generyczne 403
+    if (
+      raw === 'blocked'
+      || raw.includes('cloudflare')
+      || raw.includes('captcha')
+      || raw.includes('datadome')
+      || raw.includes('perimeterx')
+      || raw.includes('akamai')
+    ) return 'blocked';
     if (raw === 'http_403' || status === 403) return 'http_403';
-    if (raw === 'blocked' || raw.includes('cloudflare') || raw.includes('captcha') || raw.includes('datadome')) return 'blocked';
     if (raw === 'http_429' || status === 429) return 'http_429';
-    if (raw === 'timeout' || raw.includes('timed_out')) return 'timeout';
+    if (raw === 'timeout' || raw.includes('timed_out') || raw.includes('etimedout')) return 'timeout';
     if (raw === 'http_5xx' || (status >= 500 && status <= 599)) return 'http_5xx';
     if (raw === 'zero_offers') return 'zero_offers';
     if (raw === 'parse_error') return 'parse_error';
-    if (raw === 'network_error' || status === 0) return raw || 'network_error';
+    if (
+      raw === 'network_error'
+      || raw.includes('econnreset')
+      || raw.includes('enotfound')
+      || raw.includes('eai_again')
+      || status === 0
+    ) return raw && raw !== 'none' ? raw : 'network_error';
     return raw || 'default';
   }
 
+  function isTransportError(outcome) {
+    if (!isFailureOutcome(outcome)) return false;
+    const status = Number(outcome.httpStatus || 0);
+    if (status > 0) return false;
+    const err = normalizeErrorType(outcome.errorType, status);
+    return err === 'network_error' || err === 'timeout';
+  }
+
   function isFailureOutcome(outcome) {
-    if (!outcome || typeof outcome !== 'object') return false;
+    if (!isPlainObject(outcome)) return false;
     if (outcome.skippedByCircuit || outcome.errorType === 'circuit_open') return false;
     const status = String(outcome.status || '').toLowerCase();
     const err = String(outcome.errorType || 'none').toLowerCase();
-    const urlsOk = outcome.urlsOk !== undefined ? Number(outcome.urlsOk) : null;
+    const urlsOk = outcome.urlsOk !== undefined && outcome.urlsOk !== null ? Number(outcome.urlsOk) : null;
     if (outcome.ok === true) return false;
     if (outcome.ok === false) return true;
     if (status === 'red') return true;
@@ -108,7 +145,8 @@
 
   function thresholdFor(errorType, cfg) {
     const k = normalizeErrorType(errorType);
-    return Number(cfg.thresholds[k] ?? cfg.thresholds.default ?? 3);
+    const val = Number(cfg.thresholds[k] ?? cfg.thresholds.default ?? 3);
+    return Number.isFinite(val) && val >= 1 ? Math.trunc(val) : 3;
   }
 
   function computeCooldownMinutes(errorType, tripCount, cfg) {
@@ -145,22 +183,61 @@
     };
   }
 
-  function effectiveState(rec, nowMs = Date.now()) {
-    if (!rec) return STATES.CLOSED;
+  function sanitizeStoreRecord(storeId, raw) {
+    const base = defaultStoreRecord(storeId);
+    if (!isPlainObject(raw)) return base;
+    const state = Object.values(STATES).includes(raw.state) ? raw.state : STATES.CLOSED;
+    return {
+      ...base,
+      ...raw,
+      storeId: String(raw.storeId || storeId),
+      storeName: String(raw.storeName || storeId),
+      layer: String(raw.layer || ''),
+      state,
+      consecutiveFailures: Math.max(0, Number.isFinite(Number(raw.consecutiveFailures)) ? Math.trunc(Number(raw.consecutiveFailures)) : 0),
+      tripCount: Math.max(0, Number.isFinite(Number(raw.tripCount)) ? Math.trunc(Number(raw.tripCount)) : 0),
+      totalTrips: Math.max(0, Number.isFinite(Number(raw.totalTrips)) ? Math.trunc(Number(raw.totalTrips)) : 0),
+      totalFailures: Math.max(0, Number.isFinite(Number(raw.totalFailures)) ? Math.trunc(Number(raw.totalFailures)) : 0),
+      totalSuccesses: Math.max(0, Number.isFinite(Number(raw.totalSuccesses)) ? Math.trunc(Number(raw.totalSuccesses)) : 0),
+      totalSkippedScans: Math.max(0, Number.isFinite(Number(raw.totalSkippedScans)) ? Math.trunc(Number(raw.totalSkippedScans)) : 0),
+      lastErrorType: String(raw.lastErrorType || 'none'),
+      lastHttpStatus: Number.isFinite(Number(raw.lastHttpStatus)) ? Math.trunc(Number(raw.lastHttpStatus)) : 0,
+      lastErrorMessage: String(raw.lastErrorMessage || '').slice(0, 240),
+      openedMs: Number.isFinite(Number(raw.openedMs)) ? Number(raw.openedMs) : 0,
+      cooldownMinutes: Math.max(0, Number.isFinite(Number(raw.cooldownMinutes)) ? Number(raw.cooldownMinutes) : 0),
+      cooldownUntilMs: Number.isFinite(Number(raw.cooldownUntilMs)) ? Number(raw.cooldownUntilMs) : 0,
+    };
+  }
+
+  function effectiveState(rec, nowMs = Date.now(), maxCooldownMinutes = DEFAULT_CONFIG.maxCooldownMinutes) {
+    if (!isPlainObject(rec)) return STATES.CLOSED;
+    const now = safeNowMs(nowMs);
     if (rec.state === STATES.OPEN) {
-      if (Number(rec.cooldownUntilMs || 0) > nowMs) {
+      const openedMs = Number(rec.openedMs || 0);
+      const untilMs = Number(rec.cooldownUntilMs || 0);
+      const maxWindowMs = Math.max(1, Number(maxCooldownMinutes || DEFAULT_CONFIG.maxCooldownMinutes)) * 60000;
+      // Ochrona przed cofniętym zegarem (NTP clock skew) lub uszkodzonym przyszłym cooldownUntilMs:
+      // zamiast blokować sklep w nieskończoność, pozwól na lekki probe HALF_OPEN.
+      if (!Number.isFinite(untilMs) || untilMs <= 0) return STATES.HALF_OPEN;
+      if (openedMs > 0 && now < openedMs - 60000) return STATES.HALF_OPEN;
+      if (untilMs - now > maxWindowMs + 60000) return STATES.HALF_OPEN;
+      if (untilMs > now) {
         return STATES.OPEN;
       }
       return STATES.HALF_OPEN;
     }
-    return rec.state || STATES.CLOSED;
+    return Object.values(STATES).includes(rec.state) ? rec.state : STATES.CLOSED;
   }
 
-  function remainingCooldownMinutes(rec, nowMs = Date.now()) {
-    if (!rec || rec.state !== STATES.OPEN) return 0;
-    const diffMs = Number(rec.cooldownUntilMs || 0) - nowMs;
-    if (diffMs <= 0) return 0;
-    return Math.max(1, Math.ceil(diffMs / 60000));
+  function remainingCooldownMinutes(rec, nowMs = Date.now(), maxCooldownMinutes = DEFAULT_CONFIG.maxCooldownMinutes) {
+    if (!isPlainObject(rec) || effectiveState(rec, nowMs, maxCooldownMinutes) !== STATES.OPEN) return 0;
+    const now = safeNowMs(nowMs);
+    const diffMs = Number(rec.cooldownUntilMs || 0) - now;
+    if (!Number.isFinite(diffMs) || diffMs <= 0) return 0;
+    return Math.min(
+      Math.max(1, Number(maxCooldownMinutes || DEFAULT_CONFIG.maxCooldownMinutes)),
+      Math.max(1, Math.ceil(diffMs / 60000)),
+    );
   }
 
   function statusLabelPl(state, remainingMin, lastErrorType) {
@@ -174,7 +251,7 @@
   }
 
   /**
-   * Trwały, per-sklepowy Circuit Breaker dla wszystkich 33 sklepów.
+   * Trwały, per-sklepowy Circuit Breaker dla wszystkich 43 sklepów.
    */
   class CircuitBreakerStore {
     constructor(filePath = DEFAULT_CONFIG.stateFile, config = {}) {
@@ -194,13 +271,22 @@
       try {
         if (fs.existsSync(this.filePath)) {
           const parsed = JSON.parse(fs.readFileSync(this.filePath, 'utf8'));
-          if (parsed && typeof parsed === 'object') {
+          if (isPlainObject(parsed)) {
+            const cleanStores = {};
+            if (isPlainObject(parsed.stores)) {
+              for (const [sid, rawRec] of Object.entries(parsed.stores)) {
+                if (!sid || !isPlainObject(rawRec)) continue;
+                cleanStores[sid] = sanitizeStoreRecord(sid, rawRec);
+              }
+            }
             this.state = {
-              version: parsed.version || 1,
-              updatedAt: parsed.updatedAt || null,
-              updatedMs: Number(parsed.updatedMs || 0),
-              stores: parsed.stores && typeof parsed.stores === 'object' ? parsed.stores : {},
+              version: Number(parsed.version || 1) || 1,
+              updatedAt: typeof parsed.updatedAt === 'string' ? parsed.updatedAt : null,
+              updatedMs: Number.isFinite(Number(parsed.updatedMs)) ? Number(parsed.updatedMs) : 0,
+              stores: cleanStores,
             };
+          } else {
+            this.state = { version: 1, updatedAt: null, updatedMs: 0, stores: {} };
           }
         }
       } catch {
@@ -211,18 +297,33 @@
 
     save(nowMs = Date.now()) {
       if (!fs || !path || !this.filePath) return;
-      this.state.updatedMs = nowMs;
-      this.state.updatedAt = new Date(nowMs).toISOString();
+      const now = safeNowMs(nowMs);
+      this.state.updatedMs = now;
+      this.state.updatedAt = new Date(now).toISOString();
       const dir = path.dirname(this.filePath);
       fs.mkdirSync(dir, { recursive: true });
-      const tmp = `${this.filePath}.tmp`;
-      fs.writeFileSync(tmp, `${JSON.stringify(this.state, null, 2)}\n`, 'utf8');
-      fs.renameSync(tmp, this.filePath);
+      const payload = `${JSON.stringify(this.state, null, 2)}\n`;
+      const tmp = `${this.filePath}.${process.pid}.${Date.now()}.${Math.random().toString(36).slice(2, 8)}.tmp`;
+      let fd = null;
+      try {
+        fd = fs.openSync(tmp, 'w', 0o644);
+        fs.writeSync(fd, payload, null, 'utf8');
+        fs.fsyncSync(fd);
+        fs.closeSync(fd);
+        fd = null;
+        fs.renameSync(tmp, this.filePath);
+      } catch (err) {
+        if (fd !== null) {
+          try { fs.closeSync(fd); } catch { /* ignore */ }
+        }
+        try { if (fs.existsSync(tmp)) fs.unlinkSync(tmp); } catch { /* ignore */ }
+        throw err;
+      }
     }
 
     getRecord(storeId, storeName = '', layer = '') {
       const id = String(storeId);
-      if (!this.state.stores[id]) {
+      if (!isPlainObject(this.state.stores[id])) {
         this.state.stores[id] = defaultStoreRecord(id, storeName, layer);
       } else {
         if (storeName) this.state.stores[id].storeName = String(storeName);
@@ -235,16 +336,18 @@
      * Sprawdza czy sklep powinien zostać przeskanowany w tym cyklu.
      *  - CLOSED    → allow: true,  isProbe: false
      *  - HALF_OPEN → allow: true,  isProbe: true  (1 lekki probe po cooldownie)
-     *  - OPEN      → allow: false, isProbe: false (pominięty w 0 ms, nie blokuje pozostałych 32 sklepów!)
+     *  - OPEN      → allow: false, isProbe: false (pominięty w 0 ms, nie blokuje pozostałych 42 sklepów!)
      */
     shouldScanStore(storeId, { nowMs = Date.now(), recordSkip = false } = {}) {
       const id = String(storeId);
-      const rec = this.state.stores[id] || null;
-      const eff = effectiveState(rec, nowMs);
-      const rem = remainingCooldownMinutes(rec, nowMs);
+      const now = safeNowMs(nowMs);
+      const rawRec = this.state.stores[id];
+      const rec = isPlainObject(rawRec) ? rawRec : null;
+      const eff = effectiveState(rec, now, this.cfg.maxCooldownMinutes);
+      const rem = remainingCooldownMinutes(rec, now, this.cfg.maxCooldownMinutes);
 
-      if (eff === STATES.OPEN) {
-        if (recordSkip && rec) {
+      if (eff === STATES.OPEN && rec) {
+        if (recordSkip) {
           rec.totalSkippedScans = Number(rec.totalSkippedScans || 0) + 1;
         }
         return {
@@ -305,15 +408,16 @@
     }
 
     /**
-     * Dzieli listę 33 sklepów na: active (normalny skan), probes (HALF_OPEN) oraz skipped (OPEN cooldown).
+     * Dzieli listę 43 sklepów na: active (normalny skan), probes (HALF_OPEN) oraz skipped (OPEN cooldown).
      */
     partitionStores(storeIds, { nowMs = Date.now(), recordSkips = false } = {}) {
+      const now = safeNowMs(nowMs);
       const decisions = {};
       const active = [];
       const probes = [];
       const skipped = [];
       for (const sid of (Array.isArray(storeIds) ? storeIds : [])) {
-        const d = this.shouldScanStore(sid, { nowMs, recordSkip: recordSkips });
+        const d = this.shouldScanStore(sid, { nowMs: now, recordSkip: recordSkips });
         decisions[d.storeId] = d;
         if (!d.allow) skipped.push(d.storeId);
         else if (d.isProbe) probes.push(d.storeId);
@@ -324,7 +428,7 @@
         active,
         probes,
         skipped,
-        summary: this.summary({ nowMs, totalConfigured: (storeIds || []).length }),
+        summary: this.summary({ nowMs: now, totalConfigured: (Array.isArray(storeIds) ? storeIds.length : 0) }),
       };
     }
 
@@ -332,16 +436,17 @@
      * Rejestruje wynik skanu pojedynczego sklepu (sukces → CLOSED, powtarzalna awaria → OPEN z backoffem).
      */
     recordOutcome(outcome, { nowMs = Date.now() } = {}) {
-      if (!outcome || !outcome.storeId) return null;
+      if (!isPlainObject(outcome) || !outcome.storeId) return null;
+      const now = safeNowMs(nowMs);
       const rec = this.getRecord(outcome.storeId, outcome.storeName || '', outcome.layer || '');
-      const nowIso = new Date(nowMs).toISOString();
+      const nowIso = new Date(now).toISOString();
 
       if (outcome.skippedByCircuit || outcome.errorType === 'circuit_open') {
         rec.totalSkippedScans = Number(rec.totalSkippedScans || 0) + 1;
-        return this.shouldScanStore(rec.storeId, { nowMs });
+        return this.shouldScanStore(rec.storeId, { nowMs: now });
       }
 
-      const prevEff = effectiveState(rec, nowMs);
+      const prevEff = effectiveState(rec, now, this.cfg.maxCooldownMinutes);
       if (prevEff === STATES.HALF_OPEN) {
         rec.lastProbeAt = nowIso;
       }
@@ -359,18 +464,25 @@
         rec.cooldownUntilMs = 0;
         rec.cooldownUntilAt = '';
         rec.lastSuccessAt = nowIso;
-        return this.shouldScanStore(rec.storeId, { nowMs });
+        return this.shouldScanStore(rec.storeId, { nowMs: now });
       }
 
       // Awaria sklepu (403 / 429 / timeout / 5xx / 0 ofert / parse_error)
       const errType = normalizeErrorType(outcome.errorType, outcome.httpStatus);
       const threshold = thresholdFor(errType, this.cfg);
-      rec.consecutiveFailures = Number(rec.consecutiveFailures || 0) + 1;
       rec.totalFailures = Number(rec.totalFailures || 0) + 1;
       rec.lastErrorType = errType;
       rec.lastHttpStatus = Number(outcome.httpStatus || 0);
       rec.lastErrorMessage = String(outcome.errorMessage || '').slice(0, 240);
       rec.lastFailureAt = nowIso;
+
+      // Jeśli sklep jest JUŻ w aktywnym cooldownie (OPEN), nie eskaluj wielokrotnie tripCount / cooldownu
+      // przy zduplikowanym lub równoległym evencie z tego samego okna.
+      if (prevEff === STATES.OPEN) {
+        return this.shouldScanStore(rec.storeId, { nowMs: now });
+      }
+
+      rec.consecutiveFailures = Number(rec.consecutiveFailures || 0) + 1;
 
       // Jeśli zawiódł probe w HALF_OPEN albo osiągnięto próg błędów → otwórz obwód (OPEN) z backoffem!
       if (prevEff === STATES.HALF_OPEN || rec.consecutiveFailures >= threshold) {
@@ -379,32 +491,59 @@
         const cooldownMin = computeCooldownMinutes(errType, rec.tripCount, this.cfg);
         rec.state = STATES.OPEN;
         rec.openedAt = nowIso;
-        rec.openedMs = nowMs;
+        rec.openedMs = now;
         rec.cooldownMinutes = cooldownMin;
-        rec.cooldownUntilMs = nowMs + cooldownMin * 60 * 1000;
+        rec.cooldownUntilMs = now + cooldownMin * 60 * 1000;
         rec.cooldownUntilAt = new Date(rec.cooldownUntilMs).toISOString();
       } else {
         rec.state = STATES.CLOSED;
       }
 
-      return this.shouldScanStore(rec.storeId, { nowMs });
+      return this.shouldScanStore(rec.storeId, { nowMs: now });
     }
 
-    recordBatch(outcomes = [], { nowMs = Date.now() } = {}) {
+    recordBatch(outcomes = [], { nowMs = Date.now(), totalConfigured = 0, massOutageAborted = false } = {}) {
+      const now = safeNowMs(nowMs);
+      const list = Array.isArray(outcomes) ? outcomes : [];
+      const activeOutcomes = list.filter((o) => isPlainObject(o) && o.storeId && !o.skippedByCircuit && o.errorType !== 'circuit_open');
+      const transportFailures = activeOutcomes.filter((o) => isTransportError(o));
+      const transportRatio = activeOutcomes.length > 0 ? transportFailures.length / activeOutcomes.length : 0;
+      const ratioThreshold = Number(this.cfg.massOutageRatio || 0.65);
+
+      const runnerTransportOutage = Boolean(massOutageAborted)
+        || (activeOutcomes.length >= 5 && transportFailures.length >= 5 && transportRatio >= ratioThreshold);
+
+      if (runnerTransportOutage) {
+        // Proaktywny guard: awaria sieci/DNS po stronie runnera — NIE trippujemy sklepów w cooldown!
+        const baseSummary = this.summary({ nowMs: now, totalConfigured });
+        return {
+          updated: {},
+          massOutageAborted: true,
+          transportFailureRatio: Math.round(transportRatio * 1000) / 1000,
+          summary: {
+            ...baseSummary,
+            massOutageDetected: true,
+            massOutageAborted: true,
+          },
+        };
+      }
+
       const updated = {};
-      for (const o of (Array.isArray(outcomes) ? outcomes : [])) {
-        const dec = this.recordOutcome(o, { nowMs });
+      for (const o of list) {
+        const dec = this.recordOutcome(o, { nowMs: now });
         if (dec) updated[dec.storeId] = dec;
       }
       return {
         updated,
-        summary: this.summary({ nowMs }),
+        massOutageAborted: false,
+        summary: this.summary({ nowMs: now, totalConfigured }),
       };
     }
 
     forceOpen(storeId, { errorType = 'http_403', cooldownMinutes = 60, errorMessage = 'Manual cooldown', nowMs = Date.now() } = {}) {
+      const now = safeNowMs(nowMs);
       const rec = this.getRecord(storeId);
-      const nowIso = new Date(nowMs).toISOString();
+      const nowIso = new Date(now).toISOString();
       const mins = Math.max(1, Math.min(this.cfg.maxCooldownMinutes, Number(cooldownMinutes || 60)));
       rec.state = STATES.OPEN;
       rec.tripCount = Math.max(1, Number(rec.tripCount || 0) + 1);
@@ -412,18 +551,20 @@
       rec.lastErrorType = normalizeErrorType(errorType);
       rec.lastErrorMessage = String(errorMessage).slice(0, 240);
       rec.openedAt = nowIso;
-      rec.openedMs = nowMs;
+      rec.openedMs = now;
       rec.cooldownMinutes = mins;
-      rec.cooldownUntilMs = nowMs + mins * 60 * 1000;
+      rec.cooldownUntilMs = now + mins * 60 * 1000;
       rec.cooldownUntilAt = new Date(rec.cooldownUntilMs).toISOString();
-      return this.shouldScanStore(storeId, { nowMs });
+      return this.shouldScanStore(storeId, { nowMs: now });
     }
 
     resetStore(storeId) {
       const id = String(storeId);
-      if (this.state.stores[id]) {
+      if (isPlainObject(this.state.stores[id])) {
         const prev = this.state.stores[id];
         this.state.stores[id] = defaultStoreRecord(id, prev.storeName, prev.layer);
+      } else {
+        delete this.state.stores[id];
       }
       return true;
     }
@@ -434,7 +575,8 @@
     }
 
     summary({ nowMs = Date.now(), totalConfigured = 0 } = {}) {
-      const entries = Object.values(this.state.stores);
+      const now = safeNowMs(nowMs);
+      const entries = Object.values(this.state.stores).filter((r) => isPlainObject(r));
       let closed = 0;
       let open = 0;
       let halfOpen = 0;
@@ -443,11 +585,11 @@
       const halfOpenStores = [];
 
       for (const rec of entries) {
-        const eff = effectiveState(rec, nowMs);
+        const eff = effectiveState(rec, now, this.cfg.maxCooldownMinutes);
         totalSkippedScans += Number(rec.totalSkippedScans || 0);
         if (eff === STATES.OPEN) {
           open++;
-          const rem = remainingCooldownMinutes(rec, nowMs);
+          const rem = remainingCooldownMinutes(rec, now, this.cfg.maxCooldownMinutes);
           openStores.push({
             storeId: rec.storeId,
             storeName: rec.storeName || rec.storeId,
@@ -483,7 +625,7 @@
 
       openStores.sort((a, b) => b.remainingMin - a.remainingMin || a.storeId.localeCompare(b.storeId));
       return {
-        generatedAt: new Date(nowMs).toISOString(),
+        generatedAt: new Date(now).toISOString(),
         trackedStores: entries.length,
         closed,
         open,
@@ -491,6 +633,7 @@
         totalSkippedScans,
         openRatio,
         massOutageDetected,
+        massOutageAborted: false,
         openStores,
         halfOpenStores,
       };

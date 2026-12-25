@@ -465,6 +465,11 @@
             <option value="sneakerbaas_eu">Sneakerbaas NL (EUR — UE 0% cła)</option>
             <option value="shinzo_eu">Shinzo Paris FR (EUR — UE 0% cła)</option>
             <option value="slamjam_eu">Slam Jam IT (EUR — UE 0% cła)</option>
+            <option value="naked_cph_eu">Naked CPH DK (EUR — UE 0% cła)</option>
+            <option value="solebox_eu">Solebox DE (EUR — UE 0% cła)</option>
+            <option value="courir_eu">Courir FR (EUR — UE 0% cła)</option>
+            <option value="footlocker_eu">Foot Locker EU (EUR — UE 0% cła)</option>
+            <option value="asos_eu">ASOS EU (EUR — DDP w cenie)</option>
           </select>
         </label>
         <label>Cena zakupu (waluta sklepu)<input type="number" step="0.01" min="1" id="impPrice" class="input" value="125"></label>
@@ -714,9 +719,21 @@
   };
 
   const esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const safeHref = u => {
+    try {
+      const p = new URL(String(u || '').trim());
+      return (p.protocol === 'https:' || p.protocol === 'http:') ? esc(p.href) : '#';
+    } catch { return '#'; }
+  };
+  const safeImg = u => {
+    try {
+      const p = new URL(String(u || '').trim());
+      return (p.protocol === 'https:' || p.protocol === 'http:') ? esc(p.href) : '';
+    } catch { return ''; }
+  };
   const fmtPln = n => Number.isFinite(Number(n)) ? `${Math.round(Number(n))} zł` : '—';
-  const r2 = n => Math.round((Number(n || 0) + Number.EPSILON) * 100) / 100;
-  const r1 = n => Math.round((Number(n || 0) + Number.EPSILON) * 10) / 10;
+  const r2 = n => { const v = Number(n || 0); return Math.sign(v) * Math.round(Math.abs(v) * 100 + 1e-9) / 100; };
+  const r1 = n => { const v = Number(n || 0); return Math.sign(v) * Math.round(Math.abs(v) * 10 + 1e-9) / 10; };
   const todayIso = () => new Date().toISOString().slice(0, 10);
 
   function showToast(msg) {
@@ -946,13 +963,13 @@
     const cbOpen = Number(h.circuitOpen || cb.open || rs.circuitOpenStores || 0);
     const pfStats = computePfStats(portfolioItems);
     document.getElementById('kpiRow').innerHTML = `
-      <span class="kpi"><span class="dot green"></span>${h.green || 0} OK</span>
-      <span class="kpi"><span class="dot yellow"></span>${h.yellow || 0} Uwaga</span>
-      <span class="kpi"><span class="dot red"></span>${h.red || 0} Błąd</span>
-      <span class="kpi" title="Sklepy w automatycznym cooldownie Circuit Breaker (0 ms skip)"><span class="dot cooldown"></span>${cbOpen} Cooldown</span>
+      <span class="kpi"><span class="dot green"></span>${Number(h.green) || 0} OK</span>
+      <span class="kpi"><span class="dot yellow"></span>${Number(h.yellow) || 0} Uwaga</span>
+      <span class="kpi"><span class="dot red"></span>${Number(h.red) || 0} Błąd</span>
+      <span class="kpi" title="Sklepy w automatycznym cooldownie Circuit Breaker (0 ms skip)"><span class="dot cooldown"></span>${Number(cbOpen) || 0} Cooldown</span>
       <span class="kpi">⚡ ${(DATA.arbitrage || []).length} Arbitraż</span>
-      <span class="kpi">🚨 ${diffAlertsCount} Drop/Restock</span>
-      <span class="kpi">🛡️ ${rs.antiFakeBlocked || 0} Fake zablok.</span>
+      <span class="kpi">🚨 ${Number(diffAlertsCount) || 0} Drop/Restock</span>
+      <span class="kpi">🛡️ ${Number(rs.antiFakeBlocked) || 0} Fake zablok.</span>
       <span class="kpi">💼 ${pfStats.totalProfit >= 0 ? '+' : ''}${Math.round(pfStats.totalProfit)} zł zysku</span>
     `;
     document.getElementById('tabFeedBadge').textContent = `(${feedItems.length})`;
@@ -1079,8 +1096,9 @@
         const label = restockSet.has(sz) ? `🔥 ${sz}` : sz;
         return `<span class="sz ${cls}">${esc(label)}</span>`;
       }).join('') || '<span class="sz">Sprawdź rozmiary</span>';
-      const imgHtml = item.imageUrl
-        ? `<img class="thumb" src="${esc(item.imageUrl)}" alt="${esc(item.title)}" loading="lazy">`
+      const safeImgSrc = safeImg(item.imageUrl);
+      const imgHtml = safeImgSrc
+        ? `<img class="thumb" src="${safeImgSrc}" alt="${esc(item.title)}" loading="lazy">`
         : `<div class="thumb-fallback">👟</div>`;
       const scoreBadge = item.resellScore ? `<span class="tag tag-score">🏆 ${Number(item.resellScore)}/100</span>` : '';
       const sizeBadge = item.sizeTier && item.sizeTier !== 'UNKNOWN' ? `<span class="tag tag-size-${esc(item.sizeTier)}">${esc(item.sizeTier)}</span>` : '';
@@ -1089,8 +1107,8 @@
       const afBadge = `<span class="tag tag-af-${esc(afVerdict)}" title="${esc(item.antiFakeSummary || 'Anti-Fake Score')}">🛡️ ${esc(afVerdict)} ${afScore}%</span>`;
       const bestPlatBadge = item.bestPlatformLabel ? `<span class="tag tag-best-plat">🎯 ${esc(item.bestPlatformLabel)}</span>` : '';
       const benchBadge = (item.benchmarkMatch && item.benchmarkMatch.targetBuyPLN)
-        ? `<span class="tag tag-bench">📊 Target ≤${Math.round(item.benchmarkMatch.targetBuyPLN)} zł • ~${item.benchmarkMatch.estSellDays || '?'}d</span>` : '';
-      const arbBadge = item.isArbitrage ? `<span class="tag tag-arb">⚡ ARBITRAŻ (${item.peerStoresCount || 1} • ${fmtPln(item.marketMedianPLN)})</span>` : '';
+        ? `<span class="tag tag-bench">📊 Target ≤${Math.round(Number(item.benchmarkMatch.targetBuyPLN) || 0)} zł • ~${esc(item.benchmarkMatch.estSellDays || '?')}d</span>` : '';
+      const arbBadge = item.isArbitrage ? `<span class="tag tag-arb">⚡ ARBITRAŻ (${Number(item.peerStoresCount) || 1} • ${fmtPln(item.marketMedianPLN)})</span>` : '';
       const discBadge = item.discountPct > 0 ? `<span class="tag tag-disc">-${Math.round(item.discountPct)}%</span>` : '';
       let diffBadge = '';
       if (item.diffEventType === 'PRICE_ERROR') {
@@ -1141,13 +1159,13 @@
           </div>
           <div class="sizes-row">${sizesHtml}</div>
           <div class="card-actions">
-            <a class="btn btn-buy" href="${esc(item.url)}" target="_blank" rel="noopener noreferrer">Kup teraz ↗</a>
+            <a class="btn btn-buy" href="${safeHref(item.url)}" target="_blank" rel="noopener noreferrer">Kup teraz ↗</a>
             <button type="button" class="btn btn-portfolio js-add-pf" data-feed-idx="${idx}">+ Portfolio</button>
             ${skuBtn}
-            <a class="btn btn-link" href="${esc(links.stockx)}" target="_blank" rel="noopener noreferrer">StockX</a>
-            <a class="btn btn-link" href="${esc(links.vinted)}" target="_blank" rel="noopener noreferrer">Vinted</a>
-            <a class="btn btn-link" href="${esc(links.goat)}" target="_blank" rel="noopener noreferrer">GOAT</a>
-            <a class="btn btn-link" href="${esc(links.klekt)}" target="_blank" rel="noopener noreferrer">Klekt</a>
+            <a class="btn btn-link" href="${safeHref(links.stockx)}" target="_blank" rel="noopener noreferrer">StockX</a>
+            <a class="btn btn-link" href="${safeHref(links.vinted)}" target="_blank" rel="noopener noreferrer">Vinted</a>
+            <a class="btn btn-link" href="${safeHref(links.goat)}" target="_blank" rel="noopener noreferrer">GOAT</a>
+            <a class="btn btn-link" href="${safeHref(links.klekt)}" target="_blank" rel="noopener noreferrer">Klekt</a>
           </div>
         </article>`;
     }).join('');
@@ -1283,6 +1301,11 @@
     sneakerbaas_eu: { name: 'Sneakerbaas NL', zone: 'EU', cur: 'EUR', fx: 4.30, ship: 12.95, free: 150, ddp: true, broker: 0 },
     shinzo_eu: { name: 'Shinzo Paris FR', zone: 'EU', cur: 'EUR', fx: 4.30, ship: 15.0, free: 200, ddp: true, broker: 0 },
     slamjam_eu: { name: 'Slam Jam IT', zone: 'EU', cur: 'EUR', fx: 4.30, ship: 15.0, free: 250, ddp: true, broker: 0 },
+    naked_cph_eu: { name: 'Naked CPH DK', zone: 'EU', cur: 'EUR', fx: 4.30, ship: 15.0, free: 200, ddp: true, broker: 0 },
+    solebox_eu: { name: 'Solebox DE', zone: 'EU', cur: 'EUR', fx: 4.30, ship: 10.0, free: 150, ddp: true, broker: 0 },
+    courir_eu: { name: 'Courir FR', zone: 'EU', cur: 'EUR', fx: 4.30, ship: 10.0, free: 150, ddp: true, broker: 0 },
+    footlocker_eu: { name: 'Foot Locker EU', zone: 'EU', cur: 'EUR', fx: 4.30, ship: 6.99, free: 85, ddp: true, broker: 0 },
+    asos_eu: { name: 'ASOS EU (DDP)', zone: 'UK_DDP', cur: 'EUR', fx: 4.30, ship: 5.0, free: 45, ddp: true, broker: 0 },
   };
   const IMP_DUTY = { footwear: 0.169, footwear_leather: 0.08, apparel: 0.12 };
   const IMP_SELL_FEES = {
@@ -1489,7 +1512,7 @@
       if (v === null || v === undefined) return '';
       if (isNum) return Number(v).toFixed(2).replace('.', ',');
       let s = String(v);
-      if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
+      if (/^[\t\r\n ]*[=+\-@]|^[\t\r]/.test(s)) s = `'${s}`;
       return /[;"\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
     };
     const head = ['Lp.', 'Data sprzedaży', 'SKU', 'Opis', 'Cena zakupu (PLN)', 'Platforma', 'Prowizja (PLN)', 'Wysyłka sprzedawcy (PLN)', 'Cena sprzedaży (PLN)', 'Zysk netto (PLN)', 'ROI (%)', 'Sklep zakupu'].join(';');
@@ -1586,7 +1609,13 @@
   });
   document.getElementById('btnPfExportCsv').addEventListener('click', () => {
     const cols = ['id', 'purchaseDate', 'sku', 'brand', 'model', 'sizeEU', 'sourceStore', 'buyPricePLN', 'buyShippingPLN', 'totalBuyCostPLN', 'status', 'platform', 'sellPricePLN', 'feePLN', 'sellShippingPLN', 'soldDate', 'netProfitPLN', 'roiPct', 'holdDays'];
-    const csvEsc = v => { const s = v === null || v === undefined ? '' : String(v); return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+    const csvEsc = v => {
+      if (v === null || v === undefined) return '';
+      if (typeof v === 'number') return Number.isFinite(v) ? String(v) : '';
+      let s = String(v);
+      if (/^[\t\r\n ]*[=+\-@]|^[\t\r]/.test(s) && !/^-?\d+(?:\.\d+)?$/.test(s.trim())) s = `'${s}`;
+      return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+    };
     const csv = [cols.join(','), ...portfolioItems.map(x => cols.map(c => csvEsc(x[c])).join(','))].join('\n');
     downloadBlob('flip_portfolio.csv', csv, 'text/csv;charset=utf-8');
   });

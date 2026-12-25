@@ -174,11 +174,14 @@
   };
 
   function r2(val) {
-    return Math.round((Number(val) + Number.EPSILON) * 100) / 100;
+    const v = Number(val);
+    if (!Number.isFinite(v)) return 0;
+    return Math.sign(v) * Math.round(Math.abs(v) * 100 + 1e-9) / 100;
   }
 
   function num(val, fallback = 0) {
-    const n = Number(val);
+    if (val === undefined || val === null || val === '' || typeof val === 'boolean') return fallback;
+    const n = Number(String(val).trim().replace(',', '.'));
     return Number.isFinite(n) ? n : fallback;
   }
 
@@ -247,7 +250,7 @@
     const buyPricePln = Math.max(0, num(opts.buyPricePln, 0));
     const inboundShippingPln = Math.max(0, num(opts.inboundShippingPln, 0));
     const buyCurrency = String(opts.buyCurrency || 'PLN').toUpperCase();
-    const buyFxSpreadPln = buyCurrency !== 'PLN' ? r2(buyPricePln * 0.015) : 0.0;
+    const buyFxSpreadPln = buyCurrency !== 'PLN' ? r2((buyPricePln + inboundShippingPln) * 0.015) : 0.0;
 
     const category = opts.category === 'apparel' ? 'apparel' : 'footwear';
     const condition = String(opts.condition || 'DS').toUpperCase();
@@ -260,21 +263,25 @@
 
     // 1. Prowizja platformy (z uwzględnieniem poziomów StockX i ratingu GOAT).
     let commissionPct = p.commissionPct;
-    let outboundShippingPln = p.outboundShippingPln;
+    let outboundShippingPln = effectiveSalePln > 0 ? p.outboundShippingPln : 0.0;
     let levelNote = '';
     if (platformId === 'stockx') {
       const lvl = Math.min(5, Math.max(1, Math.round(num(opts.stockxLevel, 1))));
       const stx = STOCKX_LEVELS[lvl] || STOCKX_LEVELS[1];
       commissionPct = stx.commissionPct;
-      outboundShippingPln = opts.outboundShippingPln != null ? Math.max(0, num(opts.outboundShippingPln, 0)) : stx.shippingPln;
+      outboundShippingPln = effectiveSalePln > 0
+        ? (opts.outboundShippingPln != null ? Math.max(0, num(opts.outboundShippingPln, 0)) : stx.shippingPln)
+        : 0.0;
       levelNote = stx.label;
     } else if (platformId === 'goat') {
       const rating = num(opts.goatSellerRating, 95);
       commissionPct = goatCommissionPct(rating);
-      outboundShippingPln = opts.outboundShippingPln != null ? Math.max(0, num(opts.outboundShippingPln, 0)) : p.outboundShippingPln;
+      outboundShippingPln = effectiveSalePln > 0
+        ? (opts.outboundShippingPln != null ? Math.max(0, num(opts.outboundShippingPln, 0)) : p.outboundShippingPln)
+        : 0.0;
       levelNote = `Rating ${rating} (${Math.round(commissionPct * 1000) / 10}%)`;
     } else if (opts.outboundShippingPln != null) {
-      outboundShippingPln = Math.max(0, num(opts.outboundShippingPln, 0));
+      outboundShippingPln = effectiveSalePln > 0 ? Math.max(0, num(opts.outboundShippingPln, 0)) : 0.0;
     }
 
     let commissionPln = effectiveSalePln * commissionPct;
@@ -288,25 +295,34 @@
 
     // 2. Opłaty transakcyjne, stałe, wypłata (cash-out), opcjonalne wyróżnienie.
     const processingFeePln = r2(effectiveSalePln * p.processingPct);
-    const fixedFeePln = effectiveSalePln > 0 ? r2(p.fixedFeePln) : 0.0;
-    const listingPromoPln = Math.max(0, num(opts.listingPromoPln, 0));
+    const fixedFeeEligible = platformId === 'allegro_lokalnie'
+      ? effectiveSalePln >= 45
+      : effectiveSalePln > 0;
+    const fixedFeePln = fixedFeeEligible ? r2(p.fixedFeePln) : 0.0;
+    const listingPromoPln = effectiveSalePln > 0 ? Math.max(0, num(opts.listingPromoPln, 0)) : 0.0;
 
     // GOAT pobiera 2,9% cash-out od kwoty po potrąceniu prowizji i opłaty stałej.
     const preCashoutBase = Math.max(0, effectiveSalePln - commissionPln - fixedFeePln - outboundShippingPln);
     const payoutCashoutPln = p.payoutCashoutPct > 0 ? r2(preCashoutBase * p.payoutCashoutPct) : 0.0;
 
-    // 3. Bufor negocjacji, przewalutowanie wypłaty FX, pakowanie i ryzyko zwrotu.
-    const negPct = opts.negotiationPct != null ? Math.max(0, num(opts.negotiationPct, 0)) : p.defaultNegotiationPct;
+    // 3. Bufor negococjacji, przewalutowanie wypłaty FX, pakowanie i ryzyko zwrotu.
+    const rawNegPct = opts.negotiationPct != null ? num(opts.negotiationPct, 0) : p.defaultNegotiationPct;
+    const negPct = Math.min(1, Math.max(0, rawNegPct));
     const negotiationBufferPln = r2(effectiveSalePln * negPct);
-    const payoutBeforeFx = Math.max(0, effectiveSalePln - commissionPln - processingFeePln - fixedFeePln - payoutCashoutPln - outboundShippingPln);
+    const payoutBeforeFx = Math.max(
+      0,
+      effectiveSalePln - commissionPln - processingFeePln - fixedFeePln - payoutCashoutPln - listingPromoPln - negotiationBufferPln - outboundShippingPln
+    );
     const payoutFxSpreadPln = p.fxSpreadPct > 0 ? r2(payoutBeforeFx * p.fxSpreadPct) : 0.0;
 
-    const packagingPln = opts.packagingPln != null
-      ? Math.max(0, num(opts.packagingPln, 0))
-      : (category === 'footwear' ? (p.region === 'EU' ? 5.0 : 8.0) : 4.5);
+    const packagingPln = effectiveSalePln > 0
+      ? (opts.packagingPln != null
+        ? Math.max(0, num(opts.packagingPln, 0))
+        : (category === 'footwear' ? (p.region === 'EU' ? 5.0 : 8.0) : 4.5))
+      : 0.0;
 
     const returnRiskOrigin = opts.returnRiskOrigin || 'pl';
-    const returnRiskPln = calcReturnRiskPln(buyPricePln, returnRiskOrigin);
+    const returnRiskPln = effectiveSalePln > 0 ? calcReturnRiskPln(buyPricePln, returnRiskOrigin) : 0.0;
 
     const totalBuyCostPln = r2(buyPricePln + inboundShippingPln + buyFxSpreadPln);
     const platformDirectFeesPln = r2(commissionPln + processingFeePln + fixedFeePln + payoutCashoutPln + listingPromoPln);
@@ -315,7 +331,7 @@
     );
 
     const payoutNetBeforeTaxPln = r2(effectiveSalePln - platformDirectFeesPln - outboundShippingPln - negotiationBufferPln - payoutFxSpreadPln);
-    const profitBeforeTaxPln = r2(effectiveSalePln - totalSellingCostsPln - totalBuyCostPln);
+    const profitBeforeTaxPln = effectiveSalePln > 0 ? r2(effectiveSalePln - totalSellingCostsPln - totalBuyCostPln) : 0.0;
 
     // 4. Podatek (PL).
     const taxKey = TAX_MODELS[opts.taxMode] ? opts.taxMode : 'ryczalt_3';
@@ -329,9 +345,13 @@
       taxPln = r2(profitBeforeTaxPln * taxCfg.rate);
     }
 
-    const netProfitPln = r2(profitBeforeTaxPln - taxPln);
-    const roiPct = totalBuyCostPln > 0 && effectiveSalePln > 0 ? Math.round((1000 * netProfitPln) / totalBuyCostPln) / 10 : 0.0;
-    const marginPct = effectiveSalePln > 0 ? Math.round((1000 * netProfitPln) / effectiveSalePln) / 10 : 0.0;
+    const netProfitPln = effectiveSalePln > 0 ? r2(profitBeforeTaxPln - taxPln) : 0.0;
+    const roiPct = totalBuyCostPln > 0 && effectiveSalePln > 0
+      ? Math.sign(netProfitPln) * Math.round((Math.abs(netProfitPln) / totalBuyCostPln) * 1000 + 1e-9) / 10
+      : 0.0;
+    const marginPct = effectiveSalePln > 0
+      ? Math.sign(netProfitPln) * Math.round((Math.abs(netProfitPln) / effectiveSalePln) * 1000 + 1e-9) / 10
+      : 0.0;
 
     return {
       platform: platformId,
@@ -394,7 +414,12 @@
 
     const eligible = allResults
       .filter((x) => x.eligible && x.effective_sale_pln > 0)
-      .sort((a, b) => (b.net_profit_pln - a.net_profit_pln) || (b.roi_pct - a.roi_pct));
+      .sort((a, b) =>
+        (b.net_profit_pln - a.net_profit_pln)
+        || (b.roi_pct - a.roi_pct)
+        || (a.total_selling_costs_pln - b.total_selling_costs_pln)
+        || ((PLATFORMS[a.platform]?.defaultNegotiationPct || 0) - (PLATFORMS[b.platform]?.defaultNegotiationPct || 0))
+      );
 
     const ineligible = allResults.filter((x) => !x.eligible || x.effective_sale_pln <= 0);
     const best = eligible[0] || null;
@@ -406,12 +431,14 @@
       const sign = best.net_profit_pln >= 0 ? '+' : '';
       const runnerUp = eligible[1];
       const deltaTxt = runnerUp
-        ? ` (+${r2(best.net_profit_pln - runnerUp.net_profit_pln)} zł więcej niż ${runnerUp.platform_label})`
+        ? ` (+${r2(best.net_profit_pln - runnerUp.net_profit_pln)} zł lepiej niż ${runnerUp.platform_label})`
         : '';
-      recommendation = `Najwyższy zysk netto: ${best.platform_label} → ${sign}${Math.round(best.net_profit_pln)} zł netto (ROI ${best.roi_pct}%)${deltaTxt}.`;
+      const headline = best.net_profit_pln > 0 ? 'Najwyższy zysk netto' : 'Najmniejsza strata (nieopłacalne)';
+      recommendation = `${headline}: ${best.platform_label} → ${sign}${Math.round(best.net_profit_pln)} zł netto (ROI ${best.roi_pct}%)${deltaTxt}.`;
     }
 
     return {
+      profitable: Boolean(best && best.net_profit_pln > 0),
       best_platform: best ? {
         platform: best.platform,
         platform_label: best.platform_label,
@@ -434,8 +461,7 @@
    * - `break_even_buy_pln`: cena zakupu, przy której realny zysk netto = 0 zł (próg rentowności),
    * - `target_buy_pln`: maksymalna cena zakupu gwarantująca min. `targetProfitPln` ORAZ `targetRoiPct`.
    *
-   * Używa deterministycznego wyszukiwania binarnego na dokładnej funkcji `calculatePlatformNet`,
-   * dzięki czemu uwzględnia nieliniowe progi (cap prowizji, min/max bufora zwrotu, podatek dochodowy/ryczałt).
+   * Używa deterministycznego wyszukiwania binarnego w liczbach całkowitych na dokładnej funkcji `calculatePlatformNet`.
    */
   function solveBuyThresholds(platformId, opts = {}) {
     const sale = Math.max(0, num(opts.salePricePln, 0));
@@ -447,15 +473,17 @@
     }
 
     function bisectMaxBuy(predicate) {
+      const maxInt = Math.floor(sale);
+      if (maxInt < 1 || !predicate(1)) return 0;
+      if (predicate(maxInt)) return maxInt;
       let lo = 1;
-      let hi = sale;
-      if (sale < 1 || !predicate(lo)) return 0;
-      for (let i = 0; i < 36; i++) {
-        const mid = (lo + hi) / 2;
+      let hi = maxInt;
+      while (hi - lo > 1) {
+        const mid = Math.floor((lo + hi) / 2);
         if (predicate(mid)) lo = mid;
         else hi = mid;
       }
-      return Math.floor(lo);
+      return lo;
     }
 
     const breakEven = bisectMaxBuy((buy) => {
@@ -465,7 +493,7 @@
 
     const targetBuy = bisectMaxBuy((buy) => {
       const r = calculatePlatformNet(platformId, { ...opts, buyPricePln: buy });
-      return r.eligible && r.net_profit_pln >= targetProfit && r.roi_pct >= targetRoi;
+      return r.eligible && r.total_buy_cost_pln > 0 && r.net_profit_pln >= targetProfit && r.roi_pct >= targetRoi;
     });
 
     return {
@@ -492,18 +520,28 @@
     const sz = benchmarkEntry.sizes[tier];
     if (!sz) return null;
 
-    const buy = Math.max(0, num(buyPricePln, 0));
-    const marginToBreakEven = r2(sz.break_even_buy_pln - buy);
-    const marginToTarget = r2(sz.target_buy_pln - buy);
-
-    let action = 'SKIP';
-    if (buy <= sz.target_buy_pln && tier !== 'BRICK') {
-      action = 'STRONG_BUY';
-    } else if (buy <= sz.target_buy_pln && tier === 'BRICK') {
-      action = 'CAUTIOUS_BRICK_BUY';
-    } else if (buy <= sz.break_even_buy_pln) {
-      action = 'NEGOTIATE_OR_THIN';
+    const buy = num(buyPricePln, 0);
+    if (!Number.isFinite(buy) || buy <= 0) {
+      return {
+        model: `${benchmarkEntry.brand} ${benchmarkEntry.model}`,
+        sku: benchmarkEntry.sku,
+        size_tier: tier,
+        buy_price_pln: 0,
+        benchmark_resale_pln: sz.market_resale_pln,
+        target_buy_pln: sz.target_buy_pln,
+        break_even_buy_pln: sz.break_even_buy_pln,
+        margin_to_target_pln: 0,
+        margin_to_break_even_pln: 0,
+        action: 'INVALID_INPUT',
+        best_platform: null,
+        comparison: null,
+      };
     }
+
+    const inboundShip = Math.max(0, num(opts.inboundShippingPln, 0));
+    const effectiveBuy = r2(buy + inboundShip);
+    const marginToBreakEven = r2(sz.break_even_buy_pln - effectiveBuy);
+    const marginToTarget = r2(sz.target_buy_pln - effectiveBuy);
 
     const comparison = compareAllPlatforms({
       buyPricePln: buy,
@@ -512,10 +550,20 @@
       condition: opts.condition || 'DS',
       taxMode: opts.taxMode || 'ryczalt_3',
       returnRiskOrigin: opts.returnRiskOrigin || 'pl',
-      inboundShippingPln: opts.inboundShippingPln || 0,
+      inboundShippingPln: inboundShip,
       stockxLevel: opts.stockxLevel || 1,
       goatSellerRating: opts.goatSellerRating || 95,
     });
+
+    const bestNet = comparison.best_platform ? comparison.best_platform.net_profit_pln : -Infinity;
+    let action = 'SKIP';
+    if (bestNet > 0 && effectiveBuy <= sz.target_buy_pln && tier !== 'BRICK') {
+      action = 'STRONG_BUY';
+    } else if (bestNet > 0 && effectiveBuy <= sz.target_buy_pln && tier === 'BRICK') {
+      action = 'CAUTIOUS_BRICK_BUY';
+    } else if (bestNet >= 0 && effectiveBuy <= sz.break_even_buy_pln) {
+      action = 'NEGOTIATE_OR_THIN';
+    }
 
     return {
       model: `${benchmarkEntry.brand} ${benchmarkEntry.model}`,

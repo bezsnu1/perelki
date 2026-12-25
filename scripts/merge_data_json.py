@@ -21,6 +21,8 @@ import tempfile
 import time
 from typing import Any
 
+from datetime import datetime, timezone
+
 ROOT = Path(__file__).resolve().parents[1]
 LENS_REL = "data/lens_live.json"
 STORES_REL = "data/store_prices.json"
@@ -28,9 +30,26 @@ FEEDS_PREFIX = "data/feeds7/"
 
 
 def _int(val: Any) -> int:
+    if val is None or isinstance(val, bool):
+        return 0
+    if isinstance(val, int):
+        return val
+    if isinstance(val, float):
+        return int(val) if math.isfinite(val) else 0
+    s = str(val).strip()
+    if not s:
+        return 0
     try:
-        return int(val or 0)
-    except (TypeError, ValueError):
+        f = float(s)
+        return int(f) if math.isfinite(f) else 0
+    except ValueError:
+        pass
+    try:
+        dt = datetime.fromisoformat(s.replace("Z", "+00:00"))
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        return int(dt.timestamp())
+    except ValueError:
         return 0
 
 
@@ -117,8 +136,8 @@ def merge_lens_record(ours: dict, theirs: dict, now: int) -> dict:
 def merge_lens_maps(ours: dict, theirs: dict, *, now: int | None = None, prune_days: float | None = None) -> tuple[dict, dict]:
     """Deterministycznie scala dwa slowniki data/lens_live.json."""
     now_ts = int(now if now is not None else time.time())
-    ours_clean = {k: v for k, v in (ours or {}).items() if isinstance(v, dict)}
-    theirs_clean = {k: v for k, v in (theirs or {}).items() if isinstance(v, dict)}
+    ours_clean = {k: v for k, v in ours.items() if isinstance(v, dict)} if isinstance(ours, dict) else {}
+    theirs_clean = {k: v for k, v in theirs.items() if isinstance(v, dict)} if isinstance(theirs, dict) else {}
     all_keys = sorted(set(ours_clean) | set(theirs_clean))
     out: dict[str, dict] = {}
     stats = {
@@ -197,8 +216,8 @@ def merge_store_record(ours: dict, theirs: dict) -> dict:
 def merge_store_prices(ours: dict, theirs: dict, *, now: int | None = None, prune_days: float | None = None) -> tuple[dict, dict]:
     """Deterministycznie scala dwa slowniki data/store_prices.json."""
     now_ts = int(now if now is not None else time.time())
-    ours_clean = {k: v for k, v in (ours or {}).items() if isinstance(v, dict)}
-    theirs_clean = {k: v for k, v in (theirs or {}).items() if isinstance(v, dict)}
+    ours_clean = {k: v for k, v in ours.items() if isinstance(v, dict)} if isinstance(ours, dict) else {}
+    theirs_clean = {k: v for k, v in theirs.items() if isinstance(v, dict)} if isinstance(theirs, dict) else {}
     all_keys = sorted(set(ours_clean) | set(theirs_clean))
     out: dict[str, dict] = {}
     stats = {
@@ -246,12 +265,28 @@ def merge_store_prices(ours: dict, theirs: dict, *, now: int | None = None, prun
 
 
 def merge_feed_snapshot(ours: dict, theirs: dict) -> tuple[dict, dict]:
-    """Dla migawki pojedynczego wezla (feeds7/*.json) wybiera nowszy stamp."""
-    so = _int((ours or {}).get("stamp"))
-    st = _int((theirs or {}).get("stamp"))
-    if st >= so and isinstance(theirs, dict) and theirs.get("format") == 7:
+    """Dla migawki pojedynczego wezla (feeds7/*.json) wybiera nowszy stamp (z przemiennym tie-breakerem)."""
+    ours_valid = isinstance(ours, dict) and ours.get("format") == 7
+    theirs_valid = isinstance(theirs, dict) and theirs.get("format") == 7
+    so = _int(ours.get("stamp")) if isinstance(ours, dict) else 0
+    st = _int(theirs.get("stamp")) if isinstance(theirs, dict) else 0
+    if theirs_valid and not ours_valid:
         return theirs, {"winner": "theirs", "ours_stamp": so, "theirs_stamp": st, "items": len(theirs.get("items") or [])}
-    return ours, {"winner": "ours", "ours_stamp": so, "theirs_stamp": st, "items": len((ours or {}).get("items") or [])}
+    if ours_valid and not theirs_valid:
+        return ours, {"winner": "ours", "ours_stamp": so, "theirs_stamp": st, "items": len(ours.get("items") or [])}
+    if theirs_valid and ours_valid:
+        if st > so:
+            return theirs, {"winner": "theirs", "ours_stamp": so, "theirs_stamp": st, "items": len(theirs.get("items") or [])}
+        if so > st:
+            return ours, {"winner": "ours", "ours_stamp": so, "theirs_stamp": st, "items": len(ours.get("items") or [])}
+        # Ten sam stamp: przemienny, deterministyczny wybor (wiecej itemow -> kanoniczny JSON)
+        ro = (len(ours.get("items") or []), json.dumps(ours, sort_keys=True, ensure_ascii=False))
+        rt = (len(theirs.get("items") or []), json.dumps(theirs, sort_keys=True, ensure_ascii=False))
+        if rt >= ro:
+            return theirs, {"winner": "theirs", "ours_stamp": so, "theirs_stamp": st, "items": len(theirs.get("items") or [])}
+        return ours, {"winner": "ours", "ours_stamp": so, "theirs_stamp": st, "items": len(ours.get("items") or [])}
+    fallback = ours if isinstance(ours, dict) else (theirs if isinstance(theirs, dict) else {})
+    return fallback, {"winner": "ours", "ours_stamp": so, "theirs_stamp": st, "items": len(fallback.get("items") or [])}
 
 
 def _check_finite(obj: Any, path: str = "$") -> list[str]:
@@ -270,6 +305,8 @@ def _check_finite(obj: Any, path: str = "$") -> list[str]:
 def verify_json_file(path: Path) -> dict:
     """Weryfikuje integralnosc pliku JSON danych skanera."""
     rel = path.as_posix()
+    if not path.exists():
+        return {"path": rel, "ok": False, "errors": [f"file does not exist: {rel}"]}
     errors: list[str] = []
     try:
         raw = path.read_text(encoding="utf-8")
@@ -327,16 +364,42 @@ def verify_json_file(path: Path) -> dict:
 def write_canonical_json(path: Path, data: Any) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     text = json.dumps(data, ensure_ascii=False, allow_nan=False, separators=(",", ":"), sort_keys=True)
-    with tempfile.NamedTemporaryFile("w", encoding="utf-8", delete=False, dir=path.parent) as tmp:
-        tmp.write(text)
-    os.replace(tmp.name, path)
+    tmp_name: str | None = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            "w",
+            encoding="utf-8",
+            delete=False,
+            dir=path.parent,
+            prefix=f".{path.name}.",
+            suffix=".tmp",
+        ) as tmp:
+            tmp_name = tmp.name
+            tmp.write(text)
+            tmp.flush()
+            os.fsync(tmp.fileno())
+        os.chmod(tmp_name, 0o644)
+        os.replace(tmp_name, path)
+        tmp_name = None
+    finally:
+        if tmp_name and os.path.exists(tmp_name):
+            try:
+                os.unlink(tmp_name)
+            except OSError:
+                pass
 
 
 def _git_show_json(root: Path, spec: str) -> dict:
     proc = subprocess.run(["git", "show", spec], cwd=root, capture_output=True, text=True, encoding="utf-8")
     if proc.returncode != 0:
         return {}
-    return json.loads(proc.stdout)
+    try:
+        parsed = json.loads(proc.stdout)
+    except json.JSONDecodeError as exc:
+        raise RuntimeError(f"Invalid JSON in git object {spec}: {exc}") from exc
+    if not isinstance(parsed, dict):
+        raise RuntimeError(f"Expected JSON object in git object {spec}, got {type(parsed).__name__}")
+    return parsed
 
 
 def resolve_git_conflicts(root: Path = ROOT, now: int | None = None, prune_days: float | None = None) -> list[dict]:
@@ -383,13 +446,14 @@ def main() -> int:
         return 0
 
     if args.verify is not None:
-        paths = [Path(p) for p in args.verify] if args.verify else [
+        explicit = bool(args.verify)
+        paths = [Path(p) for p in args.verify] if explicit else [
             ROOT / LENS_REL,
             ROOT / STORES_REL,
             *sorted((ROOT / "data" / "feeds7").glob("*.json")),
         ]
-        results = [verify_json_file(p) for p in paths if p.exists()]
-        ok = all(r["ok"] for r in results)
+        results = [verify_json_file(p) for p in paths] if explicit else [verify_json_file(p) for p in paths if p.exists()]
+        ok = bool(results) and all(r["ok"] for r in results)
         print(json.dumps({"ok": ok, "files": results}, ensure_ascii=False, indent=2))
         return 0 if ok else 1
 

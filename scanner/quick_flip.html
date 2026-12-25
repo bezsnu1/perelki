@@ -168,6 +168,9 @@
           <option value="shinzo_eu">Shinzo Paris FR (EUR — 0% cła)</option>
           <option value="slamjam_eu">Slam Jam IT (EUR — 0% cła)</option>
           <option value="courir_eu">Courir FR (EUR — 0% cła)</option>
+          <option value="solebox_eu">Solebox DE (EUR — 0% cła)</option>
+          <option value="footlocker_eu">Foot Locker EU (EUR — 0% cła)</option>
+          <option value="asos_eu">ASOS EU (EUR — DDP w cenie)</option>
         </select>
       </label>
       <label>Stan towaru
@@ -418,11 +421,14 @@ var EMBEDDED_BENCHMARKS = globalThis.EMBEDDED_BENCHMARKS = /*BENCHMARKS_DATA*/{"
   };
 
   function r2(val) {
-    return Math.round((Number(val) + Number.EPSILON) * 100) / 100;
+    const v = Number(val);
+    if (!Number.isFinite(v)) return 0;
+    return Math.sign(v) * Math.round(Math.abs(v) * 100 + 1e-9) / 100;
   }
 
   function num(val, fallback = 0) {
-    const n = Number(val);
+    if (val === undefined || val === null || val === '' || typeof val === 'boolean') return fallback;
+    const n = Number(String(val).trim().replace(',', '.'));
     return Number.isFinite(n) ? n : fallback;
   }
 
@@ -491,7 +497,7 @@ var EMBEDDED_BENCHMARKS = globalThis.EMBEDDED_BENCHMARKS = /*BENCHMARKS_DATA*/{"
     const buyPricePln = Math.max(0, num(opts.buyPricePln, 0));
     const inboundShippingPln = Math.max(0, num(opts.inboundShippingPln, 0));
     const buyCurrency = String(opts.buyCurrency || 'PLN').toUpperCase();
-    const buyFxSpreadPln = buyCurrency !== 'PLN' ? r2(buyPricePln * 0.015) : 0.0;
+    const buyFxSpreadPln = buyCurrency !== 'PLN' ? r2((buyPricePln + inboundShippingPln) * 0.015) : 0.0;
 
     const category = opts.category === 'apparel' ? 'apparel' : 'footwear';
     const condition = String(opts.condition || 'DS').toUpperCase();
@@ -504,21 +510,25 @@ var EMBEDDED_BENCHMARKS = globalThis.EMBEDDED_BENCHMARKS = /*BENCHMARKS_DATA*/{"
 
     // 1. Prowizja platformy (z uwzględnieniem poziomów StockX i ratingu GOAT).
     let commissionPct = p.commissionPct;
-    let outboundShippingPln = p.outboundShippingPln;
+    let outboundShippingPln = effectiveSalePln > 0 ? p.outboundShippingPln : 0.0;
     let levelNote = '';
     if (platformId === 'stockx') {
       const lvl = Math.min(5, Math.max(1, Math.round(num(opts.stockxLevel, 1))));
       const stx = STOCKX_LEVELS[lvl] || STOCKX_LEVELS[1];
       commissionPct = stx.commissionPct;
-      outboundShippingPln = opts.outboundShippingPln != null ? Math.max(0, num(opts.outboundShippingPln, 0)) : stx.shippingPln;
+      outboundShippingPln = effectiveSalePln > 0
+        ? (opts.outboundShippingPln != null ? Math.max(0, num(opts.outboundShippingPln, 0)) : stx.shippingPln)
+        : 0.0;
       levelNote = stx.label;
     } else if (platformId === 'goat') {
       const rating = num(opts.goatSellerRating, 95);
       commissionPct = goatCommissionPct(rating);
-      outboundShippingPln = opts.outboundShippingPln != null ? Math.max(0, num(opts.outboundShippingPln, 0)) : p.outboundShippingPln;
+      outboundShippingPln = effectiveSalePln > 0
+        ? (opts.outboundShippingPln != null ? Math.max(0, num(opts.outboundShippingPln, 0)) : p.outboundShippingPln)
+        : 0.0;
       levelNote = `Rating ${rating} (${Math.round(commissionPct * 1000) / 10}%)`;
     } else if (opts.outboundShippingPln != null) {
-      outboundShippingPln = Math.max(0, num(opts.outboundShippingPln, 0));
+      outboundShippingPln = effectiveSalePln > 0 ? Math.max(0, num(opts.outboundShippingPln, 0)) : 0.0;
     }
 
     let commissionPln = effectiveSalePln * commissionPct;
@@ -532,25 +542,34 @@ var EMBEDDED_BENCHMARKS = globalThis.EMBEDDED_BENCHMARKS = /*BENCHMARKS_DATA*/{"
 
     // 2. Opłaty transakcyjne, stałe, wypłata (cash-out), opcjonalne wyróżnienie.
     const processingFeePln = r2(effectiveSalePln * p.processingPct);
-    const fixedFeePln = effectiveSalePln > 0 ? r2(p.fixedFeePln) : 0.0;
-    const listingPromoPln = Math.max(0, num(opts.listingPromoPln, 0));
+    const fixedFeeEligible = platformId === 'allegro_lokalnie'
+      ? effectiveSalePln >= 45
+      : effectiveSalePln > 0;
+    const fixedFeePln = fixedFeeEligible ? r2(p.fixedFeePln) : 0.0;
+    const listingPromoPln = effectiveSalePln > 0 ? Math.max(0, num(opts.listingPromoPln, 0)) : 0.0;
 
     // GOAT pobiera 2,9% cash-out od kwoty po potrąceniu prowizji i opłaty stałej.
     const preCashoutBase = Math.max(0, effectiveSalePln - commissionPln - fixedFeePln - outboundShippingPln);
     const payoutCashoutPln = p.payoutCashoutPct > 0 ? r2(preCashoutBase * p.payoutCashoutPct) : 0.0;
 
-    // 3. Bufor negocjacji, przewalutowanie wypłaty FX, pakowanie i ryzyko zwrotu.
-    const negPct = opts.negotiationPct != null ? Math.max(0, num(opts.negotiationPct, 0)) : p.defaultNegotiationPct;
+    // 3. Bufor negococjacji, przewalutowanie wypłaty FX, pakowanie i ryzyko zwrotu.
+    const rawNegPct = opts.negotiationPct != null ? num(opts.negotiationPct, 0) : p.defaultNegotiationPct;
+    const negPct = Math.min(1, Math.max(0, rawNegPct));
     const negotiationBufferPln = r2(effectiveSalePln * negPct);
-    const payoutBeforeFx = Math.max(0, effectiveSalePln - commissionPln - processingFeePln - fixedFeePln - payoutCashoutPln - outboundShippingPln);
+    const payoutBeforeFx = Math.max(
+      0,
+      effectiveSalePln - commissionPln - processingFeePln - fixedFeePln - payoutCashoutPln - listingPromoPln - negotiationBufferPln - outboundShippingPln
+    );
     const payoutFxSpreadPln = p.fxSpreadPct > 0 ? r2(payoutBeforeFx * p.fxSpreadPct) : 0.0;
 
-    const packagingPln = opts.packagingPln != null
-      ? Math.max(0, num(opts.packagingPln, 0))
-      : (category === 'footwear' ? (p.region === 'EU' ? 5.0 : 8.0) : 4.5);
+    const packagingPln = effectiveSalePln > 0
+      ? (opts.packagingPln != null
+        ? Math.max(0, num(opts.packagingPln, 0))
+        : (category === 'footwear' ? (p.region === 'EU' ? 5.0 : 8.0) : 4.5))
+      : 0.0;
 
     const returnRiskOrigin = opts.returnRiskOrigin || 'pl';
-    const returnRiskPln = calcReturnRiskPln(buyPricePln, returnRiskOrigin);
+    const returnRiskPln = effectiveSalePln > 0 ? calcReturnRiskPln(buyPricePln, returnRiskOrigin) : 0.0;
 
     const totalBuyCostPln = r2(buyPricePln + inboundShippingPln + buyFxSpreadPln);
     const platformDirectFeesPln = r2(commissionPln + processingFeePln + fixedFeePln + payoutCashoutPln + listingPromoPln);
@@ -559,7 +578,7 @@ var EMBEDDED_BENCHMARKS = globalThis.EMBEDDED_BENCHMARKS = /*BENCHMARKS_DATA*/{"
     );
 
     const payoutNetBeforeTaxPln = r2(effectiveSalePln - platformDirectFeesPln - outboundShippingPln - negotiationBufferPln - payoutFxSpreadPln);
-    const profitBeforeTaxPln = r2(effectiveSalePln - totalSellingCostsPln - totalBuyCostPln);
+    const profitBeforeTaxPln = effectiveSalePln > 0 ? r2(effectiveSalePln - totalSellingCostsPln - totalBuyCostPln) : 0.0;
 
     // 4. Podatek (PL).
     const taxKey = TAX_MODELS[opts.taxMode] ? opts.taxMode : 'ryczalt_3';
@@ -573,9 +592,13 @@ var EMBEDDED_BENCHMARKS = globalThis.EMBEDDED_BENCHMARKS = /*BENCHMARKS_DATA*/{"
       taxPln = r2(profitBeforeTaxPln * taxCfg.rate);
     }
 
-    const netProfitPln = r2(profitBeforeTaxPln - taxPln);
-    const roiPct = totalBuyCostPln > 0 && effectiveSalePln > 0 ? Math.round((1000 * netProfitPln) / totalBuyCostPln) / 10 : 0.0;
-    const marginPct = effectiveSalePln > 0 ? Math.round((1000 * netProfitPln) / effectiveSalePln) / 10 : 0.0;
+    const netProfitPln = effectiveSalePln > 0 ? r2(profitBeforeTaxPln - taxPln) : 0.0;
+    const roiPct = totalBuyCostPln > 0 && effectiveSalePln > 0
+      ? Math.sign(netProfitPln) * Math.round((Math.abs(netProfitPln) / totalBuyCostPln) * 1000 + 1e-9) / 10
+      : 0.0;
+    const marginPct = effectiveSalePln > 0
+      ? Math.sign(netProfitPln) * Math.round((Math.abs(netProfitPln) / effectiveSalePln) * 1000 + 1e-9) / 10
+      : 0.0;
 
     return {
       platform: platformId,
@@ -638,7 +661,12 @@ var EMBEDDED_BENCHMARKS = globalThis.EMBEDDED_BENCHMARKS = /*BENCHMARKS_DATA*/{"
 
     const eligible = allResults
       .filter((x) => x.eligible && x.effective_sale_pln > 0)
-      .sort((a, b) => (b.net_profit_pln - a.net_profit_pln) || (b.roi_pct - a.roi_pct));
+      .sort((a, b) =>
+        (b.net_profit_pln - a.net_profit_pln)
+        || (b.roi_pct - a.roi_pct)
+        || (a.total_selling_costs_pln - b.total_selling_costs_pln)
+        || ((PLATFORMS[a.platform]?.defaultNegotiationPct || 0) - (PLATFORMS[b.platform]?.defaultNegotiationPct || 0))
+      );
 
     const ineligible = allResults.filter((x) => !x.eligible || x.effective_sale_pln <= 0);
     const best = eligible[0] || null;
@@ -650,12 +678,14 @@ var EMBEDDED_BENCHMARKS = globalThis.EMBEDDED_BENCHMARKS = /*BENCHMARKS_DATA*/{"
       const sign = best.net_profit_pln >= 0 ? '+' : '';
       const runnerUp = eligible[1];
       const deltaTxt = runnerUp
-        ? ` (+${r2(best.net_profit_pln - runnerUp.net_profit_pln)} zł więcej niż ${runnerUp.platform_label})`
+        ? ` (+${r2(best.net_profit_pln - runnerUp.net_profit_pln)} zł lepiej niż ${runnerUp.platform_label})`
         : '';
-      recommendation = `Najwyższy zysk netto: ${best.platform_label} → ${sign}${Math.round(best.net_profit_pln)} zł netto (ROI ${best.roi_pct}%)${deltaTxt}.`;
+      const headline = best.net_profit_pln > 0 ? 'Najwyższy zysk netto' : 'Najmniejsza strata (nieopłacalne)';
+      recommendation = `${headline}: ${best.platform_label} → ${sign}${Math.round(best.net_profit_pln)} zł netto (ROI ${best.roi_pct}%)${deltaTxt}.`;
     }
 
     return {
+      profitable: Boolean(best && best.net_profit_pln > 0),
       best_platform: best ? {
         platform: best.platform,
         platform_label: best.platform_label,
@@ -678,8 +708,7 @@ var EMBEDDED_BENCHMARKS = globalThis.EMBEDDED_BENCHMARKS = /*BENCHMARKS_DATA*/{"
    * - `break_even_buy_pln`: cena zakupu, przy której realny zysk netto = 0 zł (próg rentowności),
    * - `target_buy_pln`: maksymalna cena zakupu gwarantująca min. `targetProfitPln` ORAZ `targetRoiPct`.
    *
-   * Używa deterministycznego wyszukiwania binarnego na dokładnej funkcji `calculatePlatformNet`,
-   * dzięki czemu uwzględnia nieliniowe progi (cap prowizji, min/max bufora zwrotu, podatek dochodowy/ryczałt).
+   * Używa deterministycznego wyszukiwania binarnego w liczbach całkowitych na dokładnej funkcji `calculatePlatformNet`.
    */
   function solveBuyThresholds(platformId, opts = {}) {
     const sale = Math.max(0, num(opts.salePricePln, 0));
@@ -691,15 +720,17 @@ var EMBEDDED_BENCHMARKS = globalThis.EMBEDDED_BENCHMARKS = /*BENCHMARKS_DATA*/{"
     }
 
     function bisectMaxBuy(predicate) {
+      const maxInt = Math.floor(sale);
+      if (maxInt < 1 || !predicate(1)) return 0;
+      if (predicate(maxInt)) return maxInt;
       let lo = 1;
-      let hi = sale;
-      if (sale < 1 || !predicate(lo)) return 0;
-      for (let i = 0; i < 36; i++) {
-        const mid = (lo + hi) / 2;
+      let hi = maxInt;
+      while (hi - lo > 1) {
+        const mid = Math.floor((lo + hi) / 2);
         if (predicate(mid)) lo = mid;
         else hi = mid;
       }
-      return Math.floor(lo);
+      return lo;
     }
 
     const breakEven = bisectMaxBuy((buy) => {
@@ -709,7 +740,7 @@ var EMBEDDED_BENCHMARKS = globalThis.EMBEDDED_BENCHMARKS = /*BENCHMARKS_DATA*/{"
 
     const targetBuy = bisectMaxBuy((buy) => {
       const r = calculatePlatformNet(platformId, { ...opts, buyPricePln: buy });
-      return r.eligible && r.net_profit_pln >= targetProfit && r.roi_pct >= targetRoi;
+      return r.eligible && r.total_buy_cost_pln > 0 && r.net_profit_pln >= targetProfit && r.roi_pct >= targetRoi;
     });
 
     return {
@@ -736,18 +767,28 @@ var EMBEDDED_BENCHMARKS = globalThis.EMBEDDED_BENCHMARKS = /*BENCHMARKS_DATA*/{"
     const sz = benchmarkEntry.sizes[tier];
     if (!sz) return null;
 
-    const buy = Math.max(0, num(buyPricePln, 0));
-    const marginToBreakEven = r2(sz.break_even_buy_pln - buy);
-    const marginToTarget = r2(sz.target_buy_pln - buy);
-
-    let action = 'SKIP';
-    if (buy <= sz.target_buy_pln && tier !== 'BRICK') {
-      action = 'STRONG_BUY';
-    } else if (buy <= sz.target_buy_pln && tier === 'BRICK') {
-      action = 'CAUTIOUS_BRICK_BUY';
-    } else if (buy <= sz.break_even_buy_pln) {
-      action = 'NEGOTIATE_OR_THIN';
+    const buy = num(buyPricePln, 0);
+    if (!Number.isFinite(buy) || buy <= 0) {
+      return {
+        model: `${benchmarkEntry.brand} ${benchmarkEntry.model}`,
+        sku: benchmarkEntry.sku,
+        size_tier: tier,
+        buy_price_pln: 0,
+        benchmark_resale_pln: sz.market_resale_pln,
+        target_buy_pln: sz.target_buy_pln,
+        break_even_buy_pln: sz.break_even_buy_pln,
+        margin_to_target_pln: 0,
+        margin_to_break_even_pln: 0,
+        action: 'INVALID_INPUT',
+        best_platform: null,
+        comparison: null,
+      };
     }
+
+    const inboundShip = Math.max(0, num(opts.inboundShippingPln, 0));
+    const effectiveBuy = r2(buy + inboundShip);
+    const marginToBreakEven = r2(sz.break_even_buy_pln - effectiveBuy);
+    const marginToTarget = r2(sz.target_buy_pln - effectiveBuy);
 
     const comparison = compareAllPlatforms({
       buyPricePln: buy,
@@ -756,10 +797,20 @@ var EMBEDDED_BENCHMARKS = globalThis.EMBEDDED_BENCHMARKS = /*BENCHMARKS_DATA*/{"
       condition: opts.condition || 'DS',
       taxMode: opts.taxMode || 'ryczalt_3',
       returnRiskOrigin: opts.returnRiskOrigin || 'pl',
-      inboundShippingPln: opts.inboundShippingPln || 0,
+      inboundShippingPln: inboundShip,
       stockxLevel: opts.stockxLevel || 1,
       goatSellerRating: opts.goatSellerRating || 95,
     });
+
+    const bestNet = comparison.best_platform ? comparison.best_platform.net_profit_pln : -Infinity;
+    let action = 'SKIP';
+    if (bestNet > 0 && effectiveBuy <= sz.target_buy_pln && tier !== 'BRICK') {
+      action = 'STRONG_BUY';
+    } else if (bestNet > 0 && effectiveBuy <= sz.target_buy_pln && tier === 'BRICK') {
+      action = 'CAUTIOUS_BRICK_BUY';
+    } else if (bestNet >= 0 && effectiveBuy <= sz.break_even_buy_pln) {
+      action = 'NEGOTIATE_OR_THIN';
+    }
 
     return {
       model: `${benchmarkEntry.brand} ${benchmarkEntry.model}`,
@@ -1092,7 +1143,7 @@ if (typeof require !== 'undefined' && typeof module !== 'undefined' && require.m
     svd_eu: { id: 'svd_eu', name: 'SVD Sivasdescalzo (ES -> PL)', country: 'ES', zone: 'EU', currency: 'EUR', shippingNative: 15.0, freeShippingFromNative: 250.0, ddpIncluded: true, carrier: 'none', notes: 'UE (Hiszpania) — 0% cła, VAT w cenie.' },
     asphaltgold_eu: { id: 'asphaltgold_eu', name: 'Asphaltgold (DE -> PL)', country: 'DE', zone: 'EU', currency: 'EUR', shippingNative: 9.90, freeShippingFromNative: 150.0, ddpIncluded: true, carrier: 'none', notes: 'UE (Niemcy) — 0% cła, VAT w cenie.' },
     solebox_eu: { id: 'solebox_eu', name: 'Solebox (DE -> PL)', country: 'DE', zone: 'EU', currency: 'EUR', shippingNative: 12.0, freeShippingFromNative: 200.0, ddpIncluded: true, carrier: 'none', notes: 'UE (Niemcy) — 0% cła, VAT w cenie.' },
-    footlocker_eu: { id: 'footlocker_eu', name: 'Foot Locker EU', country: 'DE', zone: 'EU', currency: 'EUR', shippingNative: 9.99, freeShippingFromNative: 120.0, ddpIncluded: true, carrier: 'none', notes: 'UE — 0% cła, VAT w cenie.' },
+    footlocker_eu: { id: 'footlocker_eu', name: 'Foot Locker EU', country: 'EU', zone: 'EU', currency: 'EUR', shippingNative: 9.99, freeShippingFromNative: 120.0, ddpIncluded: true, carrier: 'none', notes: 'UE — 0% cła, VAT w cenie.' },
     courir_eu: { id: 'courir_eu', name: 'Courir (FR/EU -> PL)', country: 'FR', zone: 'EU', currency: 'EUR', shippingNative: 12.0, freeShippingFromNative: 150.0, ddpIncluded: true, carrier: 'none', notes: 'UE (Francja) — 0% cła, VAT w cenie.' },
     afew_eu: { id: 'afew_eu', name: 'AFEW Store (DE -> PL)', country: 'DE', zone: 'EU', currency: 'EUR', shippingNative: 9.95, freeShippingFromNative: 150.0, ddpIncluded: true, carrier: 'none', notes: 'UE (Niemcy) — 0% cła, VAT w cenie.' },
     einhalb43_eu: { id: 'einhalb43_eu', name: '43einhalb (DE -> PL)', country: 'DE', zone: 'EU', currency: 'EUR', shippingNative: 9.95, freeShippingFromNative: 150.0, ddpIncluded: true, carrier: 'none', notes: 'UE (Niemcy) — 0% cła, VAT w cenie.' },
@@ -1108,6 +1159,11 @@ if (typeof require !== 'undefined' && typeof module !== 'undefined' && require.m
     // --- Polska ---
     pl_domestic: { id: 'pl_domestic', name: 'Sklep PL (krajowy)', country: 'PL', zone: 'PL', currency: 'PLN', shippingNative: 0.0, freeShippingFromNative: 0.0, ddpIncluded: true, carrier: 'none', notes: 'Zakup krajowy PL — 0% cła, 0% FX.' },
   };
+
+  const EU_COUNTRY_CODES = new Set([
+    'AT', 'BE', 'BG', 'HR', 'CY', 'CZ', 'DK', 'EE', 'FI', 'FR', 'DE', 'GR', 'HU',
+    'IE', 'IT', 'LV', 'LT', 'LU', 'MT', 'NL', 'PL', 'PT', 'RO', 'SK', 'SI', 'ES', 'SE', 'EU',
+  ]);
 
   const STORE_ALIASES = {
     footpatrol: 'footpatrol_uk',
@@ -1140,15 +1196,19 @@ if (typeof require !== 'undefined' && typeof module !== 'undefined' && require.m
   };
 
   function r2(n) {
-    return Math.round((Number(n) + Number.EPSILON) * 100) / 100;
+    const v = Number(n);
+    if (!Number.isFinite(v)) return 0;
+    return Math.sign(v) * Math.round(Math.abs(v) * 100 + 1e-9) / 100;
   }
 
   function r1(n) {
-    return Math.round((Number(n) + Number.EPSILON) * 10) / 10;
+    const v = Number(n);
+    if (!Number.isFinite(v)) return 0;
+    return Math.sign(v) * Math.round(Math.abs(v) * 10 + 1e-9) / 10;
   }
 
   function num(val, fallback = 0) {
-    if (val === undefined || val === null || val === '') return fallback;
+    if (val === undefined || val === null || val === '' || typeof val === 'boolean') return fallback;
     const n = Number(String(val).replace(',', '.'));
     return Number.isFinite(n) ? n : fallback;
   }
@@ -1160,18 +1220,34 @@ if (typeof require !== 'undefined' && typeof module !== 'undefined' && require.m
   }
 
   /**
-   * Oblicza pełny koszt lądowania (Landed Cost PLN) dla oferty ze sklepu UK / EU / PL.
+   * Oblicza pełny koszt lądowania (Landed Cost PLN) dla oferty ze sklepu UK / EU / US / non-EU / PL.
    */
   function calculateImportCost(opts = {}) {
     const profile = resolveStoreProfile(opts.store || opts.storeId || '');
     const fxRates = { ...DEFAULT_FX_RATES, ...(opts.fxRates || {}) };
 
-    const zone = String(opts.zone || (profile ? profile.zone : '') || '').toUpperCase() ||
-      (String(opts.country || '').toUpperCase() === 'GB' || String(opts.country || '').toUpperCase() === 'UK'
-        ? (opts.ddpIncluded ? 'UK_DDP' : 'UK_DDU')
-        : (String(opts.currency || '').toUpperCase() === 'PLN' ? 'PL' : 'EU'));
+    const rawCountry = String(opts.country || (profile ? profile.country : '') || '').trim().toUpperCase();
+    let zone = String(opts.zone || (profile ? profile.zone : '') || '').trim().toUpperCase();
+    if (!zone) {
+      if (rawCountry === 'GB' || rawCountry === 'UK') {
+        zone = opts.ddpIncluded ? 'UK_DDP' : 'UK_DDU';
+      } else if (rawCountry === 'US' || rawCountry === 'USA') {
+        zone = opts.ddpIncluded ? 'US_DDP' : 'US_DDU';
+      } else if (rawCountry === 'PL') {
+        zone = 'PL';
+      } else if (rawCountry && EU_COUNTRY_CODES.has(rawCountry)) {
+        zone = 'EU';
+      } else if (rawCountry) {
+        zone = opts.ddpIncluded ? 'NON_EU_DDP' : 'NON_EU_DDU';
+      } else {
+        zone = String(opts.currency || '').toUpperCase() === 'PLN' ? 'PL' : 'EU';
+      }
+    }
 
-    const currency = String(opts.currency || (profile ? profile.currency : (zone.startsWith('UK') ? 'GBP' : (zone === 'PL' ? 'PLN' : 'EUR')))).toUpperCase();
+    const defaultCurForZone = zone.startsWith('UK')
+      ? 'GBP'
+      : (zone.startsWith('US') ? 'USD' : (zone === 'PL' ? 'PLN' : 'EUR'));
+    const currency = String(opts.currency || (profile ? profile.currency : defaultCurForZone)).toUpperCase();
     const fxRate = num(fxRates[currency], 0);
     if (fxRate <= 0) {
       throw new Error(`Unsupported currency or FX rate: ${currency}`);
@@ -1184,11 +1260,16 @@ if (typeof require !== 'undefined' && typeof module !== 'undefined' && require.m
 
     const shippingDefault = profile ? profile.shippingNative : (zone === 'PL' ? 0 : 10);
     const freeFromDefault = profile ? profile.freeShippingFromNative : null;
-    const shippingCfg = opts.shippingNative != null ? Math.max(0, num(opts.shippingNative, 0)) : shippingDefault;
-    const freeFrom = opts.freeShippingFromNative !== undefined ? opts.freeShippingFromNative : freeFromDefault;
-    const shippingNative = (freeFrom !== null && freeFrom !== undefined && priceNativeEffective >= Number(freeFrom))
+    const explicitShipping = opts.shippingNative != null;
+    const shippingCfg = explicitShipping ? Math.max(0, num(opts.shippingNative, 0)) : shippingDefault;
+    const freeFrom = opts.freeShippingFromNative !== undefined
+      ? opts.freeShippingFromNative
+      : (explicitShipping ? null : freeFromDefault);
+    const shippingNative = priceNativeEffective <= 0
       ? 0.0
-      : r2(shippingCfg);
+      : ((freeFrom !== null && freeFrom !== undefined && priceNativeEffective >= Number(freeFrom))
+        ? 0.0
+        : r2(shippingCfg));
 
     const goodsPln = r2(priceNativeEffective * fxRate);
     const shippingPln = r2(shippingNative * fxRate);
@@ -1201,27 +1282,35 @@ if (typeof require !== 'undefined' && typeof module !== 'undefined' && require.m
 
     const ddpIncluded = opts.ddpIncluded !== undefined
       ? Boolean(opts.ddpIncluded)
-      : (profile ? Boolean(profile.ddpIncluded) : (zone === 'EU' || zone === 'PL' || zone === 'UK_DDP'));
+      : (profile ? Boolean(profile.ddpIncluded) : (zone === 'EU' || zone === 'PL' || zone.endsWith('_DDP')));
 
     const category = String(opts.category || 'footwear').toLowerCase();
-    const isNonEuDdu = (zone === 'UK_DDU' || zone === 'NON_EU_DDU' || zone === 'US_DDU') && !ddpIncluded;
+    const isNonEuZone = zone !== 'EU' && zone !== 'PL';
+    const isNonEuDdu = isNonEuZone && !ddpIncluded;
 
-    const eurRate = num(fxRates.EUR, DEFAULT_FX_RATES.EUR);
-    const intrinsicValueEur = eurRate > 0 ? r2(goodsPln / eurRate) : 0;
-    const exceedsDutyThreshold = isNonEuDdu && intrinsicValueEur > EU_CUSTOMS_DUTY_THRESHOLD_EUR;
+    const eurRate = num(fxRates.EUR, 0);
+    if (isNonEuDdu && eurRate <= 0) {
+      throw new Error(`Invalid EUR FX rate required for 150 EUR customs threshold evaluation: ${fxRates.EUR}`);
+    }
+    const rawIntrinsicEur = currency === 'EUR' ? priceNativeEffective : (eurRate > 0 ? goodsPln / eurRate : 0);
+    const intrinsicValueEur = r2(rawIntrinsicEur);
+    const exceedsDutyThreshold = isNonEuDdu && rawIntrinsicEur > EU_CUSTOMS_DUTY_THRESHOLD_EUR + 1e-9;
 
-    let dutyRatePct = 0.0;
+    let dutyRateFraction = 0.0;
     let customsDutyPln = 0.0;
     let importVatPln = 0.0;
     let courierClearanceFeePln = 0.0;
 
     if (isNonEuDdu && goodsPln > 0) {
       if (exceedsDutyThreshold) {
-        dutyRatePct = opts.dutyRatePct != null
-          ? Math.max(0, num(opts.dutyRatePct, 0))
-          : (EU_DUTY_RATES[category] ?? EU_DUTY_RATES.footwear);
+        if (opts.dutyRatePct != null) {
+          const rawDuty = Math.max(0, num(opts.dutyRatePct, 0));
+          dutyRateFraction = rawDuty > 1 ? rawDuty / 100 : rawDuty;
+        } else {
+          dutyRateFraction = EU_DUTY_RATES[category] ?? EU_DUTY_RATES.footwear;
+        }
         // Wartość celna CIF = towar + koszt przesyłki do granicy UE
-        customsDutyPln = r2((goodsPln + shippingPln) * dutyRatePct);
+        customsDutyPln = r2((goodsPln + shippingPln) * dutyRateFraction);
       }
       const vatBasePln = goodsPln + shippingPln + customsDutyPln;
       importVatPln = r2(vatBasePln * POLISH_IMPORT_VAT_RATE);
@@ -1241,13 +1330,14 @@ if (typeof require !== 'undefined' && typeof module !== 'undefined' && require.m
     const effectiveLandedCostPln = r2(grossLandedCostPln - recoverableVatPln);
     const landedOverheadPct = goodsPln > 0 ? r1(((effectiveLandedCostPln - goodsPln) / goodsPln) * 100) : 0;
 
+    const originLabel = zone.startsWith('UK') ? 'UK' : (zone.startsWith('US') ? 'USA' : 'spoza UE');
     let warningPl = '';
     if (isNonEuDdu && exceedsDutyThreshold) {
-      warningPl = `⚠️ Przesyłka z UK (DDU) > 150 EUR (${intrinsicValueEur} €): doliczono cło ${(dutyRatePct * 100).toFixed(1)}% (${customsDutyPln} zł) + 23% VAT (${importVatPln} zł) + odprawę (${courierClearanceFeePln} zł) = +${totalImportExtrasPln} zł!`;
+      warningPl = `⚠️ Przesyłka z ${originLabel} (DDU) > 150 EUR (${intrinsicValueEur} €): doliczono cło ${(dutyRateFraction * 100).toFixed(1)}% (${customsDutyPln} zł) + 23% VAT (${importVatPln} zł) + odprawę (${courierClearanceFeePln} zł) = +${totalImportExtrasPln} zł!`;
     } else if (isNonEuDdu) {
-      warningPl = `ℹ️ Przesyłka z UK (DDU) ≤ 150 EUR (${intrinsicValueEur} €): 0% cła, ale doliczono 23% VAT PL (${importVatPln} zł) + odprawę kuriera (${courierClearanceFeePln} zł) = +${totalImportExtrasPln} zł.`;
-    } else if (zone === 'UK_DDP') {
-      warningPl = '✅ Sklep UK w trybie DDP — VAT i cło rozliczone w cenie koszyka (0 zł dopłat przy doręczeniu).';
+      warningPl = `ℹ️ Przesyłka z ${originLabel} (DDU) ≤ 150 EUR (${intrinsicValueEur} €): 0% cła, ale doliczono 23% VAT PL (${importVatPln} zł) + odprawę kuriera (${courierClearanceFeePln} zł) = +${totalImportExtrasPln} zł.`;
+    } else if (isNonEuZone && ddpIncluded) {
+      warningPl = `✅ Sklep ${originLabel} w trybie DDP — VAT i cło rozliczone w cenie koszyka (0 zł dopłat przy doręczeniu).`;
     } else if (zone === 'EU') {
       warningPl = '✅ Jednolity Rynek UE (strefa EUR) — 0% cła, 0 zł agencji celnej, VAT w cenie.';
     } else {
@@ -1271,7 +1361,7 @@ if (typeof require !== 'undefined' && typeof module !== 'undefined' && require.m
       intrinsicValueEur,
       dutyThresholdEur: EU_CUSTOMS_DUTY_THRESHOLD_EUR,
       exceedsDutyThreshold,
-      dutyRatePct: r1(dutyRatePct * 100),
+      dutyRatePct: r1(dutyRateFraction * 100),
       customsDutyPln,
       importVatPln,
       courierClearanceFeePln,
@@ -1315,7 +1405,8 @@ if (typeof require !== 'undefined' && typeof module !== 'undefined' && require.m
         goatSellerRating: opts.goatSellerRating || 95,
       };
       if (opts.sellPlatform && platformFees.PLATFORMS[opts.sellPlatform]) {
-        platformResult = platformFees.calculatePlatformNet(opts.sellPlatform, feeOpts);
+        const specific = platformFees.calculatePlatformNet(opts.sellPlatform, feeOpts);
+        platformResult = specific.eligible !== false ? specific : null;
       } else {
         comparison = platformFees.compareAllPlatforms(feeOpts);
         platformResult = comparison.ranked[0] || null;
@@ -1327,6 +1418,7 @@ if (typeof require !== 'undefined' && typeof module !== 'undefined' && require.m
       platformResult = {
         platform: opts.sellPlatform || 'vinted',
         platform_label: 'Vinted PL (est.)',
+        eligible: true,
         net_profit_pln: netProfit,
         roi_pct: imp.effectiveLandedCostPln > 0 ? r1((netProfit / imp.effectiveLandedCostPln) * 100) : 0,
       };
@@ -1507,13 +1599,8 @@ if (typeof require !== 'undefined' && typeof module !== 'undefined' && require.m
     'overkillshop.com',
     'nakedcph.com',
     'kith.com',
-    'skstore.eu',
-    'ataf.pl',
     'chmielna20.pl',
-    'runcolors.pl',
     'basketzone.pl',
-    'footshop.eu',
-    'footshop.pl',
     'queens.global',
     'sneakerbaas.com',
     'shinzo.paris',
@@ -2894,7 +2981,7 @@ if (typeof require !== 'undefined' && typeof module !== 'undefined' && require.m
     return String(val).replace(/\0/g, '').replace(/^\ufeff/, '').slice(0, maxLen);
   }
 
-  function canonicalBrand(brandRaw = '', { sku = '', title = '' } = {}) {
+  function detectKnownBrand(brandRaw = '', { sku = '', title = '' } = {}) {
     const b = safeStr(brandRaw, 120).trim().toLowerCase();
     const t = safeStr(title, 240).toLowerCase();
     const s = safeStr(sku, 60).trim().toUpperCase();
@@ -2923,24 +3010,29 @@ if (typeof require !== 'undefined' && typeof module !== 'undefined' && require.m
       if (/^\d{4}[A-Z]\d{3}-\d{3}$/.test(s)) return 'asics';
       if (/^L\d{8}$/.test(s)) return 'salomon';
       if (/^(?:[A-Z]{2}\d{4}-\d{3}|\d{6}-\d{3})$/.test(s)) return 'nike';
-      if (/^(?:U|M|ML|MR|BB|W|CM|GC)\d{3,4}[A-Z]{1,3}\d?$/.test(s)) return 'new_balance';
+      if (/^(?:U|M|ML|MR|MT|MS|BB|W|WS|WL|CM|GC)\d{3,4}[A-Z]{1,3}\d?$/.test(s)) return 'new_balance';
       if (/^(?:[A-Z]{2}\d{4}|[A-Z]\d{5})$/.test(s)) return 'adidas';
     }
 
     const fromT = check(t);
     if (fromT) return fromT;
 
-    return 'nike';
+    return '';
+  }
+
+  function canonicalBrand(brandRaw = '', { sku = '', title = '' } = {}) {
+    return detectKnownBrand(brandRaw, { sku, title }) || 'nike';
   }
 
   /**
-   * Parsuje surowy token rozmiaru (np. "US 10.5", "US W 8.5", "6.5Y", "UK 9", "44⅔", "27.5 CM", "JP 285", "EU 43 1/3", "L").
+   * Parsuje surowy token rozmiaru (np. "US 10.5", "US W 8.5", "6.5Y", "GS 6.5", "TD 10C", "UK 9", "44⅔", "27.5 CM", "JP 285", "EU 43 1/3", "L").
    */
   function parseRawSizeToken(rawInput) {
     const cleaned = safeStr(rawInput, 120)
       .replace(/⅓/g, ' 1/3')
       .replace(/⅔/g, ' 2/3')
       .replace(/½/g, '.5')
+      .replace(/(\d{1,2})\s+1\/2\b/g, '$1.5')
       .replace(/\s+/g, ' ')
       .trim();
 
@@ -2948,16 +3040,21 @@ if (typeof require !== 'undefined' && typeof module !== 'undefined' && require.m
       return { valid: false, system: 'unknown', value: null, euString: '', genderHint: '', isYouthToken: false, isApparel: false, raw: '' };
     }
 
-    // Obsługa wielosegmentowego zapisu Shopify ("42 / Black / White", ale NIE rozbijaj "42 2/3" ani "EU 42 2/3")
+    // Obsługa wielosegmentowego zapisu ("42 2/3 / Black", "US 9.5 / UK 7 / EU 41")
+    // NIE rozbijaj ułamków 1/3 i 2/3! Preferuj jawne EU/EUR/FR jeśli obecne.
     let token = cleaned;
-    if (token.includes('/') && !/^(?:(?:EU|EUR|FR)\s*)?\d{2}\s+[12]\/3$/i.test(token)) {
-      const parts = token.split(/\s*\/\s*/).map((p) => p.trim()).filter(Boolean);
-      const picked = parts.find((p) => /^(?:EU|EUR|FR|US|UK|CM|JP|M|W|Y|GS)?\s*\d|^(?:XXS|2XS|XS|S|M|L|XL|XXL|2XL|3XL)$/i.test(p));
+    if (token.includes('/') && !/^(?:(?:EU|EUR|FR)\s*)?\d{2}\s+[12]\/3(?:\s*(?:EU|EUR|FR))?$/i.test(token)) {
+      const parts = token.split(/\s+\/\s+/).map((p) => p.trim()).filter(Boolean);
+      const splitParts = parts.length > 1
+        ? parts
+        : (/[12]\/3/.test(token) ? [token] : token.split(/\s*\/\s*/).map((p) => p.trim()).filter(Boolean));
+      const explicitEu = splitParts.find((p) => /^(?:EU|EUR|FR)\s*[:=]?\s*\d{2}|\d{2}(?:[.,]\d{1,2}|\s+[12]\/3)?\s*(?:EU|EUR|FR)$/i.test(p));
+      const picked = explicitEu || splitParts.find((p) => /^(?:EU|EUR|FR|US|UK|CM|JP|M|W|Y|GS|TD|PS)?\s*\d|^(?:XXS|2XS|XS|S|M|L|XL|XXL|2XL|3XL)$/i.test(p));
       if (picked) token = picked;
     }
 
     // Zapis wieloregionowy po przecinku ("US9.0,EU42.5,UK8.0") -> preferuj jawne EU
-    const multiEu = token.match(/(?:EU|EUR|FR)\s*[:=]?\s*(\d{2}(?:[.,]\d)?(?:\s+[12]\/3)?)/i);
+    const multiEu = token.match(/(?:EU|EUR|FR)\s*[:=]?\s*(\d{2}(?:[.,]\d{1,2})?(?:\s+[12]\/3)?)/i);
     if (multiEu && token.includes(',')) {
       const euTok = multiEu[1].replace(',', '.').replace(/\s+/g, ' ').trim();
       const euNum = euTokenToNum(euTok);
@@ -2991,15 +3088,17 @@ if (typeof require !== 'undefined' && typeof module !== 'undefined' && require.m
       };
     }
 
-    // Youth / GS tokeny: "6.5Y", "7Y", "US 6.5Y", "6.5 Y", "GS 6.5", "12C", "5K"
-    const mYouth = token.match(/^(?:(?:US|GS|YOUTH)\s*)?(\d{1,2}(?:[.,]5)?)\s*([YC]|K)\b/i);
+    // Youth / GS / TD / PS tokeny: "6.5Y", "7Y", "US 6.5Y", "GS 6.5", "TD 10C", "PS 2Y", "12C", "5K"
+    const mYouth = token.match(/^(?:(?:US|GS|TD|PS|YOUTH|KIDS)\s*)?(\d{1,2}(?:[.,]5)?)\s*([YC]|K)\b/i)
+      || token.match(/^(?:GS|TD|PS|YOUTH|KIDS)\s*[:#-]?\s*(?:US\s*)?(\d{1,2}(?:[.,]5)?)$/i);
     if (mYouth) {
       const v = Number(mYouth[1].replace(',', '.'));
-      const suffix = mYouth[2].toUpperCase();
+      const suffix = (mYouth[2] || '').toUpperCase();
+      const isGs = suffix === 'Y' || /^GS\b/i.test(token);
       if (Number.isFinite(v) && v >= 1 && v <= 15) {
         return {
           valid: true,
-          system: suffix === 'Y' ? 'US_GS' : 'US_KIDS',
+          system: isGs ? 'US_GS' : 'US_KIDS',
           value: v,
           euString: '',
           genderHint: 'gs',
@@ -3010,8 +3109,8 @@ if (typeof require !== 'undefined' && typeof module !== 'undefined' && require.m
       }
     }
 
-    // Jawny ułamek EU ("44 2/3", "EU 43 1/3", "FR 42 2/3")
-    const mEuFrac = token.match(/^(?:(?:EU|EUR|FR)\s*[:=]?\s*)?(\d{2})\s*([12]\/3)$/i);
+    // Jawny ułamek EU ("44 2/3", "EU 43 1/3", "42 2/3 EU", "FR 42 2/3")
+    const mEuFrac = token.match(/^(?:(?:EU|EUR|FR)\s*[:=]?\s*)?(\d{2})\s*([12]\/3)(?:\s*(?:EU|EUR|FR))?$/i);
     if (mEuFrac) {
       const base = Number(mEuFrac[1]);
       const frac = mEuFrac[2] === '1/3' ? 1 / 3 : 2 / 3;
@@ -3030,8 +3129,8 @@ if (typeof require !== 'undefined' && typeof module !== 'undefined' && require.m
       }
     }
 
-    // Jawny prefiks EU / EUR / FR ("EU 43", "EUR 42.5", "43 EU")
-    const mEu = token.match(/^(?:(?:EU|EUR|FR)\s*[:=]?\s*(\d{2}(?:[.,]\d)?)|(\d{2}(?:[.,]\d)?)\s*(?:EU|EUR|FR))$/i);
+    // Jawny prefiks EU / EUR / FR ("EU 43", "EUR 42.5", "EU 43.33", "43 EU")
+    const mEu = token.match(/^(?:(?:EU|EUR|FR)\s*[:=]?\s*(\d{2}(?:[.,]\d{1,2})?)|(\d{2}(?:[.,]\d{1,2})?)\s*(?:EU|EUR|FR))$/i);
     if (mEu) {
       const v = Number((mEu[1] || mEu[2]).replace(',', '.'));
       if (Number.isFinite(v) && v >= 16 && v <= 52) {
@@ -3138,8 +3237,8 @@ if (typeof require !== 'undefined' && typeof module !== 'undefined' && require.m
       }
     }
 
-    // Czysta liczba ("43", "44.5", "10.5")
-    const mPlain = token.match(/^(\d{1,2}(?:[.,]\d)?)$/);
+    // Czysta liczba ("43", "44.5", "44.67", "10.5")
+    const mPlain = token.match(/^(\d{1,2}(?:[.,]\d{1,2})?)$/);
     if (mPlain) {
       const v = Number(mPlain[1].replace(',', '.'));
       if (Number.isFinite(v)) {
@@ -3185,12 +3284,13 @@ if (typeof require !== 'undefined' && typeof module !== 'undefined' && require.m
     const p = parsedSize || parseRawSizeToken(size);
     const cleanSku = safeStr(sku, 60).trim().toUpperCase();
     const cleanTitle = safeStr(title, 300);
+    const cleanSize = safeStr(size, 120);
     const gRaw = safeStr(gender, 30).trim().toLowerCase();
 
     const youthReasons = [];
     if (p.isYouthToken) youthReasons.push(`size_token:${p.raw}`);
     if (cleanSku && GS_SKU_PATTERNS.some((rx) => rx.test(cleanSku))) youthReasons.push(`gs_sku:${cleanSku}`);
-    const mGsText = cleanTitle.match(GS_TEXT_RE);
+    const mGsText = `${cleanTitle} ${cleanSize}`.match(GS_TEXT_RE);
     if (mGsText) youthReasons.push(`gs_title:${mGsText[1].toLowerCase()}`);
     if (['gs', 'youth', 'kids', 'jr', 'td', 'ps'].includes(gRaw)) youthReasons.push(`explicit_gender:${gRaw}`);
 
@@ -3549,6 +3649,25 @@ if (typeof require !== 'undefined' && typeof module !== 'undefined' && require.m
       };
     }
 
+    // Pułapka GS / Youth — NIGDY nie oznaczaj jako dorosły HOT (również dla odzieży dziecięcej/młodzieżowej)!
+    if (conv.isYouthGS) {
+      return {
+        sizeNormalized: conv.eu || conv.inputRaw,
+        sizeEuNum: conv.euNum,
+        brand: conv.brand,
+        brandLabel: conv.brandLabel,
+        gender: 'gs',
+        genderShort: 'gs',
+        isYouthGS: true,
+        tier: 'BRICK',
+        liquidityCode: 'YOUTH_GS',
+        labelPl: LABELS.YOUTH_GS,
+        estSellDays: DAYS.YOUTH_GS,
+        conversion: conv,
+        warningsPl: conv.warningsPl,
+      };
+    }
+
     if (conv.isApparel || category === 'apparel') {
       const sz = conv.eu;
       let tier = 'BRICK';
@@ -3566,25 +3685,6 @@ if (typeof require !== 'undefined' && typeof module !== 'undefined' && require.m
         liquidityCode: tier,
         labelPl: LABELS[tier],
         estSellDays: DAYS[tier],
-        conversion: conv,
-        warningsPl: conv.warningsPl,
-      };
-    }
-
-    // Pułapka GS / Youth — NIGDY nie oznaczaj jako dorosły HOT!
-    if (conv.isYouthGS) {
-      return {
-        sizeNormalized: conv.eu || conv.inputRaw,
-        sizeEuNum: conv.euNum,
-        brand: conv.brand,
-        brandLabel: conv.brandLabel,
-        gender: 'gs',
-        genderShort: 'gs',
-        isYouthGS: true,
-        tier: 'BRICK',
-        liquidityCode: 'YOUTH_GS',
-        labelPl: LABELS.YOUTH_GS,
-        estSellDays: DAYS.YOUTH_GS,
         conversion: conv,
         warningsPl: conv.warningsPl,
       };
@@ -3658,6 +3758,7 @@ if (typeof require !== 'undefined' && typeof module !== 'undefined' && require.m
 
   return {
     BRAND_MATRICES,
+    detectKnownBrand,
     canonicalBrand,
     parseRawSizeToken,
     detectGenderAndYouth,
@@ -3768,11 +3869,18 @@ if (typeof require !== 'undefined' && typeof module !== 'undefined' && require.m
     { match: 'nakedcph.com', store: 'naked_cph_eu', platform: 'authorized_retail', isP2P: false, defaultCurrency: 'EUR' },
     { match: 'eu.kith.com', store: 'kith_eu', platform: 'authorized_retail', isP2P: false, defaultCurrency: 'EUR' },
     { match: 'courir.com', store: 'courir_eu', platform: 'authorized_retail', isP2P: false, defaultCurrency: 'EUR' },
+    { match: 'footshop.eu', store: 'footshop_eu', platform: 'authorized_retail', isP2P: false, defaultCurrency: 'EUR' },
+    { match: 'queens.global', store: 'queens_eu', platform: 'authorized_retail', isP2P: false, defaultCurrency: 'EUR' },
+    { match: 'sneakerbaas.com', store: 'sneakerbaas_eu', platform: 'authorized_retail', isP2P: false, defaultCurrency: 'EUR' },
+    { match: 'shinzo.paris', store: 'shinzo_eu', platform: 'authorized_retail', isP2P: false, defaultCurrency: 'EUR' },
+    { match: 'slamjam.com', store: 'slamjam_eu', platform: 'authorized_retail', isP2P: false, defaultCurrency: 'EUR' },
     { match: 'footlocker.', store: 'footlocker_eu', platform: 'authorized_retail', isP2P: false, defaultCurrency: 'EUR' },
     { match: 'asos.com', store: 'asos_eu', platform: 'authorized_retail', isP2P: false, defaultCurrency: 'EUR' },
     { match: 'eobuwie.', store: 'pl_domestic', platform: 'authorized_retail', isP2P: false, defaultCurrency: 'PLN' },
     { match: 'modivo.', store: 'pl_domestic', platform: 'authorized_retail', isP2P: false, defaultCurrency: 'PLN' },
     { match: 'sizeer.', store: 'pl_domestic', platform: 'authorized_retail', isP2P: false, defaultCurrency: 'PLN' },
+    { match: 'jdsports.pl', store: 'pl_domestic', platform: 'authorized_retail', isP2P: false, defaultCurrency: 'PLN' },
+    { match: 'zalando-lounge.', store: 'pl_domestic', platform: 'authorized_retail', isP2P: false, defaultCurrency: 'PLN' },
     { match: 'zalando.', store: 'pl_domestic', platform: 'authorized_retail', isP2P: false, defaultCurrency: 'PLN' },
     { match: 'nike.com', store: 'pl_domestic', platform: 'authorized_retail', isP2P: false, defaultCurrency: 'PLN' },
     { match: 'adidas.', store: 'pl_domestic', platform: 'authorized_retail', isP2P: false, defaultCurrency: 'PLN' },
@@ -3783,6 +3891,12 @@ if (typeof require !== 'undefined' && typeof module !== 'undefined' && require.m
     { match: 'sportano.pl', store: 'pl_domestic', platform: 'authorized_retail', isP2P: false, defaultCurrency: 'PLN' },
     { match: 'intersport.pl', store: 'pl_domestic', platform: 'authorized_retail', isP2P: false, defaultCurrency: 'PLN' },
     { match: 'halfprice.eu', store: 'pl_domestic', platform: 'authorized_retail', isP2P: false, defaultCurrency: 'PLN' },
+    { match: 'skstore.eu', store: 'pl_domestic', platform: 'authorized_retail', isP2P: false, defaultCurrency: 'PLN' },
+    { match: 'ataf.pl', store: 'pl_domestic', platform: 'authorized_retail', isP2P: false, defaultCurrency: 'PLN' },
+    { match: 'chmielna20.pl', store: 'pl_domestic', platform: 'authorized_retail', isP2P: false, defaultCurrency: 'PLN' },
+    { match: 'runcolors.pl', store: 'pl_domestic', platform: 'authorized_retail', isP2P: false, defaultCurrency: 'PLN' },
+    { match: 'basketzone.pl', store: 'pl_domestic', platform: 'authorized_retail', isP2P: false, defaultCurrency: 'PLN' },
+    { match: 'footshop.pl', store: 'pl_domestic', platform: 'authorized_retail', isP2P: false, defaultCurrency: 'PLN' },
   ];
 
   const P2P_SET = new Set(['vinted', 'olx', 'allegro_lokalnie', 'p2p']);
@@ -4389,6 +4503,8 @@ if (typeof require !== 'undefined' && typeof module !== 'undefined' && require.m
     ['eobuwie.', 'pl_domestic', 'PLN'],
     ['modivo.', 'pl_domestic', 'PLN'],
     ['sizeer.', 'pl_domestic', 'PLN'],
+    ['jdsports.pl', 'pl_domestic', 'PLN'],
+    ['zalando-lounge.pl', 'pl_domestic', 'PLN'],
     ['zalando.', 'pl_domestic', 'PLN'],
     ['prm.com', 'pl_domestic', 'PLN'],
     ['ws2.pl', 'pl_domestic', 'PLN'],
@@ -4480,6 +4596,14 @@ if (typeof require !== 'undefined' && typeof module !== 'undefined' && require.m
     return '';
   }
 
+  function hostMatchesPattern(host, pattern) {
+    if (!host || !pattern) return false;
+    if (pattern.endsWith('.')) {
+      return host.startsWith(pattern) || host.includes(`.${pattern}`);
+    }
+    return host === pattern || host.endsWith(`.${pattern}`);
+  }
+
   function detectHostMeta(urlStr, currencyHint = '') {
     let host = '';
     try {
@@ -4490,7 +4614,7 @@ if (typeof require !== 'undefined' && typeof module !== 'undefined' && require.m
     let source = 'pl_domestic';
     let defaultCurrency = 'PLN';
     for (const [needle, srcId, cur] of HOST_MAP) {
-      if (host === needle || host.includes(needle)) {
+      if (hostMatchesPattern(host, needle)) {
         source = srcId;
         defaultCurrency = cur;
         break;
@@ -4626,7 +4750,7 @@ if (typeof require !== 'undefined' && typeof module !== 'undefined' && require.m
    */
   function buildBookmarkletUri(evaluatorUrl = DEFAULT_EVALUATOR_URL) {
     const cleanBase = validateEvaluatorBaseUrl(evaluatorUrl);
-    const code = `(function(){try{var d=document,l=location,u=l.href;if(!/^https?:/i.test(u)){alert('Otwórz stronę produktu (Vinted/OLX/eobuwie/BSTN/END).');return;}var t=(d.querySelector('meta[property="og:title"]')||{}).content||d.title||'';var p=0,c='',k='',z='',ds=(d.querySelector('meta[name="description"]')||{}).content||'';var pm=d.querySelector('meta[property="product:price:amount"],meta[property="og:price:amount"]');var cm=d.querySelector('meta[property="product:price:currency"],meta[property="og:price:currency"]');var pn=function(x){var m=String(x||'').match(/\\d[\\d\\s\\u00a0.,']*/);if(!m)return 0;var s=m[0].replace(/[\\s\\u00a0']/g,'').replace(/[.,]+$/,'');if(s.indexOf(',')>-1&&s.indexOf('.')>-1)s=s.lastIndexOf(',')>s.lastIndexOf('.')?s.replace(/\\./g,'').replace(',','.'):s.replace(/,/g,'');else if(s.indexOf(',')>-1)s=s.replace(',','.');var v=Number(s);return v>0?Math.round(v*100)/100:0;};if(pm)p=pn(pm.content);if(cm)c=String(cm.content||'').toUpperCase();var es=function(x){var up=String(x||'').toUpperCase(),ps=[/\\b(\\d{4}[A-Z]\\d{3}-\\d{3})\\b/,/\\b([A-Z]{2}\\d{4}-\\d{3}|\\d{6}-\\d{3})\\b/,/\\b(L\\d{8})\\b/,/\\b((?:U|M|ML|MR|BB|W|CM|GC)\\d{3,4}[A-Z]{1,3}\\d?)\\b/,/\\b([A-Z]{2}\\d{4}|[A-Z]\\d{5})\\b/];for(var i=0;i<ps.length;i++){var m=up.match(ps[i]);if(m)return m[1];}return '';};var ld=d.querySelectorAll('script[type="application/ld+json"]');for(var i=0;i<ld.length;i++){try{var j=JSON.parse(ld[i].textContent||'{}'),arr=Array.isArray(j)?j:(j['@graph']||[j]);for(var n=0;n<arr.length;n++){var o=arr[n];if(o&&String(o['@type']||'').toLowerCase()==='product'){if(o.name)t=String(o.name);if(!k)k=es((o.sku||'')+' '+(o.mpn||''));if(!ds&&o.description)ds=String(o.description);var of=Array.isArray(o.offers)?o.offers[0]:o.offers;if(of){var pv=pn(of.price||of.lowPrice);if(pv>0){p=pv;if(of.priceCurrency)c=String(of.priceCurrency).toUpperCase();}}}}}catch(e){}}var bt=(d.body&&d.body.innerText||'').slice(0,3000);if(!p){var m1=bt.match(/(\\d[\\d\\s\\u00a0]{0,5}(?:[.,]\\d{2})?)\\s*(?:z\\u0142|zl|PLN)(?![a-zA-Z])/i),m2=bt.match(/£\\s*(\\d[\\d.,]{1,7})/),m3=bt.match(/€\\s*(\\d[\\d.,]{1,7})|(\\d[\\d.,]{1,7})\\s*(?:€|EUR\\b)/i);if(m1){p=pn(m1[1]);c=c||'PLN';}else if(m2){p=pn(m2[1]);c=c||'GBP';}else if(m3){p=pn(m3[1]||m3[2]);c=c||'EUR';}}if(!k)k=es(t+' '+u+' '+bt);var mz=(t+' '+bt).match(/(?:rozmiar|size|eu|eur)\\s*[:#-]?\\s*(?:eu\\s*)?(3[5-9](?:[.,]5|\\s+[12]\\/3)?|4[0-9](?:[.,]5|\\s+[12]\\/3)?|5[0-2](?:[.,]5)?)\\b/i);if(mz)z=mz[1].replace(',','.');var h=l.hostname.replace(/^www\\./,'').toLowerCase(),sr='pl_domestic';var hm=[['vinted.','vinted','PLN'],['olx.','olx','PLN'],['allegrolokalnie.','allegro_lokalnie','PLN'],['footpatrol.','footpatrol_uk','GBP'],['size.co.uk','size_uk','GBP'],['endclothing.com','end_clothing_eu','EUR'],['bstn.com','bstn_eu','EUR'],['sneakersnstuff.com','sns_eu','EUR'],['sivasdescalzo.com','svd_eu','EUR'],['asphaltgold.com','asphaltgold_eu','EUR'],['afew-store.com','afew_eu','EUR'],['43einhalb.com','einhalb43_eu','EUR'],['overkillshop.com','overkill_eu','EUR'],['nakedcph.com','naked_cph_eu','EUR'],['eu.kith.com','kith_eu','EUR'],['footshop.eu','footshop_eu','EUR'],['queens.global','queens_eu','EUR'],['sneakerbaas.com','sneakerbaas_eu','EUR'],['shinzo.paris','shinzo_eu','EUR'],['slamjam.com','slamjam_eu','EUR'],['courir.com','courir_eu','EUR'],['solebox.com','solebox_eu','EUR'],['asos.com','asos_eu','EUR']];for(var j=0;j<hm.length;j++){if(h.indexOf(hm[j][0])>-1){sr=hm[j][1];if(!c)c=hm[j][2];break;}}if(sr==='end_clothing_eu'&&(c==='GBP'||/\\/(?:gb|uk)\\//i.test(u))){sr='end_clothing_uk';c='GBP';}if(!c)c='PLN';var q=new URLSearchParams();if(p)q.set('price',String(p));q.set('currency',c);if(k)q.set('sku',k);if(z)q.set('size',z);if(t)q.set('title',t.replace(/\\s+/g,' ').trim().slice(0,140));if(sr==='vinted'||sr==='olx'||sr==='allegro_lokalnie')q.set('desc',(ds||bt).replace(/\\s+/g,' ').trim().slice(0,260));q.set('source',sr);q.set('url',u.slice(0,500));window.open(${JSON.stringify(cleanBase)}+'?'+q.toString(),'_blank','noopener');}catch(err){alert('Quick-Flip error: '+(err&&err.message||err));}})();`;
+    const code = `(function(){try{var d=document,l=location,u=l.href;if(!/^https?:/i.test(u)){alert('Otwórz stronę produktu (Vinted/OLX/eobuwie/BSTN/END).');return;}var t=(d.querySelector('meta[property="og:title"]')||{}).content||d.title||'';var p=0,c='',k='',z='',ds=(d.querySelector('meta[name="description"]')||{}).content||'';var pm=d.querySelector('meta[property="product:price:amount"],meta[property="og:price:amount"]');var cm=d.querySelector('meta[property="product:price:currency"],meta[property="og:price:currency"]');var pn=function(x){var m=String(x||'').match(/\\d[\\d\\s\\u00a0.,']*/);if(!m)return 0;var s=m[0].replace(/[\\s\\u00a0']/g,'').replace(/[.,]+$/,'');if(s.indexOf(',')>-1&&s.indexOf('.')>-1)s=s.lastIndexOf(',')>s.lastIndexOf('.')?s.replace(/\\./g,'').replace(',','.'):s.replace(/,/g,'');else if(s.indexOf(',')>-1)s=s.replace(',','.');var v=Number(s);return v>0?Math.round(v*100)/100:0;};if(pm)p=pn(pm.content);if(cm)c=String(cm.content||'').toUpperCase();var es=function(x){var up=String(x||'').toUpperCase(),ps=[/\\b(\\d{4}[A-Z]\\d{3}-\\d{3})\\b/,/\\b([A-Z]{2}\\d{4}-\\d{3}|\\d{6}-\\d{3})\\b/,/\\b(L\\d{8})\\b/,/\\b((?:U|M|ML|MR|BB|W|CM|GC)\\d{3,4}[A-Z]{1,3}\\d?)\\b/,/\\b([A-Z]{2}\\d{4}|[A-Z]\\d{5})\\b/];for(var i=0;i<ps.length;i++){var m=up.match(ps[i]);if(m)return m[1];}return '';};var ld=d.querySelectorAll('script[type="application/ld+json"]');for(var i=0;i<ld.length;i++){try{var j=JSON.parse(ld[i].textContent||'{}'),arr=Array.isArray(j)?j:(j['@graph']||[j]);for(var n=0;n<arr.length;n++){var o=arr[n];if(o&&String(o['@type']||'').toLowerCase()==='product'){if(o.name)t=String(o.name);if(!k)k=es((o.sku||'')+' '+(o.mpn||''));if(!ds&&o.description)ds=String(o.description);var of=Array.isArray(o.offers)?o.offers[0]:o.offers;if(of){var pv=pn(of.price||of.lowPrice);if(pv>0){p=pv;if(of.priceCurrency)c=String(of.priceCurrency).toUpperCase();}}}}}catch(e){}}var bt=(d.body&&d.body.innerText||'').slice(0,3000);if(!p){var m1=bt.match(/(\\d[\\d\\s\\u00a0]{0,5}(?:[.,]\\d{2})?)\\s*(?:z\\u0142|zl|PLN)(?![a-zA-Z])/i),m2=bt.match(/£\\s*(\\d[\\d.,]{1,7})/),m3=bt.match(/€\\s*(\\d[\\d.,]{1,7})|(\\d[\\d.,]{1,7})\\s*(?:€|EUR\\b)/i);if(m1){p=pn(m1[1]);c=c||'PLN';}else if(m2){p=pn(m2[1]);c=c||'GBP';}else if(m3){p=pn(m3[1]||m3[2]);c=c||'EUR';}}if(!k)k=es(t+' '+u+' '+bt);var mz=(t+' '+bt).match(/(?:rozmiar|size|eu|eur)\\s*[:#-]?\\s*(?:eu\\s*)?(3[5-9](?:[.,]5|\\s+[12]\\/3)?|4[0-9](?:[.,]5|\\s+[12]\\/3)?|5[0-2](?:[.,]5)?)\\b/i);if(mz)z=mz[1].replace(',','.');var h=l.hostname.replace(/^www\\./,'').toLowerCase(),sr='pl_domestic';var hm=[['vinted.','vinted','PLN'],['olx.','olx','PLN'],['allegrolokalnie.','allegro_lokalnie','PLN'],['footpatrol.','footpatrol_uk','GBP'],['size.co.uk','size_uk','GBP'],['endclothing.com','end_clothing_eu','EUR'],['bstn.com','bstn_eu','EUR'],['sneakersnstuff.com','sns_eu','EUR'],['sivasdescalzo.com','svd_eu','EUR'],['asphaltgold.com','asphaltgold_eu','EUR'],['afew-store.com','afew_eu','EUR'],['43einhalb.com','einhalb43_eu','EUR'],['overkillshop.com','overkill_eu','EUR'],['nakedcph.com','naked_cph_eu','EUR'],['eu.kith.com','kith_eu','EUR'],['footshop.eu','footshop_eu','EUR'],['queens.global','queens_eu','EUR'],['sneakerbaas.com','sneakerbaas_eu','EUR'],['shinzo.paris','shinzo_eu','EUR'],['slamjam.com','slamjam_eu','EUR'],['courir.com','courir_eu','EUR'],['solebox.com','solebox_eu','EUR'],['footlocker.','footlocker_eu','EUR'],['asos.com','asos_eu','EUR']];var mh=function(ho,pat){return pat.slice(-1)==='.'?(ho.indexOf(pat)===0||ho.indexOf('.'+pat)>-1):(ho===pat||ho.slice(-pat.length-1)==='.'+pat);};for(var j=0;j<hm.length;j++){if(mh(h,hm[j][0])){sr=hm[j][1];if(!c)c=hm[j][2];break;}}if(sr==='end_clothing_eu'&&(c==='GBP'||/\\/(?:gb|uk)\\//i.test(u))){sr='end_clothing_uk';c='GBP';}if(!c)c='PLN';var q=new URLSearchParams();if(p)q.set('price',String(p));q.set('currency',c);if(k)q.set('sku',k);if(z)q.set('size',z);if(t)q.set('title',t.replace(/\\s+/g,' ').trim().slice(0,140));if(sr==='vinted'||sr==='olx'||sr==='allegro_lokalnie')q.set('desc',(ds||bt).replace(/\\s+/g,' ').trim().slice(0,260));q.set('source',sr);q.set('url',u.slice(0,500));window.open(${JSON.stringify(cleanBase)}+'?'+q.toString(),'_blank','noopener,noreferrer');}catch(err){alert('Quick-Flip error: '+(err&&err.message||err));}})();`;
     return `javascript:${encodeURIComponent(code)}`;
   }
 

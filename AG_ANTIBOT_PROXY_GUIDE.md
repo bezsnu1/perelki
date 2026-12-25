@@ -1,6 +1,6 @@
 # 🛡️ Perełki — Anti-Bot Rollout Matrix, Store Smoke Diagnostics & Safe Egress Guide
 
-**Branch:** `ag-resell-finance-polish` (zgodny w 100% z 43-sklepowym `origin/ag-resell-master`)
+**Branch:** `ag-resell-master` (scalone Wave 9 z `ag-resell-finance-polish` — 43 sklepy + pełny Command Center + Release Gate)
 **Narzędzie CLI:** `scripts/store_smoke_matrix.js`
 **Polityka bezpieczeństwa:** Publiczne repozytorium — **ZERO kluczy, haseł, tokenów ani danych proxy w kodzie**. System **nigdy nie obchodzi CAPTCHA, bramek anty-botowych ani ścian logowania** — przy `403`/`429`/challenge natychmiast przerywa próbę i przekazuje sklep do bezpiecznego backoffu (`circuit_breaker.js`) lub trybu ręcznego (`Quick-Flip Bookmarklet` / oficjalny feed).
 

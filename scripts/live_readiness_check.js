@@ -415,6 +415,8 @@ function checkCoreDataReadiness({
         errors.push(`.gitignore nie chroni pliku ${mustIgnore} — ryzyko wypchnięcia sekretów/stanu na publiczne repo!`);
       }
     }
+  } else {
+    errors.push(`Brak pliku .gitignore (${gitignorePath}) — ryzyko wypchnięcia .env i plików stanu na publiczne repo!`);
   }
 
   const status = errors.length > 0 ? 'FAIL' : (warnings.length > 0 ? 'WARN' : 'PASS');

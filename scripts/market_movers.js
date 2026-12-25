@@ -57,11 +57,15 @@
   };
 
   function r2(n) {
-    return Math.round((Number(n || 0) + Number.EPSILON) * 100) / 100;
+    const v = Number(n || 0);
+    if (!Number.isFinite(v)) return 0;
+    return Math.sign(v) * Math.round(Math.abs(v) * 100 + 1e-9) / 100;
   }
 
   function r1(n) {
-    return Math.round((Number(n || 0) + Number.EPSILON) * 10) / 10;
+    const v = Number(n || 0);
+    if (!Number.isFinite(v)) return 0;
+    return Math.sign(v) * Math.round(Math.abs(v) * 10 + 1e-9) / 10;
   }
 
   function clamp(v, lo, hi) {
@@ -135,30 +139,32 @@
     const bySku = new Map();
 
     function addPoint(skuRaw, point, meta = {}) {
-      const sku = String(skuRaw || '').replace(/\0/g, '').trim().toUpperCase();
+      const skuDisplay = String(skuRaw || '').replace(/\0/g, '').trim().toUpperCase();
+      const skuKey = skuDisplay.replace(/[^A-Z0-9]/g, '');
       const price = toPositivePrice(point.price ?? point.pricePln ?? point.pricePLN ?? point.medianPln ?? point.resalePln);
       const tsMs = toTimestampMs(point.tsMs ?? point.ts ?? point.timestamp ?? point.date ?? point.fetchedAt ?? meta.fallbackTs);
-      if (!sku || price <= 0 || tsMs === null) return;
+      if (!skuKey || price <= 0 || tsMs === null) return;
 
-      let rec = bySku.get(sku);
+      let rec = bySku.get(skuKey);
       if (!rec) {
         let brand = String(meta.brand || point.brand || '').trim();
         let title = String(meta.title || point.title || point.model || '').trim();
         if (benchmarks && platformFees && typeof platformFees.findBenchmark === 'function' && (!brand || !title)) {
-          const m = platformFees.findBenchmark(benchmarks, { sku, title, brand });
+          const m = platformFees.findBenchmark(benchmarks, { sku: skuDisplay, title, brand });
           if (m && m.entry) {
             if (!brand) brand = m.entry.brand;
             if (!title) title = `${m.entry.brand} ${m.entry.model} (${m.entry.colorway})`;
           }
         }
         rec = {
-          sku,
+          sku: skuDisplay,
           brand: brand || 'Inna',
-          title: title || sku,
+          title: title || skuDisplay,
           points: [],
         };
-        bySku.set(sku, rec);
+        bySku.set(skuKey, rec);
       } else {
+        if (!rec.sku.includes('-') && skuDisplay.includes('-')) rec.sku = skuDisplay;
         if (rec.brand === 'Inna' && (meta.brand || point.brand)) rec.brand = String(meta.brand || point.brand).trim();
         if (rec.title === rec.sku && (meta.title || point.title)) rec.title = String(meta.title || point.title).trim();
       }
@@ -240,7 +246,7 @@
       const dedup = [];
       const seen = new Set();
       for (const p of rec.points) {
-        const k = `${p.tsMs}|${p.price}|${p.store}`;
+        const k = `${p.tsMs}|${p.price}|${String(p.store || '').toLowerCase()}`;
         if (!seen.has(k)) {
           seen.add(k);
           dedup.push(p);
@@ -257,7 +263,8 @@
    * Łączy współczynnik zmienności (CV%), rozpiętość High-Low (% mediany) oraz średni absolutny skok krok-do-kroku.
    */
   function computeVolatilityScore(points) {
-    if (!Array.isArray(points) || points.length < 2) {
+    const validPts = Array.isArray(points) ? points.filter((p) => p && Number.isFinite(Number(p.price)) && Number(p.price) > 0) : [];
+    if (validPts.length < 2) {
       return {
         volatilityScore: 0,
         volatilityGrade: 'LOW',
@@ -269,7 +276,7 @@
       };
     }
 
-    const prices = points.map((p) => p.price);
+    const prices = validPts.map((p) => Number(p.price));
     const mean = prices.reduce((s, v) => s + v, 0) / prices.length;
     const variance = prices.reduce((s, v) => s + ((v - mean) ** 2), 0) / prices.length;
     const stdDev = Math.sqrt(variance);
@@ -283,9 +290,9 @@
 
     let stepSum = 0;
     let stepCount = 0;
-    for (let i = 1; i < points.length; i++) {
-      const prev = points[i - 1].price;
-      const cur = points[i].price;
+    for (let i = 1; i < validPts.length; i++) {
+      const prev = Number(validPts[i - 1].price);
+      const cur = Number(validPts[i].price);
       if (prev > 0) {
         stepSum += (Math.abs(cur - prev) / prev) * 100;
         stepCount++;
@@ -326,6 +333,7 @@
       return {
         windowDays,
         hasData: false,
+        hasTrendSpan: false,
         obsCount: 0,
         startPricePln: null,
         endPricePln: null,
@@ -337,7 +345,7 @@
       };
     }
 
-    // Punkt bazowy na początku okna: jeśli istnieje punkt tuż przed startMs (do 30% długości okna wstecz),
+    // Punkt bazowy na początku okna: jeśli istnieje punkt tuż przed startMs (do 35% długości okna wstecz),
     // wybierz najbliższy do startMs, aby dokładnie uchwycić zmianę w pełnym oknie!
     const lookbackToleranceMs = Math.max(2, Math.round(windowDays * 0.35)) * DAY_MS;
     const beforeCandidates = points.filter((p) => p.tsMs < startMs && p.tsMs >= startMs - lookbackToleranceMs);
@@ -359,7 +367,8 @@
     const startPrice = r2(median(startBucket));
 
     const allPrices = inWindow.map((p) => p.price).sort((a, b) => a - b);
-    const hasTrendSpan = spanMs >= 3600 * 1000 || inWindow.length >= 2;
+    // Wymagaj realnej rozpiętości czasowej >= 1h (jednorazowy skan 2 sklepów w tej samej minucie NIE tworzy trendu 7d/30d!)
+    const hasTrendSpan = spanMs >= 3600 * 1000 && (inWindow.length >= 2 || beforeCandidates.length > 0);
     const changePln = hasTrendSpan && startPrice > 0 ? r2(endPrice - startPrice) : 0;
     const changePct = hasTrendSpan && startPrice > 0 ? r1(((endPrice - startPrice) / startPrice) * 100) : 0;
 
@@ -384,6 +393,9 @@
   function computeWeeklySlopePct(points) {
     if (!Array.isArray(points) || points.length < 2) return 0;
     const t0 = points[0].tsMs;
+    const tLast = points[points.length - 1].tsMs;
+    // Wymagaj co najmniej 6h rozpiętości czasowej, aby uniknąć eksplozji nachylenia z pojedynczego skanu
+    if (tLast - t0 < 6 * 3600 * 1000) return 0;
     const xs = points.map((p) => (p.tsMs - t0) / (7 * DAY_MS)); // w tygodniach
     const ys = points.map((p) => p.price);
     const n = xs.length;
@@ -406,8 +418,10 @@
    * Analizuje pełną historię pojedynczego SKU (7d / 30d / 90d, trend, OLS, Volatility Score, sygnał działania).
    */
   function analyzeSkuSeries(seriesEntry, { nowMs } = {}) {
-    const pts = Array.isArray(seriesEntry.points) ? seriesEntry.points : [];
-    const refNowMs = Number.isFinite(nowMs) ? nowMs : (pts.length ? pts[pts.length - 1].tsMs : Date.now());
+    const rawPts = Array.isArray(seriesEntry.points) ? seriesEntry.points : [];
+    const refNowMs = Number.isFinite(nowMs) ? nowMs : (rawPts.length ? rawPts[rawPts.length - 1].tsMs : Date.now());
+    // Odfiltruj przyszłe punkty w backtestach (zapobiega look-ahead leakage!)
+    const pts = Number.isFinite(nowMs) ? rawPts.filter((p) => p.tsMs <= refNowMs + 3600 * 1000) : rawPts;
 
     const w7 = computeWindowStats(pts, refNowMs, 7);
     const w30 = computeWindowStats(pts, refNowMs, 30);
@@ -418,9 +432,11 @@
     const slopePctPerWeek = computeWeeklySlopePct(activePts.length >= 2 ? activePts : pts);
 
     const latestPoint = pts.length ? pts[pts.length - 1] : null;
-    const currentPricePln = w7.hasData ? w7.endPricePln : (w30.hasData ? w30.endPricePln : (latestPoint ? latestPoint.price : 0));
+    const currentPricePln = w7.hasData
+      ? w7.endPricePln
+      : (w30.hasData ? w30.endPricePln : (w90.hasData ? w90.endPricePln : (latestPoint ? latestPoint.price : 0)));
 
-    // Klasyfikacja trendu (priorytet: 30d + 7d + nachylenie OLS)
+    // Klasyfikacja trendu (priorytet: świeże załamanie 30d/7d bije przestarzały wzrost 90d!)
     const c7 = w7.hasData && w7.hasTrendSpan ? w7.changePct : null;
     const c30 = w30.hasData && w30.hasTrendSpan ? w30.changePct : null;
     const c90 = w90.hasData && w90.hasTrendSpan ? w90.changePct : null;
@@ -428,15 +444,15 @@
 
     let trendDirection = 'INSUFFICIENT_DATA';
     if (pts.length >= 2 && primaryChange !== null) {
-      const strongUp = (c7 !== null && c7 >= 7 && (c30 === null || c30 >= 3))
-        || (c30 !== null && c30 >= 11)
-        || (c90 !== null && c90 >= 18 && slopePctPerWeek > 0.8);
       const strongDown = (c7 !== null && c7 <= -7 && (c30 === null || c30 <= -3))
         || (c30 !== null && c30 <= -11)
-        || (c90 !== null && c90 <= -18 && slopePctPerWeek < -0.8);
+        || (c90 !== null && c90 <= -18 && slopePctPerWeek < -0.8 && (c30 === null || c30 < 5));
+      const strongUp = (c7 !== null && c7 >= 7 && (c30 === null || c30 >= 3))
+        || (c30 !== null && c30 >= 11)
+        || (c90 !== null && c90 >= 18 && slopePctPerWeek > 0.8 && (c30 === null || c30 > -5));
 
-      if (strongUp) trendDirection = 'STRONG_UPTREND';
-      else if (strongDown) trendDirection = 'STRONG_DOWNTREND';
+      if (strongDown) trendDirection = 'STRONG_DOWNTREND';
+      else if (strongUp) trendDirection = 'STRONG_UPTREND';
       else if (primaryChange >= 3.0 || (c7 !== null && c7 >= 3.5 && slopePctPerWeek > 0.2)) trendDirection = 'UPTREND';
       else if (primaryChange <= -3.0 || (c7 !== null && c7 <= -3.5 && slopePctPerWeek < -0.2)) trendDirection = 'DOWNTREND';
       else trendDirection = 'SIDEWAYS';
@@ -507,8 +523,10 @@
    */
   function buildWeeklyMoversReport(input, opts = {}) {
     const safeOpts = opts && typeof opts === 'object' ? opts : {};
-    const limit = Math.max(1, Math.floor(Number(safeOpts.limit || 10)));
-    const minObs = Math.max(1, Math.floor(Number(safeOpts.minObservations || 2)));
+    const rawLimit = Number(safeOpts.limit);
+    const limit = Number.isFinite(rawLimit) && rawLimit >= 1 ? Math.floor(rawLimit) : 10;
+    const rawMinObs = Number(safeOpts.minObservations);
+    const minObs = Number.isFinite(rawMinObs) && rawMinObs >= 1 ? Math.floor(rawMinObs) : 2;
 
     const seriesMap = normalizePriceSeries(input, safeOpts);
 

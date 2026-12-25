@@ -218,17 +218,19 @@ test('final_sync: GET /api/vault-status detects 1-byte tampered backup snapshot 
 // =====================================================================
 // 3. Status, Security (CORS/CSP/405), UI Tab 5 & Config Wiring
 // =====================================================================
-test('final_sync: GET /api/status advertises all 13 modules and 14 endpoints', async () => {
+test('final_sync: GET /api/status advertises all 14 modules and 15 endpoints', async () => {
   await withTempServer({}, async (port) => {
     const r = await httpRequest(port, '/api/status');
     assert.equal(r.status, 200);
     const d = JSON.parse(r.body);
-    assert.equal(d.modules.length, 13);
-    assert.equal(d.endpoints.length, 14);
+    assert.equal(d.modules.length, 14);
+    assert.equal(d.endpoints.length, 15);
     assert.ok(d.modules.includes('time_series_market_movers'));
     assert.ok(d.modules.includes('sha256_vault_backup'));
+    assert.ok(d.modules.includes('store_smoke_matrix_43'));
     assert.ok(d.endpoints.includes('/api/market-movers'));
     assert.ok(d.endpoints.includes('/api/vault-status'));
+    assert.ok(d.endpoints.includes('/api/smoke-matrix'));
   });
 });
 

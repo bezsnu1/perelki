@@ -299,8 +299,8 @@ test('Bookmarklet: gwarancje bezpieczeństwa (zero eval/cookies/localStorage/fet
   assert.doesNotThrow(() => new Function(decoded));
   // Zero niebezpiecznych API
   assert.equal(/(?:eval\s*\(|document\.cookie|localStorage|sessionStorage|fetch\s*\(|XMLHttpRequest|innerHTML)/.test(decoded), false);
-  // Otwieranie okna z noopener
-  assert.ok(decoded.includes("'noopener'"));
+  // Otwieranie okna z noopener,noreferrer
+  assert.ok(decoded.includes("'noopener,noreferrer'"));
 });
 
 // ============================================================================

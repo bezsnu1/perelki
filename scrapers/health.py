@@ -188,6 +188,8 @@ class HealthMonitor:
         rec.cooldownUntilAt = str(decision.get("cooldownUntilAt") or "")
         rec.cooldownRemainingMin = int(decision.get("remainingMin") or 0)
         rec.tripCount = int(decision.get("tripCount") or 0)
+        if "consecutiveFailures" in decision and decision.get("consecutiveFailures") is not None:
+            rec.consecutiveFailures = int(decision.get("consecutiveFailures") or 0)
 
     @property
     def records(self) -> dict[str, StoreHealthRecord]:
@@ -215,9 +217,22 @@ class HealthMonitor:
         }
 
     def save(self, path: str | Path) -> Path:
+        import tempfile
         p = Path(path)
         p.parent.mkdir(parents=True, exist_ok=True)
-        tmp = p.with_suffix(p.suffix + ".tmp")
-        tmp.write_text(json.dumps(self.summary(), ensure_ascii=False, indent=2), encoding="utf-8")
-        os.replace(tmp, p)
+        payload = json.dumps(self.summary(), ensure_ascii=False, indent=2) + "\n"
+        fd, tmp_name = tempfile.mkstemp(prefix=f".{p.name}.", suffix=".tmp", dir=str(p.parent))
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as fh:
+                fh.write(payload)
+                fh.flush()
+                os.fsync(fh.fileno())
+            os.chmod(tmp_name, 0o644)
+            os.replace(tmp_name, p)
+        except Exception:
+            try:
+                os.unlink(tmp_name)
+            except OSError:
+                pass
+            raise
         return p

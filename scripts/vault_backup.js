@@ -49,9 +49,13 @@ function sha256File(filePath) {
 }
 
 function normalizeRelPosix(relPath) {
-  const clean = String(relPath || '').replace(/\\/g, '/').replace(/^\/+/, '');
+  const raw = String(relPath || '');
+  if (!raw || raw.includes('\0') || raw.startsWith('/') || raw.startsWith('\\') || path.isAbsolute(raw)) {
+    throw new Error(`Unsafe relative path rejected (path traversal guard): ${relPath}`);
+  }
+  const clean = raw.replace(/\\/g, '/');
   const norm = path.posix.normalize(clean);
-  if (!norm || norm === '.' || norm.startsWith('..') || path.isAbsolute(relPath)) {
+  if (!norm || norm === '.' || norm.startsWith('..') || norm.startsWith('/')) {
     throw new Error(`Unsafe relative path rejected (path traversal guard): ${relPath}`);
   }
   return norm;
@@ -68,12 +72,50 @@ function resolveInsideRoot(rootDir, relPath) {
   return { safeRel, absTarget };
 }
 
+function assertRealPathInside(baseDir, targetPath, { allowMissingTarget = false } = {}) {
+  const absBase = path.resolve(baseDir);
+  const realBase = fs.existsSync(absBase) ? fs.realpathSync(absBase) : absBase;
+  const absTarget = path.resolve(targetPath);
+
+  // Sprawdź każdy istniejący komponent ścieżki pod kątem symlinków (ochrona przed symlink traversal)
+  const rel = path.relative(absBase, absTarget);
+  if (rel.startsWith('..') || path.isAbsolute(rel)) {
+    throw new Error(`Path escapes root directory: ${targetPath}`);
+  }
+  const parts = rel.split(path.sep).filter(Boolean);
+  let cursor = absBase;
+  for (let i = 0; i < parts.length; i++) {
+    cursor = path.join(cursor, parts[i]);
+    if (!fs.existsSync(cursor)) {
+      if (allowMissingTarget) break;
+      return false;
+    }
+    const st = fs.lstatSync(cursor);
+    if (st.isSymbolicLink()) {
+      throw new Error(`Symlink rejected inside vault boundary: ${parts.slice(0, i + 1).join('/')}`);
+    }
+  }
+  if (fs.existsSync(absTarget)) {
+    const realTarget = fs.realpathSync(absTarget);
+    if (realTarget !== realBase && !realTarget.startsWith(realBase + path.sep)) {
+      throw new Error(`Resolved path escapes root directory: ${targetPath}`);
+    }
+  }
+  return true;
+}
+
 function atomicWriteBuffer(targetPath, buf) {
   const abs = path.resolve(targetPath);
   fs.mkdirSync(path.dirname(abs), { recursive: true });
   const tmp = `${abs}.vault-tmp-${process.pid}-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`;
   try {
-    fs.writeFileSync(tmp, buf);
+    const fd = fs.openSync(tmp, 'w', 0o644);
+    try {
+      fs.writeSync(fd, buf, 0, buf.length);
+      fs.fsyncSync(fd);
+    } finally {
+      fs.closeSync(fd);
+    }
     fs.renameSync(tmp, abs);
   } catch (err) {
     try { if (fs.existsSync(tmp)) fs.unlinkSync(tmp); } catch { /* ignore */ }
@@ -98,11 +140,15 @@ function summarizeJsonValue(parsed) {
 }
 
 /**
- * Deterministyczny podpis SHA-256 całego manifestu (chroni przed manipulacją listą plików lub hashami w manifest.json).
+ * Deterministyczny podpis SHA-256 całego manifestu (chroni przed manipulacją listą plików, ścieżką backupu lub hashami w manifest.json).
  */
 function computeBundleSha256(entries) {
   const canonical = [...(entries || [])]
-    .map((e) => `${e.targetKey}|${e.relativePath}|${e.bytes}|${e.sha256}`)
+    .map((e) => {
+      const bRel = e.backupRelativePath || `files/${e.relativePath}`;
+      const jv = e.jsonValid !== false ? '1' : '0';
+      return `${e.targetKey}|${e.relativePath}|${bRel}|${jv}|${e.bytes}|${e.sha256}`;
+    })
     .sort()
     .join('\n');
   return sha256Buffer(Buffer.from(canonical, 'utf8'));
@@ -111,6 +157,17 @@ function computeBundleSha256(entries) {
 function formatSnapshotStamp(dateObj) {
   const iso = dateObj.toISOString(); // YYYY-MM-DDTHH:MM:SS.sssZ
   return `${iso.slice(0, 4)}${iso.slice(5, 7)}${iso.slice(8, 10)}-${iso.slice(11, 13)}${iso.slice(14, 16)}${iso.slice(17, 19)}`;
+}
+
+function isRegularFileInsideRoot(absRoot, absTarget) {
+  if (!fs.existsSync(absTarget)) return false;
+  try {
+    assertRealPathInside(absRoot, absTarget, { allowMissingTarget: false });
+    const st = fs.lstatSync(absTarget);
+    return !st.isSymbolicLink() && st.isFile();
+  } catch {
+    return false;
+  }
 }
 
 function discoverTargetFiles(rootDir, { targets = DEFAULT_VAULT_TARGETS, extraFiles = [], env = {} } = {}) {
@@ -141,7 +198,7 @@ function discoverTargetFiles(rootDir, { targets = DEFAULT_VAULT_TARGETS, extraFi
         matchedAny = true;
         continue;
       }
-      if (fs.existsSync(resolved.absTarget) && fs.statSync(resolved.absTarget).isFile()) {
+      if (isRegularFileInsideRoot(absRoot, resolved.absTarget)) {
         seenRel.add(resolved.safeRel);
         found.push({ targetKey, relativePath: resolved.safeRel, absPath: resolved.absTarget });
         matchedAny = true;
@@ -155,7 +212,7 @@ function discoverTargetFiles(rootDir, { targets = DEFAULT_VAULT_TARGETS, extraFi
   for (const extra of extraFiles || []) {
     const resolved = resolveInsideRoot(absRoot, extra);
     if (seenRel.has(resolved.safeRel)) continue;
-    if (fs.existsSync(resolved.absTarget) && fs.statSync(resolved.absTarget).isFile()) {
+    if (isRegularFileInsideRoot(absRoot, resolved.absTarget)) {
       seenRel.add(resolved.safeRel);
       found.push({ targetKey: 'extra', relativePath: resolved.safeRel, absPath: resolved.absTarget });
     } else {
@@ -276,14 +333,17 @@ function createBackup({
   };
 }
 
-function collectFilesRecursive(baseDir, currentDir = baseDir, acc = []) {
+function collectFilesRecursive(baseDir, currentDir = baseDir, acc = { files: [], symlinks: [] }) {
   if (!fs.existsSync(currentDir)) return acc;
   for (const dirent of fs.readdirSync(currentDir, { withFileTypes: true })) {
     const full = path.join(currentDir, dirent.name);
-    if (dirent.isDirectory()) {
+    const rel = path.relative(baseDir, full).replace(/\\/g, '/');
+    if (dirent.isSymbolicLink()) {
+      acc.symlinks.push(rel);
+    } else if (dirent.isDirectory()) {
       collectFilesRecursive(baseDir, full, acc);
     } else if (dirent.isFile()) {
-      acc.push(path.relative(baseDir, full).replace(/\\/g, '/'));
+      acc.files.push(rel);
     }
   }
   return acc;
@@ -293,7 +353,7 @@ function collectFilesRecursive(baseDir, currentDir = baseDir, acc = []) {
  * Weryfikuje pełną integralność kryptograficzną snapshotu:
  *   - struktura `manifest.json` i podpis `bundleSha256`,
  *   - obecność, rozmiar, SHA-256 i poprawność JSON każdego pliku z manifestu,
- *   - brak nieoczekiwanych (osieroconych) plików w `files/` oraz brak path traversal.
+ *   - brak nieoczekiwanych (osieroconych) plików/symlinków w `files/` oraz brak path traversal.
  */
 function verifyBackup(snapshotDir) {
   const absSnap = path.resolve(snapshotDir);
@@ -318,6 +378,10 @@ function verifyBackup(snapshotDir) {
 
   let manifest;
   try {
+    const stMan = fs.lstatSync(manifestPath);
+    if (stMan.isSymbolicLink() || !stMan.isFile()) {
+      throw new Error('manifest.json must be a regular file');
+    }
     manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
   } catch (err) {
     return {
@@ -360,20 +424,31 @@ function verifyBackup(snapshotDir) {
   let missingCount = 0;
   let corruptCount = 0;
   const expectedBackupRel = new Set();
+  const seenRelativePaths = new Set();
 
   for (const entry of manifest.entries) {
     let safeRel;
     let absBackupFile;
     try {
+      if (!entry || typeof entry !== 'object') {
+        throw new Error('Invalid manifest entry object');
+      }
       safeRel = normalizeRelPosix(entry.relativePath);
+      if (seenRelativePaths.has(safeRel)) {
+        throw new Error(`Duplicate relativePath entry in manifest: ${safeRel}`);
+      }
+      seenRelativePaths.add(safeRel);
       const bRel = entry.backupRelativePath || `files/${safeRel}`;
       const res = resolveInsideRoot(absSnap, bRel);
+      if (!res.safeRel.startsWith('files/')) {
+        throw new Error(`backupRelativePath must stay inside files/: ${res.safeRel}`);
+      }
       absBackupFile = res.absTarget;
       expectedBackupRel.add(res.safeRel);
     } catch (err) {
       failedCount++;
-      errors.push(`Niebezpieczna ścieżka w manifeście: ${entry.relativePath} (${err.message})`);
-      details.push({ relativePath: entry.relativePath, status: 'UNSAFE_PATH', ok: false, error: err.message });
+      errors.push(`Niebezpieczna ścieżka w manifeście: ${entry && entry.relativePath} (${err.message})`);
+      details.push({ relativePath: entry && entry.relativePath, status: 'UNSAFE_PATH', ok: false, error: err.message });
       continue;
     }
 
@@ -385,10 +460,25 @@ function verifyBackup(snapshotDir) {
       continue;
     }
 
+    try {
+      assertRealPathInside(absSnap, absBackupFile, { allowMissingTarget: false });
+      const stFile = fs.lstatSync(absBackupFile);
+      if (stFile.isSymbolicLink() || !stFile.isFile()) {
+        throw new Error(`Backup entry is not a regular file (symlink/directory blocked): ${safeRel}`);
+      }
+    } catch (err) {
+      failedCount++;
+      corruptCount++;
+      errors.push(`Niebezpieczny wpis w kopii zapasowej (${safeRel}): ${err.message}`);
+      details.push({ targetKey: entry.targetKey, relativePath: safeRel, status: 'UNSAFE_PATH', ok: false, error: err.message });
+      continue;
+    }
+
     const buf = fs.readFileSync(absBackupFile);
     const actualSha = sha256Buffer(buf);
+    const expectedShaStr = typeof entry.sha256 === 'string' ? entry.sha256 : '';
     const sizeMatch = buf.length === entry.bytes;
-    const hashMatch = actualSha === entry.sha256;
+    const hashMatch = Boolean(expectedShaStr) && actualSha === expectedShaStr;
 
     let jsonOk = true;
     let jsonErr = '';
@@ -405,7 +495,7 @@ function verifyBackup(snapshotDir) {
       failedCount++;
       corruptCount++;
       const reason = !hashMatch
-        ? `SHA-256 mismatch (oczekiwano ${entry.sha256.slice(0, 12)}..., jest ${actualSha.slice(0, 12)}...)`
+        ? `SHA-256 mismatch (oczekiwano ${expectedShaStr ? expectedShaStr.slice(0, 12) : '<invalid>'}..., jest ${actualSha.slice(0, 12)}...)`
         : (!sizeMatch ? `Niezgodny rozmiar (${buf.length}B vs ${entry.bytes}B)` : `Uszkodzony JSON (${jsonErr})`);
       errors.push(`Plik uszkodzony (${safeRel}): ${reason}`);
       details.push({
@@ -413,7 +503,7 @@ function verifyBackup(snapshotDir) {
         relativePath: safeRel,
         status: !hashMatch ? 'SHA256_MISMATCH' : (!sizeMatch ? 'SIZE_MISMATCH' : 'INVALID_JSON'),
         ok: false,
-        expectedSha256: entry.sha256,
+        expectedSha256: expectedShaStr || null,
         actualSha256: actualSha,
         error: reason,
       });
@@ -430,15 +520,18 @@ function verifyBackup(snapshotDir) {
     }
   }
 
-  // Wykryj osierocone (nieautoryzowane) pliki w `files/`
+  // Wykryj osierocone (nieautoryzowane) pliki lub symlinki w `files/`
   const filesDir = path.join(absSnap, 'files');
-  const actualFiles = collectFilesRecursive(absSnap, filesDir);
-  const orphanFiles = actualFiles.filter((rel) => !expectedBackupRel.has(rel));
+  const collected = collectFilesRecursive(absSnap, filesDir);
+  const orphanFiles = collected.files.filter((rel) => !expectedBackupRel.has(rel));
+  if (collected.symlinks.length > 0) {
+    errors.push(`Wykryto niedozwolone symlinki w kopii zapasowej (${collected.symlinks.length}): ${collected.symlinks.join(', ')}`);
+  }
   if (orphanFiles.length > 0) {
     errors.push(`Wykryto nieznane pliki poza manifestem (${orphanFiles.length}): ${orphanFiles.join(', ')}`);
   }
 
-  const ok = !tamperedManifest && failedCount === 0 && orphanFiles.length === 0;
+  const ok = !tamperedManifest && failedCount === 0 && orphanFiles.length === 0 && collected.symlinks.length === 0;
   return {
     ok,
     snapshotDir: absSnap,
@@ -451,6 +544,7 @@ function verifyBackup(snapshotDir) {
     corruptCount,
     tamperedManifest,
     orphanFiles,
+    symlinksDetected: collected.symlinks,
     errors,
     details,
   };
@@ -497,12 +591,18 @@ function restoreBackup(snapshotDir, {
       continue;
     }
     const { safeRel, absTarget } = resolveInsideRoot(absRoot, entry.relativePath);
+    assertRealPathInside(absRoot, absTarget, { allowMissingTarget: true });
     const srcPath = resolveInsideRoot(absSnap, entry.backupRelativePath || `files/${safeRel}`).absTarget;
+    assertRealPathInside(absSnap, srcPath, { allowMissingTarget: false });
 
     let action = 'CREATE';
     let liveSha256 = null;
     let liveBytes = 0;
-    if (fs.existsSync(absTarget) && fs.statSync(absTarget).isFile()) {
+    if (fs.existsSync(absTarget)) {
+      const stTarget = fs.lstatSync(absTarget);
+      if (stTarget.isSymbolicLink() || !stTarget.isFile()) {
+        throw new Error(`Refusing to overwrite symlink or non-file target: ${safeRel}`);
+      }
       const liveBuf = fs.readFileSync(absTarget);
       liveSha256 = sha256Buffer(liveBuf);
       liveBytes = liveBuf.length;
@@ -563,6 +663,8 @@ function restoreBackup(snapshotDir, {
   // Atomowe odtworzenie plików + poweryfikacja SHA-256 na dysku
   let restoredCount = 0;
   for (const item of toApply) {
+    assertRealPathInside(absRoot, item.destPath, { allowMissingTarget: true });
+    assertRealPathInside(absSnap, item.srcPath, { allowMissingTarget: false });
     const buf = fs.readFileSync(item.srcPath);
     atomicWriteBuffer(item.destPath, buf);
     const writtenSha = sha256File(item.destPath);

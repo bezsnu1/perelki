@@ -2,7 +2,7 @@
   "name": "perelki-resell-master",
   "version": "8.0.0",
   "private": true,
-  "description": "Perełki Unified Resell Master v8 — 43 PL/EU Stores + 1-Command Web Command Center (npm start) + Hold-vs-Flip & 0-1 Knapsack Capital Allocator + Time-Series Market Movers + SHA-256 Vault Backup/Restore + Live Readiness Switchboard + Seasonal Hype Calendar + 6-Brand Sizing Matrix + Per-Store Circuit Breaker + Anti-Fake + 6-Platform Pricing + PL Tax/NDG & UK Customs + Quick-Flip & Bookmarklet + Release Gate",
+  "description": "Perełki Unified Resell Master v8+ — 43 PL/EU Stores + Wave 9 Anti-Bot Rollout Matrix & Smoke Diagnostics + 1-Command Web Command Center (npm start) + Hold-vs-Flip & 0-1 Knapsack Capital Allocator + Time-Series Market Movers + SHA-256 Vault Backup/Restore + Live Readiness Switchboard + Seasonal Hype Calendar + 6-Brand Sizing Matrix + Per-Store Circuit Breaker + Anti-Fake + 6-Platform Pricing + PL Tax/NDG & UK Customs + Quick-Flip & Bookmarklet + Release Gate",
   "engines": {
     "node": ">=20.0.0"
   },
@@ -10,6 +10,10 @@
     "start": "node scripts/command_center_server.js",
     "command-center:build": "node scripts/command_center_server.js --build-only",
     "check:live-ready": "node scripts/live_readiness_check.js",
+    "smoke:matrix": "node scripts/store_smoke_matrix.js --dry-run",
+    "smoke:tier1": "node scripts/store_smoke_matrix.js --dry-run --tier=1",
+    "smoke:tier1:cmd": "node scripts/store_smoke_matrix.js --dry-run --tier=1 --print-cmd",
+    "smoke:live:tier1": "node scripts/store_smoke_matrix.js --tier=1",
     "hype:calendar": "node scripts/hype_calendar.js",
     "hold:advise": "node scripts/hold_vs_flip_advisor.js",
     "capital:allocate": "node scripts/capital_allocator.js",

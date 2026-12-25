@@ -8,7 +8,7 @@ import math
 import re
 from dataclasses import asdict, dataclass, field
 from typing import Any, Iterable
-from urllib.parse import urljoin
+from urllib.parse import urljoin, urlparse
 
 from .currency import calculate_shipping_pln, convert_to_pln, resolve_fx_rates
 from .health import HealthMonitor, utc_now_iso
@@ -223,6 +223,7 @@ class StoreAdapter(abc.ABC):
             self.enabled_brands: set[str] = {canonical_brand(b) for b in enabled_brands if canonical_brand(b)}
         else:
             self.enabled_brands = set(DEFAULT_ENABLED_BRANDS)
+        self.extra_headers: dict[str, str] = dict(type(self).extra_headers)
         self.hot_footwear = list(hot_footwear) if hot_footwear else None
         self.hot_apparel = list(hot_apparel) if hot_apparel else None
         self.is_resale = self.layer == "pl_resale"
@@ -259,7 +260,11 @@ class StoreAdapter(abc.ABC):
             raw_orig = 0.0
 
         full_url = urljoin(base_url, htmlmod.unescape(str(url).strip())) if base_url else htmlmod.unescape(str(url).strip())
+        if urlparse(full_url).scheme.lower() not in ("http", "https"):
+            return None
         full_img = urljoin(base_url, htmlmod.unescape(str(image_url).strip())) if (base_url and image_url) else htmlmod.unescape(str(image_url or "").strip())
+        if full_img and urlparse(full_img).scheme.lower() not in ("http", "https"):
+            full_img = ""
 
         # Kids / GS / TD / PS guard
         raw_sizes_list = [clean_text(s) for s in (sizes or []) if clean_text(s)]
@@ -549,19 +554,22 @@ class StoreAdapter(abc.ABC):
                 extra_headers=self.extra_headers or None,
                 accept_json=self.accept_json,
             )
-            last_status = res.status or last_status
             total_latency += res.latency_ms
             total_retries += res.retries
             if not res.ok:
+                last_status = res.status
                 last_err_type = res.error_type
                 last_err_msg = res.error_message
                 continue
-            urls_ok += 1
+            if last_status == 0:
+                last_status = res.status
             try:
                 parsed = self.parse(res.text, url)
+                urls_ok += 1
                 raw_total += len(parsed)
                 collected.extend(parsed)
             except Exception as exc:
+                last_status = res.status
                 last_err_type = "parse_error"
                 last_err_msg = str(exc)
 

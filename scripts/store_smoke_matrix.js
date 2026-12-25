@@ -764,13 +764,77 @@
    */
   function redactProxyUrl(rawUrl) {
     if (!rawUrl || typeof rawUrl !== 'string') return '';
+    const trimmed = rawUrl.trim();
+    if (!trimmed) return '';
+    const schemeMatch = trimmed.match(/^(https?|socks[45]h?):\/\//i);
+    if (!schemeMatch) return '<redacted-proxy-url>';
     try {
-      const u = new URL(rawUrl.trim());
-      const auth = u.username || u.password ? '***:***@' : '';
-      const port = u.port ? `:${u.port}` : '';
-      return `${u.protocol}//${auth}${u.hostname}${port}`;
+      const u = new URL(trimmed);
+      const safeHost = /^[a-z0-9.-]+$|^\[[0-9a-f:]+\]$/i.test(u.hostname);
+      const leakedAtElsewhere = (u.hash || '').includes('@') || (u.search || '').includes('@') || (u.pathname || '').includes('@');
+      if (safeHost && !leakedAtElsewhere) {
+        const auth = u.username || u.password ? '***:***@' : '';
+        const port = u.port ? `:${u.port}` : '';
+        return `${u.protocol}//${auth}${u.hostname}${port}`;
+      }
     } catch {
-      return rawUrl.replace(/\/\/[^/@\s]+@/g, '//***:***@');
+      // Fall through to fail-closed manual authority extraction below
+    }
+    const afterScheme = trimmed.slice(schemeMatch[0].length);
+    const atIdx = afterScheme.lastIndexOf('@');
+    if (atIdx >= 0) {
+      const hostRaw = afterScheme.slice(atIdx + 1).split(/[/?#]/)[0].trim();
+      const hostMatch = hostRaw.match(/^([a-z0-9.-]+|\[[0-9a-f:]+\])(?::(\d{1,5}))?$/i);
+      if (hostMatch) {
+        const port = hostMatch[2] ? `:${hostMatch[2]}` : '';
+        return `${schemeMatch[1].toLowerCase()}://***:***@${hostMatch[1]}${port}`;
+      }
+    }
+    return '<redacted-proxy-url>';
+  }
+
+  /**
+   * Sprawdza, czy URL nadaje się do bezpiecznego live smoke probe (wymusza HTTPS i blokuje
+   * adresy loopback / prywatne RFC1918 / link-local / metadata 169.254.169.254 — ochrona anty-SSRF).
+   */
+  function isSafePublicProbeUrl(urlStr) {
+    try {
+      const u = new URL(String(urlStr || '').trim());
+      if (u.protocol !== 'https:') return { ok: false, reason: 'Live probe requires HTTPS URL' };
+      const host = u.hostname.toLowerCase().replace(/^\[|\]$/g, '');
+      if (!host) return { ok: false, reason: 'Empty hostname' };
+      if (
+        host === 'localhost' ||
+        host.endsWith('.localhost') ||
+        host.endsWith('.local') ||
+        host.endsWith('.internal') ||
+        host === '0.0.0.0' ||
+        host === '::' ||
+        host === '::1' ||
+        /^::ffff:(127\.|10\.|192\.168\.|169\.254\.|172\.(1[6-9]|2\d|3[01])\.|0\.)/i.test(host) ||
+        /^fe[89ab][0-9a-f]:/i.test(host) ||
+        /^f[cd][0-9a-f]{2}:/i.test(host)
+      ) {
+        return { ok: false, reason: `Private/loopback host blocked: ${host}` };
+      }
+      const ipv4 = host.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+      if (ipv4) {
+        const [a, b] = [Number(ipv4[1]), Number(ipv4[2])];
+        if (
+          a === 0 ||
+          a === 10 ||
+          a === 127 ||
+          (a === 169 && b === 254) ||
+          (a === 172 && b >= 16 && b <= 31) ||
+          (a === 192 && b === 168) ||
+          (a === 100 && b >= 64 && b <= 127)
+        ) {
+          return { ok: false, reason: `Private IPv4 host blocked: ${host}` };
+        }
+      }
+      return { ok: true, url: u.href };
+    } catch {
+      return { ok: false, reason: 'Invalid URL' };
     }
   }
 
@@ -995,10 +1059,14 @@
     healthPath = 'data/store_health.json',
     excludeRisky = false,
   } = {}) {
-    const ids = (stores || []).map((s) => (typeof s === 'string' ? s : s.id)).filter(Boolean);
+    const ids = (stores || [])
+      .map((s) => String(typeof s === 'string' ? s : (s && s.id) || '').trim())
+      .filter((id) => /^[a-z0-9_]+$/i.test(id));
     if (!ids.length) return '';
+    const safeOut = String(outputPath || 'data/multistore_deals.json').replace(/[^a-zA-Z0-9._/\-]/g, '');
+    const safeHealth = String(healthPath || 'data/store_health.json').replace(/[^a-zA-Z0-9._/\-]/g, '');
     const extra = excludeRisky ? ' --exclude-risky' : '';
-    return `python3 -m scrapers.runner --stores ${ids.join(',')} --output ${outputPath} --health ${healthPath}${extra}`;
+    return `python3 -m scrapers.runner --stores ${ids.join(',')} --output ${safeOut} --health ${safeHealth}${extra}`;
   }
 
   /**
@@ -1028,14 +1096,14 @@
       };
     }
 
-    // Sprawdź znane sygnatury WAF / CAPTCHA
+    // Sprawdź znane sygnatury WAF / CAPTCHA (w pierwszych 64 KiB)
     let wafDetected = null;
     if (lowHeaders['x-datadome'] || /datadome/i.test(lowHeaders['set-cookie'] || '')) {
       wafDetected = 'DataDome';
     } else if (lowHeaders['cf-mitigated']) {
       wafDetected = 'Cloudflare Challenge';
     }
-    if (!wafDetected && text.length < 60000) {
+    if (!wafDetected && text.length <= 65536) {
       for (const m of WAF_CHALLENGE_MARKERS) {
         if (m.pattern.test(text) && !/application\/ld\+json/i.test(text)) {
           wafDetected = m.name;
@@ -1160,7 +1228,11 @@
       warnings.push(`rateLimitMs (${store.rateLimitMs} ms) poniżej zalecanego minimum dla Tier ${store.tier} (${store.minRecommendedRateLimitMs} ms)`);
     }
 
-    const hasProxyEnv = Boolean(env && (env.PROXY_URL || env.RESIDENTIAL_PROXY_URL || env.HTTPS_PROXY));
+    const rawProxyEnv = env && (
+      env.PROXY_URL || env.RESIDENTIAL_PROXY_URL || env.HTTPS_PROXY ||
+      env.HTTP_PROXY || env.ALL_PROXY || env.https_proxy || env.http_proxy || ''
+    );
+    const hasProxyEnv = Boolean(rawProxyEnv);
     const hasPlaywrightEnv = Boolean(env && String(env.PLAYWRIGHT_ENABLED || '').toLowerCase() === 'true');
 
     let readiness = 'READY_DAY_1';
@@ -1196,6 +1268,42 @@
     };
   }
 
+  async function readResponseBodyCapped(resp, maxBytes = 65536) {
+    if (!resp) return '';
+    if (resp.body && typeof resp.body.getReader === 'function') {
+      const reader = resp.body.getReader();
+      const decoder = typeof TextDecoder !== 'undefined' ? new TextDecoder('utf-8', { fatal: false }) : null;
+      const chunks = [];
+      let received = 0;
+      try {
+        while (received < maxBytes) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          if (value && value.byteLength) {
+            const remaining = maxBytes - received;
+            const slice = value.byteLength > remaining ? value.subarray(0, remaining) : value;
+            chunks.push(decoder ? decoder.decode(slice, { stream: true }) : Buffer.from(slice).toString('utf8'));
+            received += slice.byteLength;
+            if (received >= maxBytes) {
+              try { await reader.cancel(); } catch { /* ignore */ }
+              break;
+            }
+          }
+        }
+        if (decoder) chunks.push(decoder.decode());
+        return chunks.join('').slice(0, maxBytes);
+      } catch {
+        try { await reader.cancel(); } catch { /* ignore */ }
+        return chunks.join('').slice(0, maxBytes);
+      }
+    }
+    if (typeof resp.text === 'function') {
+      const txt = await resp.text();
+      return String(txt || '').slice(0, maxBytes);
+    }
+    return '';
+  }
+
   /**
    * Uruchamia diagnostykę smoke dla wybranej macierzy sklepów:
    *   - `dryRun: true` (DOMYŚLNIE): 0 zapytań sieciowych, walidacja konfiguracji + plan rollout + komenda Tier 1.
@@ -1228,13 +1336,18 @@
       if (typeof fetchFn !== 'function') {
         throw new Error('Brak funkcji fetch do wykonania live smoke probe (użyj --dry-run lub Node.js 18+).');
       }
-      // Wykonuj w małych paczkach `safeConc`, po 1 grzecznym zapytaniu na sklep
+      // Wykonuj w małych paczkach `safeConc`, po 1 grzecznym zapytaniu na sklep (z ochroną anty-SSRF i limitem 64 KiB)
       for (let i = 0; i < matrix.stores.length; i += safeConc) {
         const batch = matrix.stores.slice(i, i + safeConc);
         const batchRes = await Promise.all(batch.map(async (store) => {
           const base = evaluateStoreDryRun(store, safeEnv);
-          if (!base.urlValid) {
-            base.probe = classifyProbeResponse({ error: new Error('Invalid URL'), currentTier: store.tier });
+          const safety = isSafePublicProbeUrl(base.primaryUrl);
+          if (!base.urlValid || !safety.ok) {
+            base.probe = classifyProbeResponse({
+              error: new Error(safety.reason || 'Invalid URL'),
+              currentTier: store.tier,
+            });
+            base.readiness = base.probe.verdict;
             return base;
           }
           const isJsonTarget = /products\.json|\/api\//i.test(base.primaryUrl);
@@ -1247,24 +1360,43 @@
           const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
           const t0 = Date.now();
           try {
-            const resp = await fetchFn(base.primaryUrl, {
-              method: 'GET',
-              headers,
-              redirect: 'follow',
-              signal: controller ? controller.signal : undefined,
-            });
-            const latencyMs = Date.now() - t0;
-            const body = typeof resp.text === 'function' ? await resp.text() : '';
-            const hdrObj = {};
-            if (resp.headers && typeof resp.headers.forEach === 'function') {
-              resp.headers.forEach((v, k) => { hdrObj[k] = v; });
-            } else if (resp.headers && typeof resp.headers === 'object') {
-              Object.assign(hdrObj, resp.headers);
+            let currentUrl = safety.url;
+            let resp = null;
+            let hdrObj = {};
+            const MAX_REDIRECTS = 3;
+            for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
+              resp = await fetchFn(currentUrl, {
+                method: 'GET',
+                headers,
+                redirect: 'manual',
+                signal: controller ? controller.signal : undefined,
+              });
+              hdrObj = {};
+              if (resp && resp.headers && typeof resp.headers.forEach === 'function') {
+                resp.headers.forEach((v, k) => { hdrObj[String(k).toLowerCase()] = v; });
+              } else if (resp && resp.headers && typeof resp.headers === 'object') {
+                for (const [k, v] of Object.entries(resp.headers)) {
+                  hdrObj[String(k).toLowerCase()] = v;
+                }
+              }
+              const statusCode = Number(resp && resp.status ? resp.status : 0);
+              if ([301, 302, 303, 307, 308].includes(statusCode) && hdrObj.location && hop < MAX_REDIRECTS) {
+                const nextUrl = new URL(String(hdrObj.location), currentUrl).href;
+                const hopSafety = isSafePublicProbeUrl(nextUrl);
+                if (!hopSafety.ok) {
+                  throw new Error(`Redirect target blocked: ${hopSafety.reason}`);
+                }
+                currentUrl = hopSafety.url;
+                continue;
+              }
+              break;
             }
+            const latencyMs = Date.now() - t0;
+            const body = await readResponseBodyCapped(resp, 65536);
             base.probe = classifyProbeResponse({
-              status: Number(resp.status || 0),
+              status: Number(resp && resp.status ? resp.status : 0),
               headers: hdrObj,
-              body: body.slice(0, 65536),
+              body,
               latencyMs,
               currentTier: store.tier,
             });
@@ -1305,10 +1437,17 @@
             .map((r) => ({ id: r.id, fromTier: r.tier, suggestedTier: r.probe.suggestedTier, verdict: r.probe.verdict })),
         };
 
-    const proxyConfigured = Boolean(safeEnv.PROXY_URL || safeEnv.RESIDENTIAL_PROXY_URL || safeEnv.HTTPS_PROXY);
-    const proxyPreview = proxyConfigured
-      ? redactProxyUrl(safeEnv.PROXY_URL || safeEnv.RESIDENTIAL_PROXY_URL || safeEnv.HTTPS_PROXY)
-      : null;
+    const proxyEnvVal =
+      safeEnv.PROXY_URL ||
+      safeEnv.RESIDENTIAL_PROXY_URL ||
+      safeEnv.HTTPS_PROXY ||
+      safeEnv.HTTP_PROXY ||
+      safeEnv.ALL_PROXY ||
+      safeEnv.https_proxy ||
+      safeEnv.http_proxy ||
+      '';
+    const proxyConfigured = Boolean(proxyEnvVal);
+    const proxyPreview = proxyConfigured ? redactProxyUrl(proxyEnvVal) : null;
 
     return {
       generatedAt: new Date().toISOString(),
@@ -1387,6 +1526,7 @@
     MASTER_43_STORE_CATALOG,
     WAF_CHALLENGE_MARKERS,
     redactProxyUrl,
+    isSafePublicProbeUrl,
     parseTierFilter,
     classifyStore,
     loadRolloutMatrix,

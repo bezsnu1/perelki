@@ -382,20 +382,31 @@
    * Zwraca pełny obraz sezonowy dla wskazanego miesiąca (1–12) lub kwartału (Q1–Q4).
    */
   function getSeasonalSnapshot({ month = null, quarter = null, date = null } = {}) {
+    const hasValidMonth = month !== null && month !== undefined && Number.isFinite(Number(month))
+      && Number(month) >= 1 && Number(month) <= 12;
+    const normalizedQuarter = quarter && QUARTER_META[String(quarter).toUpperCase()]
+      ? String(quarter).toUpperCase()
+      : null;
+
     let activeMonth;
-    if (month !== null && month !== undefined && Number(month) >= 1 && Number(month) <= 12) {
+    let activeQuarter;
+    let useQuarterMode = false;
+
+    if (hasValidMonth) {
       activeMonth = Math.trunc(Number(month));
-    } else if (quarter && QUARTER_META[String(quarter).toUpperCase()]) {
-      const qMonths = QUARTER_META[String(quarter).toUpperCase()].months;
+      activeQuarter = quarterOfMonth(activeMonth);
+    } else if (normalizedQuarter) {
+      const qMonths = QUARTER_META[normalizedQuarter].months;
       activeMonth = qMonths[1]; // środkowy miesiąc kwartału
+      activeQuarter = normalizedQuarter;
+      useQuarterMode = true;
     } else {
-      const d = date ? new Date(date) : new Date();
-      activeMonth = d.getUTCMonth() + 1;
+      const parsed = date ? new Date(date) : new Date();
+      const validDate = Number.isNaN(parsed.getTime()) ? new Date() : parsed;
+      activeMonth = validDate.getUTCMonth() + 1;
+      activeQuarter = quarterOfMonth(activeMonth);
     }
 
-    const activeQuarter = quarter && QUARTER_META[String(quarter).toUpperCase()]
-      ? String(quarter).toUpperCase()
-      : quarterOfMonth(activeMonth);
     const upcomingQuarter = nextQuarter(activeQuarter);
 
     const matrix = SILHOUETTES.map((sil) => {
@@ -405,7 +416,7 @@
         Q3: quarterAvgDemand(sil, 'Q3'),
         Q4: quarterAvgDemand(sil, 'Q4'),
       };
-      const currentDemand = quarter ? qScores[activeQuarter] : sil.monthlyDemand[activeMonth - 1];
+      const currentDemand = useQuarterMode ? qScores[activeQuarter] : sil.monthlyDemand[activeMonth - 1];
       const nextDemand = qScores[upcomingQuarter];
       const action = classifyTimingAction(currentDemand, nextDemand);
       const peakQuarter = Object.entries(qScores).sort((a, b) => b[1] - a[1])[0][0];
@@ -467,12 +478,21 @@
     const row = snap.quarterlyMatrix.find((r) => r.id === sil.id);
     const heatmap = getSizeValueHeatmap(sil.id);
 
-    // Normalizuj ułamki adidas (np. "42 2/3" -> 42.5, "43 1/3" -> 43) do najbliższego slotu EU
-    const rawStr = String(sizeEu || '').replace(',', '.').trim();
-    let normNum = Number(rawStr);
+    // Normalizuj prefiksy EU/EUR/FR oraz ułamki adidas/Salomon (⅓, ⅔, ½, "37 1/3" -> 37.333 -> najbliższy slot 37.5)
+    const rawStr = String(sizeEu || '')
+      .replace(/⅓/g, ' 1/3')
+      .replace(/⅔/g, ' 2/3')
+      .replace(/½/g, '.5')
+      .replace(/(\d{2})\s+1\/2\b/g, '$1.5')
+      .replace(/^(?:EU|EUR|FR)\s*[:=]?\s*/i, '')
+      .replace(/\s*(?:EU|EUR|FR)$/i, '')
+      .replace(',', '.')
+      .replace(/\s+/g, ' ')
+      .trim();
+    let normNum = rawStr !== '' ? Number(rawStr) : NaN;
     if (!Number.isFinite(normNum)) {
       const frac = rawStr.match(/(\d{2})\s*([12])\/3/);
-      if (frac) normNum = Number(frac[1]) + (frac[2] === '2' ? 0.5 : 0);
+      if (frac) normNum = Number(frac[1]) + (frac[2] === '2' ? 2 / 3 : 1 / 3);
     }
     let cell = heatmap.cells.find((c) => c.sizeEu === rawStr);
     if (!cell && Number.isFinite(normNum)) {

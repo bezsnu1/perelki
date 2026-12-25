@@ -87,11 +87,15 @@
   };
 
   function r2(n) {
-    return Math.round((Number(n) + Number.EPSILON) * 100) / 100;
+    const v = Number(n);
+    if (!Number.isFinite(v)) return 0;
+    return Math.sign(v) * Math.round(Math.abs(v) * 100 + 1e-9) / 100;
   }
 
   function r1(n) {
-    return Math.round((Number(n) + Number.EPSILON) * 10) / 10;
+    const v = Number(n);
+    if (!Number.isFinite(v)) return 0;
+    return Math.sign(v) * Math.round(Math.abs(v) * 10 + 1e-9) / 10;
   }
 
   function clamp(v, lo, hi) {
@@ -106,18 +110,20 @@
 
   function canonicalBrandLabel(brandRaw, sku = '', title = '') {
     const raw = String(brandRaw || '').trim();
-    if (brandSizeMatrix && typeof brandSizeMatrix.canonicalBrand === 'function') {
-      const id = brandSizeMatrix.canonicalBrand(raw, { sku, title });
-      const low = `${raw} ${title}`.toLowerCase();
-      if (id === 'nike' && /jordan|\baj\s*[134]\b/i.test(low)) return 'Jordan';
-      const labels = {
-        nike: 'Nike',
-        adidas: 'adidas',
-        new_balance: 'New Balance',
-        asics: 'Asics',
-        salomon: 'Salomon',
-      };
-      if (labels[id]) return labels[id];
+    if (brandSizeMatrix && typeof brandSizeMatrix.detectKnownBrand === 'function') {
+      const id = brandSizeMatrix.detectKnownBrand(raw, { sku, title });
+      if (id) {
+        const low = `${raw} ${title}`.toLowerCase();
+        if (id === 'nike' && /jordan|\baj\s*[134]\b/i.test(low)) return 'Jordan';
+        const labels = {
+          nike: 'Nike',
+          adidas: 'adidas',
+          new_balance: 'New Balance',
+          asics: 'Asics',
+          salomon: 'Salomon',
+        };
+        if (labels[id]) return labels[id];
+      }
     }
     return raw || 'Inna';
   }
@@ -221,10 +227,14 @@
       }
 
       // 3. Wyliczenie / pobranie zysku netto PLN i rekomendacji Hold-vs-Flip
-      let netProfitPln = raw.netProfitPln !== undefined && raw.netProfitPln !== null && raw.netProfitPln !== ''
-        ? r2(num(raw.netProfitPln, 0))
+      const rawNet = raw.netProfitPln ?? raw.netProfitPLN ?? raw.bestNetProfitPLN;
+      let netProfitPln = rawNet !== undefined && rawNet !== null && rawNet !== ''
+        ? r2(num(rawNet, 0))
         : null;
-      const marketResalePln = r2(num(raw.marketResalePln ?? raw.resalePricePln, 0));
+      const marketResalePln = r2(num(
+        raw.marketResalePln ?? raw.resalePricePln ?? raw.marketMedianPLN ?? raw.resaleReferencePLN,
+        0,
+      ));
 
       let holdReport = null;
       if (holdAdvisor && typeof holdAdvisor.adviseHoldVsFlip === 'function') {
@@ -366,17 +376,50 @@
    * z limitem budżetu, dywersyfikacją marek/SKU, limitem Long Hold i BRICK.
    */
   function solveKnapsackBranchAndBound(items, limits) {
-    // Ogranicz zbiór wejściowy do top 32 najlepszych Pareto-kandydatów (gwarancja < 20ms w JS)
+    // Ogranicz zbiór wejściowy do top 32 najlepszych Pareto-kandydatów ze stratyfikacją per marka
+    // (zapobiega zagłodzeniu pozostałych marek, gdy jedna marka zdominuje top gęstości a ma limit 50%!)
     let pool = items;
     if (items.length > 32) {
-      const byRatio = [...items].sort((a, b) => b.utilityPerPln - a.utilityPerPln).slice(0, 22);
-      const byProfit = [...items].sort((a, b) => b.plannedProfitPln - a.plannedProfitPln).slice(0, 14);
+      const byBrand = new Map();
+      for (const it of items) {
+        const arr = byBrand.get(it.brand) || [];
+        arr.push(it);
+        byBrand.set(it.brand, arr);
+      }
+      for (const arr of byBrand.values()) {
+        arr.sort((a, b) => (b.utilityPerPln - a.utilityPerPln) || (b.plannedProfitPln - a.plannedProfitPln));
+      }
+      const brandsOrdered = [...byBrand.keys()].sort(
+        (a, b) => (byBrand.get(b)[0].utilityPerPln - byBrand.get(a)[0].utilityPerPln)
+      );
       const seen = new Set();
       pool = [];
-      for (const it of [...byRatio, ...byProfit]) {
-        if (!seen.has(it.id) && pool.length < 32) {
-          seen.add(it.id);
-          pool.push(it);
+      // Runda round-robin po markach, zachowując realny limit budżetu per marka
+      let added = true;
+      let depth = 0;
+      while (pool.length < 32 && added) {
+        added = false;
+        for (const b of brandsOrdered) {
+          const arr = byBrand.get(b);
+          if (depth < arr.length && pool.length < 32) {
+            const cand = arr[depth];
+            if (!seen.has(cand.id)) {
+              seen.add(cand.id);
+              pool.push(cand);
+              added = true;
+            }
+          }
+        }
+        depth++;
+      }
+      // Uzupełnij top zyskiem absolutnym jeśli zostało miejsce
+      if (pool.length < 32) {
+        const byProfit = [...items].sort((a, b) => b.plannedProfitPln - a.plannedProfitPln);
+        for (const it of byProfit) {
+          if (!seen.has(it.id) && pool.length < 32) {
+            seen.add(it.id);
+            pool.push(it);
+          }
         }
       }
     }
@@ -396,25 +439,51 @@
     let nodesVisited = 0;
     const MAX_NODES = 65000;
 
-    // Górne oszacowanie ułamkowe (admissible relaxed knapsack upper bound) od indeksu startIdx
+    // Provably admissible górne oszacowanie B&B:
+    //   UB = currentScore
+    //      + Dantzig fractional knapsack bound po samych dodatnich it.utilityScore
+    //      + niezależne górne ograniczenie liczby nowych marek (k najtańszych nowych marek mieszczących się w remBudget) * brandDiversityBonus
     function upperBound(startIdx, remBudget, currentScore) {
       let bound = currentScore;
       let rem = remBudget;
-      const seenNewBrands = new Set();
-      for (let i = startIdx; i < n && rem > 1e-6; i++) {
+      const minCostByUnseenBrand = new Map();
+
+      for (let i = startIdx; i < n; i++) {
         const it = sorted[i];
-        const bBonus = ((brandSpend.get(it.brand) || 0) === 0 && !seenNewBrands.has(it.brand))
-          ? limits.brandDiversityBonus
-          : 0;
-        if (it.buyCostPln <= rem) {
-          bound += it.utilityScore + bBonus;
-          if (bBonus > 0) seenNewBrands.add(it.brand);
-          rem -= it.buyCostPln;
-        } else {
-          bound += it.utilityPerPln * rem + bBonus;
-          break;
+        if (it.utilityScore > 0 && rem > 1e-6) {
+          if (it.buyCostPln <= rem) {
+            bound += it.utilityScore;
+            rem -= it.buyCostPln;
+          } else {
+            bound += it.utilityPerPln * rem;
+            rem = 0;
+          }
+        }
+        if ((brandSpend.get(it.brand) || 0) === 0 && (it.utilityScore > 0 || it.plannedProfitPln > 0)) {
+          const prevMin = minCostByUnseenBrand.get(it.brand);
+          if (prevMin === undefined || it.buyCostPln < prevMin) {
+            minCostByUnseenBrand.set(it.brand, it.buyCostPln);
+          }
         }
       }
+
+      if (limits.brandDiversityBonus > 0 && minCostByUnseenBrand.size > 0) {
+        const brandCosts = [...minCostByUnseenBrand.values()].sort((a, b) => a - b);
+        const maxSlots = Math.max(0, limits.maxItems - current.length);
+        let brandRem = remBudget;
+        let maxNewBrands = 0;
+        for (const c of brandCosts) {
+          if (maxNewBrands >= maxSlots) break;
+          if (c <= brandRem + 1e-6) {
+            brandRem -= c;
+            maxNewBrands++;
+          } else {
+            break;
+          }
+        }
+        bound += maxNewBrands * limits.brandDiversityBonus;
+      }
+
       return bound;
     }
 
@@ -427,13 +496,13 @@
       }
       if (idx >= n || current.length >= limits.maxItems || nodesVisited >= MAX_NODES) return;
 
-      // Przycinanie (Branch-and-Bound pruning)
+      // Przycinanie (zachowuje gałęzie równe bestScore z potencjalnie wyższym zyskiem tie-break!)
       const ub = upperBound(idx, remBudget, curScore);
-      if (ub <= bestScore + 1e-6) return;
+      if (ub < bestScore - 1e-6) return;
 
       const it = sorted[idx];
 
-      // Gałąź 1: Weź ofertę `it` (jeśli spełnia wszystkie ograniczenia budżetowe i dywersyfikacyjne)
+      // Gałąź 1: Weź ofertę `it` (jeśli spełnia wszystkie ograniczenia i ma nieujemną użyteczność / zysk)
       const bUsed = brandSpend.get(it.brand) || 0;
       const sUsed = skuSpend.get(it.skuKey) || 0;
       const sCnt = skuCount.get(it.skuKey) || 0;
@@ -441,6 +510,7 @@
       const nextBrick = curBrick + (it.sizeCode === 'BRICK' ? it.buyCostPln : 0);
 
       if (
+        (it.utilityScore > 0 || it.plannedProfitPln > 0) &&
         it.buyCostPln <= remBudget + 1e-6 &&
         bUsed + it.buyCostPln <= limits.maxBrandSpendPln + 1e-6 &&
         sUsed + it.buyCostPln <= limits.maxSkuSpendPln + 1e-6 &&
@@ -473,7 +543,7 @@
       selected: bestSelection,
       objectiveScore: r2(bestScore),
       nodesVisited,
-      exhaustive: nodesVisited < MAX_NODES,
+      exhaustive: pool.length === items.length && nodesVisited < MAX_NODES,
     };
   }
 
@@ -491,11 +561,13 @@
     const { eligible, rejected } = prepareCandidateOffers(rawOffers, opts);
     const warningsPl = [];
 
-    // Wykryj realną liczbę dostępnych marek i SKU, żeby przy jednorodnym wejściu (np. tylko Nike) nie zwrócić pustego koszyka
-    const uniqueBrands = new Set(eligible.map((x) => x.brand));
-    const uniqueSkus = new Set(eligible.map((x) => x.skuKey));
+    const affordable = eligible.filter((it) => it.buyCostPln <= deployableBudgetPln + 1e-6);
 
-    let maxSharePerBrandPct = clamp(num(opts.maxSharePerBrandPct, profile.maxSharePerBrandPct), 10, 100);
+    // Wykryj realną liczbę dostępnych (mieszczących się w budżecie!) marek i SKU
+    const uniqueBrands = new Set(affordable.map((x) => x.brand));
+    const uniqueSkus = new Set(affordable.map((x) => x.skuKey));
+
+    let maxSharePerBrandPct = clamp(num(opts.maxSharePerBrandPct ?? opts.maxBrandSharePct, profile.maxSharePerBrandPct), 10, 100);
     let maxSharePerSkuPct = clamp(num(opts.maxSharePerSkuPct, profile.maxSharePerSkuPct), 10, 100);
     const maxUnitsPerSku = Math.max(1, Math.floor(num(opts.maxUnitsPerSku, profile.maxUnitsPerSku)));
     const maxLongHoldSharePct = clamp(num(opts.maxLongHoldSharePct, profile.maxLongHoldSharePct), 0, 100);
@@ -503,7 +575,7 @@
     const maxItems = Math.max(1, Math.floor(num(opts.maxItems, 25)));
 
     if (uniqueBrands.size === 1 && maxSharePerBrandPct < 100 && opts.strictSingleBrandCap !== true) {
-      warningsPl.push(`Wszystkie kwalifikujące się okazje pochodzą z jednej marki (${[...uniqueBrands][0]}) — automatycznie poluzowano limit marki do 100%.`);
+      warningsPl.push(`Wszystkie kwalifikujące się okazje w budżecie pochodzą z jednej marki (${[...uniqueBrands][0]}) — automatycznie poluzowano limit marki do 100%.`);
       maxSharePerBrandPct = 100;
     }
     if (uniqueSkus.size === 1 && maxSharePerSkuPct < 100 && opts.strictSingleSkuCap !== true) {
@@ -518,10 +590,9 @@
       maxLongHoldSpendPln: r2(deployableBudgetPln * (maxLongHoldSharePct / 100)),
       maxBrickSpendPln: r2(deployableBudgetPln * (maxBrickSharePct / 100)),
       maxItems,
-      brandDiversityBonus: Math.max(8, deployableBudgetPln * 0.004),
+      brandDiversityBonus: clamp(deployableBudgetPln * 0.004, 8, 50),
     };
 
-    const affordable = eligible.filter((it) => it.buyCostPln <= deployableBudgetPln + 1e-6);
     const greedyBaseline = runGreedyBaseline(affordable, limits);
     const solved = solveKnapsackBranchAndBound(affordable, limits);
 
@@ -550,7 +621,7 @@
       ? r1(portfolioRoiPct * (365 / effectiveCycleDays))
       : 0;
 
-    // Rozkład marek & indeks koncentracji HHI (0–10 000)
+    // Rozkład marek & indeks koncentracji HHI (0–10 000, liczony z niezaokrąglonych udziałów)
     const brandMap = new Map();
     for (const it of selected) {
       const cur = brandMap.get(it.brand) || { brand: it.brand, count: 0, spendPln: 0, profitPln: 0 };
@@ -566,13 +637,20 @@
       }))
       .sort((a, b) => b.spendPln - a.spendPln);
 
-    const hhiBrandIndex = Math.round(
-      brandBreakdown.reduce((s, b) => s + (b.sharePct * b.sharePct), 0)
-    );
+    const hhiBrandIndex = totalCostPln > 0
+      ? Math.round(
+          brandBreakdown.reduce((s, b) => {
+            const rawShare = (b.spendPln / totalCostPln) * 100;
+            return s + (rawShare * rawShare);
+          }, 0)
+        )
+      : 0;
     const maxBrandSharePct = brandBreakdown.length ? brandBreakdown[0].sharePct : 0;
-    const diversificationGrade = brandBreakdown.length <= 1
-      ? 'CONCENTRATED'
-      : (hhiBrandIndex <= 2800 ? 'EXCELLENT' : (hhiBrandIndex <= 4500 ? 'GOOD' : 'MODERATE'));
+    const diversificationGrade = brandBreakdown.length === 0
+      ? 'NONE'
+      : (brandBreakdown.length === 1
+        ? 'CONCENTRATED'
+        : (hhiBrandIndex <= 2800 ? 'EXCELLENT' : (hhiBrandIndex <= 4500 ? 'GOOD' : 'MODERATE')));
 
     // Rozkład rozmiarów (HOT / MID / BRICK) i strategii (QUICK_FLIP / SHORT_HOLD / LONG_HOLD)
     const hotSizeCount = selected.filter((x) => x.sizeCode === 'HOT').length;
