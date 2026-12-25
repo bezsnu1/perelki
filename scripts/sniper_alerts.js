@@ -28,7 +28,9 @@ const DEFAULT_HOT_SIZES = new Set([
 const DEFAULT_CONFIG = {
   minProfitPLN: 100,
   minRoiPct: 25,
+  minResellScore: 0,
   requireHotSize: true,
+  allowRisky: false,
   cooldownMinutes: 360,
   priceDropRealertPct: 10,
   historyFile: 'data/alert_history.json',
@@ -89,7 +91,9 @@ function resolveAlertConfig(env = process.env, overrides = {}) {
     discordWebhookUrl: env.DISCORD_WEBHOOK_URL || '',
     minProfitPLN: num(env.SNIPER_MIN_PROFIT_PLN, DEFAULT_CONFIG.minProfitPLN),
     minRoiPct: num(env.SNIPER_MIN_ROI_PCT, DEFAULT_CONFIG.minRoiPct),
+    minResellScore: num(env.SNIPER_MIN_RESELL_SCORE, DEFAULT_CONFIG.minResellScore),
     requireHotSize: bool(env.SNIPER_REQUIRE_HOT_SIZE, DEFAULT_CONFIG.requireHotSize),
+    allowRisky: bool(env.SNIPER_ALLOW_RISKY, DEFAULT_CONFIG.allowRisky),
     cooldownMinutes: num(env.SNIPER_COOLDOWN_MINUTES, DEFAULT_CONFIG.cooldownMinutes),
     priceDropRealertPct: num(env.SNIPER_PRICE_DROP_REALERT_PCT, DEFAULT_CONFIG.priceDropRealertPct),
     historyFile: env.SNIPER_HISTORY_FILE || DEFAULT_CONFIG.historyFile,
@@ -139,17 +143,26 @@ function filterAlertableDeals(deals, config = DEFAULT_CONFIG) {
 
   return (Array.isArray(deals) ? deals : []).filter(deal => {
     if (!deal || typeof deal !== 'object') return false;
+    if (!cfg.allowRisky && (deal.isRisky === true || deal.is_risky === true)) return false;
+
     const brand = String(deal.brand || '').toLowerCase();
     if (allowedBrands.size && brand && !allowedBrands.has(brand)) return false;
 
-    const profit = Number(deal.netProfitPLN ?? deal.profitPLN ?? 0);
-    const roi = Number(deal.roiPct ?? 0);
+    const profit = Number(deal.netProfitPLN ?? deal.net_profit_pln ?? deal.profitPLN ?? 0);
+    const roi = Number(deal.roiPct ?? deal.roi_pct ?? 0);
     if (!Number.isFinite(profit) || profit < cfg.minProfitPLN) return false;
     if (!Number.isFinite(roi) || roi < cfg.minRoiPct) return false;
 
+    if (cfg.minResellScore > 0) {
+      const score = Number(deal.resellScore ?? deal.resell_score ?? 0);
+      if (!Number.isFinite(score) || score < cfg.minResellScore) return false;
+    }
+
+    const sizeTier = String(deal.sizeTier || deal.size_tier || '').toUpperCase();
     if (cfg.requireHotSize) {
+      if (sizeTier === 'BRICK') return false;
       const hot = getHotSizes(deal);
-      if (hot.length === 0) return false;
+      if (hot.length === 0 && sizeTier !== 'HOT') return false;
     }
     return true;
   });
@@ -239,9 +252,12 @@ function formatTelegramMessage(deal, { priceDropPct = 0 } = {}) {
   const hotSizes = getHotSizes(deal);
   const allSizes = Array.isArray(deal.sizesEU) ? deal.sizesEU : [];
   const grade = deal.grade || 'A';
+  const scoreVal = Number(deal.resellScore ?? deal.resell_score ?? 0);
+  const sizeTier = String(deal.sizeTier || deal.size_tier || (hotSizes.length ? 'HOT' : '')).toUpperCase();
+  const scoreBadge = scoreVal > 0 ? ` • 🏆 ${scoreVal}/100` : '';
   const headerPrefix = priceDropPct > 0
-    ? `🔥 <b>PRICE DROP -${priceDropPct}%</b> | SNIPER [${escapeHtml(grade)}]`
-    : `🎯 <b>PEREŁKA SNIPER [${escapeHtml(grade)}]</b>`;
+    ? `🔥 <b>PRICE DROP -${priceDropPct}%</b> | SNIPER [${escapeHtml(grade)}]${scoreBadge}`
+    : `🎯 <b>PEREŁKA SNIPER [${escapeHtml(grade)}]${scoreBadge}</b>`;
 
   const buyPrice = Number(deal.buyPricePLN ?? deal.pricePLN ?? 0).toFixed(0);
   const ship = Number(deal.shippingPLN ?? 0).toFixed(0);
@@ -259,7 +275,7 @@ function formatTelegramMessage(deal, { priceDropPct = 0 } = {}) {
     `💸 Koszt: <b>${total} zł</b> (${buyPrice} zł + ${ship} zł wysyłka)`,
     `📊 Rynek (${deal.peerStoresCount || 1} sklepów): <b>${market} zł</b>`,
     `💰 Zysk netto: <b>+${profit} zł</b> (<b>+${roi}% ROI</b>)`,
-    `👟 Rozmiary HOT: <b>${escapeHtml(hotSizes.length ? hotSizes.join(', ') : (allSizes.slice(0, 8).join(', ') || 'brak'))}</b>`,
+    `👟 Rozmiary${sizeTier ? ` [${escapeHtml(sizeTier)}]` : ' HOT'}: <b>${escapeHtml(hotSizes.length ? hotSizes.join(', ') : (allSizes.slice(0, 8).join(', ') || 'brak'))}</b>`,
     '',
     `🛒 <a href="${escapeHtml(deal.url || '')}">KUP TERAZ</a> | `
       + `<a href="${escapeHtml(links.stockx)}">StockX</a> • `
@@ -275,6 +291,8 @@ function formatDiscordPayload(deal, { priceDropPct = 0 } = {}) {
   const links = deal.lookupLinks || buildLookupLinks(sku, deal.brand, deal.title);
   const hotSizes = getHotSizes(deal);
   const grade = deal.grade || 'A';
+  const scoreVal = Number(deal.resellScore ?? deal.resell_score ?? 0);
+  const sizeTier = String(deal.sizeTier || deal.size_tier || (hotSizes.length ? 'HOT' : 'N/A')).toUpperCase();
   const colorMap = { S: 0x10b981, A: 0x22c55e, B: 0xf59e0b, C: 0x64748b };
   const buyPrice = Number(deal.buyPricePLN ?? deal.pricePLN ?? 0).toFixed(0);
   const ship = Number(deal.shippingPLN ?? 0).toFixed(0);
@@ -284,8 +302,9 @@ function formatDiscordPayload(deal, { priceDropPct = 0 } = {}) {
   const roi = Number(deal.roiPct ?? 0).toFixed(0);
 
   const prefix = priceDropPct > 0 ? `🔥 PRICE DROP -${priceDropPct}% | ` : '🎯 ';
+  const scoreTag = scoreVal > 0 ? ` [${scoreVal}/100]` : '';
   const embed = {
-    title: `${prefix}[${grade}] ${deal.title || `${deal.brand} ${deal.model}`.trim()}`.slice(0, 250),
+    title: `${prefix}[${grade}]${scoreTag} ${deal.title || `${deal.brand} ${deal.model}`.trim()}`.slice(0, 250),
     url: deal.url || undefined,
     color: colorMap[grade] || 0x22c55e,
     fields: [
@@ -294,14 +313,14 @@ function formatDiscordPayload(deal, { priceDropPct = 0 } = {}) {
       { name: '💸 Koszt całkowity', value: `**${total} zł** (${buyPrice} + ${ship} wys.)`, inline: true },
       { name: '📊 Rynek / Arbitraż', value: `**${market} zł** (${deal.peerStoresCount || 1} porównań)`, inline: true },
       { name: '💰 Zysk netto / ROI', value: `**+${profit} zł** (**+${roi}%**)`, inline: true },
-      { name: '👟 Rozmiary HOT', value: hotSizes.length ? hotSizes.join(', ') : 'brak', inline: true },
+      { name: `👟 Rozmiary (${sizeTier})`, value: hotSizes.length ? hotSizes.join(', ') : 'brak', inline: true },
       {
         name: '🔎 1-Klik Research',
         value: `[StockX](${links.stockx}) • [Vinted PL](${links.vinted}) • [GOAT](${links.goat}) • [Klekt](${links.klekt})`,
         inline: false,
       },
     ],
-    footer: { text: 'Perelki Multi-Store Resell v2 Sniper' },
+    footer: { text: 'Perelki Unified Resell Master Sniper' },
     timestamp: new Date().toISOString(),
   };
   if (deal.imageUrl) {

@@ -8,6 +8,7 @@ const path = require('node:path');
 
 const skuExtractor = require('../scripts/sku_extractor.js');
 const sniper = require('../scripts/sniper_alerts.js');
+const flipTracker = require('../scripts/flip_tracker.js');
 
 test('sku_extractor: extracts canonical SKUs across all 6 resell brands', () => {
   const cases = [
@@ -69,8 +70,8 @@ test('sniper_alerts: builds 1-click links and enforces cooldown + price-drop re-
       sku: '1201A019-001', brand: 'Asics', model: 'Gel-Kayano 14', title: 'Asics Gel-Kayano 14',
       source: 'bstn_eu', sourceName: 'BSTN', url: 'https://bstn.com/p/1201a019-001',
       buyPricePLN: 300, shippingPLN: 43, totalCostPLN: 343, marketMedianPLN: 720,
-      netProfitPLN: 245, roiPct: 71.4, peerStoresCount: 4, grade: 'S',
-      sizesEU: ['42.5', '43.5'], hotSizes: ['42.5', '43.5'],
+      netProfitPLN: 245, roiPct: 71.4, resellScore: 88, sizeTier: 'HOT', peerStoresCount: 4, grade: 'S',
+      sizesEU: ['42.5', '43.5'], hotSizes: ['42.5', '43.5'], isRisky: false,
     };
     const mockFetch = async () => ({ ok: true, status: 200 });
     const t0 = 1766620800000;
@@ -83,4 +84,70 @@ test('sniper_alerts: builds 1-click links and enforces cooldown + price-drop re-
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
+});
+
+test('sniper_alerts: blocks risky anti-trap deals and BRICK sizes', () => {
+  const deals = [
+    { sku: 'M2002RDA', brand: 'New Balance', netProfitPLN: 250, roiPct: 75, resellScore: 86, sizeTier: 'HOT', hotSizes: ['43'], isRisky: false },
+    { sku: 'CW1590-100', brand: 'Nike', netProfitPLN: 250, roiPct: 80, resellScore: 20, sizeTier: 'HOT', hotSizes: ['42'], isRisky: true },
+    { sku: 'DD1391-100', brand: 'Nike', netProfitPLN: 200, roiPct: 60, resellScore: 40, sizeTier: 'BRICK', hotSizes: [], isRisky: false },
+  ];
+  const kept = sniper.filterAlertableDeals(deals, { minProfitPLN: 100, minRoiPct: 25, minResellScore: 65, requireHotSize: true, allowRisky: false });
+  assert.equal(kept.length, 1);
+  assert.equal(kept[0].sku, 'M2002RDA');
+});
+
+test('flip_tracker: calculates platform fees, ROI%, holdDays, monthly stats & rankings', () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'flip-test-'));
+  const pfPath = path.join(tmpDir, 'flip_portfolio.json');
+  try {
+    const pf = new flipTracker.FlipPortfolio(pfPath);
+    const a = pf.addPurchase({
+      purchaseDate: '2026-12-01', sku: 'm2002rda', brand: 'New Balance', model: '2002R',
+      sizeEU: '43', sourceStore: 'BSTN', buyPricePLN: 280, buyShippingPLN: 40,
+    });
+    const sold = pf.recordSale(a.id, { platform: 'Vinted', sellPricePLN: 620, sellShippingPLN: 8, soldDate: '2026-12-07' });
+    assert.equal(sold.sku, 'M2002RDA');
+    assert.equal(sold.netProfitPLN, 292);
+    assert.equal(sold.roiPct, 91.3);
+    assert.equal(sold.holdDays, 6);
+
+    const b = pf.addPurchase({
+      purchaseDate: '2026-12-02', sku: '1201A019-001', brand: 'Asics', model: 'Gel-Kayano 14',
+      sizeEU: '42.5', sourceStore: 'eobuwie.pl', buyPricePLN: 360, buyShippingPLN: 0,
+    });
+    const soldB = pf.recordSale(b.id, { platform: 'Klekt', sellPricePLN: 700, soldDate: '2026-12-12' });
+    assert.equal(soldB.feePLN, 98); // 14% of 700
+    assert.equal(soldB.sellShippingPLN, 25);
+    assert.equal(soldB.netProfitPLN, 217);
+    assert.equal(soldB.holdDays, 10);
+
+    pf.save();
+    const reloaded = new flipTracker.FlipPortfolio(pfPath);
+    const st = reloaded.stats();
+    assert.equal(st.soldCount, 2);
+    assert.equal(st.totalNetProfitPLN, 509);
+    assert.equal(st.avgHoldDays, 8);
+    assert.equal(st.monthlySummary[0].month, '2026-12');
+    assert.equal(st.topModels[0].modelKey, 'New Balance 2002R');
+    assert.equal(st.topStores[0].store, 'BSTN');
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('flip_tracker: exports RFC-4180 CSV and sold_real observations for SkuPriceCache', () => {
+  const pf = new flipTracker.FlipPortfolio('');
+  const a = pf.addPurchase({
+    purchaseDate: '2026-12-05', sku: 'L41086600', brand: 'Salomon', model: 'XT-6',
+    sizeEU: '43 1/3', sourceStore: 'PRM.com', buyPricePLN: 410, notes: 'Clean, "DS" pair',
+  });
+  pf.recordSale(a.id, { platform: 'GOAT', sellPricePLN: 800, soldDate: '2026-12-10' });
+  const csv = pf.exportCsv();
+  assert.match(csv, /"Clean, ""DS"" pair"/);
+  const obs = pf.toSoldObservations();
+  assert.equal(obs.length, 1);
+  assert.equal(obs[0].source, 'sold_real');
+  assert.equal(obs[0].sku, 'L41086600');
+  assert.equal(obs[0].price, 800);
 });

@@ -17,12 +17,20 @@ jobs:
       actions: write
     steps:
       - uses: actions/checkout@v5
+        with:
+          fetch-depth: 10
       - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
           cache: pip
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
       - run: pip install -r requirements.txt
-      - run: python -m unittest discover -s tests
+      - name: Weryfikacja testów (Python + Node.js)
+        run: |
+          python -m unittest discover -s tests
+          node --test tests/test_js_tools.test.js
       - uses: actions/cache/restore@v5
         with:
           path: data/history7.db
@@ -33,7 +41,7 @@ jobs:
         with:
           path: data/history7.db
           key: prices-v7-${{ github.run_id }}
-      - name: Zapisz tylko oferty z GitHuba
+      - name: Zapisz tylko oferty z GitHuba (bezkonfliktowy plumbing push z retry)
         run: |
           python scripts/push_prices.py --feed data/feeds7/cloud-full.json --message "Perełki · skan z GitHuba"
       - name: Odśwież ceny na stronach sklepów
@@ -44,6 +52,7 @@ jobs:
           git fetch -q origin main
           git restore --source=FETCH_HEAD --worktree -- data/lens_live.json data/store_prices.json data/feeds7
           python scripts/price_recheck.py --budget 180
+          python scripts/merge_data_json.py --verify
           python scripts/push_prices.py --push --message "Perełki · odświeżone ceny w sklepach"
       - name: Opublikuj stronę z najnowszych danych
         env:

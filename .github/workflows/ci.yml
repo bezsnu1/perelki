@@ -1,0 +1,92 @@
+name: Perełki · CI Tests & Security Audit
+
+on:
+  push:
+    branches:
+      - main
+      - "ag-*"
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: perelki-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test-and-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install Python dependencies
+        run: pip install -r requirements.txt
+      - name: Run Python test suite (unittest)
+        run: python -m unittest discover -s tests -v
+      - name: Run Node.js test suite
+        run: node --test tests/test_js_tools.test.js
+      - name: Verify JavaScript syntax (scripts & inline dashboard JS)
+        run: |
+          node --check scripts/sku_extractor.js
+          node --check scripts/sniper_alerts.js
+          node --check scripts/flip_tracker.js
+          node --check scripts/lens_extractor.js
+          node --check scripts/code_extractor.js
+          python -c "
+          import pathlib, re, subprocess, tempfile
+          for p in ('scanner/board7.html', 'scanner/flip_dashboard.html'):
+              html = pathlib.Path(p).read_text(encoding='utf-8')
+              scripts = re.findall(r'<script>(.*?)</script>', html, re.S)
+              assert scripts, f'Missing inline script in {p}'
+              for s in scripts:
+                  with tempfile.NamedTemporaryFile('w', suffix='.js', delete=False) as tf:
+                      tf.write(s)
+                      tmp = tf.name
+                  subprocess.run(['node', '--check', tmp], check=True)
+                  pathlib.Path(tmp).unlink()
+          print('All inline dashboard scripts passed node --check')
+          "
+      - name: Verify JSON data & config integrity
+        run: |
+          python scripts/merge_data_json.py --verify
+          python -c "
+          import json, pathlib
+          for p in ('config/stores.json', 'config/v7.json', 'data/sku_price_cache.json'):
+              json.loads(pathlib.Path(p).read_text(encoding='utf-8'))
+          print('All JSON config & cache files valid')
+          "
+      - name: Public-repo secret leak guard
+        run: |
+          python -c "
+          import pathlib, re, subprocess, sys
+          patterns = [
+              ('Telegram Bot Token', re.compile(r'bot\d{8,12}:[A-Za-z0-9_-]{30,}')),
+              ('Discord Webhook URL', re.compile(r'https://(?:canary\.|ptb\.)?discord(?:app)?\.com/api/webhooks/\d{15,}/[A-Za-z0-9_-]{30,}')),
+              ('GitHub PAT', re.compile(r'\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{30,}\b')),
+              ('Private Key Block', re.compile(r'-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----')),
+          ]
+          tracked = subprocess.check_output(['git', 'ls-files'], text=True).splitlines()
+          hits = []
+          for rel in tracked:
+              p = pathlib.Path(rel)
+              if not p.is_file() or p.suffix in ('.png', '.jpg', '.webp', '.ico', '.db'):
+                  continue
+              txt = p.read_text(encoding='utf-8', errors='ignore')
+              for name, rx in patterns:
+                  if rx.search(txt):
+                      hits.append(f'{name} in {rel}')
+          if hits:
+              print('SECRET LEAK DETECTED:\n' + '\n'.join(hits), file=sys.stderr)
+              sys.exit(1)
+          print(f'Secret guard clean across {len(tracked)} tracked files')
+          "

@@ -6,11 +6,15 @@ on:
     branches: [main]
     paths:
       - "scanner/**"
+      - "scrapers/**"
       - "scripts/build_site.py"
+      - "scripts/sku_extractor.js"
       - "config/v7.json"
+      - "config/stores.json"
       - "data/feeds7/**"
       - "data/lens_live.json"
       - "data/store_prices.json"
+      - "data/sku_price_cache.json"
       - "data/vinted_live.json"
       - ".github/workflows/deploy-site.yml"
   workflow_dispatch:
@@ -22,7 +26,7 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 8
     steps:
       - uses: actions/checkout@v5
         with:
@@ -31,8 +35,15 @@ jobs:
         with:
           python-version: "3.12"
           cache: pip
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
       - run: pip install -r requirements.txt
-      - run: python -m unittest discover -s tests
+      - name: Uruchom pełny pakiet testów i weryfikację danych
+        run: |
+          python -m unittest discover -s tests
+          node --test tests/test_js_tools.test.js
+          python scripts/merge_data_json.py --verify
       - run: python scripts/build_site.py build7
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v4

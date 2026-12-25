@@ -29,9 +29,9 @@ HERO_BRANDS = frozenset({"Nike", "Jordan", "adidas"})
 # Autoryzowane / znane sieci i outlety (głęboka przecena != podróbka).
 TRUSTED_RETAIL_DOMAINS = frozenset({
     "nike.com", "adidas.pl", "adidas.de", "reebok.eu", "puma.com", "newbalance.pl", "converse.pl",
-    "sklep.sizeer.com", "sizeer.com", "50style.pl", "jdsports.pl", "footlocker.pl", "snipes.pl",
-    "zalando.pl", "zalando-lounge.pl", "modivo.pl", "eobuwie.com.pl", "answear.com", "boozt.com",
-    "booztlet.com", "aboutyou.pl", "prm.com", "warsawsneakerstore.com", "distance.pl", "footshop.pl",
+    "sklep.sizeer.com", "sizeer.com", "50style.pl", "jdsports.pl", "footlocker.pl", "footlocker.eu", "footlocker.de", "snipes.pl",
+    "zalando.pl", "zalando-lounge.pl", "modivo.pl", "eobuwie.com.pl", "eobuwie.pl", "answear.com", "boozt.com",
+    "booztlet.com", "aboutyou.pl", "prm.com", "warsawsneakerstore.com", "ws2.pl", "worldbox.pl", "distance.pl", "footshop.pl",
     "sportano.pl", "sportspar.de", "sportrabat.pl", "picksport.de", "outlet46.de", "mandm.com",
     "otrium.pl", "limango.pl", "eastend.pl", "pepegi.eu", "ubierzsie.com", "selectshop.pl",
     "bludshop.com", "californiaskateshop.pl", "11teamsports.pl", "top4running.pl", "weplayhandball.pl",
@@ -39,6 +39,7 @@ TRUSTED_RETAIL_DOMAINS = frozenset({
     "streetstyle24.pl", "sklepmartes.pl", "intersport.pl", "butyjana.pl", "butysportowe.pl",
     "runcolors.pl", "xwearfactory.pl", "asphaltgold.com", "overkillshop.com", "slamjam.com",
     "afew-store.com", "sneakersnstuff.com", "nakedcph.com", "rezetstore.com", "baskets-store.com",
+    "bstn.com", "endclothing.com", "sivasdescalzo.com", "solebox.com", "asos.com",
     "bergzeit.pl", "8a.pl", "skalnik.pl", "decathlon.pl", "sportisimo.pl", "supersklep.pl",
     "patta.nl", "footdistrict.com", "oneblockdown.it", "caliroots.com",
 })
@@ -84,6 +85,26 @@ PLATFORMS: dict[str, dict[str, Any]] = {
         "outbound_shipping_pln": 35.0,  # wysyłka UPS EU + opłata wypłaty
         "negotiation_pct": 0.0,         # sprzedaż po cenie Bid/Ask
         "requires_ds_box": True,        # wymaga wyłącznie DS z oryginalnym pudełkiem
+    },
+    "goat": {
+        "label": "GOAT",
+        "commission_pct": 0.095,        # 9,5% prowizja sprzedającego
+        "commission_cap": None,
+        "processing_pct": 0.029,        # 2,9% wypłata cash-out
+        "fixed_fee_pln": 22.0,          # opłata stała (~5 USD)
+        "outbound_shipping_pln": 40.0,  # wysyłka kurierska EU
+        "negotiation_pct": 0.0,
+        "requires_ds_box": True,
+    },
+    "klekt": {
+        "label": "Klekt",
+        "commission_pct": 0.14,         # ok. 14% marża/prowizja platformy EU
+        "commission_cap": None,
+        "processing_pct": 0.0,
+        "fixed_fee_pln": 0.0,
+        "outbound_shipping_pln": 25.0,  # wysyłka DPD/UPS w UE
+        "negotiation_pct": 0.0,
+        "requires_ds_box": True,
     },
     "olx": {
         "label": "OLX",
@@ -406,7 +427,7 @@ def calculate_profit(
     platform_fee_pln = round(commission_raw + processing_pln + p["fixed_fee_pln"], 2)
     negotiation_pln = round(effective_resale * p["negotiation_pct"], 2)
     outbound_shipping_pln = float(p["outbound_shipping_pln"])
-    packaging_pln = (5.0 if plat_key == "stockx" else 8.0) if is_shoe else 4.5
+    packaging_pln = (5.0 if plat_key in ("stockx", "goat", "klekt") else 8.0) if is_shoe else 4.5
 
     platform_eligible = not (p["requires_ds_box"] and condition_grade != "DS")
 
@@ -454,8 +475,12 @@ def compare_platforms(
     condition_grade: str = "DS",
     shipping_unknown: bool = False,
 ) -> dict[str, dict[str, Any]]:
-    """Porównuje realny Net Profit i ROI % na kluczowych platformach resell."""
-    keys = ("vinted", "allegro_lokalnie", "allegro", "stockx") if is_shoe else ("vinted", "allegro_lokalnie", "allegro")
+    """Porównuje realny Net Profit i ROI % na wszystkich kluczowych platformach resell (PL + EU)."""
+    keys = (
+        ("vinted", "allegro_lokalnie", "allegro", "olx", "stockx", "goat", "klekt")
+        if is_shoe
+        else ("vinted", "allegro_lokalnie", "allegro", "olx")
+    )
     return {
         k: calculate_profit(
             buy_price_pln,
@@ -799,9 +824,17 @@ def check_lens_mismatch(
                 parts.append(match7.url_text(str(entry["url"])))
             if parts:
                 matched_texts.append(" ".join(parts))
-    for entry in rec.get("stores") or []:
-        if isinstance(entry, dict) and entry.get("title"):
-            matched_texts.append(str(entry["title"]))
+    for entry in (rec.get("stores") or []) + (rec.get("matched_urls") or []):
+        if isinstance(entry, dict):
+            parts = []
+            if entry.get("title"):
+                parts.append(str(entry["title"]))
+            if entry.get("name"):
+                parts.append(str(entry["name"]))
+            if entry.get("url"):
+                parts.append(match7.url_text(str(entry["url"])))
+            if parts:
+                matched_texts.append(" ".join(parts))
 
     norm_entries = [M.norm(t) for t in matched_texts if t and M.norm(t).strip()]
     matched_blob = " | ".join(norm_entries)
@@ -1232,7 +1265,7 @@ def evaluate_offer(
 
     # Bezpiecznik RRP: zwykły produkt GR nie sprzeda się na Vinted powyżej własnej ceny katalogowej.
     orig_pln = _safe_float(deal.get("original") or deal.get("original_price_pln"))
-    is_limited_hype = bool(re.search(r"\b(?:retro\s*high\s*og|travis|off\s*white|sb\s*dunk|jordan\s*4|yeezy|nuptse)\b", M.norm(title)))
+    is_limited_hype = bool(re.search(r"\b(?:retro\s*high\s*og|travis|off\s*white|sb\s*dunk|jordan\s*4|yeezy|nuptse|protection\s*pack|kayano\s*14|xt\s*6|990v6|9060|gel\s*nyc)\b", M.norm(title)))
     if orig_pln > buy_price * 1.05 and not is_limited_hype and gross_resale > orig_pln * 0.92:
         gross_resale = round(orig_pln * 0.90, 2)
 

@@ -482,6 +482,30 @@ class SkuPriceCache:
 
         return added
 
+    def ingest_flip_portfolio(self, portfolio_data: dict[str, Any] | list[dict[str, Any]], now: int | None = None) -> int:
+        """Zasila cache SKU realnymi sprzedażami z Flip Portfolio (source='sold_real', waga 1.50)."""
+        items = portfolio_data if isinstance(portfolio_data, list) else (portfolio_data.get("items") or [])
+        now_ts = int(now or time.time())
+        added = 0
+        for it in items:
+            if not isinstance(it, dict) or it.get("status") != "sold":
+                continue
+            brand = str(it.get("brand") or "").strip()
+            sku = str(it.get("sku") or "").strip()
+            sell_price = float(it.get("sellPricePLN") or 0.0)
+            if not brand or not sku or sell_price <= 0:
+                continue
+            title = f"{brand} {it.get('model') or ''}".strip()
+            plat = str(it.get("platform") or "sold_real")
+            if self.record_observation(
+                brand, sku, sell_price,
+                source="sold_real", store=plat, kind="resale_pl",
+                title=title, garment="shoe", category="footwear",
+                ts=now_ts,
+            ):
+                added += 1
+        return added
+
     def summary(self) -> dict[str, Any]:
         total = len(self.skus)
         high = sum(1 for e in self.skus.values() if (e.get("stats") or {}).get("confidence") == "high")

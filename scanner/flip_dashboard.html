@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src https: data:; connect-src 'self'; base-uri 'none'; form-action 'none'">
-<title>Perełki v2 — Multi-Store Resell &amp; Health Dashboard</title>
+<title>Perełki Resell Master — Fast Flip Feed, Health &amp; Flip Portfolio</title>
 <style>
   :root {
     --bg: #0b0e14;
@@ -28,25 +28,21 @@
   }
   * { box-sizing: border-box; }
   html, body {
-    margin: 0;
-    padding: 0;
-    background: var(--bg);
-    color: var(--text);
-    font-family: var(--font);
-    -webkit-font-smoothing: antialiased;
+    margin: 0; padding: 0; background: var(--bg); color: var(--text);
+    font-family: var(--font); -webkit-font-smoothing: antialiased;
   }
   a { color: inherit; text-decoration: none; }
-  .wrap { max-width: 1360px; margin: 0 auto; padding: 14px 12px 64px; }
+  .wrap { max-width: 1380px; margin: 0 auto; padding: 14px 12px 72px; }
 
-  /* Header */
+  /* Header & Tabs */
   .topbar {
     display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
-    gap: 10px; padding: 14px 16px; margin-bottom: 14px;
+    gap: 10px; padding: 14px 16px; margin-bottom: 12px;
     background: linear-gradient(135deg, #131a29, #101622);
     border: 1px solid var(--border); border-radius: var(--radius);
   }
   .brand-title { font-size: 18px; font-weight: 800; letter-spacing: -0.02em; display: flex; align-items: center; gap: 8px; }
-  .badge-v2 { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: var(--green-soft); color: var(--green); border: 1px solid rgba(16,185,129,.35); }
+  .badge-v3 { font-size: 11px; font-weight: 800; padding: 2px 8px; border-radius: 999px; background: var(--green-soft); color: var(--green); border: 1px solid rgba(16,185,129,.35); }
   .kpi-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
   .kpi {
     display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px;
@@ -58,16 +54,27 @@
   .dot.yellow { background: var(--yellow); box-shadow: 0 0 8px rgba(245,158,11,.5); }
   .dot.red { background: var(--red); box-shadow: 0 0 8px rgba(239,68,68,.55); }
 
+  .main-tabs { display: flex; gap: 8px; margin-bottom: 14px; flex-wrap: wrap; }
+  .main-tab {
+    flex: 1 1 200px; display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    padding: 11px 16px; border-radius: 12px; border: 1px solid var(--border);
+    background: var(--surface); color: var(--muted); font-size: 14px; font-weight: 700; cursor: pointer;
+    transition: all .15s;
+  }
+  .main-tab.active {
+    background: linear-gradient(135deg, rgba(16,185,129,.18), rgba(56,189,248,.12));
+    color: var(--text); border-color: rgba(16,185,129,.55);
+  }
+  .view-panel { display: none; }
+  .view-panel.active { display: block; }
+
   /* Health Dashboard */
   .health-section {
     background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
     padding: 12px 14px; margin-bottom: 14px;
   }
-  .section-head {
-    display: flex; align-items: center; justify-content: space-between; gap: 8px;
-    cursor: pointer; user-select: none;
-  }
-  .section-head h2 { margin: 0; font-size: 14px; font-weight: 700; letter-spacing: .01em; display: flex; align-items: center; gap: 8px; }
+  .section-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; cursor: pointer; user-select: none; }
+  .section-head h2 { margin: 0; font-size: 14px; font-weight: 700; display: flex; align-items: center; gap: 8px; }
   .toggle-btn {
     background: var(--surface-2); color: var(--muted); border: 1px solid var(--border);
     border-radius: 8px; padding: 4px 10px; font-size: 12px; font-weight: 600; cursor: pointer;
@@ -101,10 +108,9 @@
   .filter-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
   .input, .select {
     background: var(--surface-2); color: var(--text); border: 1px solid var(--border);
-    border-radius: 10px; padding: 9px 11px; font-size: 13px; font-family: inherit;
-    min-height: 38px;
+    border-radius: 10px; padding: 8px 11px; font-size: 13px; font-family: inherit; min-height: 38px;
   }
-  .input { flex: 1 1 210px; }
+  .input { flex: 1 1 200px; }
   .select { flex: 0 1 auto; }
   .pills { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
   .pill {
@@ -115,31 +121,29 @@
   .pill.active { background: var(--blue-soft); color: var(--blue); border-color: rgba(56,189,248,.5); }
   .pill.hot.active { background: var(--green-soft); color: var(--green); border-color: rgba(16,185,129,.5); }
   .pill.arb.active { background: rgba(167,139,250,.18); color: var(--purple); border-color: rgba(167,139,250,.55); }
+  .pill.shield.active { background: var(--yellow-soft); color: #fcd34d; border-color: rgba(245,158,11,.5); }
 
-  /* Feed Grid */
+  /* Feed Grid & Deal Cards */
   .feed-meta { display: flex; align-items: center; justify-content: space-between; font-size: 12px; color: var(--muted); margin: 4px 2px 10px; }
   .feed-grid { display: grid; grid-template-columns: 1fr; gap: 12px; }
   @media (min-width: 720px) { .feed-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   @media (min-width: 1120px) { .feed-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 
-  /* Deal Card */
   .card {
     background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
     overflow: hidden; display: flex; flex-direction: column;
-    content-visibility: auto; contain-intrinsic-size: 360px;
+    content-visibility: auto; contain-intrinsic-size: 390px;
   }
   .card.grade-S { border-color: rgba(16, 185, 129, 0.55); box-shadow: 0 0 0 1px rgba(16,185,129,.18); }
   .card.grade-A { border-color: rgba(56, 189, 248, 0.4); }
+  .card.risky { border-color: rgba(239, 68, 68, 0.55); opacity: 0.9; }
   .card-top { display: flex; gap: 12px; padding: 12px; }
-  .thumb {
-    width: 88px; height: 88px; flex: 0 0 88px; border-radius: 10px;
-    background: #1f2737; object-fit: cover; border: 1px solid var(--border);
+  .thumb, .thumb-fallback {
+    width: 86px; height: 86px; flex: 0 0 86px; border-radius: 10px;
+    border: 1px solid var(--border);
   }
-  .thumb-fallback {
-    width: 88px; height: 88px; flex: 0 0 88px; border-radius: 10px;
-    background: linear-gradient(135deg, #1d2536, #131926); border: 1px solid var(--border);
-    display: flex; align-items: center; justify-content: center; font-size: 24px; color: var(--muted);
-  }
+  .thumb { background: #1f2737; object-fit: cover; }
+  .thumb-fallback { background: linear-gradient(135deg, #1d2536, #131926); display: flex; align-items: center; justify-content: center; font-size: 24px; color: var(--muted); }
   .card-info { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 5px; }
   .card-badges { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
   .tag { font-size: 10px; font-weight: 800; padding: 2px 7px; border-radius: 6px; letter-spacing: .02em; }
@@ -147,27 +151,29 @@
   .tag-grade-A { background: var(--blue-soft); color: var(--blue); border: 1px solid rgba(56,189,248,.4); }
   .tag-grade-B { background: var(--yellow-soft); color: #fcd34d; }
   .tag-grade-C { background: var(--surface-2); color: var(--muted); }
+  .tag-score { background: rgba(16,185,129,.14); color: #6ee7b7; border: 1px solid rgba(16,185,129,.35); }
   .tag-arb { background: rgba(167,139,250,.18); color: #ddd6fe; border: 1px solid rgba(167,139,250,.4); }
   .tag-disc { background: var(--red-soft); color: #fca5a5; }
+  .tag-size-HOT { background: var(--green-soft); color: #6ee7b7; }
+  .tag-size-MID { background: var(--yellow-soft); color: #fcd34d; }
+  .tag-size-BRICK { background: var(--red-soft); color: #fca5a5; }
+  .trap-bar {
+    margin: 0 12px 8px; padding: 6px 9px; border-radius: 8px;
+    background: var(--red-soft); border: 1px solid rgba(239,68,68,.35);
+    color: #fecaca; font-size: 11px; font-weight: 600;
+  }
   .card-title { font-size: 14px; font-weight: 700; line-height: 1.28; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   .card-sub { font-size: 12px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 6px; }
-
-  .card-metrics {
-    display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
-    padding: 0 12px 10px;
-  }
-  .metric-box {
-    background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px;
-  }
+  .card-metrics { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 0 12px 10px; }
+  .metric-box { background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px; }
   .metric-label { font-size: 10px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
   .metric-val { font-size: 17px; font-weight: 800; margin-top: 2px; }
   .metric-val.profit { color: var(--green); }
+  .metric-val.loss { color: var(--red); }
   .metric-sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
-
   .sizes-row { padding: 0 12px 10px; display: flex; flex-wrap: wrap; gap: 5px; }
   .sz { font-size: 11px; font-weight: 600; padding: 3px 7px; border-radius: 6px; background: var(--surface-2); color: var(--muted); border: 1px solid var(--border); }
   .sz.hot { background: var(--green-soft); color: #6ee7b7; border-color: rgba(16,185,129,.45); }
-
   .card-actions {
     margin-top: auto; padding: 10px 12px 12px; border-top: 1px solid var(--border);
     display: flex; flex-wrap: wrap; gap: 6px; align-items: center;
@@ -178,13 +184,44 @@
     border: 1px solid var(--border); background: var(--surface-2); color: var(--text);
     cursor: pointer; min-height: 34px;
   }
+  .btn:hover { border-color: var(--blue); }
   .btn-buy { background: var(--green); color: #05261c; border-color: var(--green); flex: 1 1 auto; }
   .btn-sku { font-family: var(--mono); background: #1e293b; color: #e2e8f0; border-color: #334155; }
-  .btn-sku:hover { border-color: var(--blue); }
+  .btn-portfolio { background: rgba(167,139,250,.18); color: #ddd6fe; border-color: rgba(167,139,250,.45); }
+  .btn-danger { background: var(--red-soft); color: #fca5a5; border-color: rgba(239,68,68,.4); }
   .btn-link { font-size: 11px; padding: 6px 8px; color: var(--muted); }
-  .btn-link:hover { color: var(--text); border-color: var(--blue); }
 
-  .empty { text-align: center; padding: 48px 16px; color: var(--muted); background: var(--surface); border: 1px dashed var(--border); border-radius: var(--radius); }
+  /* Portfolio View */
+  .pf-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 10px; margin-bottom: 14px; }
+  .pf-kpi-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 14px; }
+  .pf-kpi-val { font-size: 22px; font-weight: 800; margin-top: 4px; }
+  .pf-grid-2 { display: grid; grid-template-columns: 1fr; gap: 12px; margin-bottom: 14px; }
+  @media (min-width: 900px) { .pf-grid-2 { grid-template-columns: 1fr 1fr; } }
+  .panel-box { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px; margin-bottom: 14px; }
+  .panel-box h3 { margin: 0 0 10px; font-size: 14px; font-weight: 800; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .pf-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: 8px; }
+  .pf-form label { display: flex; flex-direction: column; gap: 4px; font-size: 11px; color: var(--muted); font-weight: 600; }
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  th, td { text-align: left; padding: 8px 9px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+  th { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .04em; }
+  .status-pill { font-size: 10px; font-weight: 800; padding: 2px 7px; border-radius: 999px; }
+  .status-sold { background: var(--green-soft); color: #6ee7b7; }
+  .status-in_stock { background: var(--blue-soft); color: var(--blue); }
+  .status-listed { background: var(--yellow-soft); color: #fcd34d; }
+  .status-returned { background: var(--red-soft); color: #fca5a5; }
+  .modal-backdrop {
+    position: fixed; inset: 0; background: rgba(0,0,0,.68); display: none;
+    align-items: center; justify-content: center; z-index: 60; padding: 14px;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal {
+    background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 16px; width: 100%; max-width: 440px; display: grid; gap: 10px;
+  }
+  .modal h3 { margin: 0; font-size: 15px; }
+
+  .empty { text-align: center; padding: 42px 16px; color: var(--muted); background: var(--surface); border: 1px dashed var(--border); border-radius: var(--radius); }
   .toast {
     position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%) translateY(20px);
     background: #10b981; color: #042219; font-weight: 800; font-size: 13px;
@@ -198,63 +235,185 @@
 <div class="wrap">
   <header class="topbar">
     <div class="brand-title">
-      <span>🎯 Perełki Fast Flip</span>
-      <span class="badge-v2">MULTI-STORE v2</span>
+      <span>🎯 Perełki Resell Master</span>
+      <span class="badge-v3">UNIFIED v3</span>
     </div>
     <div class="kpi-row" id="kpiRow"></div>
   </header>
 
-  <section class="health-section" aria-label="Health Dashboard sklepów">
-    <div class="section-head" id="healthToggle">
-      <h2>🩺 Health Dashboard Sklepów <span id="healthBadgeSummary" style="font-weight:600;color:var(--muted);font-size:12px;"></span></h2>
-      <button type="button" class="toggle-btn" id="healthToggleBtn">Zwiń / Rozwiń</button>
-    </div>
-    <div class="health-layers" id="healthLayers"></div>
-  </section>
+  <nav class="main-tabs" role="tablist">
+    <button type="button" class="main-tab active" id="tabBtnFeed" data-tab="feed">⚡ Fast Flip Feed &amp; Health <span id="tabFeedBadge"></span></button>
+    <button type="button" class="main-tab" id="tabBtnPortfolio" data-tab="portfolio">💼 Flip Portfolio &amp; Zyski <span id="tabPortfolioBadge"></span></button>
+  </nav>
 
-  <section class="filters" aria-label="Filtry okazji">
-    <div class="filter-row">
-      <input type="search" id="fSearch" class="input" placeholder="Szukaj SKU (np. DD1391-100, M2002RDA), modelu, sklepu..." autocomplete="off">
-      <select id="fStore" class="select" aria-label="Sklep"><option value="">Wszystkie sklepy</option></select>
-      <select id="fMinProfit" class="select" aria-label="Min. zysk netto">
-        <option value="0">Zysk: każdy</option>
-        <option value="50">Zysk: 50+ zł</option>
-        <option value="100" selected>Zysk: 100+ zł</option>
-        <option value="150">Zysk: 150+ zł</option>
-        <option value="200">Zysk: 200+ zł</option>
-        <option value="300">Zysk: 300+ zł</option>
-      </select>
-      <select id="fSort" class="select" aria-label="Sortowanie">
-        <option value="profit">Sort: Najwyższy zysk</option>
-        <option value="roi">Sort: Najwyższe ROI %</option>
-        <option value="price">Sort: Najniższa cena</option>
-        <option value="discount">Sort: Największy rabat %</option>
-      </select>
-    </div>
-    <div class="pills" id="brandPills"></div>
-    <div class="pills" id="quickPills">
-      <button type="button" class="pill hot" id="btnHotOnly" data-active="0">🔥 Tylko rozmiary HOT (41–45)</button>
-      <button type="button" class="pill arb" id="btnArbOnly" data-active="0">⚡ Tylko Arbitraż SKU</button>
-      <button type="button" class="pill" data-layer="">Wszystkie warstwy</button>
-      <button type="button" class="pill" data-layer="pl_retail">🇵🇱 PL Sklepy</button>
-      <button type="button" class="pill" data-layer="eu_retail">🇪🇺 EU → PL</button>
-      <button type="button" class="pill" data-layer="pl_resale">♻️ Rynek Wtórny</button>
-    </div>
-  </section>
+  <!-- TAB 1: FAST FLIP FEED & HEALTH -->
+  <div id="viewFeed" class="view-panel active">
+    <section class="health-section" aria-label="Health Dashboard sklepów">
+      <div class="section-head" id="healthToggle">
+        <h2>🩺 Health Dashboard Sklepów <span id="healthBadgeSummary" style="font-weight:600;color:var(--muted);font-size:12px;"></span></h2>
+        <button type="button" class="toggle-btn" id="healthToggleBtn">Zwiń / Rozwiń</button>
+      </div>
+      <div class="health-layers" id="healthLayers"></div>
+    </section>
 
-  <div class="feed-meta">
-    <span id="feedCount">Ładowanie ofert...</span>
-    <span id="generatedAt"></span>
+    <section class="filters" aria-label="Filtry okazji">
+      <div class="filter-row">
+        <input type="search" id="fSearch" class="input" placeholder="Szukaj SKU (np. DD1391-100, M2002RDA), modelu, sklepu..." autocomplete="off">
+        <select id="fStore" class="select" aria-label="Sklep"><option value="">Wszystkie sklepy</option></select>
+        <select id="fPlatform" class="select" aria-label="Platforma wyceny">
+          <option value="vinted">Wycena: Vinted PL</option>
+          <option value="allegro_lokalnie">Wycena: Allegro Lokalnie</option>
+          <option value="allegro">Wycena: Allegro</option>
+          <option value="olx">Wycena: OLX</option>
+          <option value="stockx">Wycena: StockX</option>
+          <option value="goat">Wycena: GOAT</option>
+          <option value="klekt">Wycena: Klekt</option>
+        </select>
+        <select id="fMinProfit" class="select" aria-label="Min. zysk netto">
+          <option value="0">Zysk: każdy</option>
+          <option value="50">Zysk: 50+ zł</option>
+          <option value="100" selected>Zysk: 100+ zł</option>
+          <option value="150">Zysk: 150+ zł</option>
+          <option value="200">Zysk: 200+ zł</option>
+          <option value="300">Zysk: 300+ zł</option>
+        </select>
+        <select id="fSort" class="select" aria-label="Sortowanie">
+          <option value="score">Sort: Resell Score ↓</option>
+          <option value="profit">Sort: Najwyższy zysk</option>
+          <option value="roi">Sort: Najwyższe ROI %</option>
+          <option value="price">Sort: Najniższa cena</option>
+          <option value="discount">Sort: Największy rabat %</option>
+        </select>
+      </div>
+      <div class="pills" id="brandPills"></div>
+      <div class="pills" id="quickPills">
+        <button type="button" class="pill shield active" id="btnHideRisky">🛡️ Ukryj ryzykowne / GS / BRICK</button>
+        <button type="button" class="pill hot" id="btnHotOnly">🔥 Tylko rozmiary HOT (41–45)</button>
+        <button type="button" class="pill arb" id="btnArbOnly">⚡ Tylko Arbitraż SKU</button>
+        <button type="button" class="pill active" data-layer="">Wszystkie warstwy</button>
+        <button type="button" class="pill" data-layer="pl_retail">🇵🇱 PL Sklepy</button>
+        <button type="button" class="pill" data-layer="eu_retail">🇪🇺 EU → PL</button>
+        <button type="button" class="pill" data-layer="pl_resale">♻️ Rynek Wtórny</button>
+      </div>
+    </section>
+
+    <div class="feed-meta">
+      <span id="feedCount">Ładowanie ofert...</span>
+      <span id="generatedAt"></span>
+    </div>
+    <main class="feed-grid" id="feedGrid"></main>
   </div>
 
-  <main class="feed-grid" id="feedGrid"></main>
+  <!-- TAB 2: FLIP PORTFOLIO & PROFIT TRACKER -->
+  <div id="viewPortfolio" class="view-panel">
+    <div class="pf-kpis" id="pfKpis"></div>
+
+    <div class="panel-box">
+      <h3>
+        <span>➕ Dodaj kupioną parę do Flip Portfolio</span>
+        <span style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button type="button" class="btn" id="btnPfExportJson">⬇ Eksport JSON</button>
+          <button type="button" class="btn" id="btnPfExportCsv">⬇ Eksport CSV</button>
+          <label class="btn" style="margin:0;">⬆ Import JSON<input type="file" id="pfImportFile" accept="application/json" style="display:none;"></label>
+        </span>
+      </h3>
+      <form id="pfAddForm" class="pf-form">
+        <label>Data zakupu<input type="date" id="pfDate" class="input" required></label>
+        <label>SKU / Style Code<input type="text" id="pfSku" class="input" placeholder="np. M2002RDA"></label>
+        <label>Marka
+          <select id="pfBrand" class="select">
+            <option value="Nike">Nike</option>
+            <option value="Jordan">Jordan</option>
+            <option value="adidas">adidas</option>
+            <option value="New Balance">New Balance</option>
+            <option value="Asics">Asics</option>
+            <option value="Salomon">Salomon</option>
+            <option value="Inne">Inne</option>
+          </select>
+        </label>
+        <label>Model<input type="text" id="pfModel" class="input" placeholder="np. 2002R / Dunk Low" required></label>
+        <label>Rozmiar EU<input type="text" id="pfSize" class="input" placeholder="np. 43"></label>
+        <label>Sklep zakupu<input type="text" id="pfStore" class="input" placeholder="np. BSTN / eobuwie.pl"></label>
+        <label>Cena zakupu (PLN)<input type="number" step="0.01" min="0" id="pfBuy" class="input" placeholder="320" required></label>
+        <label>Wysyłka zakupu (PLN)<input type="number" step="0.01" min="0" id="pfBuyShip" class="input" value="0"></label>
+        <label style="justify-content:flex-end;"><button type="submit" class="btn btn-buy" style="height:38px;">Dodaj parę</button></label>
+      </form>
+    </div>
+
+    <div class="pf-grid-2">
+      <div class="panel-box">
+        <h3>📅 Podsumowanie miesięczne</h3>
+        <div class="table-wrap" id="pfMonthlyTable"></div>
+      </div>
+      <div class="panel-box">
+        <h3>🏆 Najbardziej dochodowe modele &amp; sklepy</h3>
+        <div class="table-wrap" id="pfRankingsTable"></div>
+      </div>
+    </div>
+
+    <div class="panel-box">
+      <h3>
+        <span>📦 Moje pary (Magazyn &amp; Sprzedane Flipy)</span>
+        <select id="pfFilterStatus" class="select">
+          <option value="">Wszystkie statusy</option>
+          <option value="in_stock">W magazynie</option>
+          <option value="listed">Wystawione</option>
+          <option value="sold">Sprzedane</option>
+          <option value="returned">Zwrócone</option>
+        </select>
+      </h3>
+      <div class="table-wrap" id="pfItemsTable"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Sell Modal -->
+<div class="modal-backdrop" id="sellModal">
+  <div class="modal">
+    <h3>💰 Zaksięguj sprzedaż pary</h3>
+    <div id="sellModalTitle" style="font-size:12px;color:var(--muted);"></div>
+    <form id="pfSellForm" style="display:grid;gap:8px;">
+      <input type="hidden" id="sellItemId">
+      <label style="display:grid;gap:4px;font-size:12px;color:var(--muted);">Platforma sprzedaży
+        <select id="sellPlatform" class="select">
+          <option value="Vinted">Vinted (0% prowizji)</option>
+          <option value="OLX">OLX (0% prowizji)</option>
+          <option value="Allegro Lokalnie">Allegro Lokalnie (7.9% max 50 zł + 3 zł)</option>
+          <option value="Allegro">Allegro (10.5% + 4.99 zł)</option>
+          <option value="StockX">StockX (12.5% + 35 zł wys.)</option>
+          <option value="GOAT">GOAT (12.4% + 22 zł + 40 zł wys.)</option>
+          <option value="Klekt">Klekt (14% + 25 zł wys.)</option>
+        </select>
+      </label>
+      <label style="display:grid;gap:4px;font-size:12px;color:var(--muted);">Cena sprzedaży brutto (PLN)
+        <input type="number" step="0.01" min="1" id="sellPrice" class="input" required>
+      </label>
+      <label style="display:grid;gap:4px;font-size:12px;color:var(--muted);">Prowizja platformy (PLN — puste = auto)
+        <input type="number" step="0.01" min="0" id="sellFee" class="input" placeholder="Auto wg platformy">
+      </label>
+      <label style="display:grid;gap:4px;font-size:12px;color:var(--muted);">Koszt wysyłki / pakowania (PLN)
+        <input type="number" step="0.01" min="0" id="sellShip" class="input" value="8">
+      </label>
+      <label style="display:grid;gap:4px;font-size:12px;color:var(--muted);">Data sprzedaży
+        <input type="date" id="sellDate" class="input" required>
+      </label>
+      <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:4px;">
+        <button type="button" class="btn" id="btnCancelSell">Anuluj</button>
+        <button type="submit" class="btn btn-buy">Zapisz sprzedaż</button>
+      </div>
+    </form>
+  </div>
 </div>
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script>
 (function() {
-  const DATA = /*DASHBOARD_DATA*/null || { offers: [], arbitrage: [], health: { stores: [], green: 0, yellow: 0, red: 0, totalOffers: 0 }, enabledBrands: ['Nike', 'Jordan', 'adidas', 'New Balance', 'Asics', 'Salomon'], generatedAt: '' };
+  const DATA = /*DASHBOARD_DATA*/null || {
+    offers: [], arbitrage: [], health: { stores: [], green: 0, yellow: 0, red: 0, totalOffers: 0 },
+    resellStats: {}, portfolio: { items: [] },
+    enabledBrands: ['Nike', 'Jordan', 'adidas', 'New Balance', 'Asics', 'Salomon'], generatedAt: ''
+  };
 
   const LAYER_LABELS = {
     pl_retail: '🇵🇱 Warstwa 1 — PL Sklepy / Outlety',
@@ -262,19 +421,51 @@
     pl_resale: '♻️ Warstwa 3 — Rynek Wtórny PL',
   };
 
+  const PF_PLATFORM_FEES = {
+    Vinted: { pct: 0.0, cap: null, fixed: 0, ship: 0 },
+    OLX: { pct: 0.0, cap: null, fixed: 0, ship: 0 },
+    'Allegro Lokalnie': { pct: 0.079, cap: 50, fixed: 3, ship: 0 },
+    Allegro: { pct: 0.105, cap: null, fixed: 4.99, ship: 0 },
+    StockX: { pct: 0.125, cap: null, fixed: 0, ship: 35 },
+    GOAT: { pct: 0.124, cap: null, fixed: 22, ship: 40 },
+    Klekt: { pct: 0.14, cap: null, fixed: 0, ship: 25 },
+  };
+  const PF_STORAGE_KEY = 'perelki_flip_portfolio_v1';
+
   const state = {
-    search: '',
-    store: '',
-    brand: '',
-    layer: '',
-    hotOnly: false,
-    arbOnly: false,
-    minProfit: 0,
-    sort: 'profit',
+    tab: 'feed', search: '', store: '', brand: '', layer: '', platform: 'vinted',
+    hotOnly: false, arbOnly: false, hideRisky: true, minProfit: 0, sort: 'score', pfStatus: '',
   };
 
   const esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   const fmtPln = n => Number.isFinite(Number(n)) ? `${Math.round(Number(n))} zł` : '—';
+  const r2 = n => Math.round((Number(n || 0) + Number.EPSILON) * 100) / 100;
+  const r1 = n => Math.round((Number(n || 0) + Number.EPSILON) * 10) / 10;
+  const todayIso = () => new Date().toISOString().slice(0, 10);
+
+  function showToast(msg) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(t._timer);
+    t._timer = setTimeout(() => t.classList.remove('show'), 2000);
+  }
+
+  function copySku(sku) {
+    if (!sku) return;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(sku).then(() => showToast(`Skopiowano SKU: ${sku}`)).catch(() => fallbackCopy(sku));
+    } else {
+      fallbackCopy(sku);
+    }
+  }
+  function fallbackCopy(text) {
+    const ta = document.createElement('textarea');
+    ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select();
+    try { document.execCommand('copy'); showToast(`Skopiowano SKU: ${text}`); } catch {}
+    document.body.removeChild(ta);
+  }
 
   function lookupLinksFor(item) {
     if (item.lookupLinks && item.lookupLinks.stockx) return item.lookupLinks;
@@ -289,11 +480,9 @@
     };
   }
 
-  // Merge arbitrage cards + standalone offers into a single normalized feed
+  // Build normalized feed items
   const arbMap = new Map();
-  for (const a of (DATA.arbitrage || [])) {
-    arbMap.set(`${a.sku}|${a.source}`, { ...a, isArbitrage: true });
-  }
+  for (const a of (DATA.arbitrage || [])) arbMap.set(`${a.sku}|${a.source}`, a);
   const feedItems = [];
   for (const a of (DATA.arbitrage || [])) {
     feedItems.push({ ...a, isArbitrage: true, pricePLN: a.buyPricePLN });
@@ -301,65 +490,143 @@
   for (const o of (DATA.offers || [])) {
     if (o.sku && arbMap.has(`${o.sku}|${o.source}`)) continue;
     const estProfit = o.originalPricePLN && o.originalPricePLN > o.totalCostPLN
-      ? Math.round((o.originalPricePLN * 0.78 - o.totalCostPLN))
-      : 0;
+      ? Math.round(o.originalPricePLN * 0.78 - o.totalCostPLN) : 0;
     const estRoi = o.totalCostPLN > 0 ? Math.round((estProfit / o.totalCostPLN) * 100) : 0;
     feedItems.push({
-      ...o,
-      buyPricePLN: o.pricePLN,
-      netProfitPLN: Math.max(0, estProfit),
-      roiPct: Math.max(0, estRoi),
-      marketMedianPLN: o.originalPricePLN || 0,
-      peerStoresCount: 0,
-      grade: estProfit >= 150 ? 'B' : 'C',
-      isArbitrage: false,
-      lookupLinks: lookupLinksFor(o),
+      ...o, buyPricePLN: o.pricePLN, netProfitPLN: Math.max(0, estProfit), roiPct: Math.max(0, estRoi),
+      marketMedianPLN: o.originalPricePLN || 0, peerStoresCount: 0, grade: estProfit >= 150 ? 'B' : 'C',
+      resellScore: estProfit >= 150 ? 60 : 35, sizeTier: (o.hotSizes && o.hotSizes.length) ? 'HOT' : 'MID',
+      isRisky: false, traps: [], isArbitrage: false, lookupLinks: lookupLinksFor(o),
     });
   }
 
-  // Default minProfit to 0 if no arbitrage deals exceed 100 so initial render isn't empty on small scans
-  const has100 = feedItems.some(x => Number(x.netProfitPLN || 0) >= 100);
+  function profitForPlatform(item) {
+    if (item.platformProfits && item.platformProfits[state.platform]) {
+      const p = item.platformProfits[state.platform];
+      return { profit: Number(p.net_profit_pln ?? item.netProfitPLN ?? 0), roi: Number(p.roi_pct ?? item.roiPct ?? 0), eligible: p.eligible !== false };
+    }
+    return { profit: Number(item.netProfitPLN ?? 0), roi: Number(item.roiPct ?? 0), eligible: true };
+  }
+
+  const has100 = feedItems.some(x => profitForPlatform(x).profit >= 100);
   state.minProfit = has100 ? 100 : 0;
   document.getElementById('fMinProfit').value = String(state.minProfit);
 
-  function showToast(msg) {
-    const t = document.getElementById('toast');
-    t.textContent = msg;
-    t.classList.add('show');
-    clearTimeout(t._timer);
-    t._timer = setTimeout(() => t.classList.remove('show'), 1800);
+  // ---------------- FLIP PORTFOLIO ENGINE (mirrors scripts/flip_tracker.js) ----------------
+  function estimateFee(platform, sellPrice) {
+    const r = PF_PLATFORM_FEES[platform];
+    if (!r || sellPrice <= 0) return 0;
+    let v = sellPrice * r.pct;
+    if (r.cap !== null && v > r.cap) v = r.cap;
+    return r2(v + r.fixed);
   }
-
-  function copySku(sku) {
-    if (!sku) return;
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(sku).then(() => showToast(`Skopiowano SKU: ${sku}`)).catch(() => fallbackCopy(sku));
-    } else {
-      fallbackCopy(sku);
+  function holdDaysOf(buyDate, soldDate) {
+    if (!buyDate || !soldDate) return null;
+    const a = Date.parse(`${buyDate}T00:00:00Z`), b = Date.parse(`${soldDate}T00:00:00Z`);
+    return (Number.isFinite(a) && Number.isFinite(b)) ? Math.max(0, Math.round((b - a) / 86400000)) : null;
+  }
+  function normalizeFlip(raw) {
+    const buyPricePLN = r2(Math.max(0, Number(raw.buyPricePLN || 0)));
+    const buyShippingPLN = r2(Math.max(0, Number(raw.buyShippingPLN || 0)));
+    const totalBuyCostPLN = r2(buyPricePLN + buyShippingPLN);
+    const status = raw.status || 'in_stock';
+    const sellPricePLN = raw.sellPricePLN !== null && raw.sellPricePLN !== undefined && raw.sellPricePLN !== '' ? r2(Number(raw.sellPricePLN)) : null;
+    const feePLN = raw.feePLN !== null && raw.feePLN !== undefined && raw.feePLN !== '' ? r2(Number(raw.feePLN)) : (status === 'sold' && sellPricePLN ? estimateFee(raw.platform, sellPricePLN) : 0);
+    const sellShippingPLN = r2(Math.max(0, Number(raw.sellShippingPLN || 0)));
+    let netProfitPLN = null, roiPct = null, holdDays = null;
+    if (status === 'sold' && sellPricePLN !== null) {
+      netProfitPLN = r2(sellPricePLN - feePLN - sellShippingPLN - totalBuyCostPLN);
+      roiPct = totalBuyCostPLN > 0 ? r1((netProfitPLN / totalBuyCostPLN) * 100) : 0;
+      holdDays = holdDaysOf(raw.purchaseDate, raw.soldDate);
+    } else if (status === 'returned') {
+      netProfitPLN = r2(-buyShippingPLN - sellShippingPLN);
+      roiPct = totalBuyCostPLN > 0 ? r1((netProfitPLN / totalBuyCostPLN) * 100) : 0;
+      holdDays = holdDaysOf(raw.purchaseDate, raw.soldDate);
     }
+    return {
+      id: raw.id || `flip_${Date.now()}_${Math.random().toString(16).slice(2, 8)}`,
+      purchaseDate: raw.purchaseDate || todayIso(),
+      sku: String(raw.sku || '').toUpperCase().trim(),
+      brand: String(raw.brand || '').trim(),
+      model: String(raw.model || '').trim(),
+      sizeEU: String(raw.sizeEU || '').trim(),
+      sourceStore: String(raw.sourceStore || '').trim(),
+      buyPricePLN, buyShippingPLN, totalBuyCostPLN,
+      status, platform: raw.platform || '', sellPricePLN, feePLN, sellShippingPLN,
+      soldDate: raw.soldDate || null, netProfitPLN, roiPct, holdDays,
+      notes: String(raw.notes || '').trim(),
+    };
   }
 
-  function fallbackCopy(text) {
-    const ta = document.createElement('textarea');
-    ta.value = text;
-    ta.style.position = 'fixed';
-    ta.style.opacity = '0';
-    document.body.appendChild(ta);
-    ta.select();
-    try { document.execCommand('copy'); showToast(`Skopiowano SKU: ${text}`); } catch {}
-    document.body.removeChild(ta);
+  function loadPortfolio() {
+    const seeded = Array.isArray(DATA.portfolio && DATA.portfolio.items) ? DATA.portfolio.items : [];
+    let local = [];
+    try {
+      const saved = JSON.parse(localStorage.getItem(PF_STORAGE_KEY) || '[]');
+      if (Array.isArray(saved)) local = saved;
+    } catch {}
+    const byId = new Map();
+    for (const x of [...seeded, ...local]) {
+      const n = normalizeFlip(x);
+      byId.set(n.id, n);
+    }
+    return [...byId.values()];
+  }
+  let portfolioItems = loadPortfolio();
+  function savePortfolio() {
+    try { localStorage.setItem(PF_STORAGE_KEY, JSON.stringify(portfolioItems)); } catch {}
+  }
+
+  function computePfStats(items) {
+    const sold = items.filter(x => x.status === 'sold' && x.netProfitPLN !== null);
+    const active = items.filter(x => x.status === 'in_stock' || x.status === 'listed');
+    const totalProfit = r2(sold.reduce((a, x) => a + x.netProfitPLN, 0));
+    const totalCostSold = r2(sold.reduce((a, x) => a + x.totalBuyCostPLN, 0));
+    const capitalActive = r2(active.reduce((a, x) => a + x.totalBuyCostPLN, 0));
+    const weightedRoi = totalCostSold > 0 ? r1((totalProfit / totalCostSold) * 100) : 0;
+    const holds = sold.map(x => x.holdDays).filter(d => d !== null);
+    const avgHold = holds.length ? r1(holds.reduce((a, b) => a + b, 0) / holds.length) : 0;
+    const winRate = sold.length ? r1((sold.filter(x => x.netProfitPLN > 0).length / sold.length) * 100) : 0;
+
+    const months = new Map(), models = new Map(), stores = new Map();
+    for (const x of sold) {
+      const mk = (x.soldDate || x.purchaseDate || 'unknown').slice(0, 7);
+      const m = months.get(mk) || { month: mk, n: 0, rev: 0, cost: 0, fees: 0, profit: 0, hSum: 0, hN: 0 };
+      m.n++; m.rev += x.sellPricePLN || 0; m.cost += x.totalBuyCostPLN; m.fees += x.feePLN || 0; m.profit += x.netProfitPLN;
+      if (x.holdDays !== null) { m.hSum += x.holdDays; m.hN++; }
+      months.set(mk, m);
+
+      const mdlKey = `${x.brand || ''} ${x.model || x.sku || 'Inny'}`.trim();
+      const md = models.get(mdlKey) || { name: mdlKey, n: 0, cost: 0, profit: 0 };
+      md.n++; md.cost += x.totalBuyCostPLN; md.profit += x.netProfitPLN;
+      models.set(mdlKey, md);
+
+      const stKey = x.sourceStore || 'Nieznany sklep';
+      const st = stores.get(stKey) || { name: stKey, n: 0, cost: 0, profit: 0 };
+      st.n++; st.cost += x.totalBuyCostPLN; st.profit += x.netProfitPLN;
+      stores.set(stKey, st);
+    }
+    return {
+      totalPairs: items.length, soldCount: sold.length, activeCount: active.length,
+      totalProfit, weightedRoi, avgHold, capitalActive, winRate,
+      months: [...months.values()].sort((a, b) => b.month.localeCompare(a.month)),
+      topModels: [...models.values()].sort((a, b) => b.profit - a.profit).slice(0, 6),
+      topStores: [...stores.values()].sort((a, b) => b.profit - a.profit).slice(0, 6),
+    };
   }
 
   function renderTopKpis() {
     const h = DATA.health || {};
-    const arbCount = (DATA.arbitrage || []).length;
+    const pfStats = computePfStats(portfolioItems);
     document.getElementById('kpiRow').innerHTML = `
       <span class="kpi"><span class="dot green"></span>${h.green || 0} OK</span>
       <span class="kpi"><span class="dot yellow"></span>${h.yellow || 0} Uwaga</span>
       <span class="kpi"><span class="dot red"></span>${h.red || 0} Błąd</span>
-      <span class="kpi">⚡ ${arbCount} Arbitraż</span>
-      <span class="kpi">📦 ${feedItems.length} Ofert</span>
+      <span class="kpi">⚡ ${(DATA.arbitrage || []).length} Arbitraż</span>
+      <span class="kpi">💼 ${pfStats.totalProfit >= 0 ? '+' : ''}${Math.round(pfStats.totalProfit)} zł zysku</span>
     `;
+    document.getElementById('tabFeedBadge').textContent = `(${feedItems.length})`;
+    document.getElementById('tabPortfolioBadge').textContent = `(${portfolioItems.length})`;
     document.getElementById('healthBadgeSummary').textContent = `(${h.totalStores || (h.stores || []).length} sklepów)`;
     document.getElementById('generatedAt').textContent = DATA.generatedAt ? `Aktualizacja: ${DATA.generatedAt}` : '';
   }
@@ -367,9 +634,7 @@
   function renderHealth() {
     const stores = (DATA.health && DATA.health.stores) || [];
     const byLayer = { pl_retail: [], eu_retail: [], pl_resale: [] };
-    for (const s of stores) {
-      (byLayer[s.layer] = byLayer[s.layer] || []).push(s);
-    }
+    for (const s of stores) (byLayer[s.layer] = byLayer[s.layer] || []).push(s);
     const container = document.getElementById('healthLayers');
     let html = '';
     for (const layerKey of ['pl_retail', 'eu_retail', 'pl_resale']) {
@@ -381,9 +646,8 @@
         const errLabel = s.errorType && s.errorType !== 'none'
           ? s.errorType.replace('http_', 'HTTP ').replace('zero_offers', '0 ofert').toUpperCase()
           : `${s.latencyMs || 0} ms`;
-        const activeCls = state.store === s.storeId ? 'active' : '';
         html += `
-          <button type="button" class="store-chip ${activeCls}" data-store-id="${esc(s.storeId)}" title="${esc(s.errorMessage || s.storeName)}">
+          <button type="button" class="store-chip ${state.store === s.storeId ? 'active' : ''}" data-store-id="${esc(s.storeId)}" title="${esc(s.errorMessage || s.storeName)}">
             <div class="store-chip-top">
               <span style="display:flex;align-items:center;gap:6px;min-width:0;">
                 <span class="dot ${esc(st)}"></span>
@@ -391,23 +655,18 @@
               </span>
               <span class="err-tag ${esc(st)}">${esc(errLabel)}</span>
             </div>
-            <div class="store-chip-meta">
-              <span>${Number(s.offersCount || 0)} ofert</span>
-              <span>HTTP ${Number(s.httpStatus || 0)}</span>
-            </div>
+            <div class="store-chip-meta"><span>${Number(s.offersCount || 0)} ofert</span><span>HTTP ${Number(s.httpStatus || 0)}</span></div>
           </button>`;
       }
       html += '</div></div>';
     }
     container.innerHTML = html || '<div style="font-size:12px;color:var(--muted);">Brak danych o zdrowiu sklepów.</div>';
-
     container.querySelectorAll('.store-chip').forEach(btn => {
       btn.addEventListener('click', () => {
         const id = btn.getAttribute('data-store-id') || '';
         state.store = state.store === id ? '' : id;
         document.getElementById('fStore').value = state.store;
-        renderHealth();
-        renderFeed();
+        renderHealth(); renderFeed();
       });
     });
   }
@@ -418,12 +677,8 @@
     for (const s of ((DATA.health && DATA.health.stores) || [])) seen.set(s.storeId, s.storeName);
     for (const item of feedItems) if (!seen.has(item.source)) seen.set(item.source, item.sourceName || item.source);
     for (const [id, name] of [...seen.entries()].sort((a, b) => a[1].localeCompare(b[1]))) {
-      const opt = document.createElement('option');
-      opt.value = id;
-      opt.textContent = name;
-      storeSel.appendChild(opt);
+      const opt = document.createElement('option'); opt.value = id; opt.textContent = name; storeSel.appendChild(opt);
     }
-
     const brands = DATA.enabledBrands || ['Nike', 'Jordan', 'adidas', 'New Balance', 'Asics', 'Salomon'];
     const bp = document.getElementById('brandPills');
     bp.innerHTML = `<button type="button" class="pill active" data-brand="">Wszystkie marki</button>` +
@@ -435,6 +690,8 @@
         renderFeed();
       });
     });
+    document.getElementById('pfDate').value = todayIso();
+    document.getElementById('sellDate').value = todayIso();
   }
 
   function renderFeed() {
@@ -443,9 +700,10 @@
       if (state.store && item.source !== state.store) return false;
       if (state.brand && item.brand !== state.brand) return false;
       if (state.layer && item.layer !== state.layer) return false;
-      if (state.hotOnly && !(item.hotSizes && item.hotSizes.length)) return false;
+      if (state.hideRisky && (item.isRisky || item.sizeTier === 'BRICK')) return false;
+      if (state.hotOnly && !(item.sizeTier === 'HOT' || (item.hotSizes && item.hotSizes.length))) return false;
       if (state.arbOnly && !item.isArbitrage) return false;
-      if (Number(item.netProfitPLN || 0) < state.minProfit) return false;
+      if (profitForPlatform(item).profit < state.minProfit) return false;
       if (q) {
         const hay = `${item.sku || ''} ${item.brand || ''} ${item.model || ''} ${item.colorway || ''} ${item.title || ''} ${item.sourceName || ''}`.toLowerCase();
         if (!hay.includes(q)) return false;
@@ -454,22 +712,24 @@
     });
 
     list.sort((a, b) => {
-      if (state.sort === 'roi') return (b.roiPct || 0) - (a.roiPct || 0);
+      if (state.sort === 'profit') return profitForPlatform(b).profit - profitForPlatform(a).profit;
+      if (state.sort === 'roi') return profitForPlatform(b).roi - profitForPlatform(a).roi;
       if (state.sort === 'price') return (a.totalCostPLN || 99999) - (b.totalCostPLN || 99999);
       if (state.sort === 'discount') return (b.discountPct || 0) - (a.discountPct || 0);
-      return (b.netProfitPLN || 0) - (a.netProfitPLN || 0);
+      return (Number(b.resellScore || 0) - Number(a.resellScore || 0)) || (profitForPlatform(b).profit - profitForPlatform(a).profit);
     });
 
     document.getElementById('feedCount').textContent = `Wyświetlono ${list.length} z ${feedItems.length} okazji`;
     const grid = document.getElementById('feedGrid');
     if (!list.length) {
-      grid.innerHTML = '<div class="empty">Brak okazji spełniających aktywne filtry. Zmniejsz próg zysku lub wyczyść filtr sklepu.</div>';
+      grid.innerHTML = '<div class="empty">Brak okazji dla aktywnych filtrów. Zmniejsz próg zysku lub odznacz filtr Anti-Trap/HOT.</div>';
       return;
     }
 
-    grid.innerHTML = list.map(item => {
+    grid.innerHTML = list.map((item, idx) => {
       const sku = item.sku || item.styleCode || '';
       const links = lookupLinksFor(item);
+      const pf = profitForPlatform(item);
       const hotSet = new Set(item.hotSizes || []);
       const sizesHtml = (item.sizesEU || []).slice(0, 12).map(sz =>
         `<span class="sz ${hotSet.has(sz) ? 'hot' : ''}">${esc(sz)}</span>`
@@ -477,24 +737,23 @@
       const imgHtml = item.imageUrl
         ? `<img class="thumb" src="${esc(item.imageUrl)}" alt="${esc(item.title)}" loading="lazy">`
         : `<div class="thumb-fallback">👟</div>`;
-      const arbBadge = item.isArbitrage
-        ? `<span class="tag tag-arb">⚡ ARBITRAŻ (${item.peerStoresCount} sklepów • ${fmtPln(item.marketMedianPLN)})</span>`
-        : '';
+      const scoreBadge = item.resellScore ? `<span class="tag tag-score">🏆 ${Number(item.resellScore)}/100</span>` : '';
+      const sizeBadge = item.sizeTier && item.sizeTier !== 'UNKNOWN' ? `<span class="tag tag-size-${esc(item.sizeTier)}">${esc(item.sizeTier)}</span>` : '';
+      const arbBadge = item.isArbitrage ? `<span class="tag tag-arb">⚡ ARBITRAŻ (${item.peerStoresCount || 1} • ${fmtPln(item.marketMedianPLN)})</span>` : '';
       const discBadge = item.discountPct > 0 ? `<span class="tag tag-disc">-${Math.round(item.discountPct)}%</span>` : '';
+      const trapHtml = (item.traps && item.traps.length)
+        ? `<div class="trap-bar">⚠ Anti-Trap: ${esc(item.traps.map(t => t.code || t.reason).join(' • '))}</div>` : '';
       const shipTxt = item.shippingPLN > 0 ? `+ ${Math.round(item.shippingPLN)} zł wys.` : 'darmowa wys.';
-      const skuBtn = sku
-        ? `<button type="button" class="btn btn-sku js-copy-sku" data-sku="${esc(sku)}" title="Kliknij aby skopiować SKU">📋 ${esc(sku)}</button>`
-        : '';
+      const skuBtn = sku ? `<button type="button" class="btn btn-sku js-copy-sku" data-sku="${esc(sku)}">📋 ${esc(sku)}</button>` : '';
 
       return `
-        <article class="card grade-${esc(item.grade || 'C')}">
+        <article class="card grade-${esc(item.grade || 'C')} ${item.isRisky ? 'risky' : ''}">
           <div class="card-top">
             ${imgHtml}
             <div class="card-info">
               <div class="card-badges">
                 <span class="tag tag-grade-${esc(item.grade || 'C')}">GRADE ${esc(item.grade || 'C')}</span>
-                ${arbBadge}
-                ${discBadge}
+                ${scoreBadge}${sizeBadge}${arbBadge}${discBadge}
               </div>
               <div class="card-title">${esc(item.title || `${item.brand} ${item.model}`)}</div>
               <div class="card-sub">
@@ -503,6 +762,7 @@
               </div>
             </div>
           </div>
+          ${trapHtml}
           <div class="card-metrics">
             <div class="metric-box">
               <div class="metric-label">Koszt zakupu</div>
@@ -510,14 +770,15 @@
               <div class="metric-sub">${fmtPln(item.buyPricePLN)} (${shipTxt})</div>
             </div>
             <div class="metric-box">
-              <div class="metric-label">Zysk netto / ROI</div>
-              <div class="metric-val profit">+${fmtPln(item.netProfitPLN)}</div>
-              <div class="metric-sub">+${Math.round(item.roiPct || 0)}% ROI ${item.marketMedianPLN ? `• rynek ${fmtPln(item.marketMedianPLN)}` : ''}</div>
+              <div class="metric-label">Zysk netto (${esc(state.platform)})</div>
+              <div class="metric-val ${pf.profit >= 0 ? 'profit' : 'loss'}">${pf.profit >= 0 ? '+' : ''}${fmtPln(pf.profit)}</div>
+              <div class="metric-sub">${pf.roi >= 0 ? '+' : ''}${Math.round(pf.roi)}% ROI ${item.marketMedianPLN ? `• rynek ${fmtPln(item.marketMedianPLN)}` : ''}</div>
             </div>
           </div>
           <div class="sizes-row">${sizesHtml}</div>
           <div class="card-actions">
             <a class="btn btn-buy" href="${esc(item.url)}" target="_blank" rel="noopener noreferrer">Kup teraz ↗</a>
+            <button type="button" class="btn btn-portfolio js-add-pf" data-feed-idx="${idx}">+ Portfolio</button>
             ${skuBtn}
             <a class="btn btn-link" href="${esc(links.stockx)}" target="_blank" rel="noopener noreferrer">StockX</a>
             <a class="btn btn-link" href="${esc(links.vinted)}" target="_blank" rel="noopener noreferrer">Vinted</a>
@@ -530,26 +791,115 @@
     grid.querySelectorAll('.js-copy-sku').forEach(btn => {
       btn.addEventListener('click', () => copySku(btn.getAttribute('data-sku') || ''));
     });
+    grid.querySelectorAll('.js-add-pf').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const item = list[Number(btn.getAttribute('data-feed-idx'))];
+        if (!item) return;
+        const sizePick = (item.hotSizes && item.hotSizes[0]) || (item.sizesEU && item.sizesEU[0]) || '';
+        portfolioItems.unshift(normalizeFlip({
+          purchaseDate: todayIso(), sku: item.sku || '', brand: item.brand || '', model: item.model || item.title || '',
+          sizeEU: sizePick, sourceStore: item.sourceName || item.source || '',
+          buyPricePLN: item.buyPricePLN || item.pricePLN || 0, buyShippingPLN: item.shippingPLN || 0, status: 'in_stock',
+        }));
+        savePortfolio(); renderTopKpis(); renderPortfolio();
+        showToast(`Dodano do Portfolio: ${item.sku || item.model}`);
+      });
+    });
   }
 
-  // Event wiring
-  document.getElementById('healthToggle').addEventListener('click', () => {
-    document.getElementById('healthLayers').classList.toggle('collapsed');
+  function renderPortfolio() {
+    const st = computePfStats(portfolioItems);
+    document.getElementById('pfKpis').innerHTML = `
+      <div class="pf-kpi-card"><div class="metric-label">Realny Zysk Netto</div><div class="pf-kpi-val ${st.totalProfit >= 0 ? 'profit' : 'loss'}" style="color:${st.totalProfit >= 0 ? 'var(--green)' : 'var(--red)'}">${st.totalProfit >= 0 ? '+' : ''}${fmtPln(st.totalProfit)}</div><div class="metric-sub">${st.soldCount} sprzedanych • Win Rate ${st.winRate}%</div></div>
+      <div class="pf-kpi-card"><div class="metric-label">Średnie ROI %</div><div class="pf-kpi-val" style="color:var(--blue)">${st.weightedRoi >= 0 ? '+' : ''}${st.weightedRoi}%</div><div class="metric-sub">ważone kapitałem</div></div>
+      <div class="pf-kpi-card"><div class="metric-label">Średni czas obrotu</div><div class="pf-kpi-val">${st.avgHold} dni</div><div class="metric-sub">od zakupu do sprzedaży</div></div>
+      <div class="pf-kpi-card"><div class="metric-label">Zamrożony kapitał</div><div class="pf-kpi-val">${fmtPln(st.capitalActive)}</div><div class="metric-sub">${st.activeCount} par w magazynie</div></div>
+    `;
+
+    // Monthly Summary
+    const mEl = document.getElementById('pfMonthlyTable');
+    mEl.innerHTML = st.months.length ? `
+      <table><thead><tr><th>Miesiąc</th><th>Szt.</th><th>Przychód</th><th>Prowizje</th><th>Zysk netto</th><th>ROI</th><th>Obrót</th></tr></thead><tbody>
+      ${st.months.map(m => `<tr><td><b>${esc(m.month)}</b></td><td>${m.n}</td><td>${fmtPln(m.rev)}</td><td>${fmtPln(m.fees)}</td><td style="color:${m.profit >= 0 ? 'var(--green)' : 'var(--red)'};font-weight:700;">${m.profit >= 0 ? '+' : ''}${fmtPln(m.profit)}</td><td>${m.cost > 0 ? r1((m.profit / m.cost) * 100) : 0}%</td><td>${m.hN ? r1(m.hSum / m.hN) : 0}d</td></tr>`).join('')}
+      </tbody></table>` : '<div style="font-size:12px;color:var(--muted);">Brak sprzedanych par — oznacz parę jako sprzedaną, aby zobaczyć raport miesięczny.</div>';
+
+    // Top Models & Stores
+    const rEl = document.getElementById('pfRankingsTable');
+    rEl.innerHTML = (st.topModels.length || st.topStores.length) ? `
+      <table><thead><tr><th>Top Modele</th><th>Szt.</th><th>Zysk</th><th>ROI</th></tr></thead><tbody>
+      ${st.topModels.map(m => `<tr><td><b>${esc(m.name)}</b></td><td>${m.n}</td><td style="color:var(--green);font-weight:700;">+${fmtPln(m.profit)}</td><td>${m.cost > 0 ? r1((m.profit / m.cost) * 100) : 0}%</td></tr>`).join('')}
+      </tbody></table>
+      <table style="margin-top:10px;"><thead><tr><th>Top Sklepy zakupu</th><th>Szt.</th><th>Zysk</th><th>ROI</th></tr></thead><tbody>
+      ${st.topStores.map(s => `<tr><td><b>${esc(s.name)}</b></td><td>${s.n}</td><td style="color:var(--green);font-weight:700;">+${fmtPln(s.profit)}</td><td>${s.cost > 0 ? r1((s.profit / s.cost) * 100) : 0}%</td></tr>`).join('')}
+      </tbody></table>` : '<div style="font-size:12px;color:var(--muted);">Ranking modeli i sklepów pojawi się po pierwszej sprzedaży.</div>';
+
+    // Items Table
+    const rows = portfolioItems.filter(x => !state.pfStatus || x.status === state.pfStatus);
+    const tEl = document.getElementById('pfItemsTable');
+    tEl.innerHTML = rows.length ? `
+      <table><thead><tr><th>Data</th><th>SKU / Model</th><th>Rozm.</th><th>Sklep</th><th>Zakup</th><th>Status / Platf.</th><th>Sprzedaż</th><th>Zysk / ROI</th><th>Obrót</th><th>Akcje</th></tr></thead><tbody>
+      ${rows.map(x => `
+        <tr>
+          <td>${esc(x.purchaseDate)}</td>
+          <td><b>${esc(x.brand)} ${esc(x.model)}</b><br><span style="font-family:var(--mono);color:var(--muted);font-size:11px;">${esc(x.sku || '—')}</span></td>
+          <td>${esc(x.sizeEU || '—')}</td>
+          <td>${esc(x.sourceStore || '—')}</td>
+          <td>${fmtPln(x.totalBuyCostPLN)}</td>
+          <td><span class="status-pill status-${esc(x.status)}">${esc(x.status)}</span>${x.platform ? `<br><span style="font-size:11px;color:var(--muted);">${esc(x.platform)}</span>` : ''}</td>
+          <td>${x.sellPricePLN !== null ? fmtPln(x.sellPricePLN) : '—'}${x.feePLN ? `<br><span style="font-size:10px;color:var(--muted);">prow. ${fmtPln(x.feePLN)}</span>` : ''}</td>
+          <td style="font-weight:700;color:${(x.netProfitPLN || 0) >= 0 ? 'var(--green)' : 'var(--red)'}">${x.netProfitPLN !== null ? `${x.netProfitPLN >= 0 ? '+' : ''}${fmtPln(x.netProfitPLN)} (${x.roiPct}%)` : '—'}</td>
+          <td>${x.holdDays !== null ? `${x.holdDays} dni` : '—'}</td>
+          <td>
+            ${x.status !== 'sold' ? `<button type="button" class="btn btn-buy js-sell-pf" data-id="${esc(x.id)}" style="padding:4px 8px;min-height:28px;">Sprzedano</button>` : ''}
+            <button type="button" class="btn btn-danger js-del-pf" data-id="${esc(x.id)}" style="padding:4px 8px;min-height:28px;">✕</button>
+          </td>
+        </tr>`).join('')}
+      </tbody></table>` : '<div class="empty">Twoje Flip Portfolio jest puste. Dodaj pierwszą parę powyżej albo kliknij <b>+ Portfolio</b> na karcie okazji!</div>';
+
+    tEl.querySelectorAll('.js-sell-pf').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const item = portfolioItems.find(x => x.id === btn.getAttribute('data-id'));
+        if (!item) return;
+        document.getElementById('sellItemId').value = item.id;
+        document.getElementById('sellModalTitle').textContent = `${item.brand} ${item.model} (${item.sku}) • EU ${item.sizeEU} • Zakup: ${fmtPln(item.totalBuyCostPLN)}`;
+        document.getElementById('sellPrice').value = '';
+        document.getElementById('sellFee').value = '';
+        document.getElementById('sellShip').value = '8';
+        document.getElementById('sellDate').value = todayIso();
+        document.getElementById('sellModal').classList.add('open');
+      });
+    });
+    tEl.querySelectorAll('.js-del-pf').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const id = btn.getAttribute('data-id');
+        portfolioItems = portfolioItems.filter(x => x.id !== id);
+        savePortfolio(); renderTopKpis(); renderPortfolio();
+        showToast('Usunięto pozycję z Portfolio');
+      });
+    });
+  }
+
+  // Tab switching
+  document.querySelectorAll('.main-tab').forEach(btn => {
+    btn.addEventListener('click', () => {
+      state.tab = btn.getAttribute('data-tab');
+      document.querySelectorAll('.main-tab').forEach(x => x.classList.toggle('active', x === btn));
+      document.getElementById('viewFeed').classList.toggle('active', state.tab === 'feed');
+      document.getElementById('viewPortfolio').classList.toggle('active', state.tab === 'portfolio');
+      if (state.tab === 'portfolio') renderPortfolio();
+    });
   });
+
+  // Feed controls
+  document.getElementById('healthToggle').addEventListener('click', () => document.getElementById('healthLayers').classList.toggle('collapsed'));
   document.getElementById('fSearch').addEventListener('input', e => { state.search = e.target.value; renderFeed(); });
   document.getElementById('fStore').addEventListener('change', e => { state.store = e.target.value; renderHealth(); renderFeed(); });
+  document.getElementById('fPlatform').addEventListener('change', e => { state.platform = e.target.value; renderFeed(); });
   document.getElementById('fMinProfit').addEventListener('change', e => { state.minProfit = Number(e.target.value) || 0; renderFeed(); });
   document.getElementById('fSort').addEventListener('change', e => { state.sort = e.target.value; renderFeed(); });
-  document.getElementById('btnHotOnly').addEventListener('click', e => {
-    state.hotOnly = !state.hotOnly;
-    e.currentTarget.classList.toggle('active', state.hotOnly);
-    renderFeed();
-  });
-  document.getElementById('btnArbOnly').addEventListener('click', e => {
-    state.arbOnly = !state.arbOnly;
-    e.currentTarget.classList.toggle('active', state.arbOnly);
-    renderFeed();
-  });
+  document.getElementById('btnHideRisky').addEventListener('click', e => { state.hideRisky = !state.hideRisky; e.currentTarget.classList.toggle('active', state.hideRisky); renderFeed(); });
+  document.getElementById('btnHotOnly').addEventListener('click', e => { state.hotOnly = !state.hotOnly; e.currentTarget.classList.toggle('active', state.hotOnly); renderFeed(); });
+  document.getElementById('btnArbOnly').addEventListener('click', e => { state.arbOnly = !state.arbOnly; e.currentTarget.classList.toggle('active', state.arbOnly); renderFeed(); });
   document.querySelectorAll('#quickPills [data-layer]').forEach(btn => {
     btn.addEventListener('click', () => {
       state.layer = btn.getAttribute('data-layer') || '';
@@ -558,10 +908,87 @@
     });
   });
 
+  // Portfolio forms & export/import
+  document.getElementById('pfAddForm').addEventListener('submit', e => {
+    e.preventDefault();
+    portfolioItems.unshift(normalizeFlip({
+      purchaseDate: document.getElementById('pfDate').value,
+      sku: document.getElementById('pfSku').value,
+      brand: document.getElementById('pfBrand').value,
+      model: document.getElementById('pfModel').value,
+      sizeEU: document.getElementById('pfSize').value,
+      sourceStore: document.getElementById('pfStore').value,
+      buyPricePLN: document.getElementById('pfBuy').value,
+      buyShippingPLN: document.getElementById('pfBuyShip').value,
+      status: 'in_stock',
+    }));
+    savePortfolio(); renderTopKpis(); renderPortfolio();
+    e.target.reset(); document.getElementById('pfDate').value = todayIso(); document.getElementById('pfBuyShip').value = '0';
+    showToast('Dodano parę do Flip Portfolio');
+  });
+  document.getElementById('btnCancelSell').addEventListener('click', () => document.getElementById('sellModal').classList.remove('open'));
+  document.getElementById('sellPlatform').addEventListener('change', e => {
+    const rule = PF_PLATFORM_FEES[e.target.value];
+    if (rule) document.getElementById('sellShip').value = String(rule.ship > 0 ? rule.ship : 8);
+  });
+  document.getElementById('pfSellForm').addEventListener('submit', e => {
+    e.preventDefault();
+    const id = document.getElementById('sellItemId').value;
+    const idx = portfolioItems.findIndex(x => x.id === id);
+    if (idx >= 0) {
+      const plat = document.getElementById('sellPlatform').value;
+      const sellP = Number(document.getElementById('sellPrice').value);
+      const rawFee = document.getElementById('sellFee').value;
+      const fee = rawFee !== '' ? Number(rawFee) : estimateFee(plat, sellP);
+      portfolioItems[idx] = normalizeFlip({
+        ...portfolioItems[idx], status: 'sold', platform: plat, sellPricePLN: sellP, feePLN: fee,
+        sellShippingPLN: Number(document.getElementById('sellShip').value || 0),
+        soldDate: document.getElementById('sellDate').value,
+      });
+      savePortfolio(); renderTopKpis(); renderPortfolio();
+      showToast('Sprzedaż zapisana — zysk przeliczony!');
+    }
+    document.getElementById('sellModal').classList.remove('open');
+  });
+  document.getElementById('pfFilterStatus').addEventListener('change', e => { state.pfStatus = e.target.value; renderPortfolio(); });
+
+  function downloadBlob(name, content, type) {
+    const blob = new Blob([content], { type });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+  }
+  document.getElementById('btnPfExportJson').addEventListener('click', () => {
+    downloadBlob('flip_portfolio.json', JSON.stringify({ version: '1.0.0', updatedAt: new Date().toISOString(), items: portfolioItems }, null, 2), 'application/json');
+  });
+  document.getElementById('btnPfExportCsv').addEventListener('click', () => {
+    const cols = ['id', 'purchaseDate', 'sku', 'brand', 'model', 'sizeEU', 'sourceStore', 'buyPricePLN', 'buyShippingPLN', 'totalBuyCostPLN', 'status', 'platform', 'sellPricePLN', 'feePLN', 'sellShippingPLN', 'soldDate', 'netProfitPLN', 'roiPct', 'holdDays'];
+    const csvEsc = v => { const s = v === null || v === undefined ? '' : String(v); return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+    const csv = [cols.join(','), ...portfolioItems.map(x => cols.map(c => csvEsc(x[c])).join(','))].join('\n');
+    downloadBlob('flip_portfolio.csv', csv, 'text/csv;charset=utf-8');
+  });
+  document.getElementById('pfImportFile').addEventListener('change', e => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const parsed = JSON.parse(String(reader.result || '{}'));
+        const arr = Array.isArray(parsed) ? parsed : (Array.isArray(parsed.items) ? parsed.items : []);
+        const byId = new Map(portfolioItems.map(x => [x.id, x]));
+        for (const row of arr) { const n = normalizeFlip(row); byId.set(n.id, n); }
+        portfolioItems = [...byId.values()];
+        savePortfolio(); renderTopKpis(); renderPortfolio();
+        showToast(`Zaimportowano ${arr.length} pozycji do Portfolio`);
+      } catch { showToast('Błąd formatu JSON'); }
+    };
+    reader.readAsText(file);
+  });
+
   renderTopKpis();
   populateControls();
   renderHealth();
   renderFeed();
+  renderPortfolio();
 })();
 </script>
 </body>
