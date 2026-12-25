@@ -1,4 +1,4 @@
-"""Plugin registry & dynamic loader for all 23 PL, EU, and resale store adapters."""
+"""Plugin registry & dynamic loader for all 33 PL, EU, and resale store adapters."""
 from __future__ import annotations
 
 import json
@@ -8,9 +8,13 @@ from typing import Any, Iterable
 
 from ..base import StoreAdapter
 from ..currency import resolve_fx_rates
-from .eu_stores import EU_ADAPTERS
-from .pl_stores import PL_ADAPTERS
+from .eu_stores import EU_ADAPTERS as _BASE_EU_ADAPTERS
+from .extra_stores import EXTRA_ADAPTERS, EXTRA_EU_ADAPTERS, EXTRA_PL_ADAPTERS
+from .pl_stores import PL_ADAPTERS as _BASE_PL_ADAPTERS
 from .resale_pl import RESALE_ADAPTERS
+
+PL_ADAPTERS: dict[str, type[StoreAdapter]] = {**_BASE_PL_ADAPTERS, **EXTRA_PL_ADAPTERS}
+EU_ADAPTERS: dict[str, type[StoreAdapter]] = {**_BASE_EU_ADAPTERS, **EXTRA_EU_ADAPTERS}
 
 ADAPTER_REGISTRY: dict[str, type[StoreAdapter]] = {
     **PL_ADAPTERS,
@@ -96,6 +100,9 @@ def build_adapters(
 __all__ = [
     "ADAPTER_REGISTRY",
     "EU_ADAPTERS",
+    "EXTRA_ADAPTERS",
+    "EXTRA_EU_ADAPTERS",
+    "EXTRA_PL_ADAPTERS",
     "PL_ADAPTERS",
     "RESALE_ADAPTERS",
     "build_adapters",

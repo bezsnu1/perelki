@@ -280,6 +280,42 @@
       "notes": "Mocne ceny na Salomon XT-6, Asics Gel, Nike i adidas Terrex."
     },
     {
+      "id": "intersport_pl",
+      "name": "Intersport PL",
+      "adapter": "intersport_pl",
+      "layer": "pl_retail",
+      "country": "PL",
+      "enabled": true,
+      "currency": "PLN",
+      "shippingCost": 14.99,
+      "freeShippingFrom": 199.99,
+      "rateLimitMs": 1100,
+      "extraction": "catalog_json+json_ld+gtm_html",
+      "urls": [
+        "https://www.intersport.pl/wyprzedaz/obuwie.html",
+        "https://www.intersport.pl/wyprzedaz/odziez.html"
+      ],
+      "notes": "Czeste wyprzedaze sezonowe Salomon XT-6/Speedcross, Asics Gel, Nike Air Max i adidas."
+    },
+    {
+      "id": "halfprice_pl",
+      "name": "HalfPrice.eu (PL Off-Price)",
+      "adapter": "halfprice_pl",
+      "layer": "pl_retail",
+      "country": "PL",
+      "enabled": true,
+      "currency": "PLN",
+      "shippingCost": 12.99,
+      "freeShippingFrom": 149.99,
+      "rateLimitMs": 1200,
+      "extraction": "next_data+catalog_json+json_ld+html",
+      "urls": [
+        "https://www.halfprice.eu/pl/wyprzedaz/obuwie",
+        "https://www.halfprice.eu/pl/wyprzedaz/odziez"
+      ],
+      "notes": "Sklep off-price grupy CCC — glebokie przeceny na Nike, adidas, New Balance, Asics i Salomon."
+    },
+    {
       "id": "bstn_eu",
       "name": "BSTN (DE -> PL)",
       "adapter": "bstn",
@@ -420,6 +456,146 @@
         "https://www.asos.com/men/sale/shoes-boots-trainers/cat/?cid=1935"
       ],
       "notes": "ASOS Catalog API JSON — ogromny wolumen promocji na NB 550/530/2002R, adidas i Nike."
+    },
+    {
+      "id": "footpatrol_uk",
+      "name": "Footpatrol (UK -> PL)",
+      "adapter": "footpatrol",
+      "layer": "eu_retail",
+      "country": "GB",
+      "enabled": true,
+      "currency": "GBP",
+      "shippingCost": 11.99,
+      "freeShippingFrom": 150.0,
+      "rateLimitMs": 1300,
+      "extraction": "jd_mesh_json+json_ld+html",
+      "urls": [
+        "https://www.footpatrol.com/sale/footwear/",
+        "https://www.footpatrol.com/sale/clothing/"
+      ],
+      "notes": "Londynski boutique grupy JD — czeste przeceny GBP na Air Max, Jordan, NB i adidas."
+    },
+    {
+      "id": "size_uk",
+      "name": "size? (UK -> PL)",
+      "adapter": "size_uk",
+      "layer": "eu_retail",
+      "country": "GB",
+      "enabled": true,
+      "currency": "GBP",
+      "shippingCost": 9.99,
+      "freeShippingFrom": 150.0,
+      "rateLimitMs": 1300,
+      "extraction": "jd_mesh_json+json_ld+html",
+      "urls": [
+        "https://www.size.co.uk/sale/footwear/",
+        "https://www.size.co.uk/sale/clothing/"
+      ],
+      "notes": "Ekskluzywne kolorystyki size? (adidas Spezial/Gazelle, Nike Air Max, NB) z czestymi akcjami -40/-60%."
+    },
+    {
+      "id": "courir_eu",
+      "name": "Courir (FR/EU -> PL)",
+      "adapter": "courir",
+      "layer": "eu_retail",
+      "country": "FR",
+      "enabled": true,
+      "currency": "EUR",
+      "shippingCost": 12.0,
+      "freeShippingFrom": 150.0,
+      "rateLimitMs": 1300,
+      "extraction": "sfcc_json+data_tc_html+json_ld",
+      "urls": [
+        "https://www.courir.com/en/c/sale/shoes/",
+        "https://www.courir.com/en/c/sale/clothing/"
+      ],
+      "notes": "Duza francuska siec sneakerowa — agresywne promocje na Nike TN/Dunk, NB 9060/530 i adidas Campus/Samba."
+    },
+    {
+      "id": "afew_eu",
+      "name": "AFEW Store (DE -> PL)",
+      "adapter": "afew_store",
+      "layer": "eu_retail",
+      "country": "DE",
+      "enabled": true,
+      "currency": "EUR",
+      "shippingCost": 9.95,
+      "freeShippingFrom": 150.0,
+      "rateLimitMs": 1100,
+      "extraction": "shopify_json+json_ld+html",
+      "urls": [
+        "https://en.afew-store.com/collections/sale/products.json?limit=100"
+      ],
+      "notes": "Niemiecki top boutique (Dusseldorf) — Shopify JSON, silne markdowny na Asics, NB, Salomon i Nike."
+    },
+    {
+      "id": "einhalb43_eu",
+      "name": "43einhalb (DE -> PL)",
+      "adapter": "43einhalb",
+      "layer": "eu_retail",
+      "country": "DE",
+      "enabled": true,
+      "currency": "EUR",
+      "shippingCost": 9.95,
+      "freeShippingFrom": 150.0,
+      "rateLimitMs": 1200,
+      "extraction": "catalog_json+json_ld+html",
+      "urls": [
+        "https://www.43einhalb.com/en/sale/sneakers",
+        "https://www.43einhalb.com/en/sale/apparel"
+      ],
+      "notes": "Kultowy sklep niemiecki — bardzo dobre ceny na NB 2002R/9060/1906R, Asics Gel-Kayano 14 i adidas."
+    },
+    {
+      "id": "overkill_eu",
+      "name": "Overkill Shop (DE -> PL)",
+      "adapter": "overkill",
+      "layer": "eu_retail",
+      "country": "DE",
+      "enabled": true,
+      "currency": "EUR",
+      "shippingCost": 9.90,
+      "freeShippingFrom": 150.0,
+      "rateLimitMs": 1100,
+      "extraction": "shopify_json+json_ld+html",
+      "urls": [
+        "https://www.overkillshop.com/collections/sale/products.json?limit=100"
+      ],
+      "notes": "Berlinski sneaker store — Shopify JSON, szybkie drop-sale na Jordan, Nike, adidas i Asics."
+    },
+    {
+      "id": "naked_cph_eu",
+      "name": "Naked Copenhagen (DK/EU -> PL)",
+      "adapter": "naked_cph",
+      "layer": "eu_retail",
+      "country": "DK",
+      "enabled": true,
+      "currency": "EUR",
+      "shippingCost": 12.0,
+      "freeShippingFrom": 200.0,
+      "rateLimitMs": 1200,
+      "extraction": "shopify_json+json_ld+html",
+      "urls": [
+        "https://www.nakedcph.com/collections/sale/products.json?limit=100"
+      ],
+      "notes": "Skandynawski boutique (topowe rozmiary damskie EU 37.5-40 i unisex: Samba, Gazelle, NB 530/9060, Salomon)."
+    },
+    {
+      "id": "kith_eu",
+      "name": "Kith Europe (EU -> PL)",
+      "adapter": "kith_eu",
+      "layer": "eu_retail",
+      "country": "NL",
+      "enabled": true,
+      "currency": "EUR",
+      "shippingCost": 10.0,
+      "freeShippingFrom": 250.0,
+      "rateLimitMs": 1300,
+      "extraction": "shopify_json+json_ld+html",
+      "urls": [
+        "https://eu.kith.com/collections/sale/products.json?limit=100"
+      ],
+      "notes": "Europejski oddzial Kith — Shopify JSON, limitowane pary Asics, New Balance, Salomon, Nike i Jordan."
     },
     {
       "id": "vinted_pl",
