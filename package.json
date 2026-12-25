@@ -23,6 +23,7 @@
     "finance:leaderboard": "node scripts/store_leaderboard.js --deals data/multistore_deals.json --portfolio data/flip_portfolio.json",
     "quickflip:eval": "node scripts/quick_flip_evaluator.js",
     "quickflip:build": "node scripts/build_quick_flip_html.js",
+    "sizing:matrix": "node scripts/brand_size_matrix.js",
     "verify:data": "python3 scripts/merge_data_json.py --verify",
     "lint:js": "node scripts/perelki_cli.js lint-js",
     "test:all": "node scripts/perelki_cli.js test-all"

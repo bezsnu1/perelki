@@ -412,25 +412,27 @@ class Wave6CircuitBreakerAndFinanceTest(unittest.TestCase):
         self.assertEqual(rep["circuitOpen"], 1)
         self.assertEqual(rep["storesNeedingAttention"][0]["circuitState"], "open")
 
-    def test_15_npm_lint_js_validates_all_19_scripts_33_stores_50_benchmarks(self):
+    def test_15_npm_lint_js_validates_all_20_scripts_33_stores_50_benchmarks(self):
         r = subprocess.run(["npm", "run", "--silent", "lint:js"], cwd=str(ROOT), capture_output=True, text=True, check=True)
-        self.assertIn("all 19 JS scripts", r.stdout)
+        self.assertIn("all 20 JS scripts", r.stdout)
 
-    def test_16_perelki_cli_registers_all_19_js_scripts_and_7_node_test_files(self):
+    def test_16_perelki_cli_registers_all_20_js_scripts_and_8_node_test_files(self):
         js = "const c = require('./scripts/perelki_cli.js'); console.log(JSON.stringify(c));"
         r = subprocess.run(["node", "-e", js], cwd=str(ROOT), capture_output=True, text=True, check=True)
         meta = json.loads(r.stdout)
-        self.assertEqual(len(meta["JS_SCRIPTS"]), 19)
-        self.assertEqual(len(meta["NODE_TEST_FILES"]), 7)
+        self.assertEqual(len(meta["JS_SCRIPTS"]), 20)
+        self.assertEqual(len(meta["NODE_TEST_FILES"]), 8)
         self.assertIn("scripts/circuit_breaker.js", meta["JS_SCRIPTS"])
         self.assertIn("scripts/resell_tax_pl.js", meta["JS_SCRIPTS"])
         self.assertIn("scripts/quick_flip_evaluator.js", meta["JS_SCRIPTS"])
         self.assertIn("scripts/quick_flip_bookmarklet.js", meta["JS_SCRIPTS"])
+        self.assertIn("scripts/brand_size_matrix.js", meta["JS_SCRIPTS"])
         self.assertIn("scripts/live_readiness_check.js", meta["JS_SCRIPTS"])
         self.assertIn("scripts/hype_calendar.js", meta["JS_SCRIPTS"])
         self.assertIn("tests/test_circuit_breaker.test.js", meta["NODE_TEST_FILES"])
         self.assertIn("tests/test_resell_finance_polish.test.js", meta["NODE_TEST_FILES"])
         self.assertIn("tests/test_quick_flip_evaluator.test.js", meta["NODE_TEST_FILES"])
+        self.assertIn("tests/test_brand_size_matrix_and_chaos.test.js", meta["NODE_TEST_FILES"])
         self.assertIn("tests/test_wave7_readiness_and_hype.test.js", meta["NODE_TEST_FILES"])
 
     def test_17_ci_yml_includes_all_wave6_tests_and_14_js_scripts(self):

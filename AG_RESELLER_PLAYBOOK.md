@@ -161,9 +161,10 @@ npm run alerts:send                 # Wysyłka alertów Sniper (Telegram + Disco
 npm run digest:daily                # Dzienny raport rynku (-- --format telegram|discord --send)
 npm run quickflip:eval -- --price 275 --currency PLN --source vinted --sku DD1391-100 --size 43
 npm run quickflip:build             # Przebudowa samowystarczalnego scanner/quick_flip.html
+npm run sizing:matrix               # Macierz rozmiarowa 6 marek (US/UK/CM -> EU + GS trap guard)
 npm run finance:tax -- --input data/flip_portfolio.json --year 2026 --export-csv ewidencja_2026.csv
 npm run finance:import -- --store footpatrol_uk --price 135 --category footwear --sale 1050
 npm run finance:leaderboard         # Ranking Win-Rate & ROI sklepów i marek
 npm run portfolio:stats             # Statystyki Flip Portfolio
-npm run test:all                    # Pełna weryfikacja: 19 skryptów JS + 3 HTML + 614 testów + JSON
+npm run test:all                    # Pełna weryfikacja: 20 skryptów JS + 3 HTML + 636 testów + JSON
 ```

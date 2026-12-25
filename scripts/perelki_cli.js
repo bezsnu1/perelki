@@ -33,6 +33,7 @@ const JS_SCRIPTS = [
   'scripts/quick_flip_evaluator.js',
   'scripts/quick_flip_bookmarklet.js',
   'scripts/build_quick_flip_html.js',
+  'scripts/brand_size_matrix.js',
   'scripts/live_readiness_check.js',
   'scripts/hype_calendar.js',
   'scripts/perelki_cli.js',
@@ -45,6 +46,7 @@ const NODE_TEST_FILES = [
   'tests/test_resell_finance_polish.test.js',
   'tests/test_circuit_breaker.test.js',
   'tests/test_quick_flip_evaluator.test.js',
+  'tests/test_brand_size_matrix_and_chaos.test.js',
   'tests/test_wave7_readiness_and_hype.test.js',
 ];
 
@@ -234,7 +236,7 @@ stores = json.loads(pathlib.Path("config/stores.json").read_text(encoding="utf-8
 assert len(stores) == 33, f"Expected 33 stores, got {len(stores)}"
 bench = json.loads(pathlib.Path("data/resell_benchmarks.json").read_text(encoding="utf-8"))["models"]
 assert len(bench) == 50, f"Expected 50 benchmarks, got {len(bench)}"
-print(f"OK lint-js: {len(stores)} stores, {len(bench)} benchmarks, all 19 JS scripts & 3 inline HTML apps valid.")
+print(f"OK lint-js: {len(stores)} stores, {len(bench)} benchmarks, all 20 JS scripts & 3 inline HTML apps valid.")
 `;
   runOrExit('python3', ['-c', inlineCheck], { label: 'Checking inline HTML JS (3 apps), 33 stores & 50 benchmarks' });
 }
@@ -255,7 +257,7 @@ function printHelp() {
     + '  scan-health     Print 33-store Health Monitor & Circuit Breaker status summary (--json supported)\n'
     + '  digest-daily    Generate Daily Resell Market Digest (Markdown/Telegram/Discord/JSON)\n'
     + '  alerts-dry-run  Run Sniper Alerts in safe dry-run mode (never sends messages)\n'
-    + '  lint-js         Run node --check on all 19 JS scripts & 3 inline HTML apps + config validation\n'
+    + '  lint-js         Run node --check on all 20 JS scripts & 3 inline HTML apps + config validation\n'
     + '  test-all        Run full Python + Node.js test suite + data integrity checks\n',
   );
 }

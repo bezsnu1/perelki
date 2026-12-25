@@ -382,8 +382,8 @@ class Wave3AdapterFixturesTest(unittest.TestCase):
         self.assertEqual(len(offers), 1)
         of = offers[0]
         _assert_valid_offer(self, of, expected_source="kith_eu", expected_brand="Salomon", expected_sku="L41086600")
-        # US 9.5 -> EU 43, US 10 -> EU 44
-        self.assertEqual(of.sizesEU, ["43", "44"])
+        # Salomon French 1/3-2/3 scale: US 9.5 -> EU 43 1/3, US 10 -> EU 44
+        self.assertEqual(of.sizesEU, ["43 1/3", "44"])
         self.assertAlmostEqual(of.shippingPLN, round(10.0 * 4.30, 2), places=2)
 
         # JSON-LD fallback
