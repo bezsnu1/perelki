@@ -2,7 +2,7 @@
   "name": "perelki-resell-master",
   "version": "8.0.0",
   "private": true,
-  "description": "Perełki Unified Resell Master v8 — 43 PL/EU Stores + 1-Command Web Command Center (npm start) + Deadstock Hold-vs-Flip Forecaster & 0-1 Knapsack Capital Allocator + Live Readiness Switchboard + Seasonal Hype Calendar & EU Heatmap + 6-Brand Sizing Matrix + Per-Store Circuit Breaker + Anti-Fake + 6-Platform Pricing + PL Tax/NDG & UK Customs + Quick-Flip & Bookmarklet + Release Gate",
+  "description": "Perełki Unified Resell Master v8 — 43 PL/EU Stores + 1-Command Web Command Center (npm start) + Hold-vs-Flip & 0-1 Knapsack Capital Allocator + Time-Series Market Movers + SHA-256 Vault Backup/Restore + Live Readiness Switchboard + Seasonal Hype Calendar + 6-Brand Sizing Matrix + Per-Store Circuit Breaker + Anti-Fake + 6-Platform Pricing + PL Tax/NDG & UK Customs + Quick-Flip & Bookmarklet + Release Gate",
   "engines": {
     "node": ">=20.0.0"
   },
@@ -13,6 +13,11 @@
     "hype:calendar": "node scripts/hype_calendar.js",
     "hold:advise": "node scripts/hold_vs_flip_advisor.js",
     "capital:allocate": "node scripts/capital_allocator.js",
+    "market:movers": "node scripts/market_movers.js",
+    "vault:backup": "node scripts/vault_backup.js backup",
+    "vault:verify": "node scripts/vault_backup.js verify",
+    "vault:restore": "node scripts/vault_backup.js restore",
+    "vault:list": "node scripts/vault_backup.js list",
     "scan:all": "node scripts/perelki_cli.js scan-all",
     "scan:health": "node scripts/perelki_cli.js scan-health",
     "circuit:status": "node scripts/circuit_breaker.js status",

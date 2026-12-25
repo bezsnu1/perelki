@@ -617,6 +617,29 @@
       </div>
       <div id="capResultBox" style="margin-top:12px;font-size:12px;color:var(--muted);">Kliknij „Optymalizuj Koszyk”, aby policzyć optymalny portfel zakupowy Branch-and-Bound + symulację 2k / 5k / 10k zł.</div>
     </div>
+
+    <div class="panel-box">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+        <h3>📈 Weekly Market Movers &amp; Volatility Analyzer (<code>market_movers.js</code>)</h3>
+        <div style="display:flex;gap:6px;align-items:center;">
+          <select id="moversWindow" class="select" style="max-width:140px;">
+            <option value="7d" selected>Okno 7 dni</option>
+            <option value="30d">Okno 30 dni</option>
+            <option value="90d">Okno 90 dni</option>
+          </select>
+          <button type="button" class="btn btn-buy" id="btnRunMovers">Odśwież Movers</button>
+        </div>
+      </div>
+      <div id="moversResultBox" style="margin-top:10px;font-size:12px;color:var(--muted);">Kliknij „Odśwież Movers”, aby zobaczyć Top Wzrosty, Spadki, Dip-Buy i Volatility Score 0–100 (<code>/api/market-movers</code>).</div>
+    </div>
+
+    <div class="panel-box">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+        <h3>🔐 SHA-256 Vault Backup &amp; Integrity Status (<code>vault_backup.js</code>)</h3>
+        <button type="button" class="btn" id="btnRunVault">Sprawdź Integralność Vault</button>
+      </div>
+      <div id="vaultStatusBox" style="margin-top:10px;font-size:12px;color:var(--muted);">Status chronionych baz JSON i sum SHA-256 (<code>/api/vault-status</code> · read-only). Tworzenie kopii: <code>npm run vault:backup</code>.</div>
+    </div>
   </div>
 </div>
 
@@ -1784,16 +1807,86 @@
     }
   }
 
+  async function runMarketMoversUi() {
+    const box = document.getElementById('moversResultBox');
+    if (!box) return;
+    if (!isCommandCenterHttp()) {
+      box.innerHTML = '<div class="fin-banner warn">Tryb statycznego pliku (file://): uruchom <code>npm start</code> i otwórz <code>http://127.0.0.1:4343/</code>, aby pobrać live <code>/api/market-movers</code>.</div>';
+      return;
+    }
+    const win = (document.getElementById('moversWindow') || {}).value || '7d';
+    box.innerHTML = '<div style="color:var(--muted);">Analizuję szeregi czasowe Market Movers...</div>';
+    try {
+      const resp = await fetch(`/api/market-movers?window=${encodeURIComponent(win)}&limit=6`);
+      const payload = await resp.json();
+      if (!resp.ok || !payload.ok) throw new Error(payload.error || 'Błąd API');
+      const rep = payload.report || {};
+      const ov = rep.marketOverview || {};
+      const gKey = win === '90d' ? 'topGainers90d' : (win === '30d' ? 'topGainers30d' : 'topGainers7d');
+      const lKey = win === '90d' ? 'topLosers90d' : (win === '30d' ? 'topLosers30d' : 'topLosers7d');
+      const chKey = win === '90d' ? 'change90dPct' : (win === '30d' ? 'change30dPct' : 'change7dPct');
+      const gainers = rep[gKey] || [];
+      const losers = rep[lKey] || [];
+      const rowFn = (x) => `<tr>
+        <td><code>${esc(x.sku)}</code></td>
+        <td><b>${esc(x.brand || '')}</b> ${esc((x.title || '').slice(0, 42))}</td>
+        <td>${fmtPln(x.currentPricePln)}</td>
+        <td style="color:${Number(x[chKey] || 0) >= 0 ? 'var(--green)' : 'var(--red)'};font-weight:700;">${Number(x[chKey] || 0) >= 0 ? '+' : ''}${Number(x[chKey] || 0).toFixed(1)}%</td>
+        <td>${x.volatilityScore ?? 0}/100</td>
+        <td>${esc(x.signalCode || x.trendDirection || '')}</td>
+      </tr>`;
+      box.innerHTML = `
+        <div class="fin-banner ok">📈 ${esc(ov.marketSentimentPl || ov.marketSentiment || 'NEUTRAL')} · Przeanalizowano <b>${rep.totalSkusAnalyzed ?? 0} SKU</b> (${rep.totalObservations ?? 0} obserwacji) · Śr. zmiana 7d: <b>${ov.avg7dPct >= 0 ? '+' : ''}${ov.avg7dPct ?? 0}%</b> · Śr. zmienność: <b>${ov.avgVolatilityScore ?? 0}/100</b></div>
+        <div class="pf-grid-2" style="margin-top:8px;">
+          <div><div style="font-weight:700;margin-bottom:4px;color:var(--green);">🚀 Top Wzrosty (${esc(win)})</div>${gainers.length ? `<div class="table-wrap"><table><thead><tr><th>SKU</th><th>Model</th><th>Cena</th><th>Zmiana</th><th>Vol</th><th>Sygnał</th></tr></thead><tbody>${gainers.map(rowFn).join('')}</tbody></table></div>` : '<div style="color:var(--muted);">Brak danych wzrostowych</div>'}</div>
+          <div><div style="font-weight:700;margin-bottom:4px;color:var(--red);">📉 Top Spadki / Dip-Buy (${esc(win)})</div>${losers.length ? `<div class="table-wrap"><table><thead><tr><th>SKU</th><th>Model</th><th>Cena</th><th>Zmiana</th><th>Vol</th><th>Sygnał</th></tr></thead><tbody>${losers.map(rowFn).join('')}</tbody></table></div>` : '<div style="color:var(--muted);">Brak spadków w oknie</div>'}</div>
+        </div>`;
+    } catch (err) {
+      box.innerHTML = `<div class="fin-banner crit">Błąd Market Movers API: ${esc(err && err.message ? err.message : err)}</div>`;
+    }
+  }
+
+  async function runVaultStatusUi() {
+    const box = document.getElementById('vaultStatusBox');
+    if (!box) return;
+    if (!isCommandCenterHttp()) {
+      box.innerHTML = '<div class="fin-banner warn">Tryb statycznego pliku (file://): uruchom <code>npm start</code> dla live <code>/api/vault-status</code> lub wykonaj <code>npm run vault:backup</code> w terminalu.</div>';
+      return;
+    }
+    box.innerHTML = '<div style="color:var(--muted);">Sprawdzam status SHA-256 Vault...</div>';
+    try {
+      const resp = await fetch('/api/vault-status');
+      const d = await resp.json();
+      if (!resp.ok || !d.ok) throw new Error(d.error || 'Błąd API');
+      const v = d.latestVerification;
+      const verBadge = v
+        ? (v.ok ? `<span style="color:var(--green);font-weight:800;">✅ SHA-256 VERIFIED (${esc(v.snapshotName)}, ${v.checkedFiles} plików)</span>` : `<span style="color:var(--red);font-weight:800;">❌ BŁĄD INTEGRALNOŚCI (${esc(v.snapshotName)})</span>`)
+        : 'Brak lokalnych snapshotów — utwórz pierwszy komendą <code>npm run vault:backup</code>';
+      const filesRows = (d.protectedFiles || []).map(f => `<tr><td><b>${esc(f.targetKey)}</b></td><td><code>${esc(f.relativePath)}</code></td><td>${Math.round((f.bytes || 0) / 1024)} KB</td></tr>`).join('');
+      box.innerHTML = `
+        <div class="fin-banner ${v && !v.ok ? 'crit' : 'ok'}">🔐 Chronione bazy: <b>${(d.protectedFiles || []).length}</b> · Snapshoty w <code>backups/</code>: <b>${d.backupsCount ?? 0}</b> · Weryfikacja: ${verBadge}</div>
+        ${filesRows ? `<div class="table-wrap" style="margin-top:8px;"><table><thead><tr><th>Baza Vault</th><th>Ścieżka</th><th>Rozmiar</th></tr></thead><tbody>${filesRows}</tbody></table></div>` : ''}
+        <div style="margin-top:6px;font-size:11px;color:var(--muted);">Komendy CLI: <code>npm run vault:backup</code> · <code>npm run vault:list</code> · <code>npm run vault:verify -- &lt;dir&gt;</code> · <code>npm run vault:restore -- &lt;dir&gt; --dry-run</code></div>`;
+    } catch (err) {
+      box.innerHTML = `<div class="fin-banner crit">Błąd Vault Status API: ${esc(err && err.message ? err.message : err)}</div>`;
+    }
+  }
+
   function renderStrategyPanel() {
     if (!strategyLoadedOnce) {
       strategyLoadedOnce = true;
       runHoldAdvisorUi();
       runCapitalAllocatorUi();
+      runMarketMoversUi();
+      runVaultStatusUi();
     }
   }
 
   document.getElementById('btnRunHold').addEventListener('click', runHoldAdvisorUi);
   document.getElementById('btnRunCapital').addEventListener('click', runCapitalAllocatorUi);
+  document.getElementById('btnRunMovers').addEventListener('click', runMarketMoversUi);
+  document.getElementById('moversWindow').addEventListener('change', runMarketMoversUi);
+  document.getElementById('btnRunVault').addEventListener('click', runVaultStatusUi);
   document.querySelectorAll('[data-cap-preset]').forEach(btn => {
     btn.addEventListener('click', () => {
       document.getElementById('capBudget').value = btn.getAttribute('data-cap-preset');

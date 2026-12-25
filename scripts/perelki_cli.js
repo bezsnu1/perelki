@@ -38,6 +38,8 @@ const JS_SCRIPTS = [
   'scripts/hype_calendar.js',
   'scripts/hold_vs_flip_advisor.js',
   'scripts/capital_allocator.js',
+  'scripts/market_movers.js',
+  'scripts/vault_backup.js',
   'scripts/command_center_server.js',
   'scripts/release_gate.js',
   'scripts/perelki_cli.js',
@@ -55,6 +57,8 @@ const NODE_TEST_FILES = [
   'tests/test_wave8_command_center_and_stores.test.js',
   'tests/test_hold_and_capital_allocator.test.js',
   'tests/test_ultimate_sync_release.test.js',
+  'tests/test_market_movers_and_vault.test.js',
+  'tests/test_final_sync_movers_vault.test.js',
 ];
 
 function runOrExit(cmd, args, { label = '', cwd = ROOT } = {}) {

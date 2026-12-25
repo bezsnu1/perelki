@@ -35,6 +35,8 @@ const taxPl = require('./resell_tax_pl.js');
 const quickFlip = require('./quick_flip_evaluator.js');
 const holdAdvisor = require('./hold_vs_flip_advisor.js');
 const capitalAllocator = require('./capital_allocator.js');
+const marketMovers = require('./market_movers.js');
+const vaultBackup = require('./vault_backup.js');
 
 const ROOT = path.resolve(__dirname, '..');
 const DEFAULT_HOST = '127.0.0.1';
@@ -410,6 +412,8 @@ function createCommandCenterServer(options = {}) {
   const portfolioPath = options.portfolioPath || path.join(rootDir, 'data', 'flip_portfolio.json');
   const cbPath = options.cbPath || path.join(rootDir, 'data', 'circuit_breaker.json');
   const envPath = options.envPath || path.join(rootDir, '.env');
+  const skuCachePath = options.skuCachePath || path.join(rootDir, 'data', 'sku_price_cache.json');
+  const backupDir = options.backupDir || path.join(rootDir, 'backups');
   const buildInfo = ensureCommandCenterBuild({
     rootDir,
     outDir,
@@ -485,6 +489,8 @@ function createCommandCenterServer(options = {}) {
             'live_readiness_switchboard',
             'hold_vs_flip_advisor',
             'knapsack_capital_allocator',
+            'time_series_market_movers',
+            'sha256_vault_backup',
           ],
           endpoints: [
             '/',
@@ -499,6 +505,8 @@ function createCommandCenterServer(options = {}) {
             '/api/quickflip',
             '/api/hold-advisor',
             '/api/capital-allocator',
+            '/api/market-movers',
+            '/api/vault-status',
           ],
         });
         return;
@@ -671,6 +679,80 @@ function createCommandCenterServer(options = {}) {
         return;
       }
 
+      if (pathname === '/api/market-movers') {
+        const limitRaw = parsedUrl.searchParams.get('limit');
+        const minObsRaw = parsedUrl.searchParams.get('minObs');
+        const limit = limitRaw !== null && limitRaw !== '' ? Math.max(1, Math.min(50, Number(limitRaw) || 10)) : 10;
+        const minObservations = minObsRaw !== null && minObsRaw !== '' ? Math.max(1, Number(minObsRaw) || 2) : 2;
+        const windowParam = (parsedUrl.searchParams.get('window') || '7d').toLowerCase();
+        const format = (parsedUrl.searchParams.get('format') || 'json').toLowerCase();
+
+        const resolvedCache = fs.existsSync(skuCachePath)
+          ? skuCachePath
+          : path.join(rootDir, 'data', 'sku_resell_cache.json');
+        const rawSeries = readJsonSafe(resolvedCache, {});
+        const report = marketMovers.buildWeeklyMoversReport(rawSeries, { limit, minObservations });
+
+        let formatted = null;
+        if (format === 'markdown') formatted = marketMovers.formatMoversMarkdown(report);
+        else if (format === 'telegram') formatted = marketMovers.formatMoversTelegram(report);
+        else if (format === 'discord') formatted = marketMovers.formatMoversDiscord(report);
+
+        sendJson(req, res, 200, {
+          ok: true,
+          window: ['7d', '30d', '90d'].includes(windowParam) ? windowParam : '7d',
+          format,
+          report,
+          ...(formatted !== null ? { formatted } : {}),
+        });
+        return;
+      }
+
+      if (pathname === '/api/vault-status') {
+        const disc = vaultBackup.discoverTargetFiles(rootDir, { env: {} });
+        const protectedFiles = (disc.found || []).map((f) => {
+          let bytes = 0;
+          try { bytes = fs.statSync(f.absPath).size; } catch { bytes = 0; }
+          return {
+            targetKey: f.targetKey,
+            relativePath: f.relativePath,
+            bytes,
+          };
+        });
+        const rawBackups = vaultBackup.listBackups(backupDir) || [];
+        const backups = rawBackups.map((b) => ({
+          name: b.name || path.basename(String(b.snapshotDir || '')),
+          createdAt: b.createdAt || null,
+          label: b.label || '',
+          filesCount: Number(b.fileCount ?? b.filesCount ?? (b.files ? b.files.length : 0)),
+          totalBytes: Number(b.totalBytes || 0),
+          bundleSha256: b.bundleSha256 || '',
+        }));
+        let latestVerification = null;
+        if (rawBackups.length > 0 && rawBackups[0].snapshotDir) {
+          const v = vaultBackup.verifyBackup(rawBackups[0].snapshotDir);
+          latestVerification = {
+            snapshotName: backups[0].name,
+            ok: Boolean(v.ok),
+            checkedFiles: Number(v.verifiedCount ?? (Array.isArray(v.details) ? v.details.length : 0)),
+            verifiedCount: Number(v.verifiedCount || 0),
+            failedCount: Number(v.failedCount || 0),
+            errors: Array.isArray(v.errors) ? v.errors : [],
+            bundleSha256: v.bundleSha256 || backups[0].bundleSha256 || '',
+          };
+        }
+        sendJson(req, res, 200, {
+          ok: true,
+          schemaVersion: vaultBackup.SCHEMA_VERSION,
+          protectedFiles,
+          missingTargets: (disc.missingTargets || []).map((m) => m.targetKey),
+          backupsCount: backups.length,
+          backups,
+          latestVerification,
+        });
+        return;
+      }
+
       // --- Static UI Routes ---
       if (pathname === '/board.html') {
         const boardPath = path.join(rootDir, 'build7', 'index.html');
@@ -740,16 +822,18 @@ if (require.main === module) {
     const base = `http://${DEFAULT_HOST}:${actualPort}`;
     const storesTotal = server._buildInfo ? server._buildInfo.storesConfigured : 43;
     console.log('==============================================================================');
-    console.log(`🚀 PEREŁKI WEB RESELL COMMAND CENTER v8 (${storesTotal} SKLEPÓW · 11 MODUŁÓW)`);
+    console.log(`🚀 PEREŁKI WEB RESELL COMMAND CENTER v8 (${storesTotal} SKLEPÓW · 13 MODUŁÓW)`);
     console.log('==============================================================================');
-    console.log(`  ⚡ Command Center (Feed + Health 43 + Portfolio + Finanse + Hype + Hold/Cap): ${base}/`);
-    console.log(`  🎯 Quick-Flip Live Evaluator & Bookmarklet:                                  ${base}/quick_flip.html`);
-    console.log(`  ⏳ Hold-vs-Flip Forecaster API (adviseHoldVsFlip):                           ${base}/api/hold-advisor`);
-    console.log(`  🧮 0-1 Knapsack Capital Allocator API (Branch-and-Bound):                    ${base}/api/capital-allocator`);
-    console.log(`  🚦 Live Readiness Switchboard API (GO/NO-GO):                                ${base}/api/readiness`);
-    console.log(`  🩺 Store Health & Circuit Breaker API:                                       ${base}/api/health`);
-    console.log(`  📅 Seasonal Hype Calendar & EU Heatmap API:                                  ${base}/api/hype`);
-    console.log(`  💼 Flip Portfolio & PL NDG/JDG Tax API:                                      ${base}/api/portfolio`);
+    console.log(`  ⚡ Command Center (Feed + Health 43 + Portfolio + Finanse + Hype + Strategia): ${base}/`);
+    console.log(`  🎯 Quick-Flip Live Evaluator & Bookmarklet:                                    ${base}/quick_flip.html`);
+    console.log(`  ⏳ Hold-vs-Flip Forecaster API (adviseHoldVsFlip):                             ${base}/api/hold-advisor`);
+    console.log(`  🧮 0-1 Knapsack Capital Allocator API (Branch-and-Bound):                      ${base}/api/capital-allocator`);
+    console.log(`  📈 Time-Series Market Movers API (7d/30d/90d + Volatility):                    ${base}/api/market-movers`);
+    console.log(`  🔐 SHA-256 Vault Backup Status & Verification API:                             ${base}/api/vault-status`);
+    console.log(`  🚦 Live Readiness Switchboard API (GO/NO-GO):                                  ${base}/api/readiness`);
+    console.log(`  🩺 Store Health & Circuit Breaker API:                                         ${base}/api/health`);
+    console.log(`  📅 Seasonal Hype Calendar & EU Heatmap API:                                    ${base}/api/hype`);
+    console.log(`  💼 Flip Portfolio & PL NDG/JDG Tax API:                                        ${base}/api/portfolio`);
     console.log('------------------------------------------------------------------------------');
     console.log('  Bezpieczeństwo: localhost-only (127.0.0.1), read-only, strict CSP & CORS.');
     console.log('  Zatrzymaj serwer kombinacją Ctrl+C.');

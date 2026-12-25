@@ -208,9 +208,9 @@ class UltimateSyncReleaseTest(unittest.TestCase):
         for script in ("scripts/hold_vs_flip_advisor.js", "scripts/capital_allocator.js", "scripts/release_gate.js"):
             self.assertIn(script, ci_txt)
 
-    def test_14_perelki_cli_and_all_24_js_scripts_pass_node_check(self):
+    def test_14_perelki_cli_and_all_26_js_scripts_pass_node_check(self):
         r = subprocess.run(["npm", "run", "--silent", "lint:js"], cwd=str(ROOT), capture_output=True, text=True, check=True)
-        self.assertIn("43 stores, 50 benchmarks, all 24 JS scripts", r.stdout)
+        self.assertIn("43 stores, 50 benchmarks, all 26 JS scripts", r.stdout)
 
     def test_15_node_ultimate_sync_suite_passes_100_percent(self):
         r = subprocess.run(

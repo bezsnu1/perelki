@@ -412,16 +412,16 @@ class Wave6CircuitBreakerAndFinanceTest(unittest.TestCase):
         self.assertEqual(rep["circuitOpen"], 1)
         self.assertEqual(rep["storesNeedingAttention"][0]["circuitState"], "open")
 
-    def test_15_npm_lint_js_validates_all_24_scripts_43_stores_50_benchmarks(self):
+    def test_15_npm_lint_js_validates_all_26_scripts_43_stores_50_benchmarks(self):
         r = subprocess.run(["npm", "run", "--silent", "lint:js"], cwd=str(ROOT), capture_output=True, text=True, check=True)
-        self.assertIn("all 24 JS scripts", r.stdout)
+        self.assertIn("all 26 JS scripts", r.stdout)
 
-    def test_16_perelki_cli_registers_all_24_js_scripts_and_11_node_test_files(self):
+    def test_16_perelki_cli_registers_all_26_js_scripts_and_13_node_test_files(self):
         js = "const c = require('./scripts/perelki_cli.js'); console.log(JSON.stringify(c));"
         r = subprocess.run(["node", "-e", js], cwd=str(ROOT), capture_output=True, text=True, check=True)
         meta = json.loads(r.stdout)
-        self.assertEqual(len(meta["JS_SCRIPTS"]), 24)
-        self.assertEqual(len(meta["NODE_TEST_FILES"]), 11)
+        self.assertEqual(len(meta["JS_SCRIPTS"]), 26)
+        self.assertEqual(len(meta["NODE_TEST_FILES"]), 13)
         self.assertIn("scripts/circuit_breaker.js", meta["JS_SCRIPTS"])
         self.assertIn("scripts/resell_tax_pl.js", meta["JS_SCRIPTS"])
         self.assertIn("scripts/quick_flip_evaluator.js", meta["JS_SCRIPTS"])
@@ -431,6 +431,8 @@ class Wave6CircuitBreakerAndFinanceTest(unittest.TestCase):
         self.assertIn("scripts/hype_calendar.js", meta["JS_SCRIPTS"])
         self.assertIn("scripts/hold_vs_flip_advisor.js", meta["JS_SCRIPTS"])
         self.assertIn("scripts/capital_allocator.js", meta["JS_SCRIPTS"])
+        self.assertIn("scripts/market_movers.js", meta["JS_SCRIPTS"])
+        self.assertIn("scripts/vault_backup.js", meta["JS_SCRIPTS"])
         self.assertIn("scripts/command_center_server.js", meta["JS_SCRIPTS"])
         self.assertIn("scripts/release_gate.js", meta["JS_SCRIPTS"])
         self.assertIn("tests/test_circuit_breaker.test.js", meta["NODE_TEST_FILES"])
@@ -441,6 +443,8 @@ class Wave6CircuitBreakerAndFinanceTest(unittest.TestCase):
         self.assertIn("tests/test_wave8_command_center_and_stores.test.js", meta["NODE_TEST_FILES"])
         self.assertIn("tests/test_hold_and_capital_allocator.test.js", meta["NODE_TEST_FILES"])
         self.assertIn("tests/test_ultimate_sync_release.test.js", meta["NODE_TEST_FILES"])
+        self.assertIn("tests/test_market_movers_and_vault.test.js", meta["NODE_TEST_FILES"])
+        self.assertIn("tests/test_final_sync_movers_vault.test.js", meta["NODE_TEST_FILES"])
 
     def test_17_ci_yml_includes_all_wave6_tests_and_14_js_scripts(self):
         txt = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")

@@ -220,10 +220,12 @@ test('ultimate_sync: GET /api/status enforces strict API CSP and advertises secu
       cspEnforced: true,
       strictLocalhostCors: true,
     });
-    assert.equal(d.modules.length, 11);
-    assert.equal(d.endpoints.length, 12);
+    assert.equal(d.modules.length, 13);
+    assert.equal(d.endpoints.length, 14);
     assert.ok(d.endpoints.includes('/api/hold-advisor'));
     assert.ok(d.endpoints.includes('/api/capital-allocator'));
+    assert.ok(d.endpoints.includes('/api/market-movers'));
+    assert.ok(d.endpoints.includes('/api/vault-status'));
   });
 });
 

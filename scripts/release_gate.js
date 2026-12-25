@@ -159,7 +159,7 @@ function auditHtmlCspAndSecurity(rootDir = ROOT) {
 
   // .gitignore protects secrets & runtime files
   const gi = fs.readFileSync(path.join(rootDir, '.gitignore'), 'utf8');
-  for (const req of ['.env', 'data/circuit_breaker.json', 'data/alert_history.json', 'build_master/']) {
+  for (const req of ['.env', 'data/circuit_breaker.json', 'data/alert_history.json', 'build_master/', 'backups/']) {
     if (!gi.includes(req)) errors.push(`.gitignore missing protection for ${req}`);
   }
 
