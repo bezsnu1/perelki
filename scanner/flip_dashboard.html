@@ -239,6 +239,18 @@
     transition: opacity .2s, transform .2s; z-index: 100; box-shadow: 0 8px 24px rgba(0,0,0,.45);
   }
   .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  /* Wave 4: Finance PL, UK/EU Customs & Leaderboard */
+  .ndg-bar-track { height: 12px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--border); overflow: hidden; margin: 10px 0 8px; }
+  .ndg-bar-fill { height: 100%; border-radius: 999px; transition: width .25s ease; background: var(--green); }
+  .ndg-bar-fill.warn { background: var(--yellow); }
+  .ndg-bar-fill.danger { background: #f97316; }
+  .ndg-bar-fill.crit { background: var(--red); }
+  .fin-banner { padding: 10px 12px; border-radius: 10px; font-size: 12px; font-weight: 700; margin-top: 8px; border: 1px solid var(--border); }
+  .fin-banner.ok { background: var(--green-soft); color: #6ee7b7; border-color: rgba(16,185,129,.4); }
+  .fin-banner.warning { background: var(--yellow-soft); color: #fcd34d; border-color: rgba(245,158,11,.45); }
+  .fin-banner.high, .fin-banner.danger, .fin-banner.critical { background: var(--red-soft); color: #fca5a5; border-color: rgba(239,68,68,.5); }
+  .import-out-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 8px; margin-top: 10px; }
 </style>
 </head>
 <body>
@@ -254,6 +266,7 @@
   <nav class="main-tabs" role="tablist">
     <button type="button" class="main-tab active" id="tabBtnFeed" data-tab="feed">⚡ Fast Flip Feed &amp; Health <span id="tabFeedBadge"></span></button>
     <button type="button" class="main-tab" id="tabBtnPortfolio" data-tab="portfolio">💼 Flip Portfolio &amp; Zyski <span id="tabPortfolioBadge"></span></button>
+    <button type="button" class="main-tab" id="tabBtnFinance" data-tab="finance">🇵🇱 Finanse PL, Cło UK/EU &amp; Leaderboard</button>
   </nav>
 
   <!-- TAB 1: FAST FLIP FEED & HEALTH -->
@@ -375,6 +388,82 @@
         </select>
       </h3>
       <div class="table-wrap" id="pfItemsTable"></div>
+    </div>
+  </div>
+
+  <!-- TAB 3: FINANSE PL, CŁO UK/EU & LEADERBOARD -->
+  <div id="viewFinance" class="view-panel">
+    <div class="panel-box">
+      <h3>
+        <span>🇵🇱 Ewidencja Resellera PL — Limit NDG &amp; Porównywarka JDG</span>
+        <span style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+          <select id="finTaxYear" class="select" aria-label="Rok i tryb limitu NDG">
+            <option value="2026:quarterly" selected>2026 — Limit kwartalny (10 813,50 zł / kw.)</option>
+            <option value="2025:monthly">2025 — Limit miesięczny (3 499,50 zł / mies.)</option>
+          </select>
+          <button type="button" class="btn btn-buy" id="btnTaxExportCsv">⬇ Eksport Ewidencji CSV (Excel UTF-8 BOM)</button>
+        </span>
+      </h3>
+      <div class="pf-kpis" id="finNdgKpis" style="margin-bottom:8px;"></div>
+      <div class="ndg-bar-track"><div class="ndg-bar-fill" id="finNdgBar" style="width:0%;"></div></div>
+      <div id="finNdgBanner" class="fin-banner ok"></div>
+      <div class="pf-grid-2" style="margin-top:12px;margin-bottom:0;">
+        <div class="table-wrap" id="finPeriodsTable"></div>
+        <div class="table-wrap" id="finRegimesTable"></div>
+      </div>
+    </div>
+
+    <div class="panel-box">
+      <h3>🛃 Kalkulator Importu &amp; Cła UK / EU → PLN + Realny Zysk Netto</h3>
+      <div class="pf-form" id="impCalcForm">
+        <label>Sklep / strefa zakupu
+          <select id="impStore" class="select">
+            <option value="footpatrol_uk">Footpatrol UK (GBP — DDU cło/VAT)</option>
+            <option value="size_uk">size? UK (GBP — DDU cło/VAT)</option>
+            <option value="end_clothing_uk">END. Clothing UK (GBP — DDU)</option>
+            <option value="end_clothing_eu">END. Clothing EU (EUR — DDP w cenie)</option>
+            <option value="bstn_eu" selected>BSTN DE (EUR — UE 0% cła)</option>
+            <option value="sns_eu">SNS EU (EUR — UE 0% cła)</option>
+            <option value="svd_eu">SVD ES (EUR — UE 0% cła)</option>
+            <option value="asphaltgold_eu">Asphaltgold DE (EUR — UE 0% cła)</option>
+            <option value="afew_eu">AFEW Store DE (EUR — UE 0% cła)</option>
+            <option value="einhalb43_eu">43einhalb DE (EUR — UE 0% cła)</option>
+            <option value="overkill_eu">Overkill DE (EUR — UE 0% cła)</option>
+            <option value="kith_eu">Kith EU (EUR — UE 0% cła)</option>
+          </select>
+        </label>
+        <label>Cena zakupu (waluta sklepu)<input type="number" step="0.01" min="1" id="impPrice" class="input" value="125"></label>
+        <label>Kategoria / materiał (cło UK &gt;150 €)
+          <select id="impCat" class="select">
+            <option value="footwear" selected>Obuwie syntetyk/siatka (16,9%)</option>
+            <option value="footwear_leather">Obuwie skóra naturalna (8,0%)</option>
+            <option value="apparel">Odzież / bluzy (12,0%)</option>
+          </select>
+        </label>
+        <label>Szac. cena sprzedaży (PLN)<input type="number" step="1" min="0" id="impSale" class="input" value="850"></label>
+        <label>Platforma sprzedaży
+          <select id="impSellPlat" class="select">
+            <option value="vinted" selected>Vinted PL</option>
+            <option value="allegro_lokalnie">Allegro Lokalnie</option>
+            <option value="stockx">StockX EU</option>
+            <option value="goat">GOAT / Alias EU</option>
+            <option value="klekt">Klekt / Restocks EU</option>
+          </select>
+        </label>
+        <label style="justify-content:center;"><span style="display:flex;gap:6px;align-items:center;"><input type="checkbox" id="impVatPayer"> Czynny VAT (JDG)</span></label>
+      </div>
+      <div id="impOutput"></div>
+    </div>
+
+    <div class="pf-grid-2">
+      <div class="panel-box">
+        <h3>🏆 Leaderboard Sklepów (Win-Rate &amp; ROI)</h3>
+        <div class="table-wrap" id="lbStoresTable"></div>
+      </div>
+      <div class="panel-box">
+        <h3>💎 Leaderboard Marek &amp; Top Połączenia</h3>
+        <div class="table-wrap" id="lbBrandsTable"></div>
+      </div>
     </div>
   </div>
 </div>
@@ -918,8 +1007,257 @@
       document.querySelectorAll('.main-tab').forEach(x => x.classList.toggle('active', x === btn));
       document.getElementById('viewFeed').classList.toggle('active', state.tab === 'feed');
       document.getElementById('viewPortfolio').classList.toggle('active', state.tab === 'portfolio');
+      document.getElementById('viewFinance').classList.toggle('active', state.tab === 'finance');
       if (state.tab === 'portfolio') renderPortfolio();
+      if (state.tab === 'finance') renderFinancePanel();
     });
+  });
+
+  // ---------------- WAVE 4: FINANSE PL, CŁO UK/EU & LEADERBOARD ----------------
+  const FIN_NDG_PRESETS = {
+    '2026:quarterly': { year: 2026, mode: 'quarterly', minWage: 4806, limitPln: 10813.5, label: 'kwartał 2026 (225% × 4 806 zł)', vatPln: 240000, healthTier1: 498.35, minHealth: 432.54 },
+    '2025:monthly': { year: 2025, mode: 'monthly', minWage: 4666, limitPln: 3499.5, label: 'miesiąc 2025 (75% × 4 666 zł)', vatPln: 200000, healthTier1: 461.66, minHealth: 314.96 },
+  };
+  const IMP_STORES = {
+    footpatrol_uk: { name: 'Footpatrol UK', zone: 'UK_DDU', cur: 'GBP', fx: 5.05, ship: 11.99, free: 150, ddp: false, broker: 75 },
+    size_uk: { name: 'size? UK', zone: 'UK_DDU', cur: 'GBP', fx: 5.05, ship: 9.99, free: 150, ddp: false, broker: 75 },
+    end_clothing_uk: { name: 'END. Clothing UK', zone: 'UK_DDU', cur: 'GBP', fx: 5.05, ship: 14.95, free: 250, ddp: false, broker: 65 },
+    end_clothing_eu: { name: 'END. Clothing EU (DDP)', zone: 'UK_DDP', cur: 'EUR', fx: 4.30, ship: 14.0, free: 250, ddp: true, broker: 0 },
+    bstn_eu: { name: 'BSTN DE', zone: 'EU', cur: 'EUR', fx: 4.30, ship: 9.99, free: 150, ddp: true, broker: 0 },
+    sns_eu: { name: 'SNS EU', zone: 'EU', cur: 'EUR', fx: 4.30, ship: 12.0, free: 200, ddp: true, broker: 0 },
+    svd_eu: { name: 'SVD ES', zone: 'EU', cur: 'EUR', fx: 4.30, ship: 15.0, free: 250, ddp: true, broker: 0 },
+    asphaltgold_eu: { name: 'Asphaltgold DE', zone: 'EU', cur: 'EUR', fx: 4.30, ship: 9.90, free: 150, ddp: true, broker: 0 },
+    afew_eu: { name: 'AFEW Store DE', zone: 'EU', cur: 'EUR', fx: 4.30, ship: 9.95, free: 150, ddp: true, broker: 0 },
+    einhalb43_eu: { name: '43einhalb DE', zone: 'EU', cur: 'EUR', fx: 4.30, ship: 9.95, free: 150, ddp: true, broker: 0 },
+    overkill_eu: { name: 'Overkill DE', zone: 'EU', cur: 'EUR', fx: 4.30, ship: 9.90, free: 150, ddp: true, broker: 0 },
+    kith_eu: { name: 'Kith EU', zone: 'EU', cur: 'EUR', fx: 4.30, ship: 10.0, free: 250, ddp: true, broker: 0 },
+  };
+  const IMP_DUTY = { footwear: 0.169, footwear_leather: 0.08, apparel: 0.12 };
+  const IMP_SELL_FEES = {
+    vinted: { label: 'Vinted PL', pct: 0.0, cap: null, fixed: 0, ship: 8, neg: 0.06, fx: 0 },
+    allegro_lokalnie: { label: 'Allegro Lokalnie', pct: 0.079, cap: 50, fixed: 3.99, ship: 8, neg: 0.03, fx: 0 },
+    stockx: { label: 'StockX EU', pct: 0.12, cap: null, fixed: 0, ship: 40, neg: 0, fx: 0.015 },
+    goat: { label: 'GOAT / Alias EU', pct: 0.124, cap: null, fixed: 24, ship: 40, neg: 0, fx: 0.015 },
+    klekt: { label: 'Klekt / Restocks EU', pct: 0.125, cap: null, fixed: 0, ship: 47, neg: 0, fx: 0.015 },
+  };
+
+  function finQuarterOf(ym) {
+    const m = String(ym || '').match(/^(\d{4})-(\d{2})$/);
+    return m ? `${m[1]}-Q${Math.ceil(Number(m[2]) / 3)}` : 'unknown';
+  }
+  function finAlertFor(pct) {
+    if (pct >= 100) return { sev: 'critical', cls: 'crit', badge: '🚨 PRZEKROCZONO 100%', msg: `PRZEKROCZONO limit NDG (${pct}%)! Masz 7 dni na rejestrację JDG w CEIDG.` };
+    if (pct >= 95) return { sev: 'danger', cls: 'crit', badge: '🔴 ALARM ≥95%', msg: `Osiągnięto ${pct}% limitu NDG — wstrzymaj sprzedaż lub zarejestruj JDG!` };
+    if (pct >= 85) return { sev: 'high', cls: 'danger', badge: '🟠 UWAGA ≥85%', msg: `Wykorzystano ${pct}% limitu NDG — bardzo mały zapas przychodu na bieżący okres.` };
+    if (pct >= 70) return { sev: 'warning', cls: 'warn', badge: '⚠️ OSTRZEŻENIE ≥70%', msg: `Wykorzystano ${pct}% limitu NDG — kontroluj tempo wystawiania ofert.` };
+    return { sev: 'ok', cls: '', badge: '✅ BEZPIECZNIE', msg: `Bezpieczny poziom wykorzystania limitu NDG (${pct}%).` };
+  }
+
+  function renderFinanceNdg() {
+    const selKey = document.getElementById('finTaxYear').value;
+    const cfg = FIN_NDG_PRESETS[selKey] || FIN_NDG_PRESETS['2026:quarterly'];
+    const soldAll = portfolioItems.filter(x => x.status === 'sold' && Number(x.sellPricePLN || 0) > 0);
+    const soldYear = soldAll.filter(x => Number(String(x.soldDate || x.purchaseDate || '').slice(0, 4)) === cfg.year);
+    const periodMap = new Map();
+    const platMap = new Map();
+    for (const s of soldYear) {
+      const ym = String(s.soldDate || s.purchaseDate || todayIso()).slice(0, 7);
+      const pk = cfg.mode === 'quarterly' ? finQuarterOf(ym) : ym;
+      const cur = periodMap.get(pk) || { period: pk, n: 0, rev: 0, profit: 0 };
+      cur.n += 1; cur.rev = r2(cur.rev + Number(s.sellPricePLN || 0)); cur.profit = r2(cur.profit + Number(s.netProfitPLN || 0));
+      periodMap.set(pk, cur);
+      const pl = s.platform || 'Vinted';
+      const pc = platMap.get(pl) || { plat: pl, n: 0, rev: 0 };
+      pc.n += 1; pc.rev = r2(pc.rev + Number(s.sellPricePLN || 0));
+      platMap.set(pl, pc);
+    }
+    const periods = [...periodMap.values()].sort((a, b) => b.period.localeCompare(a.period));
+    const latest = periods[0] || { period: cfg.mode === 'quarterly' ? finQuarterOf(todayIso().slice(0, 7)) : todayIso().slice(0, 7), n: 0, rev: 0, profit: 0 };
+    const pct = cfg.limitPln > 0 ? r1((latest.rev / cfg.limitPln) * 100) : 0;
+    const rem = r2(Math.max(0, cfg.limitPln - latest.rev));
+    const al = finAlertFor(pct);
+
+    const annRev = r2(soldYear.reduce((a, x) => a + Number(x.sellPricePLN || 0), 0));
+    const annCost = r2(soldYear.reduce((a, x) => a + Number(x.totalBuyCostPLN || 0) + Number(x.feePLN || 0) + Number(x.sellShippingPLN || 0), 0));
+    const annInc = Math.max(0, r2(annRev - annCost));
+    const dac7Hot = [...platMap.values()].filter(p => p.n >= 30 || p.rev > 8600);
+
+    document.getElementById('finNdgKpis').innerHTML = `
+      <div class="pf-kpi-card"><div class="metric-label">Przychód (${esc(latest.period)})</div><div class="pf-kpi-val">${fmtPln(latest.rev)}</div><div class="metric-sub">${latest.n} sprzedaży • limit ${cfg.limitPln.toFixed(2)} zł</div></div>
+      <div class="pf-kpi-card"><div class="metric-label">Pozostały limit NDG</div><div class="pf-kpi-val" style="color:${rem > 0 ? 'var(--green)' : 'var(--red)'}">${fmtPln(rem)}</div><div class="metric-sub">wykorzystanie ${pct}%</div></div>
+      <div class="pf-kpi-card"><div class="metric-label">Przychód roczny ${cfg.year}</div><div class="pf-kpi-val">${fmtPln(annRev)}</div><div class="metric-sub">VAT: ${r1((annRev / cfg.vatPln) * 100)}% z ${fmtPln(cfg.vatPln)}</div></div>
+      <div class="pf-kpi-card"><div class="metric-label">Raportowanie DAC7</div><div class="pf-kpi-val" style="color:${dac7Hot.length ? 'var(--yellow)' : 'var(--green)'}">${dac7Hot.length ? `${dac7Hot.length} platf.` : 'Poniżej progu'}</div><div class="metric-sub">próg: 30 szt. lub 2 000 € / rok</div></div>
+    `;
+    const bar = document.getElementById('finNdgBar');
+    bar.style.width = `${Math.min(100, pct)}%`;
+    bar.className = `ndg-bar-fill ${al.cls}`;
+    const banner = document.getElementById('finNdgBanner');
+    banner.className = `fin-banner ${al.sev}`;
+    banner.textContent = `${al.badge} — ${al.msg} (Limit NDG liczy się od PRZYCHODU ze sprzedaży, nie od zysku netto!)`;
+
+    document.getElementById('finPeriodsTable').innerHTML = periods.length ? `
+      <table><thead><tr><th>Okres (${cfg.mode === 'quarterly' ? 'Kwartał' : 'Miesiąc'})</th><th>Szt.</th><th>Przychód</th><th>% Limitu</th><th>Zapas</th><th>Status</th></tr></thead><tbody>
+      ${periods.map(p => {
+        const pp = r1((p.rev / cfg.limitPln) * 100);
+        const pa = finAlertFor(pp);
+        return `<tr><td><b>${esc(p.period)}</b></td><td>${p.n}</td><td>${fmtPln(p.rev)}</td><td><b>${pp}%</b></td><td>${fmtPln(Math.max(0, cfg.limitPln - p.rev))}</td><td>${esc(pa.badge)}</td></tr>`;
+      }).join('')}
+      </tbody></table>` : `<div style="font-size:12px;color:var(--muted);">Brak sprzedanych par w roku ${cfg.year} — oznacz sprzedane flipy w zakładce Portfolio, aby śledzić limit NDG.</div>`;
+
+    const monthsAct = Math.max(1, new Set(soldYear.map(s => String(s.soldDate || '').slice(0, 7))).size);
+    const ndgTax = r2(Math.max(0, annInc - 30000) * 0.12);
+    const ryczHealth = r2(cfg.healthTier1 * monthsAct);
+    const ryczTax = r2(Math.max(0, annRev - ryczHealth * 0.5) * 0.03);
+    const skalaHealth = r2(Math.max(annInc * 0.09, cfg.minHealth * monthsAct));
+    const skalaTax = r2(Math.max(0, annInc - 30000) * 0.12);
+    const linHealth = r2(Math.max(annInc * 0.049, cfg.minHealth * monthsAct));
+    const linTax = r2(Math.max(0, annInc - Math.min(linHealth, 12900)) * 0.19);
+    document.getElementById('finRegimesTable').innerHTML = `
+      <table><thead><tr><th>Forma opodatkowania (${cfg.year})</th><th>Podatek</th><th>Zdrowotna</th><th>Łącznie</th></tr></thead><tbody>
+        <tr><td><b>NDG (PIT-36 12%)</b>${pct >= 100 ? ' <span style="color:var(--red);">(przekroczony!)</span>' : ''}</td><td>${fmtPln(ndgTax)}</td><td>0 zł</td><td><b>${fmtPln(ndgTax)}</b></td></tr>
+        <tr><td><b>JDG Ryczałt 3% (handel)</b></td><td>${fmtPln(ryczTax)}</td><td>${fmtPln(ryczHealth)}</td><td><b>${fmtPln(ryczTax + ryczHealth)}</b></td></tr>
+        <tr><td><b>JDG Skala (12% + 9%)</b></td><td>${fmtPln(skalaTax)}</td><td>${fmtPln(skalaHealth)}</td><td><b>${fmtPln(skalaTax + skalaHealth)}</b></td></tr>
+        <tr><td><b>JDG Liniowy (19% + 4,9%)</b></td><td>${fmtPln(linTax)}</td><td>${fmtPln(linHealth)}</td><td><b>${fmtPln(linTax + linHealth)}</b></td></tr>
+      </tbody></table>`;
+  }
+
+  function renderImportCalc() {
+    const storeKey = document.getElementById('impStore').value;
+    const st = IMP_STORES[storeKey] || IMP_STORES.bstn_eu;
+    const priceNative = Math.max(0, Number(document.getElementById('impPrice').value || 0));
+    const cat = document.getElementById('impCat').value;
+    const salePln = Math.max(0, Number(document.getElementById('impSale').value || 0));
+    const sellKey = document.getElementById('impSellPlat').value;
+    const isVatPayer = document.getElementById('impVatPayer').checked;
+
+    const shipNative = (st.free !== null && priceNative >= st.free) ? 0 : st.ship;
+    const goodsPln = r2(priceNative * st.fx);
+    const shipPln = r2(shipNative * st.fx);
+    const fxSpread = r2((goodsPln + shipPln) * 0.005);
+    const valEur = r2(goodsPln / 4.30);
+    const isDdu = st.zone === 'UK_DDU' && !st.ddp;
+    const dutyRate = (isDdu && valEur > 150) ? (IMP_DUTY[cat] || 0.169) : 0;
+    const dutyPln = isDdu ? r2((goodsPln + shipPln) * dutyRate) : 0;
+    const vatPln = isDdu ? r2((goodsPln + shipPln + dutyPln) * 0.23) : 0;
+    const brokerPln = isDdu ? st.broker : 0;
+    const extrasPln = r2(dutyPln + vatPln + brokerPln);
+    const landedPln = r2(goodsPln + shipPln + fxSpread + extrasPln - (isVatPayer ? vatPln : 0));
+
+    const sp = IMP_SELL_FEES[sellKey] || IMP_SELL_FEES.vinted;
+    let sellComm = salePln * sp.pct;
+    if (sp.cap !== null) sellComm = Math.min(sellComm, sp.cap);
+    const sellCosts = r2(sellComm + sp.fixed + sp.ship + salePln * sp.neg + salePln * sp.fx + salePln * 0.03);
+    const netProfit = salePln > 0 ? r2(salePln - sellCosts - landedPln) : 0;
+    const roi = landedPln > 0 && salePln > 0 ? r1((netProfit / landedPln) * 100) : 0;
+
+    const warnCls = isDdu && valEur > 150 ? 'high' : (isDdu ? 'warning' : 'ok');
+    const warnMsg = isDdu && valEur > 150
+      ? `⚠️ UK DDU powyżej progu 150 EUR (${valEur} €): doliczono cło ${r1(dutyRate * 100)}% (${dutyPln} zł) + 23% VAT (${vatPln} zł) + odprawę (${brokerPln} zł) = +${extrasPln} zł!`
+      : (isDdu
+        ? `ℹ️ UK DDU ≤ 150 EUR (${valEur} €): 0% cła, ale doliczono 23% VAT PL (${vatPln} zł) + odprawę kuriera (${brokerPln} zł) = +${extrasPln} zł.`
+        : `✅ ${st.name}: 0% cła i 0 zł dopłaty VAT przy doręczeniu (${st.zone}).`);
+
+    document.getElementById('impOutput').innerHTML = `
+      <div class="import-out-grid">
+        <div class="metric-box"><div class="metric-label">Towar + wysyłka (${esc(st.cur)})</div><div class="metric-val">${fmtPln(goodsPln + shipPln)}</div><div class="metric-sub">${priceNative} + ${shipNative} ${esc(st.cur)} (kurs ${st.fx})</div></div>
+        <div class="metric-box"><div class="metric-label">Cło + VAT + agencja</div><div class="metric-val" style="color:${extrasPln > 0 ? 'var(--red)' : 'var(--green)'}">+${fmtPln(extrasPln)}</div><div class="metric-sub">cło ${dutyPln} • VAT ${vatPln} • odprawa ${brokerPln} zł</div></div>
+        <div class="metric-box"><div class="metric-label">Pełny Landed Cost</div><div class="metric-val">${fmtPln(landedPln)}</div><div class="metric-sub">${isVatPayer && vatPln > 0 ? 'po odliczeniu VAT JDG' : 'realny koszt zakupu w PL'}</div></div>
+        <div class="metric-box"><div class="metric-label">Realny Zysk (${esc(sp.label)})</div><div class="metric-val ${netProfit >= 0 ? 'profit' : 'loss'}">${netProfit >= 0 ? '+' : ''}${fmtPln(netProfit)}</div><div class="metric-sub">ROI ${roi >= 0 ? '+' : ''}${roi}% (po prowizji i ryczałcie 3%)</div></div>
+      </div>
+      <div class="fin-banner ${warnCls}">${esc(warnMsg)}</div>`;
+  }
+
+  function renderLeaderboard() {
+    const storeMap = new Map();
+    const brandMap = new Map();
+    const touch = (m, key, label) => {
+      if (!m.has(key)) m.set(key, { label, scanned: 0, wins: 0, traps: 0, roiSum: 0, sold: 0, soldProfit: 0, soldCost: 0 });
+      return m.get(key);
+    };
+    for (const d of feedItems) {
+      const sk = String(d.source || d.sourceName || 'other').toLowerCase();
+      const sb = touch(storeMap, sk, d.sourceName || d.source || 'Inny');
+      const bk = String(d.brand || 'Inne').toLowerCase();
+      const bb = touch(brandMap, bk, d.brand || 'Inne');
+      const prof = Number(d.bestNetProfitPLN ?? d.netProfitPLN ?? 0);
+      const roi = Number(d.bestRoiPct ?? d.roiPct ?? 0);
+      const risky = Boolean(d.isRisky || d.antiFakeBlocked || d.sizeTier === 'BRICK');
+      const isWin = !risky && prof >= 80 && roi >= 25;
+      for (const b of [sb, bb]) {
+        b.scanned += 1;
+        if (risky) b.traps += 1;
+        if (isWin) { b.wins += 1; b.roiSum += roi; }
+      }
+    }
+    for (const f of portfolioItems) {
+      if (f.status !== 'sold') continue;
+      const sk = String(f.sourceStore || 'other').toLowerCase();
+      const sb = touch(storeMap, sk, f.sourceStore || 'Inny');
+      const bk = String(f.brand || 'Inne').toLowerCase();
+      const bb = touch(brandMap, bk, f.brand || 'Inne');
+      for (const b of [sb, bb]) {
+        b.sold += 1; b.soldProfit = r2(b.soldProfit + Number(f.netProfitPLN || 0)); b.soldCost = r2(b.soldCost + Number(f.totalBuyCostPLN || 0));
+      }
+    }
+    const finalize = arr => arr.map(b => {
+      const winRate = b.scanned > 0 ? r1((b.wins / b.scanned) * 100) : (b.sold > 0 ? 100 : 0);
+      const avgRoi = b.wins > 0 ? r1(b.roiSum / b.wins) : (b.soldCost > 0 ? r1((b.soldProfit / b.soldCost) * 100) : 0);
+      const trapRate = b.scanned > 0 ? r1((b.traps / b.scanned) * 100) : 0;
+      const score = Math.max(0, Math.min(100, Math.round((b.wins / (b.scanned + 2)) * 55 + Math.min(35, avgRoi * 0.5) + Math.min(20, b.sold * 5) - trapRate * 0.35)));
+      return { ...b, winRate, avgRoi, trapRate, score };
+    }).sort((a, b) => b.score - a.score || b.soldProfit - a.soldProfit || b.wins - a.wins);
+
+    const stores = finalize([...storeMap.values()]).slice(0, 10);
+    const brands = finalize([...brandMap.values()]).slice(0, 8);
+    document.getElementById('lbStoresTable').innerHTML = stores.length ? `
+      <table><thead><tr><th>#</th><th>Sklep</th><th>Perełki / Skan</th><th>Win-Rate</th><th>Śr. ROI</th><th>Pułapki</th><th>Score</th></tr></thead><tbody>
+      ${stores.map((s, i) => `<tr><td><b>${i + 1}</b></td><td><b>${esc(s.label)}</b></td><td>${s.wins} / ${s.scanned}${s.sold ? ` (+${s.sold} sprz.)` : ''}</td><td style="color:var(--green);font-weight:700;">${s.winRate}%</td><td>${s.avgRoi}%</td><td>${s.trapRate}%</td><td><span class="tag tag-score">${s.score}/100</span></td></tr>`).join('')}
+      </tbody></table>` : '<div style="font-size:12px;color:var(--muted);">Brak danych do rankingu sklepów.</div>';
+
+    document.getElementById('lbBrandsTable').innerHTML = brands.length ? `
+      <table><thead><tr><th>#</th><th>Marka</th><th>Perełki</th><th>Win-Rate</th><th>Śr. ROI</th><th>Realny Zysk</th><th>Score</th></tr></thead><tbody>
+      ${brands.map((b, i) => `<tr><td><b>${i + 1}</b></td><td><b>${esc(b.label)}</b></td><td>${b.wins} / ${b.scanned}</td><td style="color:var(--green);font-weight:700;">${b.winRate}%</td><td>${b.avgRoi}%</td><td>${b.sold ? `+${fmtPln(b.soldProfit)}` : '—'}</td><td><span class="tag tag-score">${b.score}/100</span></td></tr>`).join('')}
+      </tbody></table>` : '<div style="font-size:12px;color:var(--muted);">Brak danych do rankingu marek.</div>';
+  }
+
+  function renderFinancePanel() {
+    renderFinanceNdg();
+    renderImportCalc();
+    renderLeaderboard();
+  }
+
+  document.getElementById('finTaxYear').addEventListener('change', renderFinanceNdg);
+  ['impStore', 'impPrice', 'impCat', 'impSale', 'impSellPlat', 'impVatPayer'].forEach(id => {
+    document.getElementById(id).addEventListener('input', renderImportCalc);
+    document.getElementById(id).addEventListener('change', renderImportCalc);
+  });
+  document.getElementById('btnTaxExportCsv').addEventListener('click', () => {
+    const sold = portfolioItems.filter(x => x.status === 'sold').sort((a, b) => String(a.soldDate || '').localeCompare(String(b.soldDate || '')));
+    const csvCellPl = (v, isNum) => {
+      if (v === null || v === undefined) return '';
+      if (isNum) return Number(v).toFixed(2).replace('.', ',');
+      let s = String(v);
+      if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
+      return /[;"\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+    };
+    const head = ['Lp.', 'Data sprzedaży', 'SKU', 'Opis', 'Cena zakupu (PLN)', 'Platforma', 'Prowizja (PLN)', 'Wysyłka sprzedawcy (PLN)', 'Cena sprzedaży (PLN)', 'Zysk netto (PLN)', 'ROI (%)', 'Sklep zakupu'].join(';');
+    const lines = sold.map((x, i) => [
+      i + 1,
+      csvCellPl(x.soldDate || x.purchaseDate, false),
+      csvCellPl(x.sku, false),
+      csvCellPl(`${x.brand || ''} ${x.model || ''}${x.sizeEU ? ` EU ${x.sizeEU}` : ''}`.trim(), false),
+      csvCellPl(x.totalBuyCostPLN || 0, true),
+      csvCellPl(x.platform || 'Vinted', false),
+      csvCellPl(x.feePLN || 0, true),
+      csvCellPl(x.sellShippingPLN || 0, true),
+      csvCellPl(x.sellPricePLN || 0, true),
+      csvCellPl(x.netProfitPLN || 0, true),
+      csvCellPl(x.roiPct || 0, true),
+      csvCellPl(x.sourceStore || '', false),
+    ].join(';'));
+    const csv = `\uFEFF${[head, ...lines].join('\r\n')}\r\n`;
+    downloadBlob(`ewidencja_sprzedazy_resell_${todayIso().slice(0, 4)}.csv`, csv, 'text/csv;charset=utf-8');
+    showToast(`Wyeksportowano ewidencję Excel UTF-8 BOM (${sold.length} sprzedaży)`);
   });
 
   // Feed controls
@@ -955,7 +1293,7 @@
       buyShippingPLN: document.getElementById('pfBuyShip').value,
       status: 'in_stock',
     }));
-    savePortfolio(); renderTopKpis(); renderPortfolio();
+    savePortfolio(); renderTopKpis(); renderPortfolio(); renderFinancePanel();
     e.target.reset(); document.getElementById('pfDate').value = todayIso(); document.getElementById('pfBuyShip').value = '0';
     showToast('Dodano parę do Flip Portfolio');
   });
@@ -978,7 +1316,7 @@
         sellShippingPLN: Number(document.getElementById('sellShip').value || 0),
         soldDate: document.getElementById('sellDate').value,
       });
-      savePortfolio(); renderTopKpis(); renderPortfolio();
+      savePortfolio(); renderTopKpis(); renderPortfolio(); renderFinancePanel();
       showToast('Sprzedaż zapisana — zysk przeliczony!');
     }
     document.getElementById('sellModal').classList.remove('open');
@@ -1010,7 +1348,7 @@
         const byId = new Map(portfolioItems.map(x => [x.id, x]));
         for (const row of arr) { const n = normalizeFlip(row); byId.set(n.id, n); }
         portfolioItems = [...byId.values()];
-        savePortfolio(); renderTopKpis(); renderPortfolio();
+        savePortfolio(); renderTopKpis(); renderPortfolio(); renderFinancePanel();
         showToast(`Zaimportowano ${arr.length} pozycji do Portfolio`);
       } catch { showToast('Błąd formatu JSON'); }
     };
@@ -1022,6 +1360,7 @@
   renderHealth();
   renderFeed();
   renderPortfolio();
+  renderFinancePanel();
 })();
 </script>
 </body>
