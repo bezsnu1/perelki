@@ -158,6 +158,13 @@ def _load_store_prices():
     return raw if isinstance(raw,dict) else {}
 
 
+def _load_sku_cache():
+    """Historyczna baza cen per SKU (data/sku_price_cache.json)."""
+    from .sku_cache import SkuPriceCache, default_cache_path
+    p=default_cache_path(Path(__file__).resolve().parents[1])
+    return SkuPriceCache(p) if p.exists() else SkuPriceCache()
+
+
 # Zdjecia z ogloszen maja nawet 3000 px i 500 KB. Te serwisy same podaja mniejsza wersje (sprawdzone 24.12.2026).
 SMALL_PHOTO=(
     (re.compile(r'(?<=/image);s=\d+x\d+$'),';s=480x640'),
@@ -295,7 +302,8 @@ def drop_twins(rows):
     return {k:d for k,d in rows.items() if not ((m:=PICKSPORT.match(d.get('url') or '')) and not m[1] and m[2] in twins)}
 
 
-def combine(feeds,now,reserve=.1):
+def combine(feeds,now,reserve=.1,sku_cache=None):
+    from . import resell_engine
     from .value7 import economics
     rows={}
     priced={}
@@ -304,6 +312,7 @@ def combine(feeds,now,reserve=.1):
     peer_h=_merge_peer_history(rows,feeds)
     live_lens=_load_lens_live()
     fresh_prices=_load_store_prices()
+    cache=sku_cache if sku_cache is not None else _load_sku_cache()
     if fresh_prices:
         live_lens={k:overlay(v,k,fresh_prices) if isinstance(v,dict) else v for k,v in live_lens.items()}
     for feed in feeds:
@@ -383,7 +392,8 @@ def combine(feeds,now,reserve=.1):
     add_peers(merged,feeds,now)
     for d in merged:
         d.update(valuation7.value(d,d.get('lens_live'),now,reserve))
-    return sorted(merged,key=radar7.rank)
+        resell_engine.enrich_deal(d,sku_cache=cache,now=now)
+    return sorted(merged,key=lambda d:(bool(d.get('is_risky')),-int(d.get('resell_score') or 0),-float(d.get('net_profit_pln') or 0.0),radar7.rank(d)))
 
 
 def snapshot(node,fast,items,report,now,prev,rejected=()):
