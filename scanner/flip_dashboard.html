@@ -77,7 +77,7 @@
   .section-head h2 { margin: 0; font-size: 14px; font-weight: 700; display: flex; align-items: center; gap: 8px; }
   .toggle-btn {
     background: var(--surface-2); color: var(--muted); border: 1px solid var(--border);
-    border-radius: 8px; padding: 4px 10px; font-size: 12px; font-weight: 600; cursor: pointer;
+    border-radius: 8px; padding: 5px 11px; min-height: 30px; font-size: 12px; font-weight: 600; cursor: pointer;
   }
   .health-layers { margin-top: 12px; display: grid; gap: 10px; }
   .health-layers.collapsed { display: none; }
@@ -120,7 +120,7 @@
   }
   .pill.active { background: var(--blue-soft); color: var(--blue); border-color: rgba(56,189,248,.5); }
   .pill.hot.active { background: var(--green-soft); color: var(--green); border-color: rgba(16,185,129,.5); }
-  .pill.arb.active { background: rgba(167,139,250,.18); color: var(--purple); border-color: rgba(167,139,250,.55); }
+  .pill.arb.active { background: var(--blue-soft); color: var(--blue); border-color: rgba(56,189,248,.55); }
   .pill.shield.active { background: var(--yellow-soft); color: #fcd34d; border-color: rgba(245,158,11,.5); }
 
   /* Feed Grid & Deal Cards */
@@ -131,8 +131,7 @@
 
   .card {
     background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
-    overflow: hidden; display: flex; flex-direction: column;
-    content-visibility: auto; contain-intrinsic-size: 390px;
+    overflow: hidden; display: flex; flex-direction: column; min-width: 0;
   }
   .card.grade-S { border-color: rgba(16, 185, 129, 0.55); box-shadow: 0 0 0 1px rgba(16,185,129,.18); }
   .card.grade-A { border-color: rgba(56, 189, 248, 0.4); }
@@ -152,7 +151,7 @@
   .tag-grade-B { background: var(--yellow-soft); color: #fcd34d; }
   .tag-grade-C { background: var(--surface-2); color: var(--muted); }
   .tag-score { background: rgba(16,185,129,.14); color: #6ee7b7; border: 1px solid rgba(16,185,129,.35); }
-  .tag-arb { background: rgba(167,139,250,.18); color: #ddd6fe; border: 1px solid rgba(167,139,250,.4); }
+  .tag-arb { background: var(--blue-soft); color: #7dd3fc; border: 1px solid rgba(56,189,248,.45); }
   .tag-disc { background: var(--red-soft); color: #fca5a5; }
   .tag-size-HOT { background: var(--green-soft); color: #6ee7b7; }
   .tag-size-MID { background: var(--yellow-soft); color: #fcd34d; }
@@ -175,7 +174,7 @@
   .card-title { font-size: 14px; font-weight: 700; line-height: 1.28; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   .card-sub { font-size: 12px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 6px; }
   .card-metrics { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 0 12px 10px; }
-  .metric-box { background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px; }
+  .metric-box { background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px; min-width: 0; }
   .metric-label { font-size: 10px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
   .metric-val { font-size: 17px; font-weight: 800; margin-top: 2px; }
   .metric-val.profit { color: var(--green); }
@@ -197,21 +196,22 @@
   .btn:hover { border-color: var(--blue); }
   .btn-buy { background: var(--green); color: #05261c; border-color: var(--green); flex: 1 1 auto; }
   .btn-sku { font-family: var(--mono); background: #1e293b; color: #e2e8f0; border-color: #334155; }
-  .btn-portfolio { background: rgba(167,139,250,.18); color: #ddd6fe; border-color: rgba(167,139,250,.45); }
+  .btn-portfolio { background: var(--blue-soft); color: #7dd3fc; border-color: rgba(56,189,248,.45); }
   .btn-danger { background: var(--red-soft); color: #fca5a5; border-color: rgba(239,68,68,.4); }
   .btn-link { font-size: 11px; padding: 6px 8px; color: var(--muted); }
 
   /* Portfolio View */
-  .pf-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 10px; margin-bottom: 14px; }
-  .pf-kpi-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 14px; }
+  .pf-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(165px, 1fr)); gap: 10px; margin-bottom: 14px; }
+  .pf-kpi-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 14px; min-width: 0; }
   .pf-kpi-val { font-size: 22px; font-weight: 800; margin-top: 4px; }
-  .pf-grid-2 { display: grid; grid-template-columns: 1fr; gap: 12px; margin-bottom: 14px; }
-  @media (min-width: 900px) { .pf-grid-2 { grid-template-columns: 1fr 1fr; } }
-  .panel-box { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px; margin-bottom: 14px; }
-  .panel-box h3 { margin: 0 0 10px; font-size: 14px; font-weight: 800; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .pf-grid-2 { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; margin-bottom: 14px; }
+  @media (min-width: 900px) { .pf-grid-2 { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+  .pf-grid-2 > * { min-width: 0; }
+  .panel-box { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px; margin-bottom: 14px; min-width: 0; max-width: 100%; }
+  .panel-box h3 { margin: 0 0 10px; font-size: 14px; font-weight: 800; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
   .pf-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: 8px; }
-  .pf-form label { display: flex; flex-direction: column; gap: 4px; font-size: 11px; color: var(--muted); font-weight: 600; }
-  .table-wrap { overflow-x: auto; }
+  .pf-form label { display: flex; flex-direction: column; gap: 4px; font-size: 11px; color: var(--muted); font-weight: 600; min-width: 0; }
+  .table-wrap { overflow-x: auto; max-width: 100%; -webkit-overflow-scrolling: touch; }
   table { width: 100%; border-collapse: collapse; font-size: 12px; }
   th, td { text-align: left; padding: 8px 9px; border-bottom: 1px solid var(--border); white-space: nowrap; }
   th { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .04em; }
@@ -241,30 +241,75 @@
   .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
 
   /* Wave 4: Finance PL, UK/EU Customs & Leaderboard */
-  .ndg-bar-track { height: 12px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--border); overflow: hidden; margin: 10px 0 8px; }
+  .ndg-bar-track, .pro-ndg-track { position: relative; height: 14px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--border); overflow: hidden; margin: 10px 0 8px; }
   .ndg-bar-fill { height: 100%; border-radius: 999px; transition: width .25s ease; background: var(--green); }
   .ndg-bar-fill.warn { background: var(--yellow); }
   .ndg-bar-fill.danger { background: #f97316; }
   .ndg-bar-fill.crit { background: var(--red); }
-  .fin-banner { padding: 10px 12px; border-radius: 10px; font-size: 12px; font-weight: 700; margin-top: 8px; border: 1px solid var(--border); }
+  .fin-banner { padding: 10px 12px; border-radius: 10px; font-size: 12px; font-weight: 700; margin-top: 8px; border: 1px solid var(--border); line-height: 1.4; }
   .fin-banner.ok { background: var(--green-soft); color: #6ee7b7; border-color: rgba(16,185,129,.4); }
   .fin-banner.warning { background: var(--yellow-soft); color: #fcd34d; border-color: rgba(245,158,11,.45); }
   .fin-banner.high, .fin-banner.danger, .fin-banner.critical { background: var(--red-soft); color: #fca5a5; border-color: rgba(239,68,68,.5); }
   .import-out-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 8px; margin-top: 10px; }
+
+  /* Pro UI: Sniper Card Hold-vs-Flip, Size Map EU/US/UK/CM, Customs & Pro Widgets */
+  .tag-hold-flip, .tag-hold-quick, .tag-customs-eu { background: var(--green-soft); color: #6ee7b7; border: 1px solid rgba(16,185,129,.4); }
+  .tag-hold-short, .tag-customs-ddp { background: var(--yellow-soft); color: #fcd34d; border: 1px solid rgba(245,158,11,.45); }
+  .tag-hold-long { background: var(--blue-soft); color: #7dd3fc; border: 1px solid rgba(56,189,248,.45); }
+  .tag-hold-pass, .tag-customs-ddu { background: var(--red-soft); color: #fca5a5; border: 1px solid rgba(239,68,68,.5); }
+  .tag-arb { background: var(--blue-soft); color: #7dd3fc; border: 1px solid rgba(56,189,248,.45); }
+  .pill.arb.active { background: var(--blue-soft); color: var(--blue); border-color: rgba(56,189,248,.55); }
+  .btn-portfolio { background: var(--blue-soft); color: #7dd3fc; border-color: rgba(56,189,248,.45); }
+  .btn-qf { background: rgba(245,158,11,.16); color: #fde68a; border-color: rgba(245,158,11,.45); }
+  .sniper-sizemap-bar {
+    margin: 0 12px 8px; padding: 6px 9px; border-radius: 8px;
+    background: var(--surface-2); border: 1px solid var(--border);
+    font-size: 11px; color: var(--text); font-family: var(--mono);
+    display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px;
+  }
+  .pro-head-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+  .pro-alloc-controls, .pro-filter-stack { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; }
+  .pro-field-inline { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 12px; font-weight: 700; color: var(--muted); }
+  .pro-sub { font-size: 11px; color: var(--muted); margin-top: 3px; line-height: 1.35; }
+  .pro-mono { font-family: var(--mono); font-size: 12px; }
+  .pro-btn-sm { padding: 5px 9px; font-size: 11px; min-height: 30px; }
+  .pro-brand-wrap { display: flex; flex-wrap: wrap; gap: 4px; max-width: 240px; white-space: normal; }
+  .pro-mini-brand { font-size: 10px; font-weight: 700; padding: 2px 6px; border-radius: 5px; background: var(--surface-2); border: 1px solid var(--border); color: var(--text); }
+  .pro-traps-box { margin-top: 10px; padding: 10px 12px; border-radius: 10px; background: rgba(239,68,68,.09); border: 1px solid rgba(239,68,68,.35); }
+  .pro-traps-title { font-size: 12px; font-weight: 800; color: #fca5a5; margin-bottom: 6px; }
+  .pro-traps-list { display: flex; flex-wrap: wrap; gap: 6px; }
+  .pro-trap-item { font-size: 11px; color: #fecaca; background: rgba(0,0,0,.22); padding: 4px 8px; border-radius: 6px; }
+  .pro-ndg-summary { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+  .pro-ndg-track-wrap { position: relative; margin: 8px 0 4px; }
+  .pro-ndg-tick { position: absolute; top: 0; bottom: 0; width: 2px; background: rgba(237,242,247,.38); pointer-events: none; }
+  .pro-ndg-ticks-labels { display: flex; justify-content: space-between; font-size: 10px; color: var(--muted); margin-top: 4px; font-variant-numeric: tabular-nums; }
+  .pro-ndg-sim-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 10px; font-size: 12px; color: var(--muted); }
+  .pro-range { flex: 1 1 160px; accent-color: var(--blue); min-height: 28px; }
+  .metric-val, .pf-kpi-val { font-variant-numeric: tabular-nums; }
+  .input, .select { min-width: 0; max-width: 100%; }
+  @media (max-width: 560px) {
+    .main-tab { flex: 1 1 140px; padding: 9px 10px; font-size: 12px; }
+    .card-metrics { grid-template-columns: 1fr 1fr; }
+    .pf-kpis { grid-template-columns: 1fr 1fr; }
+    .pro-brand-wrap { max-width: 170px; }
+    .brand-title { font-size: 16px; }
+  }
 </style>
 </head>
 <body>
 <div class="wrap">
   <header class="topbar">
     <div class="brand-title">
-      <span>🎯 Perełki Resell Master</span>
-      <span class="badge-v3">UNIFIED v4</span>
+      <h1 style="margin:0;font-size:inherit;font-weight:inherit;">🎯 Perełki Resell Master</h1>
+      <span class="badge-v3">UNIFIED v4 · PRO 150 SKU</span>
     </div>
     <div class="kpi-row" id="kpiRow"></div>
   </header>
 
   <nav class="main-tabs" role="tablist">
     <button type="button" class="main-tab active" id="tabBtnFeed" data-tab="feed">⚡ Fast Flip Feed &amp; Health <span id="tabFeedBadge"></span></button>
+    <button type="button" class="main-tab" id="tabBtnWatchlist" data-tab="watchlist">📋 Top 150 SKU Watchlist</button>
+    <button type="button" class="main-tab" id="tabBtnAllocator" data-tab="allocator">💰 Alokator 0-1, NDG &amp; 43 Sklepy</button>
     <button type="button" class="main-tab" id="tabBtnPortfolio" data-tab="portfolio">💼 Flip Portfolio &amp; Zyski <span id="tabPortfolioBadge"></span></button>
     <button type="button" class="main-tab" id="tabBtnFinance" data-tab="finance">🇵🇱 Finanse PL, Cło UK/EU &amp; Leaderboard</button>
     <a class="main-tab" id="linkQuickFlip" href="quick_flip.html" style="flex:0 1 auto;">🎯 Quick-Flip &amp; Bookmarklet ↗</a>
@@ -467,6 +512,18 @@
       </div>
     </div>
   </div>
+
+  <!-- TAB 4: TOP 150 SKU WATCHLIST -->
+  <div id="viewWatchlist" class="view-panel">
+    <div id="dashWatchlistMount"></div>
+  </div>
+
+  <!-- TAB 5: ALOKATOR KAPITAŁU 0-1, PASEK NDG 2026 & 43 SKLEPY -->
+  <div id="viewAllocator" class="view-panel">
+    <div id="dashNdgBarMount"></div>
+    <div id="dashAllocatorMount"></div>
+    <div id="dashStoreMatrixMount"></div>
+  </div>
 </div>
 
 <!-- Sell Modal -->
@@ -510,12 +567,15 @@
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script>
-(function() {
+var EMBEDDED_BENCHMARKS = globalThis.EMBEDDED_BENCHMARKS = /*BENCHMARKS_DATA*/null;
+/*PRO_ENGINES_JS*/
+;(function() {
   const DATA = /*DASHBOARD_DATA*/null || {
     offers: [], arbitrage: [], health: { stores: [], green: 0, yellow: 0, red: 0, totalOffers: 0 },
     resellStats: {}, portfolio: { items: [] },
     enabledBrands: ['Nike', 'Jordan', 'adidas', 'New Balance', 'Asics', 'Salomon'], generatedAt: ''
   };
+  const PRO_WIDGETS = globalThis.PerelkiUiProWidgets || null;
 
   const LAYER_LABELS = {
     pl_retail: '🇵🇱 Warstwa 1 — PL Sklepy / Outlety',
@@ -864,6 +924,21 @@
         ? `<div class="trap-bar">⚠ Anti-Trap: ${esc(item.traps.map(t => t.code || t.reason).join(' • '))}</div>` : '';
       const lcHtml = (afVerdict !== 'SAFE' && item.antiFakeChecks && item.antiFakeChecks.length)
         ? `<div class="lc-bar">🔍 LC Checklista: ${esc(item.antiFakeChecks.slice(0, 3).join(' • '))}</div>` : '';
+      const enrich = (PRO_WIDGETS && typeof PRO_WIDGETS.computeSniperCardEnrichment === 'function')
+        ? PRO_WIDGETS.computeSniperCardEnrichment(item, { benchmarks: EMBEDDED_BENCHMARKS })
+        : null;
+      const holdBadge = enrich && enrich.hold
+        ? `<span class="tag ${esc(enrich.hold.pillClass || 'tag-hold-flip')}" title="${esc(enrich.hold.reasonPl || '')}">${esc(enrich.hold.labelPl)}${enrich.hold.annualizedRoiPct ? ` • ${Math.round(enrich.hold.annualizedRoiPct)}% r/r` : ''}</span>`
+        : '';
+      const customsBadge = enrich && enrich.customs
+        ? `<span class="tag ${esc(enrich.customs.badgeClass || 'tag-customs-eu')}" title="${esc(enrich.customs.tooltipPl || '')}">${esc(enrich.customs.labelPl)}</span>`
+        : '';
+      const sizeMapHtml = enrich && enrich.sizeMap && enrich.sizeMap.summaryText
+        ? `<div class="sniper-sizemap-bar"><span>📏 ${esc(enrich.sizeMap.summaryText)}</span><span>${esc(enrich.sizeMap.brandLabel || item.brand || '')}</span></div>`
+        : '';
+      const qfHref = (enrich && enrich.quickFlipUrl)
+        ? enrich.quickFlipUrl
+        : `quick_flip.html?sku=${encodeURIComponent(sku)}&price=${encodeURIComponent(item.buyPricePLN || item.totalCostPLN || '')}`;
       const shipTxt = item.shippingPLN > 0 ? `+ ${Math.round(item.shippingPLN)} zł wys.` : 'darmowa wys.';
       const skuBtn = sku ? `<button type="button" class="btn btn-sku js-copy-sku" data-sku="${esc(sku)}">📋 ${esc(sku)}</button>` : '';
 
@@ -874,7 +949,7 @@
             <div class="card-info">
               <div class="card-badges">
                 <span class="tag tag-grade-${esc(item.grade || 'C')}">GRADE ${esc(item.grade || 'C')}</span>
-                ${scoreBadge}${afBadge}${sizeBadge}${bestPlatBadge}${benchBadge}${arbBadge}${discBadge}
+                ${scoreBadge}${afBadge}${holdBadge}${customsBadge}${sizeBadge}${bestPlatBadge}${benchBadge}${arbBadge}${discBadge}
               </div>
               <div class="card-title">${esc(item.title || `${item.brand} ${item.model}`)}</div>
               <div class="card-sub">
@@ -898,8 +973,10 @@
             </div>
           </div>
           <div class="sizes-row">${sizesHtml}</div>
+          ${sizeMapHtml}
           <div class="card-actions">
             <a class="btn btn-buy" href="${esc(item.url)}" target="_blank" rel="noopener noreferrer">Kup teraz ↗</a>
+            <a class="btn btn-qf" href="${esc(qfHref)}">⚡ Quick-Flip</a>
             <button type="button" class="btn btn-portfolio js-add-pf" data-feed-idx="${idx}">+ Portfolio</button>
             ${skuBtn}
             <a class="btn btn-link" href="${esc(links.stockx)}" target="_blank" rel="noopener noreferrer">StockX</a>
@@ -1001,14 +1078,91 @@
     });
   }
 
+  // Pro Command Center Widgets (Watchlist Top 150 + Alokator 0-1 + NDG 2026 + 43 Sklepy)
+  let proWatchlistMounted = false;
+  let proAllocatorHandle = null;
+  let proNdgHandle = null;
+  let proStoresMounted = false;
+
+  function renderWatchlistPanel() {
+    const mountEl = document.getElementById('dashWatchlistMount');
+    if (!mountEl || proWatchlistMounted) return;
+    if (PRO_WIDGETS && typeof PRO_WIDGETS.mountWatchlist150 === 'function') {
+      PRO_WIDGETS.mountWatchlist150(mountEl, {
+        benchmarks: EMBEDDED_BENCHMARKS,
+        onSelectSku: (model) => {
+          const hot = (model.sizes && model.sizes.HOT) || {};
+          const href = PRO_WIDGETS.buildQuickFlipHref({
+            sku: model.sku,
+            price: hot.target_buy_pln || model.retail_pln || '',
+            currency: 'PLN',
+            size: '43',
+            title: `${model.brand} ${model.model} ${model.colorway || ''}`,
+          });
+          window.location.href = href;
+        },
+      });
+      proWatchlistMounted = true;
+    } else {
+      mountEl.innerHTML = '<div class="panel-box"><h3>📋 Top 150 SKU Watchlist</h3><p class="pro-sub">Wygeneruj dashboard przez <code>scrapers/dashboard.py</code>, aby osadzić bazę 150 modeli SKU.</p></div>';
+    }
+  }
+
+  function renderAllocatorPanel() {
+    const ndgEl = document.getElementById('dashNdgBarMount');
+    const allocEl = document.getElementById('dashAllocatorMount');
+    const storeEl = document.getElementById('dashStoreMatrixMount');
+    if (!PRO_WIDGETS) {
+      if (allocEl && !allocEl.innerHTML.trim()) {
+        allocEl.innerHTML = '<div class="panel-box"><h3>💰 Alokator Kapitału 0-1 &amp; 43 Sklepy</h3><p class="pro-sub">Wygeneruj dashboard przez <code>scrapers/dashboard.py</code>, aby załadować silniki UMD.</p></div>';
+      }
+      return;
+    }
+    if (ndgEl && typeof PRO_WIDGETS.mountNdg2026Bar === 'function') {
+      if (proNdgHandle && typeof proNdgHandle.updatePortfolio === 'function') {
+        proNdgHandle.updatePortfolio(portfolioItems);
+      } else {
+        proNdgHandle = PRO_WIDGETS.mountNdg2026Bar(ndgEl, { portfolioItems, year: 2026 });
+      }
+    }
+    if (allocEl && typeof PRO_WIDGETS.mountCapitalAllocator === 'function') {
+      if (!proAllocatorHandle) {
+        proAllocatorHandle = PRO_WIDGETS.mountCapitalAllocator(allocEl, {
+          deals: feedItems,
+          benchmarks: EMBEDDED_BENCHMARKS,
+          defaultBudget: 5000,
+          defaultStrategy: 'balanced',
+        });
+      }
+    }
+    if (storeEl && !proStoresMounted && typeof PRO_WIDGETS.mountStoreCoverageMatrix === 'function') {
+      const cat = globalThis.PerelkiStoreSmokeMatrix ? globalThis.PerelkiStoreSmokeMatrix.MASTER_43_STORE_CATALOG : null;
+      PRO_WIDGETS.mountStoreCoverageMatrix(storeEl, {
+        storeCatalog: cat,
+        onCopyCommand: (cmd) => {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(cmd).then(() => showToast('Skopiowano komendę Tier 1 (20 sklepów)!')).catch(() => showToast('Skopiuj komendę ręcznie'));
+          } else {
+            showToast('Komenda Tier 1 gotowa');
+          }
+        },
+      });
+      proStoresMounted = true;
+    }
+  }
+
   // Tab switching
   document.querySelectorAll('.main-tab[data-tab]').forEach(btn => {
     btn.addEventListener('click', () => {
       state.tab = btn.getAttribute('data-tab');
       document.querySelectorAll('.main-tab[data-tab]').forEach(x => x.classList.toggle('active', x === btn));
       document.getElementById('viewFeed').classList.toggle('active', state.tab === 'feed');
+      document.getElementById('viewWatchlist').classList.toggle('active', state.tab === 'watchlist');
+      document.getElementById('viewAllocator').classList.toggle('active', state.tab === 'allocator');
       document.getElementById('viewPortfolio').classList.toggle('active', state.tab === 'portfolio');
       document.getElementById('viewFinance').classList.toggle('active', state.tab === 'finance');
+      if (state.tab === 'watchlist') renderWatchlistPanel();
+      if (state.tab === 'allocator') renderAllocatorPanel();
       if (state.tab === 'portfolio') renderPortfolio();
       if (state.tab === 'finance') renderFinancePanel();
     });
