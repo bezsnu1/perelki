@@ -16,6 +16,7 @@ from __future__ import annotations
 import json
 import re
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -385,7 +386,7 @@ class Wave6CircuitBreakerAndFinanceTest(unittest.TestCase):
     def test_13_npm_circuit_status_command_works(self):
         cb_file = self.tmp / "npm_cb.json"
         r = subprocess.run(
-            ["npm", "run", "--silent", "circuit:status", "--", "--state", str(cb_file), "--json"],
+            ["npm.cmd" if sys.platform == "win32" else "npm", "run", "--silent", "circuit:status", "--", "--state", str(cb_file), "--json"],
             cwd=str(ROOT),
             capture_output=True,
             text=True,
@@ -401,7 +402,7 @@ class Wave6CircuitBreakerAndFinanceTest(unittest.TestCase):
             "stores": [{"storeId": "sportano_pl", "storeName": "Sportano.pl", "status": "yellow", "circuitState": "open", "cooldownRemainingMin": 40, "httpStatus": 403, "errorType": "circuit_open"}],
         }), encoding="utf-8")
         r = subprocess.run(
-            ["npm", "run", "--silent", "scan:health", "--", "--health", str(health_file), "--json"],
+            ["npm.cmd" if sys.platform == "win32" else "npm", "run", "--silent", "scan:health", "--", "--health", str(health_file), "--json"],
             cwd=str(ROOT),
             capture_output=True,
             text=True,
@@ -413,15 +414,15 @@ class Wave6CircuitBreakerAndFinanceTest(unittest.TestCase):
         self.assertEqual(rep["storesNeedingAttention"][0]["circuitState"], "open")
 
     def test_15_npm_lint_js_validates_all_27_scripts_43_stores_50_benchmarks(self):
-        r = subprocess.run(["npm", "run", "--silent", "lint:js"], cwd=str(ROOT), capture_output=True, text=True, check=True)
-        self.assertIn("all 27 JS scripts", r.stdout)
+        r = subprocess.run(["npm.cmd" if sys.platform == "win32" else "npm", "run", "--silent", "lint:js"], cwd=str(ROOT), capture_output=True, text=True, check=True)
+        self.assertIn("all 28 JS scripts", r.stdout)
 
     def test_16_perelki_cli_registers_all_27_js_scripts_and_15_node_test_files(self):
         js = "const c = require('./scripts/perelki_cli.js'); console.log(JSON.stringify(c));"
         r = subprocess.run(["node", "-e", js], cwd=str(ROOT), capture_output=True, text=True, check=True)
         meta = json.loads(r.stdout)
-        self.assertEqual(len(meta["JS_SCRIPTS"]), 27)
-        self.assertEqual(len(meta["NODE_TEST_FILES"]), 15)
+        self.assertEqual(len(meta["JS_SCRIPTS"]), 28)
+        self.assertEqual(len(meta["NODE_TEST_FILES"]), 16)
         self.assertIn("scripts/circuit_breaker.js", meta["JS_SCRIPTS"])
         self.assertIn("scripts/resell_tax_pl.js", meta["JS_SCRIPTS"])
         self.assertIn("scripts/quick_flip_evaluator.js", meta["JS_SCRIPTS"])
@@ -475,7 +476,7 @@ class Wave6CircuitBreakerAndFinanceTest(unittest.TestCase):
         self.assertIn("data/circuit_breaker.json", gi)
 
     def test_21_runner_cli_supports_circuit_breaker_flags(self):
-        r = subprocess.run(["python3", "-m", "scrapers.runner", "--help"], cwd=str(ROOT), capture_output=True, text=True, check=True)
+        r = subprocess.run([sys.executable, "-m", "scrapers.runner", "--help"], cwd=str(ROOT), capture_output=True, text=True, check=True)
         self.assertIn("--circuit-breaker", r.stdout)
         self.assertIn("--save-circuit-breaker", r.stdout)
         self.assertIn("--no-circuit-breaker", r.stdout)

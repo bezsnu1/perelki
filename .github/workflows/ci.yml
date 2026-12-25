@@ -34,7 +34,7 @@ jobs:
       - name: Run Python test suite (unittest)
         run: python -m unittest discover -s tests -v
       - name: Run Node.js test suite
-        run: node --test tests/test_js_tools.test.js tests/test_antifake_and_pricing.test.js tests/test_price_diff_tracker.test.js tests/test_resell_finance_polish.test.js tests/test_circuit_breaker.test.js tests/test_quick_flip_evaluator.test.js tests/test_brand_size_matrix_and_chaos.test.js tests/test_wave7_readiness_and_hype.test.js tests/test_wave8_command_center_and_stores.test.js tests/test_hold_and_capital_allocator.test.js tests/test_ultimate_sync_release.test.js tests/test_market_movers_and_vault.test.js tests/test_final_sync_movers_vault.test.js tests/test_store_smoke_matrix.test.js tests/test_final_blitz_audit.test.js
+        run: node --test tests/test_js_tools.test.js tests/test_antifake_and_pricing.test.js tests/test_price_diff_tracker.test.js tests/test_resell_finance_polish.test.js tests/test_circuit_breaker.test.js tests/test_quick_flip_evaluator.test.js tests/test_brand_size_matrix_and_chaos.test.js tests/test_wave7_readiness_and_hype.test.js tests/test_wave8_command_center_and_stores.test.js tests/test_hold_and_capital_allocator.test.js tests/test_ultimate_sync_release.test.js tests/test_market_movers_and_vault.test.js tests/test_final_sync_movers_vault.test.js tests/test_store_smoke_matrix.test.js tests/test_final_blitz_audit.test.js tests/test_ui_pro_widgets.test.js
       - name: Verify JavaScript syntax (scripts & inline dashboard JS)
         run: |
           node --check scripts/sku_extractor.js
@@ -59,6 +59,7 @@ jobs:
           node --check scripts/market_movers.js
           node --check scripts/vault_backup.js
           node --check scripts/store_smoke_matrix.js
+          node --check scripts/ui_pro_widgets.js
           node --check scripts/command_center_server.js
           node --check scripts/release_gate.js
           node --check scripts/perelki_cli.js
@@ -92,9 +93,12 @@ jobs:
           for p in ('package.json', 'config/stores.json', 'config/v7.json', 'data/sku_price_cache.json', 'data/resell_benchmarks.json'):
               json.loads(pathlib.Path(p).read_text(encoding='utf-8'))
           assert len(json.loads(pathlib.Path('config/stores.json').read_text(encoding='utf-8'))['stores']) == 43
-          assert len(json.loads(pathlib.Path('data/resell_benchmarks.json').read_text(encoding='utf-8'))['models']) == 50
-          print('All JSON config (43 stores), benchmark (50 models), package.json & cache files valid')
+          assert len(json.loads(pathlib.Path('data/resell_benchmarks.json').read_text(encoding='utf-8'))['models']) == 150
+          print('All JSON config (43 stores), benchmark (150 models), package.json & cache files valid')
           "
+      - name: Check tracked secrets, proxy credentials and local environment files
+        run: |
+          node -e "const audit = require('./scripts/release_gate.js').auditSecretsAndConflicts(); console.log(audit); if (!audit.ok) process.exit(1);"
       - name: Public-repo secret leak guard
         run: |
           python -c "

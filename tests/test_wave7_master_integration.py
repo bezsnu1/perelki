@@ -13,6 +13,7 @@ from __future__ import annotations
 import json
 import re
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -36,7 +37,7 @@ class Wave7ReadinessHypeAndPlaybookTest(unittest.TestCase):
 
     def test_01_npm_check_live_ready_json_passes_all_core_gates(self):
         r = subprocess.run(
-            ["npm", "run", "--silent", "check:live-ready", "--", "--json"],
+            ["npm.cmd" if sys.platform == "win32" else "npm", "run", "--silent", "check:live-ready", "--", "--json"],
             cwd=str(ROOT),
             capture_output=True,
             text=True,
@@ -50,13 +51,13 @@ class Wave7ReadinessHypeAndPlaybookTest(unittest.TestCase):
         self.assertEqual(by_id["stores"]["details"]["total"], 43)
         self.assertEqual(by_id["circuit_breaker"]["status"], "PASS")
         self.assertEqual(by_id["core_data"]["status"], "PASS")
-        self.assertEqual(by_id["core_data"]["details"]["benchmarkCount"], 50)
+        self.assertEqual(by_id["core_data"]["details"]["benchmarkCount"], 150)
         self.assertEqual(by_id["sniper_dry_run"]["status"], "PASS")
         self.assertTrue(by_id["sniper_dry_run"]["details"]["dryRun"])
 
     def test_02_npm_check_live_ready_human_readable_contains_dry_run_preview(self):
         r = subprocess.run(
-            ["npm", "run", "--silent", "check:live-ready"],
+            ["npm.cmd" if sys.platform == "win32" else "npm", "run", "--silent", "check:live-ready"],
             cwd=str(ROOT),
             capture_output=True,
             text=True,
@@ -68,7 +69,7 @@ class Wave7ReadinessHypeAndPlaybookTest(unittest.TestCase):
 
     def test_03_npm_hype_calendar_json_and_markdown_work(self):
         rj = subprocess.run(
-            ["npm", "run", "--silent", "hype:calendar", "--", "--quarter", "Q4", "--silhouette", "salomon_xt6", "--json"],
+            ["npm.cmd" if sys.platform == "win32" else "npm", "run", "--silent", "hype:calendar", "--", "--quarter", "Q4", "--silhouette", "salomon_xt6", "--json"],
             cwd=str(ROOT),
             capture_output=True,
             text=True,
@@ -82,7 +83,7 @@ class Wave7ReadinessHypeAndPlaybookTest(unittest.TestCase):
         self.assertIn("48.5", data["heatmap"]["brickSizes"])
 
         rm = subprocess.run(
-            ["npm", "run", "--silent", "hype:calendar", "--", "--month", "9", "--silhouette", "nb_9060"],
+            ["npm.cmd" if sys.platform == "win32" else "npm", "run", "--silent", "hype:calendar", "--", "--month", "9", "--silhouette", "nb_9060"],
             cwd=str(ROOT),
             capture_output=True,
             text=True,

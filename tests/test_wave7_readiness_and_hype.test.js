@@ -229,7 +229,7 @@ test('LiveReadiness CLI: `--json` and `--help` work cleanly on repository defaul
   const parsed = JSON.parse(jsonOut);
   assert.equal(parsed.go, true);
   assert.equal(parsed.checks.find((c) => c.id === 'stores').details.total, 43);
-  assert.equal(parsed.checks.find((c) => c.id === 'core_data').details.benchmarkCount, 50);
+  assert.equal(parsed.checks.find((c) => c.id === 'core_data').details.benchmarkCount, 150);
 });
 
 // ============================================================================

@@ -180,7 +180,18 @@ test('Blitz Security: vault_backup rejects symlinks and detects backupRelativePa
     const outside = path.join(dir, 'outside_secret.txt');
     fs.writeFileSync(outside, 'SECRET', 'utf8');
     const linkPath = path.join(dataDir, 'evil_link.json');
-    fs.symlinkSync(outside, linkPath);
+    function plantLink(dest) {
+      // Windows without Developer Mode supports directory junctions without elevated privileges.
+      if (process.platform === 'win32') {
+        const ext = path.join(dir, 'external');
+        fs.mkdirSync(ext, { recursive: true });
+        fs.copyFileSync(outside, path.join(ext, 'secret.json'));
+        fs.symlinkSync(ext, dest, 'junction');
+      } else {
+        fs.symlinkSync(outside, dest);
+      }
+    }
+    plantLink(linkPath);
     const symBackup = vault.createBackup({
       rootDir: dir,
       backupDir: path.join(dir, 'backups2'),
@@ -194,7 +205,7 @@ test('Blitz Security: vault_backup rejects symlinks and detects backupRelativePa
       backupDir: path.join(dir, 'backups3'),
       targets: { fp: ['data/flip_portfolio.json'] },
     });
-    fs.symlinkSync(outside, path.join(vClean.snapshotDir, 'files', 'planted_link.json'));
+    plantLink(path.join(vClean.snapshotDir, 'files', 'planted_link.json'));
     const vSym = vault.verifyBackup(vClean.snapshotDir);
     assert.equal(vSym.ok, false);
   });
@@ -543,7 +554,11 @@ test('Blitz ReleaseGate & Readiness: secret scanner catches new token classes, m
     fs.writeFileSync(path.join(dir, 'leak.txt'), `${synthStripe}\n${synthGithub}\n${synthTg}\n${synthProxy}\n`, 'utf8');
     fs.writeFileSync(path.join(dir, 'README.md'), '<<<<<<< HEAD\nfoo\n=======\nbar\n>>>>>>> branch\n', 'utf8');
 
+    fs.writeFileSync(path.join(dir, '.env'), '', 'utf8');
+    fs.writeFileSync(path.join(dir, 'config.txt'), ['API_KEY', 'A'.repeat(28)].join('='), 'utf8');
     const audit = gate.auditSecretsAndConflicts(dir);
+    assert.ok(audit.secretHits.includes('env_file:.env'));
+    assert.ok(audit.secretHits.includes('literal_secret:config.txt'));
     assert.equal(audit.ok, false);
     assert.ok(audit.secretHits.some((h) => h.startsWith('api_secret_key:')));
     assert.ok(audit.secretHits.some((h) => h.startsWith('github_pat:')));

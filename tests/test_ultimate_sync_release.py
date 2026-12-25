@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import re
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -51,7 +52,7 @@ class UltimateSyncReleaseTest(unittest.TestCase):
 
     def test_02_npm_hold_advise_cli_aj4_long_hold(self):
         r = subprocess.run(
-            ["npm", "run", "--silent", "hold:advise", "--", "--sku", "DH6927-111", "--size", "43", "--buy", "980", "--profit", "220", "--quarter", "Q1", "--capcost", "12"],
+            ["npm.cmd" if sys.platform == "win32" else "npm", "run", "--silent", "hold:advise", "--", "--sku", "DH6927-111", "--size", "43", "--buy", "980", "--profit", "220", "--quarter", "Q1", "--capcost", "12"],
             cwd=str(ROOT),
             capture_output=True,
             text=True,
@@ -63,7 +64,7 @@ class UltimateSyncReleaseTest(unittest.TestCase):
 
     def test_03_npm_hold_advise_cli_salomon_xt6_short_hold(self):
         r = subprocess.run(
-            ["npm", "run", "--silent", "hold:advise", "--", "--sku", "L41086600", "--size", "44", "--buy", "490", "--profit", "130", "--quarter", "Q2", "--capcost", "15"],
+            ["npm.cmd" if sys.platform == "win32" else "npm", "run", "--silent", "hold:advise", "--", "--sku", "L41086600", "--size", "44", "--buy", "490", "--profit", "130", "--quarter", "Q2", "--capcost", "15"],
             cwd=str(ROOT),
             capture_output=True,
             text=True,
@@ -74,7 +75,7 @@ class UltimateSyncReleaseTest(unittest.TestCase):
 
     def test_04_npm_hold_advise_cli_dunk_panda_quick_flip_guardrail(self):
         r = subprocess.run(
-            ["npm", "run", "--silent", "hold:advise", "--", "--sku", "DD1391-100", "--size", "43", "--buy", "310", "--profit", "95", "--quarter", "Q2"],
+            ["npm.cmd" if sys.platform == "win32" else "npm", "run", "--silent", "hold:advise", "--", "--sku", "DD1391-100", "--size", "43", "--buy", "310", "--profit", "95", "--quarter", "Q2"],
             cwd=str(ROOT),
             capture_output=True,
             text=True,
@@ -92,7 +93,7 @@ class UltimateSyncReleaseTest(unittest.TestCase):
             {"sku": "1201A019-108", "brand": "Asics", "title": "Asics Gel-Kayano 14", "buyCostPln": 660, "netProfitPln": 190, "size": "43.5", "condition": "DS"},
         ]), encoding="utf-8")
         r = subprocess.run(
-            ["npm", "run", "--silent", "capital:allocate", "--", "--file", str(deals_file), "--budget", "2000", "--strategy", "balanced", "--quarter", "Q2"],
+            ["npm.cmd" if sys.platform == "win32" else "npm", "run", "--silent", "capital:allocate", "--", "--file", str(deals_file), "--budget", "2000", "--strategy", "balanced", "--quarter", "Q2"],
             cwd=str(ROOT),
             capture_output=True,
             text=True,
@@ -114,7 +115,7 @@ class UltimateSyncReleaseTest(unittest.TestCase):
             {"sku": "DD1391-100", "brand": "Nike", "title": "Dunk Panda", "buyCostPln": 290, "netProfitPln": 115, "size": "43", "condition": "DS"},
         ]), encoding="utf-8")
         r = subprocess.run(
-            ["npm", "run", "--silent", "capital:allocate", "--", "--file", str(deals_file), "--simulate", "2000,5000,10000", "--strategy", "fast_cashflow"],
+            ["npm.cmd" if sys.platform == "win32" else "npm", "run", "--silent", "capital:allocate", "--", "--file", str(deals_file), "--simulate", "2000,5000,10000", "--strategy", "fast_cashflow"],
             cwd=str(ROOT),
             capture_output=True,
             text=True,
@@ -209,8 +210,8 @@ class UltimateSyncReleaseTest(unittest.TestCase):
             self.assertIn(script, ci_txt)
 
     def test_14_perelki_cli_and_all_27_js_scripts_pass_node_check(self):
-        r = subprocess.run(["npm", "run", "--silent", "lint:js"], cwd=str(ROOT), capture_output=True, text=True, check=True)
-        self.assertIn("43 stores, 50 benchmarks, all 27 JS scripts", r.stdout)
+        r = subprocess.run(["npm.cmd" if sys.platform == "win32" else "npm", "run", "--silent", "lint:js"], cwd=str(ROOT), capture_output=True, text=True, check=True)
+        self.assertIn("43 stores, 150 benchmarks, all 28 JS scripts", r.stdout)
 
     def test_15_node_ultimate_sync_suite_passes_100_percent(self):
         r = subprocess.run(
@@ -248,7 +249,7 @@ class UltimateSyncReleaseTest(unittest.TestCase):
         self.assertEqual(res["conflictHits"], [])
 
     def test_18_all_data_json_files_verified_ok(self):
-        r = subprocess.run(["python3", "scripts/merge_data_json.py", "--verify"], cwd=str(ROOT), capture_output=True, text=True, check=True)
+        r = subprocess.run([sys.executable, "scripts/merge_data_json.py", "--verify"], cwd=str(ROOT), capture_output=True, text=True, check=True)
         out = json.loads(r.stdout)
         self.assertTrue(out["ok"])
         self.assertGreaterEqual(len(out["files"]), 6)

@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import re
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -48,7 +49,7 @@ class FinalSyncMoversAndVaultTest(unittest.TestCase):
     def test_02_npm_market_movers_cli_all_4_formats(self):
         for fmt in ("json", "markdown", "telegram", "discord"):
             r = subprocess.run(
-                ["npm", "run", "--silent", "market:movers", "--", "--format", fmt, "--limit", "4"],
+                ["npm.cmd" if sys.platform == "win32" else "npm", "run", "--silent", "market:movers", "--", "--format", fmt, "--limit", "4"],
                 cwd=str(ROOT),
                 capture_output=True,
                 text=True,
@@ -68,7 +69,7 @@ class FinalSyncMoversAndVaultTest(unittest.TestCase):
     def test_03_npm_vault_backup_verify_list_and_dry_run_restore_e2e(self):
         out_dir = self.tmp / "vault_e2e"
         r_bak = subprocess.run(
-            ["npm", "run", "--silent", "vault:backup", "--", "--out-dir", str(out_dir), "--label", "py-e2e"],
+            ["npm.cmd" if sys.platform == "win32" else "npm", "run", "--silent", "vault:backup", "--", "--out-dir", str(out_dir), "--label", "py-e2e"],
             cwd=str(ROOT),
             capture_output=True,
             text=True,
@@ -80,7 +81,7 @@ class FinalSyncMoversAndVaultTest(unittest.TestCase):
         self.assertRegex(bak["bundleSha256"], r"^[a-f0-9]{64}$")
 
         r_ver = subprocess.run(
-            ["npm", "run", "--silent", "vault:verify", "--", snap_dir],
+            ["npm.cmd" if sys.platform == "win32" else "npm", "run", "--silent", "vault:verify", "--", snap_dir],
             cwd=str(ROOT),
             capture_output=True,
             text=True,
@@ -89,7 +90,7 @@ class FinalSyncMoversAndVaultTest(unittest.TestCase):
         self.assertTrue(json.loads(r_ver.stdout)["ok"])
 
         r_list = subprocess.run(
-            ["npm", "run", "--silent", "vault:list", "--", "--out-dir", str(out_dir)],
+            ["npm.cmd" if sys.platform == "win32" else "npm", "run", "--silent", "vault:list", "--", "--out-dir", str(out_dir)],
             cwd=str(ROOT),
             capture_output=True,
             text=True,
@@ -98,7 +99,7 @@ class FinalSyncMoversAndVaultTest(unittest.TestCase):
         self.assertEqual(len(json.loads(r_list.stdout)), 1)
 
         r_dry = subprocess.run(
-            ["npm", "run", "--silent", "vault:restore", "--", snap_dir, "--dry-run"],
+            ["npm.cmd" if sys.platform == "win32" else "npm", "run", "--silent", "vault:restore", "--", snap_dir, "--dry-run"],
             cwd=str(ROOT),
             capture_output=True,
             text=True,
@@ -109,7 +110,7 @@ class FinalSyncMoversAndVaultTest(unittest.TestCase):
     def test_04_npm_vault_verify_exits_nonzero_on_1_byte_tamper(self):
         out_dir = self.tmp / "vault_tamper"
         r_bak = subprocess.run(
-            ["npm", "run", "--silent", "vault:backup", "--", "--out-dir", str(out_dir), "--label", "tamper"],
+            ["npm.cmd" if sys.platform == "win32" else "npm", "run", "--silent", "vault:backup", "--", "--out-dir", str(out_dir), "--label", "tamper"],
             cwd=str(ROOT),
             capture_output=True,
             text=True,
@@ -120,7 +121,7 @@ class FinalSyncMoversAndVaultTest(unittest.TestCase):
         target.write_text(target.read_text(encoding="utf-8") + " ", encoding="utf-8")
 
         r_ver = subprocess.run(
-            ["npm", "run", "--silent", "vault:verify", "--", str(snap_dir)],
+            ["npm.cmd" if sys.platform == "win32" else "npm", "run", "--silent", "vault:verify", "--", str(snap_dir)],
             cwd=str(ROOT),
             capture_output=True,
             text=True,
@@ -181,8 +182,8 @@ class FinalSyncMoversAndVaultTest(unittest.TestCase):
         self.assertEqual(r.returncode, 0, f"Node Final Sync suite failed:\n{r.stdout}\n{r.stderr}")
 
     def test_10_lint_js_passes_all_27_js_scripts_and_43_stores(self):
-        r = subprocess.run(["npm", "run", "--silent", "lint:js"], cwd=str(ROOT), capture_output=True, text=True, check=True)
-        self.assertIn("43 stores, 50 benchmarks, all 27 JS scripts", r.stdout)
+        r = subprocess.run(["npm.cmd" if sys.platform == "win32" else "npm", "run", "--silent", "lint:js"], cwd=str(ROOT), capture_output=True, text=True, check=True)
+        self.assertIn("43 stores, 150 benchmarks, all 28 JS scripts", r.stdout)
 
     def test_11_ag_master_pr_md_documents_market_movers_vault_and_1_click_start(self):
         md = (ROOT / "AG_MASTER_PR.md").read_text(encoding="utf-8")

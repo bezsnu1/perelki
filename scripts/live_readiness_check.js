@@ -9,7 +9,7 @@
  *   1. `.env` & sekrety (Telegram / Discord / kursy FX / progi Sniper) — BEZ wypisywania wartości tokenów!
  *   2. Format wszystkich 33 sklepów w `config/stores.json` (warstwy, waluty, URL-e HTTPS, rateLimitMs).
  *   3. Progi i aktualny stan Per-Store Circuit Breakera (`scripts/circuit_breaker.js` + `data/circuit_breaker.json`).
- *   4. Integralność Top 50 Benchmarks (`data/resell_benchmarks.json`), cache SKU i `.gitignore`.
+ *   4. Integralność Top 150 Benchmarks (`data/resell_benchmarks.json`), cache SKU i `.gitignore`.
  *   5. Bezpieczny podgląd wiadomości alertu Sniper w trybie `--dry-run` (Telegram HTML + Discord Embed,
  *      ZERO zapytań sieciowych, ZERO modyfikacji `data/alert_history.json`).
  *   6. Jasny werdykt końcowy: `GO` / `GO_WITH_WARNINGS` / `NO-GO` + lista konkretnych działań.
@@ -374,7 +374,7 @@ function checkCircuitBreakerReadiness({
 }
 
 /**
- * 4. Integralność Top 50 Benchmarks, cache SKU oraz ochrony `.gitignore`.
+ * 4. Integralność Top 150 Benchmarks, cache SKU oraz ochrony `.gitignore`.
  */
 function checkCoreDataReadiness({
   benchmarksPath = path.join(ROOT, 'data', 'resell_benchmarks.json'),
@@ -390,11 +390,11 @@ function checkCoreDataReadiness({
     const raw = JSON.parse(fs.readFileSync(benchmarksPath, 'utf8'));
     const models = Array.isArray(raw.models) ? raw.models : [];
     benchmarkCount = models.length;
-    if (benchmarkCount < 50) {
-      errors.push(`Oczekiwano >= 50 modeli w resell_benchmarks.json, znaleziono ${benchmarkCount}.`);
+    if (benchmarkCount < 150) {
+      errors.push(`Oczekiwano >= 150 modeli w resell_benchmarks.json, znaleziono ${benchmarkCount}.`);
     }
   } catch (err) {
-    errors.push(`Błąd odczytu Top 50 Benchmarks (${benchmarksPath}): ${err.message}`);
+    errors.push(`Błąd odczytu Top 150 Benchmarks (${benchmarksPath}): ${err.message}`);
   }
 
   if (fs.existsSync(skuCachePath)) {
@@ -422,7 +422,7 @@ function checkCoreDataReadiness({
   const status = errors.length > 0 ? 'FAIL' : (warnings.length > 0 ? 'WARN' : 'PASS');
   return {
     id: 'core_data',
-    name: 'Top 50 Benchmarks, SKU Cache & ochrona .gitignore',
+    name: 'Top 150 Benchmarks, SKU Cache & ochrona .gitignore',
     status,
     errors,
     warnings,

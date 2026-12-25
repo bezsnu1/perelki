@@ -1,4 +1,4 @@
-"""Wave 4 Final Unification Test Suite — Anti-Fake Integration, Optimal Platform, Top 50 Benchmarks & Daily Digest.
+"""Wave 4 Final Unification Test Suite — Anti-Fake Integration, Optimal Platform, Top 150 Benchmarks & Daily Digest.
 
 Adds 30 comprehensive unit & E2E integration tests bringing total repo coverage above 450 tests.
 """
@@ -193,7 +193,7 @@ class AntiFakeAndBestPlatformIntegrationTest(unittest.TestCase):
 
     def test_06_load_benchmarks_and_alt_sku_lookup(self):
         data = load_resell_benchmarks()
-        self.assertEqual(data["count"], 50)
+        self.assertEqual(data["count"], 150)
         m1 = find_benchmark_by_sku("DD1391-100", data)
         m2 = find_benchmark_by_sku("dd1503101", data)  # alt_sku without dash
         self.assertIsNotNone(m1)
@@ -326,7 +326,7 @@ class AntiFakeAndBestPlatformIntegrationTest(unittest.TestCase):
             use_sku_cache=False,
         )
         self.assertTrue(snap["version"].startswith(("4.", "5.", "6.")))
-        self.assertEqual(snap["arbitrageCount"], 1)  # Rescued by Top 50 benchmark!
+        self.assertEqual(snap["arbitrageCount"], 1)  # Rescued by Top 150 benchmark!
         self.assertEqual(snap["resellStats"]["benchmarkHits"], 1)
         self.assertEqual(snap["resellStats"]["antiFakeBlocked"], 0)
         arb = snap["arbitrage"][0]
@@ -691,8 +691,8 @@ class Wave4DeepInvariantsAndCiTest(unittest.TestCase):
         data = load_resell_benchmarks()
         brands = data["brands"]
         for b in ("Nike", "Jordan", "adidas", "New Balance", "Asics", "Salomon"):
-            self.assertGreaterEqual(brands.get(b, 0), 4, f"Too few benchmarks for {b}")
-        self.assertEqual(sum(brands.values()), 50)
+            self.assertGreaterEqual(brands.get(b, 0), 12, f"Too few benchmarks for {b}")
+        self.assertEqual(sum(brands.values()), 150)
 
     def test_29_ci_workflow_validates_all_wave4_scripts_and_benchmarks(self):
         ci_txt = (BASE / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")

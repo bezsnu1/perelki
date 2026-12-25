@@ -3,7 +3,7 @@
 Verifies end-to-end readiness of `ag-resell-master` before merge to `main`:
   - Quick-Flip Live Evaluator + read-only Browser Bookmarklet integration & parity
   - `scripts/build_site.py` & `scrapers/dashboard.py` deploy BOTH `index.html` (with `#linkQuickFlip`)
-    and `quick_flip.html` (with all 30 retail domains, Top 50 benchmarks, strict CSP & valid inline JS)
+    and `quick_flip.html` (with all 30 retail domains, Top 150 benchmarks, strict CSP & valid inline JS)
   - Full 33-store config schema + adapter registry + Circuit Breaker 33-store compatibility audit
   - Full 50-benchmark schema + 6 `data/*.json` integrity verification
   - All 3 GitHub Actions workflows (YAML syntax + 17 JS scripts + 6 Node test suites + 3 HTML apps)
@@ -15,6 +15,7 @@ from __future__ import annotations
 import json
 import re
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -45,7 +46,7 @@ class GoldenReleaseAuditTest(unittest.TestCase):
     def test_01_build_site_deploys_index_with_quickflip_nav_and_quickflip_html(self):
         out_dir = self.tmp / "site_golden"
         r = subprocess.run(
-            ["python3", "-B", "scripts/build_site.py", str(out_dir)],
+            [sys.executable, "-B", "scripts/build_site.py", str(out_dir)],
             cwd=str(ROOT),
             capture_output=True,
             text=True,
@@ -271,10 +272,10 @@ class GoldenReleaseAuditTest(unittest.TestCase):
         self.assertEqual(set(plan1["skipped"]), {"sportano_pl", "footpatrol_uk"})
         self.assertEqual(len(plan1["active"]), 41)
 
-    def test_13_all_50_resell_benchmarks_schema_integrity(self):
+    def test_13_all_150_resell_benchmarks_schema_integrity(self):
         raw = json.loads((ROOT / "data" / "resell_benchmarks.json").read_text(encoding="utf-8"))
         models = raw["models"]
-        self.assertEqual(len(models), 50)
+        self.assertEqual(len(models), 150)
         allowed_brands = {"Nike", "Jordan", "adidas", "New Balance", "Asics", "Salomon"}
         seen_skus = set()
         for m in models:
@@ -295,7 +296,7 @@ class GoldenReleaseAuditTest(unittest.TestCase):
 
     def test_14_all_data_json_files_pass_merge_verify(self):
         r = subprocess.run(
-            ["python3", "scripts/merge_data_json.py", "--verify"],
+            [sys.executable, "scripts/merge_data_json.py", "--verify"],
             cwd=str(ROOT),
             capture_output=True,
             text=True,
@@ -401,7 +402,7 @@ class GoldenReleaseAuditTest(unittest.TestCase):
         missing_health = self.tmp / "nonexistent_health.json"
         missing_cb = self.tmp / "nonexistent_cb.json"
         r = subprocess.run(
-            ["npm", "run", "--silent", "scan:health", "--", "--health", str(missing_health), "--circuit-breaker", str(missing_cb), "--json"],
+            ["npm.cmd" if sys.platform == "win32" else "npm", "run", "--silent", "scan:health", "--", "--health", str(missing_health), "--circuit-breaker", str(missing_cb), "--json"],
             cwd=str(ROOT),
             capture_output=True,
             text=True,
@@ -417,7 +418,7 @@ class GoldenReleaseAuditTest(unittest.TestCase):
     def test_21_first_5_minutes_npm_circuit_status_works_cleanly_on_fresh_install(self):
         missing_cb = self.tmp / "fresh_cb.json"
         r = subprocess.run(
-            ["npm", "run", "--silent", "circuit:status", "--", "--state", str(missing_cb), "--json"],
+            ["npm.cmd" if sys.platform == "win32" else "npm", "run", "--silent", "circuit:status", "--", "--state", str(missing_cb), "--json"],
             cwd=str(ROOT),
             capture_output=True,
             text=True,

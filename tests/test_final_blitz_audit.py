@@ -92,7 +92,8 @@ class TestFinalBlitzAudit(unittest.TestCase):
             )
             hm.save(hp)
             mode = stat.S_IMODE(os.stat(hp).st_mode)
-            self.assertEqual(mode, 0o644)
+            # Windows exposes only the read-only attribute through chmod/stat.
+            self.assertEqual(mode, 0o666 if os.name == 'nt' else 0o644)
             data = json.loads(hp.read_text(encoding="utf-8"))
             self.assertEqual(data["stores"][0]["consecutiveFailures"], 3)
 

@@ -20,6 +20,7 @@ ENV = {"TELEGRAM_BOT_TOKEN": "123:abc", "TELEGRAM_CHAT_ID": "-100"}
 
 
 class TelegramTest(unittest.TestCase):
+    # Patch the mapping, not the process environment. On Windows restoring empty Git variables deletes them.
     def setUp(self):
         # Komunikaty "::error::" z testow GitHub pokazuje jako prawdziwe bledy - wyciszamy.
         p = mock.patch("sys.stdout", new_callable=io.StringIO)
@@ -33,11 +34,11 @@ class TelegramTest(unittest.TestCase):
         self.assertIn("https://example.com/x", t)
 
     def test_disabled_without_secrets_returns_ok(self):
-        with mock.patch.dict(os.environ, {}, clear=True):
+        with mock.patch.object(os, "environ", {}):
             self.assertEqual(cli.notify([DEAL], "nie-ma.db"), 0)
 
     def test_failed_send_unmarks_and_returns_3(self):
-        with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ, ENV), \
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(os, "environ", {**os.environ, **ENV}), \
                 mock.patch.object(telegram, "send", return_value=(False, "HTTP 400 chat not found")), \
                 mock.patch("time.sleep"):
             path = os.path.join(tmp, "s.db")
@@ -51,7 +52,7 @@ class TelegramTest(unittest.TestCase):
             db.close()
 
     def test_all_sent_returns_0(self):
-        with mock.patch.dict(os.environ, ENV), \
+        with mock.patch.object(os, "environ", {**os.environ, **ENV}), \
                 mock.patch.object(telegram, "send", return_value=(True, "")), mock.patch("time.sleep"):
             self.assertEqual(cli.notify([DEAL, DEAL], "nie-uzywana.db"), 0)
 

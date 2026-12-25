@@ -514,10 +514,10 @@ test('PlatformFees: solveBuyThresholds wyznacza matematycznie ścisły Break-Eve
 // 3. BAZA REFERENCYJNA TOP 50 BREAK-EVEN BUY PRICE (data/resell_benchmarks.json)
 // ============================================================================
 
-test('Benchmarks Top 50: kompletność 50 modeli, 6 marek, unikalne ID/SKU, poprawny format SKU i spójność matematyczna', () => {
+test('Benchmarks Top 150: kompletność 150 modeli, 6 marek, unikalne ID/SKU, poprawny format SKU i spójność matematyczna', () => {
   assert.ok(benchmarks, 'Nie udało się załadować data/resell_benchmarks.json');
-  assert.equal(benchmarks.count, 50);
-  assert.equal(benchmarks.models.length, 50);
+  assert.equal(benchmarks.count, 150);
+  assert.equal(benchmarks.models.length, 150);
 
   const expectedBrands = ['Nike', 'Jordan', 'adidas', 'New Balance', 'Asics', 'Salomon'];
   const brandCounts = {};

@@ -6,12 +6,12 @@
  * (`scripts/release_gate.js`)
  *
  * Wykonuje kompletny audyt wydaniowy przed mergem / deploymentem:
- *   1. Schema Audit wszystkich 43 sklepów (`config/stores.json`: 19 PL / 21 EU / 3 P2P) + 50 benchmarków.
+ *   1. Schema Audit wszystkich 43 sklepów (`config/stores.json`: 19 PL / 21 EU / 3 P2P) + 150 benchmarków.
  *   2. Audyt bezpieczeństwa publicznego repozytorium: 0 sekretów, 0 markerów konfliktu,
  *      ścisłe CSP w 3 aplikacjach HTML, localhost-only CORS/CSP w Command Center, 0 zależności npm.
  *   3. Lint wszystkich 24 skryptów JS i inline <script> w 3 aplikacjach HTML (`lint:js`).
  *   4. Bramka Live Readiness Switchboard (`live_readiness_check.js`: brak NO-GO).
- *   5. Wszystkie 11 pakietów testów Node.js (`node --test`).
+ *   5. Wszystkie 16 pakietów testów Node.js (`node --test`).
  *   6. Pełna bateria testów Python (`python3 -m unittest discover -s tests`).
  *   7. Integralność `data/*.json` (`merge_data_json.py --verify`) + izolowany smoke-build
  *      `build_site.py` oraz `command_center_server.js --build-only` w katalogu tymczasowym.
@@ -29,11 +29,14 @@ const cc = require('./command_center_server.js');
 const readiness = require('./live_readiness_check.js');
 
 const ROOT = path.resolve(__dirname, '..');
+const PYTHON = process.platform === 'win32' ? 'python' : 'python3';
 
 const SECRET_PATTERNS = [
   ['telegram_token', /\b\d{8,12}:[A-Za-z0-9_-]{30,}/],
   ['discord_webhook', /https:\/\/(?:ptb\.|canary\.)?discord(?:app)?\.com\/api\/webhooks\/\d+\/[A-Za-z0-9_-]+/],
   ['github_pat', /\b(?:(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{22,})\b/],
+  ['provider_key', /\b(?:AIza[0-9A-Za-z_-]{35}|sk-(?:proj-|ant-|org-)?[A-Za-z0-9_-]{24,}|glpat-[\w-]{18,})\b/],
+  ['literal_secret', /\b(?:api[_-]?key|proxy[_-]?pass(?:word)?|client[_-]?secret|access[_-]?token|bot[_-]?token|secret[_-]?key)["']?\s*[:=]\s*["']?[\w+\/=-]{18,}/i],
   ['aws_key', /\b(?:AKIA|ASIA)[0-9A-Z]{16}\b/],
   ['private_key', /-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----/],
   ['api_secret_key', /\b(?:sk[-_]live|sk-proj)[-_]?[A-Za-z0-9]{20,}\b/],
@@ -117,6 +120,11 @@ function auditSecretsAndConflicts(rootDir = ROOT) {
   ].filter(Boolean)));
 
   const secretHits = [];
+  for (const rel of files) {
+    if (/^\.env(?:\..*)?$/i.test(path.basename(rel)) && path.basename(rel) !== '.env.example') {
+      secretHits.push(`env_file:${rel}`);
+    }
+  }
   const conflictHits = [];
   let scannedFiles = 0;
 
@@ -240,7 +248,7 @@ function runIsolatedBuildSmoke(rootDir = ROOT) {
   const ccDir = path.join(tmpBase, 'cc');
   const errors = [];
   try {
-    const rSite = runSubprocess('python3', ['-B', 'scripts/build_site.py', siteDir], { cwd: rootDir });
+    const rSite = runSubprocess(PYTHON, ['-B', 'scripts/build_site.py', siteDir], { cwd: rootDir });
     if (!rSite.ok) errors.push(`build_site.py failed: ${rSite.stderr || rSite.stdout}`);
     else {
       for (const f of ['index.html', 'quick_flip.html', 'data.json']) {
@@ -288,11 +296,11 @@ async function runReleaseGate({
     details: { ...secSecrets, ...secCsp },
   });
 
-  // 3. Lint JS + 3 HTML Inline Scripts + 50 Benchmarks
+  // 3. Lint JS + 3 HTML Inline Scripts + 150 Benchmarks
   const rLint = runSubprocess('node', ['scripts/perelki_cli.js', 'lint-js'], { cwd: rootDir });
   gates.push({
     id: 'lint_js',
-    label: `Lint ${cli.JS_SCRIPTS.length} JS Scripts, 3 HTML Apps & 50 Benchmarks`,
+    label: `Lint ${cli.JS_SCRIPTS.length} JS Scripts, 3 HTML Apps & 150 Benchmarks`,
     ok: rLint.ok,
     durationMs: rLint.durationMs,
     summary: rLint.stdout.trim().split(/\r?\n/).pop() || '',
@@ -320,7 +328,7 @@ async function runReleaseGate({
   });
 
   // 5. Data Integrity Verification
-  const rData = runSubprocess('python3', ['scripts/merge_data_json.py', '--verify'], { cwd: rootDir });
+  const rData = runSubprocess(PYTHON, ['scripts/merge_data_json.py', '--verify'], { cwd: rootDir });
   let dataParsed = null;
   try { dataParsed = JSON.parse(rData.stdout); } catch { dataParsed = null; }
   const verifiedFilesCount = dataParsed && Array.isArray(dataParsed.files) ? dataParsed.files.length : 0;
@@ -345,7 +353,7 @@ async function runReleaseGate({
 
   // 7. Full Node.js + Python Test Suites
   if (!skipTests) {
-    const rNode = runSubprocess('node', ['--test', ...cli.NODE_TEST_FILES], { cwd: rootDir });
+    const rNode = runSubprocess('node', ['--test', '--test-reporter=tap', ...cli.NODE_TEST_FILES], { cwd: rootDir });
     const nodePassMatch = rNode.stdout.match(/# pass (\d+)/);
     const nodeFailMatch = rNode.stdout.match(/# fail (\d+)/);
     gates.push({
@@ -361,7 +369,7 @@ async function runReleaseGate({
       error: rNode.ok ? '' : (rNode.stderr || rNode.stdout).slice(-800),
     });
 
-    const rPy = runSubprocess('python3', ['-m', 'unittest', 'discover', '-s', 'tests'], { cwd: rootDir });
+    const rPy = runSubprocess(PYTHON, ['-m', 'unittest', 'discover', '-s', 'tests'], { cwd: rootDir });
     const pyRanMatch = (rPy.stderr + rPy.stdout).match(/Ran (\d+) tests?/);
     gates.push({
       id: 'python_tests',

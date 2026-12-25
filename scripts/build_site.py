@@ -23,6 +23,9 @@ def main() -> int:
             except Exception:
                 continue
     page7.render(feeds, cfg, site_dir, int(time.time()))
+    # page7.render publishes the same offline app as the local dashboard.
+    if (site_dir / 'quick_flip.html').read_bytes() != (ROOT / 'scanner' / 'quick_flip.html').read_bytes():
+        raise RuntimeError('Quick-Flip build is out of sync')
     print(f'Built {site_dir}/index.html from {len(feeds)} feeds')
     return 0
 

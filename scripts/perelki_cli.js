@@ -15,6 +15,7 @@ const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 
 const ROOT = path.resolve(__dirname, '..');
+const PYTHON = process.platform === 'win32' ? 'python' : 'python3';
 
 const JS_SCRIPTS = [
   'scripts/lens_extractor.js',
@@ -41,6 +42,7 @@ const JS_SCRIPTS = [
   'scripts/market_movers.js',
   'scripts/vault_backup.js',
   'scripts/store_smoke_matrix.js',
+  'scripts/ui_pro_widgets.js',
   'scripts/command_center_server.js',
   'scripts/release_gate.js',
   'scripts/perelki_cli.js',
@@ -62,6 +64,7 @@ const NODE_TEST_FILES = [
   'tests/test_final_sync_movers_vault.test.js',
   'tests/test_store_smoke_matrix.test.js',
   'tests/test_final_blitz_audit.test.js',
+  'tests/test_ui_pro_widgets.test.js',
 ];
 
 function runOrExit(cmd, args, { label = '', cwd = ROOT } = {}) {
@@ -110,7 +113,7 @@ function cmdScanAll(extraArgs) {
     '--html', 'build_master',
     ...extraArgs,
   ];
-  runOrExit('python3', pyArgs, { label: 'Running Unified 43-Store Scan + Circuit Breaker + Price-Drop/Restock + Dashboard' });
+  runOrExit(PYTHON, pyArgs, { label: 'Running Unified 43-Store Scan + Circuit Breaker + Price-Drop/Restock + Dashboard' });
 }
 
 function cmdScanHealth(extraArgs) {
@@ -272,17 +275,17 @@ for html_path in ("scanner/board7.html", "scanner/flip_dashboard.html", "scanner
 stores = json.loads(pathlib.Path("config/stores.json").read_text(encoding="utf-8"))["stores"]
 assert len(stores) == 43, f"Expected 43 stores, got {len(stores)}"
 bench = json.loads(pathlib.Path("data/resell_benchmarks.json").read_text(encoding="utf-8"))["models"]
-assert len(bench) == 50, f"Expected 50 benchmarks, got {len(bench)}"
+assert len(bench) == 150, f"Expected 150 benchmarks, got {len(bench)}"
 print(f"OK lint-js: {len(stores)} stores, {len(bench)} benchmarks, all ${JS_SCRIPTS.length} JS scripts & 3 inline HTML apps valid.")
 `;
-  runOrExit('python3', ['-c', inlineCheck], { label: 'Checking inline HTML JS (3 apps), 43 stores & 50 benchmarks' });
+  runOrExit(PYTHON, ['-c', inlineCheck], { label: 'Checking inline HTML JS (3 apps), 43 stores & 150 benchmarks' });
 }
 
 function cmdTestAll() {
   cmdLintJs();
   runOrExit('node', ['--test', ...NODE_TEST_FILES], { label: 'Running all Node.js test suites' });
-  runOrExit('python3', ['-m', 'unittest', 'discover', '-s', 'tests'], { label: 'Running all Python unittest suites' });
-  runOrExit('python3', ['scripts/merge_data_json.py', '--verify'], { label: 'Verifying data/*.json integrity' });
+  runOrExit(PYTHON, ['-m', 'unittest', 'discover', '-s', 'tests'], { label: 'Running all Python unittest suites' });
+  runOrExit(PYTHON, ['scripts/merge_data_json.py', '--verify'], { label: 'Verifying data/*.json integrity' });
 }
 
 function printHelp() {

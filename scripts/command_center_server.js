@@ -261,11 +261,11 @@ function buildCommandCenterSnapshot({
         storeId: s.id,
         storeName: s.name,
         layer: s.layer,
-        status: opened ? 'yellow' : 'green',
+        status: opened ? 'yellow' : 'unknown',
         offersCount: 0,
-        httpStatus: opened ? Number(opened.lastHttpStatus || 403) : 200,
+        httpStatus: opened ? Number(opened.lastHttpStatus || 0) : null,
         latencyMs: 0,
-        errorType: opened ? 'circuit_open' : 'none',
+        errorType: opened ? 'circuit_open' : 'not_scanned',
         circuitState: opened ? 'open' : 'closed',
         cooldownRemainingMin: opened ? Number(opened.remainingMin || 0) : 0,
         tripCount: opened ? Number(opened.tripCount || 1) : 0,
@@ -275,7 +275,8 @@ function buildCommandCenterSnapshot({
     health = {
       generatedAt: new Date().toISOString(),
       totalStores: baselineStores.length,
-      green: baselineStores.filter((x) => x.status === 'green').length,
+      green: 0,
+      unknown: baselineStores.filter((x) => x.status === 'unknown').length,
       yellow: baselineStores.filter((x) => x.status === 'yellow').length,
       red: 0,
       circuitOpen: cbSummary.open,
@@ -294,8 +295,10 @@ function buildCommandCenterSnapshot({
   return {
     version: '8.0.0',
     generatedAt: baseDeals.generatedAt || new Date().toISOString(),
+    commandCenter: true,
     storesConfigured: storesMeta.total,
-    storesScanned: baseDeals.storesScanned || storesMeta.enabled,
+    hasBoard: fs.existsSync(path.join(rootDir, 'build7', 'index.html')),
+    storesScanned: baseDeals.storesScanned ?? 0,
     enabledBrands: baseDeals.enabledBrands || ['Nike', 'Jordan', 'adidas', 'New Balance', 'Asics', 'Salomon'],
     arbitrage: Array.isArray(baseDeals.arbitrage) ? baseDeals.arbitrage : [],
     offers: Array.isArray(baseDeals.offers) ? baseDeals.offers : [],
@@ -334,7 +337,17 @@ function ensureCommandCenterBuild({
   if (shouldBuild) {
     snapshot = buildCommandCenterSnapshot({ rootDir, ...snapshotOptions });
     const tpl = fs.readFileSync(tplPath, 'utf8');
-    const html = tpl.replace('/*DASHBOARD_DATA*/null', () => safeInlineJson(snapshot));
+    // Match scrapers/dashboard.py. Replace only template markers, never user-supplied strings.
+    const engines = ['platform_fees', 'import_cost_calc', 'brand_size_matrix', 'hold_vs_flip_advisor',
+      'capital_allocator', 'resell_tax_pl', 'store_smoke_matrix', 'ui_pro_widgets'];
+    const bundle = engines.map(name => fs.readFileSync(path.join(rootDir, 'scripts', name + '.js'), 'utf8')
+      .replace(/^#!.*\r?\n/, '')).join('\n;\n').replace(/<\/script/gi, '<\\/script');
+    const slots = {
+      '/*PRO_ENGINES_JS*/': bundle,
+      '/*BENCHMARKS_DATA*/null': safeInlineJson(JSON.parse(fs.readFileSync(path.join(rootDir, 'data', 'resell_benchmarks.json'), 'utf8'))),
+      '/*DASHBOARD_DATA*/null': safeInlineJson(snapshot),
+    };
+    const html = tpl.replace(/\/\*(?:PRO_ENGINES_JS|BENCHMARKS_DATA|DASHBOARD_DATA)\*\/(?:null)?/g, key => slots[key]);
     fs.writeFileSync(indexPath, html, 'utf8');
     fs.writeFileSync(dataPath, `${JSON.stringify(snapshot, null, 2)}\n`, 'utf8');
   }
@@ -906,7 +919,8 @@ if (require.main === module) {
   }
 
   const outDir = path.resolve(ROOT, getArg(args, '--out', 'build_master'));
-  const forceRebuild = args.includes('--rebuild') || args.includes('--build-only');
+  // Refresh the snapshot and embedded UI whenever the CLI starts.
+  const forceRebuild = true;
 
   if (args.includes('--build-only')) {
     const info = ensureCommandCenterBuild({ outDir, forceRebuild: true });

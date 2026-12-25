@@ -30,7 +30,7 @@ jobs:
       - name: Weryfikacja testów (Python + Node.js)
         run: |
           python -m unittest discover -s tests
-          node --test tests/test_js_tools.test.js tests/test_antifake_and_pricing.test.js tests/test_price_diff_tracker.test.js tests/test_resell_finance_polish.test.js tests/test_circuit_breaker.test.js tests/test_quick_flip_evaluator.test.js tests/test_brand_size_matrix_and_chaos.test.js tests/test_wave7_readiness_and_hype.test.js tests/test_wave8_command_center_and_stores.test.js tests/test_hold_and_capital_allocator.test.js tests/test_ultimate_sync_release.test.js tests/test_market_movers_and_vault.test.js tests/test_final_sync_movers_vault.test.js tests/test_store_smoke_matrix.test.js tests/test_final_blitz_audit.test.js
+          node --test tests/test_js_tools.test.js tests/test_antifake_and_pricing.test.js tests/test_price_diff_tracker.test.js tests/test_resell_finance_polish.test.js tests/test_circuit_breaker.test.js tests/test_quick_flip_evaluator.test.js tests/test_brand_size_matrix_and_chaos.test.js tests/test_wave7_readiness_and_hype.test.js tests/test_wave8_command_center_and_stores.test.js tests/test_hold_and_capital_allocator.test.js tests/test_ultimate_sync_release.test.js tests/test_market_movers_and_vault.test.js tests/test_final_sync_movers_vault.test.js tests/test_store_smoke_matrix.test.js tests/test_final_blitz_audit.test.js tests/test_ui_pro_widgets.test.js
       - uses: actions/cache/restore@v5
         with:
           path: |

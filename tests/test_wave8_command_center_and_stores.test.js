@@ -128,6 +128,10 @@ test('command_center_server: GET / serves Unified v8 43-store HTML with security
       assert.equal(r.headers['referrer-policy'], 'no-referrer');
       assert.match(r.body, /UNIFIED v8 · 43 SKLEPY/);
       assert.match(r.body, /tabBtnHype/);
+      assert.match(r.body, /mountWatchlist150/);
+      assert.match(r.body, /mountCapitalAllocator/);
+      assert.doesNotMatch(r.body, /\/\*(PRO_ENGINES_JS|BENCHMARKS_DATA|DASHBOARD_DATA)\*\//);
+      assert.match(r.body, /"commandCenter":true/);
       assert.match(r.body, /tabBtnFinance/);
       assert.match(r.body, /quick_flip\.html/);
     });
@@ -192,6 +196,10 @@ test('command_center_server: GET /data.json returns v8.0.0 43-store JSON snapsho
       assert.equal(data.storesConfigured, 43);
       assert.equal(data.health.totalStores, 43);
       assert.equal(data.health.stores.length, 43);
+      assert.equal(data.storesScanned, 0);
+      assert.equal(data.health.unknown, 43);
+      assert.equal(data.health.green, 0);
+      assert.ok(data.health.stores.every(s => s.httpStatus === null && s.status === 'unknown'));
     });
   } finally {
     fs.rmSync(ws.dir, { recursive: true, force: true });

@@ -5,7 +5,7 @@ Covers the complete 33-store unified platform on `ag-resell-master`:
   -> Deduplication
   -> 6-brand SKU extraction (Nike, Jordan, adidas, New Balance, Asics, Salomon)
   -> 5-pillar Anti-Fake Detector (all 30 retail domains whitelisted, P2P stealth fakes blocked)
-  -> 6-platform Net Profit & Optimal Sell Platform + Top 50 Benchmarks
+  -> 6-platform Net Profit & Optimal Sell Platform + Top 150 Benchmarks
   -> 2-scan Price-Drop (>=25% & >=45% PRICE_ERROR) & HOT Size Restock diff engine
   -> Sniper Alerts (dry-run + Telegram/Discord badges + Anti-Fake guard + restock re-alert)
   -> Daily Resell Market Digest (Markdown, Telegram HTML, Discord Embed, JSON)
@@ -17,6 +17,7 @@ from __future__ import annotations
 import json
 import re
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -645,7 +646,7 @@ class Wave5UnifiedMasterE2ETest(unittest.TestCase):
 
     def test_15_npm_scan_health_command_works_with_43_store_health_file(self):
         r = subprocess.run(
-            ["npm", "run", "--silent", "scan:health", "--", "--health", str(self.health_file), "--json"],
+            ["npm.cmd" if sys.platform == "win32" else "npm", "run", "--silent", "scan:health", "--", "--health", str(self.health_file), "--json"],
             cwd=str(ROOT),
             capture_output=True,
             text=True,
@@ -661,7 +662,7 @@ class Wave5UnifiedMasterE2ETest(unittest.TestCase):
     def test_16_npm_digest_daily_command_works_with_scan2_fixture(self):
         r = subprocess.run(
             [
-                "npm", "run", "--silent", "digest:daily", "--",
+                "npm.cmd" if sys.platform == "win32" else "npm", "run", "--silent", "digest:daily", "--",
                 "--deals", str(self.deals_scan2_file),
                 "--health", str(self.health_file),
                 "--format", "json",
@@ -680,7 +681,7 @@ class Wave5UnifiedMasterE2ETest(unittest.TestCase):
     def test_17_npm_alerts_dry_run_command_works_with_scan2_fixture(self):
         r = subprocess.run(
             [
-                "npm", "run", "--silent", "alerts:dry-run", "--",
+                "npm.cmd" if sys.platform == "win32" else "npm", "run", "--silent", "alerts:dry-run", "--",
                 "--input", str(self.deals_scan2_file),
             ],
             cwd=str(ROOT),
@@ -695,13 +696,13 @@ class Wave5UnifiedMasterE2ETest(unittest.TestCase):
 
     def test_18_npm_lint_js_passes_all_21_scripts_and_configs(self):
         r = subprocess.run(
-            ["npm", "run", "--silent", "lint:js"],
+            ["npm.cmd" if sys.platform == "win32" else "npm", "run", "--silent", "lint:js"],
             cwd=str(ROOT),
             capture_output=True,
             text=True,
             check=True,
         )
-        self.assertIn("43 stores, 50 benchmarks", r.stdout)
+        self.assertIn("43 stores, 150 benchmarks", r.stdout)
 
     def test_19_infer_return_origin_for_wave5_de_uk_pl_stores(self):
         self.assertEqual(infer_return_origin("eu_retail", "afew_eu", "https://en.afew-store.com/p/1"), "de_cz")
@@ -870,7 +871,7 @@ class Wave5UnifiedMasterE2ETest(unittest.TestCase):
         self.assertIn("scripts/price_diff_tracker.js", ci_text)
         self.assertIn("scripts/perelki_cli.js", ci_text)
         self.assertIn("== 43", ci_text)
-        self.assertIn("== 50", ci_text)
+        self.assertIn("== 150", ci_text)
 
     def test_28_gitignore_protects_wave5_runtime_snapshots_and_digests(self):
         gi = (ROOT / ".gitignore").read_text(encoding="utf-8")

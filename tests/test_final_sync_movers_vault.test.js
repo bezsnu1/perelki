@@ -13,6 +13,13 @@ const vb = require('../scripts/vault_backup.js');
 
 const ROOT = path.resolve(__dirname, '..');
 
+function runNpm(args, options) {
+  // Avoid shell parsing and npm.cmd execution via spawnSync on Windows.
+  if (process.platform !== 'win32') return spawnSync('npm', args, options);
+  const npm = process.env.npm_execpath || path.join(path.dirname(process.execPath), 'node_modules', 'npm', 'bin', 'npm-cli.js');
+  return spawnSync(process.execPath, [npm, ...args], options);
+}
+
 function httpRequest(port, reqPath, { method = 'GET', headers = {} } = {}) {
   return new Promise((resolve, reject) => {
     const req = http.request(
@@ -276,7 +283,7 @@ test('final_sync: .gitignore protects backups/ directory from accidental public 
 });
 
 test('final_sync: npm run market:movers -- --format json outputs valid report on repo cache', () => {
-  const r = spawnSync('npm', ['run', '--silent', 'market:movers', '--', '--format', 'json', '--limit', '3'], { cwd: ROOT, encoding: 'utf8' });
+  const r = runNpm(['run', '--silent', 'market:movers', '--', '--format', 'json', '--limit', '3'], { cwd: ROOT, encoding: 'utf8' });
   assert.equal(r.status, 0, `market:movers failed: ${r.stderr}`);
   const d = JSON.parse(r.stdout);
   assert.ok(d.totalSkusAnalyzed > 0);
@@ -286,20 +293,20 @@ test('final_sync: npm run market:movers -- --format json outputs valid report on
 test('final_sync: npm run vault:backup + vault:verify + vault:list + vault:restore --dry-run round-trip in temp dir', () => {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'perelki-vault-npm-'));
   try {
-    const rBak = spawnSync('npm', ['run', '--silent', 'vault:backup', '--', '--out-dir', tmpDir, '--label', 'e2e'], { cwd: ROOT, encoding: 'utf8' });
+    const rBak = runNpm(['run', '--silent', 'vault:backup', '--', '--out-dir', tmpDir, '--label', 'e2e'], { cwd: ROOT, encoding: 'utf8' });
     assert.equal(rBak.status, 0, `vault:backup failed: ${rBak.stderr}`);
     const bak = JSON.parse(rBak.stdout);
     assert.ok(bak.snapshotDir && fs.existsSync(bak.snapshotDir));
 
-    const rVer = spawnSync('npm', ['run', '--silent', 'vault:verify', '--', bak.snapshotDir], { cwd: ROOT, encoding: 'utf8' });
+    const rVer = runNpm(['run', '--silent', 'vault:verify', '--', bak.snapshotDir], { cwd: ROOT, encoding: 'utf8' });
     assert.equal(rVer.status, 0, `vault:verify failed: ${rVer.stderr}`);
     assert.equal(JSON.parse(rVer.stdout).ok, true);
 
-    const rList = spawnSync('npm', ['run', '--silent', 'vault:list', '--', '--out-dir', tmpDir], { cwd: ROOT, encoding: 'utf8' });
+    const rList = runNpm(['run', '--silent', 'vault:list', '--', '--out-dir', tmpDir], { cwd: ROOT, encoding: 'utf8' });
     assert.equal(rList.status, 0);
     assert.equal(JSON.parse(rList.stdout).length, 1);
 
-    const rDry = spawnSync('npm', ['run', '--silent', 'vault:restore', '--', bak.snapshotDir, '--dry-run'], { cwd: ROOT, encoding: 'utf8' });
+    const rDry = runNpm(['run', '--silent', 'vault:restore', '--', bak.snapshotDir, '--dry-run'], { cwd: ROOT, encoding: 'utf8' });
     assert.equal(rDry.status, 0, `vault:restore --dry-run failed: ${rDry.stderr}`);
     assert.equal(JSON.parse(rDry.stdout).ok, true);
   } finally {
