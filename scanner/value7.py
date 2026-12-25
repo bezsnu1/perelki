@@ -25,7 +25,7 @@ CODES = {
     'Tommy Hilfiger':r'(?:MW|WW|DM|DW|KB|KG|UM|UW)0[A-Z]{2}\d{5}',
     'Calvin Klein':r'(?:J30J|J20J|K10K|K20K|LV04)\d{5,6}',
     'Vans':r'VN0[A-Z0-9]{5,8}',
-    'Asics':r'\d{4}[A-Z]\d{3}',
+    'Asics':r'\d{4}[A-Z]\d{3}(?:[- ]?\d{3})?',
     'Lacoste':r'(?:TH|SH|PH|BH|XH|CH|EF|PF|SF)\d{4}',
     'Lyle & Scott':r'(?:TS|ML|JK|SH|KN)\d{3,4}[A-Z]{1,3}(?:-[A-Z0-9]{2,5})?',
     'Dickies':r'DK0A[A-Z0-9]{4,8}',
@@ -247,8 +247,11 @@ MODEL_WHITELIST = (
     ('Salomon', 'Salomon Sportstyle', re.compile(r'\b(?:xt\s*6|xt\s*4|acs\s*pro|speedcross|xa\s*pro)\b'), {
         'shoe': (320, 430, 560, 110),
     }),
-    ('New Balance', 'New Balance Hype', re.compile(r'\b(?:9060|2002r|1906r|530|550|990|991|992|993)\b'), {
+    ('New Balance', 'New Balance Hype', re.compile(r'\b(?:9060|2002r|1906r|530|550|990(?:v6)?|991|992|993)\b'), {
         'shoe': (270, 355, 460, 95),
+    }),
+    ('Asics', 'Asics Sportstyle Hype', re.compile(r'\b(?:gel\s*kayano\s*14|kayano\s*14|gel\s*nyc|gt\s*2160|gel\s*1130)\b'), {
+        'shoe': (290, 390, 520, 100),
     }),
 )
 
@@ -305,7 +308,7 @@ def color_tier_of(title):
 
 
 TIER2_STREET_BRANDS = {
-    'Carhartt WIP', 'The North Face', 'Ralph Lauren', 'Patagonia', 'Salomon',
+    'Carhartt WIP', 'The North Face', 'Ralph Lauren', 'Patagonia', 'Salomon', 'Asics',
     'Dickies', "Levi's", 'New Balance', 'Stüssy', "Arc'teryx", 'Lacoste',
     'Tommy Hilfiger', 'Calvin Klein',
 }

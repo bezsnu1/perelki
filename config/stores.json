@@ -1,0 +1,479 @@
+{
+  "version": "2.0.0",
+  "description": "Master configuration for Perelki Multi-Store Resell Scanner v2 (PL retail/outlets, EU shipping to PL, PL secondary market).",
+  "fxRates": {
+    "PLN": 1.0,
+    "EUR": 4.30,
+    "GBP": 5.05,
+    "USD": 4.00,
+    "CZK": 0.17,
+    "SEK": 0.39,
+    "DKK": 0.58
+  },
+  "enabledBrands": {
+    "Nike": {
+      "enabled": true,
+      "tier": 1,
+      "models": ["Dunk Low", "Dunk High", "Air Force 1", "Air Max 90", "Air Max 95", "Air Max 1", "Air Max Plus (TN)", "P-6000", "Zoom Vomero 5", "Shox TL", "Tech Fleece", "ACG"]
+    },
+    "Jordan": {
+      "enabled": true,
+      "tier": 1,
+      "models": ["Air Jordan 1", "Air Jordan 3", "Air Jordan 4", "Air Jordan 5", "Air Jordan 11", "Jordan Spizike"]
+    },
+    "adidas": {
+      "enabled": true,
+      "tier": 1,
+      "models": ["Samba OG", "Handball Spezial", "Campus 00s", "Gazelle", "SL 72", "Superstar", "Terrex", "Firebird", "Z.N.E."]
+    },
+    "New Balance": {
+      "enabled": true,
+      "tier": 1,
+      "models": ["2002R", "9060", "1906R", "550", "990v6", "530", "574", "1000"]
+    },
+    "Asics": {
+      "enabled": true,
+      "tier": 1,
+      "models": ["Gel-Kayano 14", "Gel-NYC", "GT-2160", "Gel-1130", "Gel-Quantum"]
+    },
+    "Salomon": {
+      "enabled": true,
+      "tier": 1,
+      "models": ["XT-6", "ACS Pro", "XT-4", "Speedcross", "XA Pro 3D"]
+    }
+  },
+  "hotSizes": {
+    "footwearEU": ["41", "41.5", "42", "42.5", "42 2/3", "43", "43 1/3", "43.5", "44", "44.5", "44 2/3", "45"],
+    "apparel": ["M", "L", "XL"]
+  },
+  "arbitrage": {
+    "minPeerStores": 1,
+    "retailBenchmarkFactor": 0.85,
+    "resaleFeePct": 0.12,
+    "minNetProfitPLN": 80,
+    "minRoiPct": 20,
+    "minPriceGapPct": 22
+  },
+  "alerts": {
+    "minProfitPLN": 100,
+    "minRoiPct": 25,
+    "requireHotSize": true,
+    "cooldownMinutes": 360,
+    "priceDropRealertPct": 10,
+    "historyFile": "data/alert_history.json"
+  },
+  "stores": [
+    {
+      "id": "eobuwie_pl",
+      "name": "eobuwie.pl",
+      "adapter": "eobuwie",
+      "layer": "pl_retail",
+      "country": "PL",
+      "enabled": true,
+      "currency": "PLN",
+      "shippingCost": 0.0,
+      "freeShippingFrom": 0.0,
+      "rateLimitMs": 1200,
+      "extraction": "nuxt_json+json_ld+html",
+      "urls": [
+        "https://eobuwie.com.pl/c/wyprzedaz/sneakersy",
+        "https://eobuwie.com.pl/c/meskie/buty/sneakersy?promo=1"
+      ],
+      "notes": "Duze bledy cenowe i flash-sale (Nike, New Balance, Asics, adidas)."
+    },
+    {
+      "id": "modivo_pl",
+      "name": "MODIVO",
+      "adapter": "modivo",
+      "layer": "pl_retail",
+      "country": "PL",
+      "enabled": true,
+      "currency": "PLN",
+      "shippingCost": 0.0,
+      "freeShippingFrom": 199.0,
+      "rateLimitMs": 1200,
+      "extraction": "nuxt_card+json_ld+html",
+      "urls": [
+        "https://modivo.pl/c/mezczyzni/wyprzedaz/marka:nike,jordan,adidas,new_balance,asics,salomon",
+        "https://modivo.pl/c/kobiety/wyprzedaz/marka:nike,adidas,new_balance,asics,salomon"
+      ],
+      "notes": "Czeste nocne obnizki -40/-60% na sneakersy i odziez premium."
+    },
+    {
+      "id": "sizeer_pl",
+      "name": "Sizeer",
+      "adapter": "sizeer",
+      "layer": "pl_retail",
+      "country": "PL",
+      "enabled": true,
+      "currency": "PLN",
+      "shippingCost": 0.0,
+      "freeShippingFrom": 150.0,
+      "rateLimitMs": 1000,
+      "extraction": "mig_json+json_ld+html",
+      "urls": [
+        "https://sklep.sizeer.com/wyprzedaz/obuwie/marka-nike,jordan,adidas,new-balance,asics,salomon",
+        "https://sklep.sizeer.com/wyprzedaz/odziez/marka-nike,jordan,adidas"
+      ],
+      "notes": "Czeste akcje -20% na przecenione i ostatnie pary rozmiarow 42-44."
+    },
+    {
+      "id": "jdsports_pl",
+      "name": "JD Sports PL",
+      "adapter": "jdsports_pl",
+      "layer": "pl_retail",
+      "country": "PL",
+      "enabled": true,
+      "currency": "PLN",
+      "shippingCost": 15.0,
+      "freeShippingFrom": 250.0,
+      "rateLimitMs": 1100,
+      "extraction": "mig_json+json_ld+html",
+      "urls": [
+        "https://jdsports.pl/wyprzedaz/obuwie",
+        "https://jdsports.pl/wyprzedaz/odziez"
+      ],
+      "notes": "Ekskluzywne kolorystyki Nike/NB/adidas oraz mocne wyprzedaze sezonowe."
+    },
+    {
+      "id": "distance_pl",
+      "name": "Distance.pl",
+      "adapter": "distance_pl",
+      "layer": "pl_retail",
+      "country": "PL",
+      "enabled": true,
+      "currency": "PLN",
+      "shippingCost": 14.99,
+      "freeShippingFrom": 300.0,
+      "rateLimitMs": 1000,
+      "extraction": "json_ld+magento_html",
+      "urls": [
+        "https://distance.pl/wyprzedaz",
+        "https://distance.pl/buty/wyprzedaz"
+      ],
+      "notes": "Polski sklep sneakerheadowy z regularnymi wyprzedazami Jordan/Nike/NB/Asics."
+    },
+    {
+      "id": "prm_com",
+      "name": "PRM.com",
+      "adapter": "prm",
+      "layer": "pl_retail",
+      "country": "PL",
+      "enabled": true,
+      "currency": "PLN",
+      "shippingCost": 0.0,
+      "freeShippingFrom": 250.0,
+      "rateLimitMs": 1100,
+      "extraction": "answear_json+json_ld+html",
+      "urls": [
+        "https://prm.com/pl/k/on/wyprzedaz/obuwie",
+        "https://prm.com/pl/k/ona/wyprzedaz/obuwie"
+      ],
+      "notes": "High-end streetwear (Salomon XT-6, Asics Gel-Kayano 14, NB 1906R/9060, adidas)."
+    },
+    {
+      "id": "ws2_pl",
+      "name": "Warsaw Sneaker Store (ws2.pl)",
+      "adapter": "ws2",
+      "layer": "pl_retail",
+      "country": "PL",
+      "enabled": true,
+      "currency": "PLN",
+      "shippingCost": 15.0,
+      "freeShippingFrom": 350.0,
+      "rateLimitMs": 1300,
+      "extraction": "next_data+json_ld+html",
+      "urls": [
+        "https://ws2.pl/pl/wyprzedaz",
+        "https://ws2.pl/pl/buty/wyprzedaz"
+      ],
+      "notes": "Nowa domena WS2 — limitowane kolaboracje NB/Asics/Salomon/adidas/Nike na sale."
+    },
+    {
+      "id": "worldbox_pl",
+      "name": "Worldbox",
+      "adapter": "worldbox",
+      "layer": "pl_retail",
+      "country": "PL",
+      "enabled": true,
+      "currency": "PLN",
+      "shippingCost": 0.0,
+      "freeShippingFrom": 199.0,
+      "rateLimitMs": 1100,
+      "extraction": "angular_ssr+json_ld+html",
+      "urls": [
+        "https://worldbox.pl/wyprzedaz/buty",
+        "https://worldbox.pl/wyprzedaz/ubrania"
+      ],
+      "notes": "Grupa CCC — czeste wyprzedaze Dunk, AJ1, Samba, NB 550/2002R."
+    },
+    {
+      "id": "zalando_pl",
+      "name": "Zalando PL / Lounge",
+      "adapter": "zalando_pl",
+      "layer": "pl_retail",
+      "country": "PL",
+      "enabled": true,
+      "currency": "PLN",
+      "shippingCost": 0.0,
+      "freeShippingFrom": 99.0,
+      "rateLimitMs": 1500,
+      "extraction": "apollo_json+json_ld+html",
+      "urls": [
+        "https://www.zalando.pl/obuwie-meskie-promocja/nike.jordan.adidas-originals.new-balance.asics.salomon/",
+        "https://www.zalando-lounge.pl/campaigns"
+      ],
+      "notes": "Zalando PL oraz kampanie Zalando Lounge — ogromne przeceny na gorace rozmiary."
+    },
+    {
+      "id": "nike_pl",
+      "name": "Nike.com PL (Sale)",
+      "adapter": "nike_pl",
+      "layer": "pl_retail",
+      "country": "PL",
+      "enabled": true,
+      "currency": "PLN",
+      "shippingCost": 0.0,
+      "freeShippingFrom": 0.0,
+      "rateLimitMs": 1300,
+      "extraction": "nike_api+next_data+json_ld",
+      "urls": [
+        "https://www.nike.com/pl/w/wyprzedaz-mezczyzni-buty-3yaepznik1zy7ok",
+        "https://www.nike.com/pl/w/wyprzedaz-jordan-37eefz3yaep"
+      ],
+      "notes": "Oficjalny sklep Nike PL — darmowa wysylka Member i czeste kody -25% na Sale."
+    },
+    {
+      "id": "adidas_pl",
+      "name": "adidas.pl (Outlet)",
+      "adapter": "adidas_pl",
+      "layer": "pl_retail",
+      "country": "PL",
+      "enabled": true,
+      "currency": "PLN",
+      "shippingCost": 0.0,
+      "freeShippingFrom": 0.0,
+      "rateLimitMs": 1400,
+      "extraction": "adidas_plp_json+json_ld+html",
+      "urls": [
+        "https://www.adidas.pl/mezczyzni-obuwie-outlet",
+        "https://www.adidas.pl/kobiety-obuwie-outlet"
+      ],
+      "notes": "Oficjalny Outlet adidas.pl — Samba, Gazelle, Spezial, Campus, Terrex."
+    },
+    {
+      "id": "sportano_pl",
+      "name": "Sportano.pl",
+      "adapter": "sportano_pl",
+      "layer": "pl_retail",
+      "country": "PL",
+      "enabled": true,
+      "currency": "PLN",
+      "shippingCost": 0.0,
+      "freeShippingFrom": 150.0,
+      "rateLimitMs": 1000,
+      "extraction": "data_product_json+json_ld+html",
+      "urls": [
+        "https://sportano.pl/wyprzedaz/buty-sportowe",
+        "https://sportano.pl/wyprzedaz/odziez-sportowa"
+      ],
+      "notes": "Mocne ceny na Salomon XT-6, Asics Gel, Nike i adidas Terrex."
+    },
+    {
+      "id": "bstn_eu",
+      "name": "BSTN (DE -> PL)",
+      "adapter": "bstn",
+      "layer": "eu_retail",
+      "country": "DE",
+      "enabled": true,
+      "currency": "EUR",
+      "shippingCost": 9.99,
+      "freeShippingFrom": 150.0,
+      "rateLimitMs": 1200,
+      "extraction": "algolia_json+json_ld+html",
+      "urls": [
+        "https://www.bstn.com/eu_en/sale/footwear.html",
+        "https://www.bstn.com/eu_en/sale/apparel.html"
+      ],
+      "notes": "Niemiecki top-tier sneaker store — agresywne markdowny -40/-70% na Jordan/NB/Asics/Salomon."
+    },
+    {
+      "id": "end_clothing_eu",
+      "name": "END. Clothing (Sale -> PL)",
+      "adapter": "end_clothing",
+      "layer": "eu_retail",
+      "country": "GB",
+      "enabled": true,
+      "currency": "EUR",
+      "shippingCost": 14.0,
+      "freeShippingFrom": 250.0,
+      "rateLimitMs": 1400,
+      "extraction": "next_data_algolia+json_ld+html",
+      "urls": [
+        "https://www.endclothing.com/eu/sale/footwear",
+        "https://www.endclothing.com/eu/sale/clothing"
+      ],
+      "notes": "Naprawiony adapter (Algolia/Next.js zamiast blednego Shopify) — wielkie wyprzedaze + extra -20%."
+    },
+    {
+      "id": "sns_eu",
+      "name": "SNS Sneakersnstuff (EU -> PL)",
+      "adapter": "sns",
+      "layer": "eu_retail",
+      "country": "SE",
+      "enabled": true,
+      "currency": "EUR",
+      "shippingCost": 12.0,
+      "freeShippingFrom": 200.0,
+      "rateLimitMs": 1200,
+      "extraction": "shopify_json+json_ld+html",
+      "urls": [
+        "https://www.sneakersnstuff.com/collections/sale/products.json?limit=100"
+      ],
+      "notes": "Shopify JSON — czeste wyprzedaze kolaboracji i NB/Asics/Nike ponizej rynku PL."
+    },
+    {
+      "id": "asphaltgold_eu",
+      "name": "Asphaltgold (DE -> PL)",
+      "adapter": "asphaltgold",
+      "layer": "eu_retail",
+      "country": "DE",
+      "enabled": true,
+      "currency": "EUR",
+      "shippingCost": 9.90,
+      "freeShippingFrom": 150.0,
+      "rateLimitMs": 1100,
+      "extraction": "shopify_json+json_ld+html",
+      "urls": [
+        "https://www.asphaltgold.com/collections/sale/products.json?limit=100"
+      ],
+      "notes": "Shopify JSON — czysty feed EUR, swietne ceny na NB 9060/2002R/1906R, Asics i Nike."
+    },
+    {
+      "id": "svd_eu",
+      "name": "SVD Sivasdescalzo (ES -> PL)",
+      "adapter": "svd",
+      "layer": "eu_retail",
+      "country": "ES",
+      "enabled": true,
+      "currency": "EUR",
+      "shippingCost": 15.0,
+      "freeShippingFrom": 250.0,
+      "rateLimitMs": 1300,
+      "extraction": "catalog_json+json_ld+html",
+      "urls": [
+        "https://www.sivasdescalzo.com/en/sale/footwear",
+        "https://www.sivasdescalzo.com/en/sale/clothing"
+      ],
+      "notes": "Hiszpanski boutique — bardzo mocne wyprzedaze Salomon XT-6, Asics Gel-Kayano 14 i Jordan."
+    },
+    {
+      "id": "solebox_eu",
+      "name": "Solebox (DE -> PL)",
+      "adapter": "solebox",
+      "layer": "eu_retail",
+      "country": "DE",
+      "enabled": true,
+      "currency": "EUR",
+      "shippingCost": 12.0,
+      "freeShippingFrom": 200.0,
+      "rateLimitMs": 1300,
+      "extraction": "sfcc_html+json_ld",
+      "urls": [
+        "https://www.solebox.com/en_EU/c/sale/footwear",
+        "https://www.solebox.com/en_EU/c/sale/apparel"
+      ],
+      "notes": "SFCC/Demandware — czeste obnizki na ekskluzywne pakiety adidas/Nike/NB."
+    },
+    {
+      "id": "footlocker_eu",
+      "name": "Foot Locker EU",
+      "adapter": "footlocker_eu",
+      "layer": "eu_retail",
+      "country": "EU",
+      "enabled": true,
+      "currency": "EUR",
+      "shippingCost": 9.99,
+      "freeShippingFrom": 120.0,
+      "rateLimitMs": 1300,
+      "extraction": "fl_api_json+ssr_html+json_ld",
+      "urls": [
+        "https://www.footlocker.eu/en/category/sale/shoes.html",
+        "https://www.footlocker.de/en/category/sale/shoes.html"
+      ],
+      "notes": "Foot Locker EU/DE (EUR) — czesto duzo taniej niz polski oddzial na Air Max Plus TN / Dunk / NB."
+    },
+    {
+      "id": "asos_eu",
+      "name": "ASOS (EU -> PL)",
+      "adapter": "asos",
+      "layer": "eu_retail",
+      "country": "GB",
+      "enabled": true,
+      "currency": "EUR",
+      "shippingCost": 8.0,
+      "freeShippingFrom": 60.0,
+      "rateLimitMs": 1200,
+      "extraction": "asos_api_json+json_ld+html",
+      "urls": [
+        "https://www.asos.com/pl/mezczyzni/wyprzedaz/buty-trampki-i-sneakersy/cat/?cid=1935",
+        "https://www.asos.com/men/sale/shoes-boots-trainers/cat/?cid=1935"
+      ],
+      "notes": "ASOS Catalog API JSON — ogromny wolumen promocji na NB 550/530/2002R, adidas i Nike."
+    },
+    {
+      "id": "vinted_pl",
+      "name": "Vinted.pl (Resale)",
+      "adapter": "vinted_pl",
+      "layer": "pl_resale",
+      "country": "PL",
+      "enabled": true,
+      "currency": "PLN",
+      "shippingCost": 12.0,
+      "freeShippingFrom": null,
+      "rateLimitMs": 1600,
+      "extraction": "vinted_api_json+html",
+      "urls": [
+        "https://www.vinted.pl/api/v2/catalog/items?search_text=nike+dunk&status_ids[]=6&status_ids[]=1&order=newest_first&per_page=40",
+        "https://www.vinted.pl/api/v2/catalog/items?search_text=new+balance+2002r&status_ids[]=6&status_ids[]=1&order=newest_first&per_page=40"
+      ],
+      "notes": "Rynek wtorny PL — filtr tylko nowe, ochrona przed fejkami, GS/TD/PS i duplikatami."
+    },
+    {
+      "id": "olx_pl",
+      "name": "OLX.pl (Ogłoszenia)",
+      "adapter": "olx_pl",
+      "layer": "pl_resale",
+      "country": "PL",
+      "enabled": true,
+      "currency": "PLN",
+      "shippingCost": 14.0,
+      "freeShippingFrom": null,
+      "rateLimitMs": 1400,
+      "extraction": "olx_api+prerendered_json+json_ld+html",
+      "urls": [
+        "https://www.olx.pl/moda/buty/q-sneakersy/?search%5Border%5D=created_at:desc&search%5Bfilter_enum_state%5D%5B0%5D=new",
+        "https://www.olx.pl/moda/q-nike-dunk/?search%5Border%5D=created_at:desc&search%5Bfilter_enum_state%5D%5B0%5D=new"
+      ],
+      "notes": "Szybkie flipy od osob prywatnych — filtr fake/uzywane/GS/TD/PS i deduplikacja promowanych."
+    },
+    {
+      "id": "allegro_lokalnie_pl",
+      "name": "Allegro Lokalnie",
+      "adapter": "allegro_lokalnie",
+      "layer": "pl_resale",
+      "country": "PL",
+      "enabled": true,
+      "currency": "PLN",
+      "shippingCost": 11.99,
+      "freeShippingFrom": null,
+      "rateLimitMs": 1400,
+      "extraction": "json_ld+next_json+html",
+      "urls": [
+        "https://allegrolokalnie.pl/oferty/obuwie?stan=nowe&sort=startingTime-desc",
+        "https://allegrolokalnie.pl/oferty/odziez-obuwie-dodatki?q=nike+dunk&stan=nowe"
+      ],
+      "notes": "Allegro Lokalnie — filtr nowych ofert, anty-fake, anty-GS/TD/PS i deduplikacja."
+    }
+  ]
+}

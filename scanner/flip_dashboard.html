@@ -1,0 +1,568 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src https: data:; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<title>Perełki v2 — Multi-Store Resell &amp; Health Dashboard</title>
+<style>
+  :root {
+    --bg: #0b0e14;
+    --surface: #131823;
+    --surface-2: #1b2232;
+    --border: #263044;
+    --text: #edf2f7;
+    --muted: #94a3b8;
+    --green: #10b981;
+    --green-soft: rgba(16, 185, 129, 0.16);
+    --yellow: #f59e0b;
+    --yellow-soft: rgba(245, 158, 11, 0.16);
+    --red: #ef4444;
+    --red-soft: rgba(239, 68, 68, 0.16);
+    --blue: #38bdf8;
+    --blue-soft: rgba(56, 189, 248, 0.15);
+    --purple: #a78bfa;
+    --radius: 14px;
+    --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font);
+    -webkit-font-smoothing: antialiased;
+  }
+  a { color: inherit; text-decoration: none; }
+  .wrap { max-width: 1360px; margin: 0 auto; padding: 14px 12px 64px; }
+
+  /* Header */
+  .topbar {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+    gap: 10px; padding: 14px 16px; margin-bottom: 14px;
+    background: linear-gradient(135deg, #131a29, #101622);
+    border: 1px solid var(--border); border-radius: var(--radius);
+  }
+  .brand-title { font-size: 18px; font-weight: 800; letter-spacing: -0.02em; display: flex; align-items: center; gap: 8px; }
+  .badge-v2 { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: var(--green-soft); color: var(--green); border: 1px solid rgba(16,185,129,.35); }
+  .kpi-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .kpi {
+    display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px;
+    border-radius: 10px; background: var(--surface-2); border: 1px solid var(--border);
+    font-size: 12px; font-weight: 600;
+  }
+  .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; flex: 0 0 auto; }
+  .dot.green { background: var(--green); box-shadow: 0 0 8px rgba(16,185,129,.6); }
+  .dot.yellow { background: var(--yellow); box-shadow: 0 0 8px rgba(245,158,11,.5); }
+  .dot.red { background: var(--red); box-shadow: 0 0 8px rgba(239,68,68,.55); }
+
+  /* Health Dashboard */
+  .health-section {
+    background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 12px 14px; margin-bottom: 14px;
+  }
+  .section-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    cursor: pointer; user-select: none;
+  }
+  .section-head h2 { margin: 0; font-size: 14px; font-weight: 700; letter-spacing: .01em; display: flex; align-items: center; gap: 8px; }
+  .toggle-btn {
+    background: var(--surface-2); color: var(--muted); border: 1px solid var(--border);
+    border-radius: 8px; padding: 4px 10px; font-size: 12px; font-weight: 600; cursor: pointer;
+  }
+  .health-layers { margin-top: 12px; display: grid; gap: 10px; }
+  .health-layers.collapsed { display: none; }
+  .layer-title { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin-bottom: 6px; }
+  .health-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(175px, 1fr)); gap: 8px; }
+  .store-chip {
+    display: flex; flex-direction: column; gap: 4px; padding: 9px 10px;
+    background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px;
+    cursor: pointer; transition: border-color .15s, transform .12s; text-align: left; color: var(--text);
+  }
+  .store-chip:hover { border-color: var(--blue); transform: translateY(-1px); }
+  .store-chip.active { border-color: var(--green); background: rgba(16,185,129,.1); }
+  .store-chip-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 12px; font-weight: 700; }
+  .store-chip-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .store-chip-meta { display: flex; align-items: center; justify-content: space-between; font-size: 11px; color: var(--muted); }
+  .err-tag { font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 6px; }
+  .err-tag.red { background: var(--red-soft); color: #fca5a5; }
+  .err-tag.yellow { background: var(--yellow-soft); color: #fcd34d; }
+  .err-tag.green { background: var(--green-soft); color: #6ee7b7; }
+
+  /* Sticky Mobile-First Filter Bar */
+  .filters {
+    position: sticky; top: 0; z-index: 20;
+    background: rgba(11, 14, 20, 0.94); backdrop-filter: blur(10px);
+    border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 10px 12px; margin-bottom: 14px; display: grid; gap: 8px;
+  }
+  .filter-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .input, .select {
+    background: var(--surface-2); color: var(--text); border: 1px solid var(--border);
+    border-radius: 10px; padding: 9px 11px; font-size: 13px; font-family: inherit;
+    min-height: 38px;
+  }
+  .input { flex: 1 1 210px; }
+  .select { flex: 0 1 auto; }
+  .pills { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .pill {
+    background: var(--surface-2); color: var(--muted); border: 1px solid var(--border);
+    border-radius: 999px; padding: 6px 11px; font-size: 12px; font-weight: 600;
+    cursor: pointer; transition: all .15s; min-height: 32px;
+  }
+  .pill.active { background: var(--blue-soft); color: var(--blue); border-color: rgba(56,189,248,.5); }
+  .pill.hot.active { background: var(--green-soft); color: var(--green); border-color: rgba(16,185,129,.5); }
+  .pill.arb.active { background: rgba(167,139,250,.18); color: var(--purple); border-color: rgba(167,139,250,.55); }
+
+  /* Feed Grid */
+  .feed-meta { display: flex; align-items: center; justify-content: space-between; font-size: 12px; color: var(--muted); margin: 4px 2px 10px; }
+  .feed-grid { display: grid; grid-template-columns: 1fr; gap: 12px; }
+  @media (min-width: 720px) { .feed-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (min-width: 1120px) { .feed-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+
+  /* Deal Card */
+  .card {
+    background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+    overflow: hidden; display: flex; flex-direction: column;
+    content-visibility: auto; contain-intrinsic-size: 360px;
+  }
+  .card.grade-S { border-color: rgba(16, 185, 129, 0.55); box-shadow: 0 0 0 1px rgba(16,185,129,.18); }
+  .card.grade-A { border-color: rgba(56, 189, 248, 0.4); }
+  .card-top { display: flex; gap: 12px; padding: 12px; }
+  .thumb {
+    width: 88px; height: 88px; flex: 0 0 88px; border-radius: 10px;
+    background: #1f2737; object-fit: cover; border: 1px solid var(--border);
+  }
+  .thumb-fallback {
+    width: 88px; height: 88px; flex: 0 0 88px; border-radius: 10px;
+    background: linear-gradient(135deg, #1d2536, #131926); border: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: center; font-size: 24px; color: var(--muted);
+  }
+  .card-info { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 5px; }
+  .card-badges { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
+  .tag { font-size: 10px; font-weight: 800; padding: 2px 7px; border-radius: 6px; letter-spacing: .02em; }
+  .tag-grade-S { background: var(--green); color: #042219; }
+  .tag-grade-A { background: var(--blue-soft); color: var(--blue); border: 1px solid rgba(56,189,248,.4); }
+  .tag-grade-B { background: var(--yellow-soft); color: #fcd34d; }
+  .tag-grade-C { background: var(--surface-2); color: var(--muted); }
+  .tag-arb { background: rgba(167,139,250,.18); color: #ddd6fe; border: 1px solid rgba(167,139,250,.4); }
+  .tag-disc { background: var(--red-soft); color: #fca5a5; }
+  .card-title { font-size: 14px; font-weight: 700; line-height: 1.28; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .card-sub { font-size: 12px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 6px; }
+
+  .card-metrics {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
+    padding: 0 12px 10px;
+  }
+  .metric-box {
+    background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px;
+  }
+  .metric-label { font-size: 10px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+  .metric-val { font-size: 17px; font-weight: 800; margin-top: 2px; }
+  .metric-val.profit { color: var(--green); }
+  .metric-sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
+
+  .sizes-row { padding: 0 12px 10px; display: flex; flex-wrap: wrap; gap: 5px; }
+  .sz { font-size: 11px; font-weight: 600; padding: 3px 7px; border-radius: 6px; background: var(--surface-2); color: var(--muted); border: 1px solid var(--border); }
+  .sz.hot { background: var(--green-soft); color: #6ee7b7; border-color: rgba(16,185,129,.45); }
+
+  .card-actions {
+    margin-top: auto; padding: 10px 12px 12px; border-top: 1px solid var(--border);
+    display: flex; flex-wrap: wrap; gap: 6px; align-items: center;
+  }
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+    padding: 7px 10px; border-radius: 9px; font-size: 12px; font-weight: 700;
+    border: 1px solid var(--border); background: var(--surface-2); color: var(--text);
+    cursor: pointer; min-height: 34px;
+  }
+  .btn-buy { background: var(--green); color: #05261c; border-color: var(--green); flex: 1 1 auto; }
+  .btn-sku { font-family: var(--mono); background: #1e293b; color: #e2e8f0; border-color: #334155; }
+  .btn-sku:hover { border-color: var(--blue); }
+  .btn-link { font-size: 11px; padding: 6px 8px; color: var(--muted); }
+  .btn-link:hover { color: var(--text); border-color: var(--blue); }
+
+  .empty { text-align: center; padding: 48px 16px; color: var(--muted); background: var(--surface); border: 1px dashed var(--border); border-radius: var(--radius); }
+  .toast {
+    position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%) translateY(20px);
+    background: #10b981; color: #042219; font-weight: 800; font-size: 13px;
+    padding: 10px 16px; border-radius: 999px; opacity: 0; pointer-events: none;
+    transition: opacity .2s, transform .2s; z-index: 100; box-shadow: 0 8px 24px rgba(0,0,0,.45);
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="topbar">
+    <div class="brand-title">
+      <span>🎯 Perełki Fast Flip</span>
+      <span class="badge-v2">MULTI-STORE v2</span>
+    </div>
+    <div class="kpi-row" id="kpiRow"></div>
+  </header>
+
+  <section class="health-section" aria-label="Health Dashboard sklepów">
+    <div class="section-head" id="healthToggle">
+      <h2>🩺 Health Dashboard Sklepów <span id="healthBadgeSummary" style="font-weight:600;color:var(--muted);font-size:12px;"></span></h2>
+      <button type="button" class="toggle-btn" id="healthToggleBtn">Zwiń / Rozwiń</button>
+    </div>
+    <div class="health-layers" id="healthLayers"></div>
+  </section>
+
+  <section class="filters" aria-label="Filtry okazji">
+    <div class="filter-row">
+      <input type="search" id="fSearch" class="input" placeholder="Szukaj SKU (np. DD1391-100, M2002RDA), modelu, sklepu..." autocomplete="off">
+      <select id="fStore" class="select" aria-label="Sklep"><option value="">Wszystkie sklepy</option></select>
+      <select id="fMinProfit" class="select" aria-label="Min. zysk netto">
+        <option value="0">Zysk: każdy</option>
+        <option value="50">Zysk: 50+ zł</option>
+        <option value="100" selected>Zysk: 100+ zł</option>
+        <option value="150">Zysk: 150+ zł</option>
+        <option value="200">Zysk: 200+ zł</option>
+        <option value="300">Zysk: 300+ zł</option>
+      </select>
+      <select id="fSort" class="select" aria-label="Sortowanie">
+        <option value="profit">Sort: Najwyższy zysk</option>
+        <option value="roi">Sort: Najwyższe ROI %</option>
+        <option value="price">Sort: Najniższa cena</option>
+        <option value="discount">Sort: Największy rabat %</option>
+      </select>
+    </div>
+    <div class="pills" id="brandPills"></div>
+    <div class="pills" id="quickPills">
+      <button type="button" class="pill hot" id="btnHotOnly" data-active="0">🔥 Tylko rozmiary HOT (41–45)</button>
+      <button type="button" class="pill arb" id="btnArbOnly" data-active="0">⚡ Tylko Arbitraż SKU</button>
+      <button type="button" class="pill" data-layer="">Wszystkie warstwy</button>
+      <button type="button" class="pill" data-layer="pl_retail">🇵🇱 PL Sklepy</button>
+      <button type="button" class="pill" data-layer="eu_retail">🇪🇺 EU → PL</button>
+      <button type="button" class="pill" data-layer="pl_resale">♻️ Rynek Wtórny</button>
+    </div>
+  </section>
+
+  <div class="feed-meta">
+    <span id="feedCount">Ładowanie ofert...</span>
+    <span id="generatedAt"></span>
+  </div>
+
+  <main class="feed-grid" id="feedGrid"></main>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(function() {
+  const DATA = /*DASHBOARD_DATA*/null || { offers: [], arbitrage: [], health: { stores: [], green: 0, yellow: 0, red: 0, totalOffers: 0 }, enabledBrands: ['Nike', 'Jordan', 'adidas', 'New Balance', 'Asics', 'Salomon'], generatedAt: '' };
+
+  const LAYER_LABELS = {
+    pl_retail: '🇵🇱 Warstwa 1 — PL Sklepy / Outlety',
+    eu_retail: '🇪🇺 Warstwa 2 — EU Sklepy z wysyłką do PL',
+    pl_resale: '♻️ Warstwa 3 — Rynek Wtórny PL',
+  };
+
+  const state = {
+    search: '',
+    store: '',
+    brand: '',
+    layer: '',
+    hotOnly: false,
+    arbOnly: false,
+    minProfit: 0,
+    sort: 'profit',
+  };
+
+  const esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const fmtPln = n => Number.isFinite(Number(n)) ? `${Math.round(Number(n))} zł` : '—';
+
+  function lookupLinksFor(item) {
+    if (item.lookupLinks && item.lookupLinks.stockx) return item.lookupLinks;
+    const sku = item.sku || item.styleCode || '';
+    const q = encodeURIComponent(sku || `${item.brand || ''} ${item.title || ''}`.trim());
+    const qv = encodeURIComponent(sku ? `${item.brand || ''} ${sku}`.trim() : `${item.brand || ''} ${item.title || ''}`.trim());
+    return {
+      stockx: `https://stockx.com/search?s=${q}`,
+      vinted: `https://www.vinted.pl/catalog?search_text=${qv}&status_ids[]=6&status_ids[]=1`,
+      goat: `https://www.goat.com/search?query=${q}`,
+      klekt: `https://www.klekt.com/search?q=${q}`,
+    };
+  }
+
+  // Merge arbitrage cards + standalone offers into a single normalized feed
+  const arbMap = new Map();
+  for (const a of (DATA.arbitrage || [])) {
+    arbMap.set(`${a.sku}|${a.source}`, { ...a, isArbitrage: true });
+  }
+  const feedItems = [];
+  for (const a of (DATA.arbitrage || [])) {
+    feedItems.push({ ...a, isArbitrage: true, pricePLN: a.buyPricePLN });
+  }
+  for (const o of (DATA.offers || [])) {
+    if (o.sku && arbMap.has(`${o.sku}|${o.source}`)) continue;
+    const estProfit = o.originalPricePLN && o.originalPricePLN > o.totalCostPLN
+      ? Math.round((o.originalPricePLN * 0.78 - o.totalCostPLN))
+      : 0;
+    const estRoi = o.totalCostPLN > 0 ? Math.round((estProfit / o.totalCostPLN) * 100) : 0;
+    feedItems.push({
+      ...o,
+      buyPricePLN: o.pricePLN,
+      netProfitPLN: Math.max(0, estProfit),
+      roiPct: Math.max(0, estRoi),
+      marketMedianPLN: o.originalPricePLN || 0,
+      peerStoresCount: 0,
+      grade: estProfit >= 150 ? 'B' : 'C',
+      isArbitrage: false,
+      lookupLinks: lookupLinksFor(o),
+    });
+  }
+
+  // Default minProfit to 0 if no arbitrage deals exceed 100 so initial render isn't empty on small scans
+  const has100 = feedItems.some(x => Number(x.netProfitPLN || 0) >= 100);
+  state.minProfit = has100 ? 100 : 0;
+  document.getElementById('fMinProfit').value = String(state.minProfit);
+
+  function showToast(msg) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(t._timer);
+    t._timer = setTimeout(() => t.classList.remove('show'), 1800);
+  }
+
+  function copySku(sku) {
+    if (!sku) return;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(sku).then(() => showToast(`Skopiowano SKU: ${sku}`)).catch(() => fallbackCopy(sku));
+    } else {
+      fallbackCopy(sku);
+    }
+  }
+
+  function fallbackCopy(text) {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand('copy'); showToast(`Skopiowano SKU: ${text}`); } catch {}
+    document.body.removeChild(ta);
+  }
+
+  function renderTopKpis() {
+    const h = DATA.health || {};
+    const arbCount = (DATA.arbitrage || []).length;
+    document.getElementById('kpiRow').innerHTML = `
+      <span class="kpi"><span class="dot green"></span>${h.green || 0} OK</span>
+      <span class="kpi"><span class="dot yellow"></span>${h.yellow || 0} Uwaga</span>
+      <span class="kpi"><span class="dot red"></span>${h.red || 0} Błąd</span>
+      <span class="kpi">⚡ ${arbCount} Arbitraż</span>
+      <span class="kpi">📦 ${feedItems.length} Ofert</span>
+    `;
+    document.getElementById('healthBadgeSummary').textContent = `(${h.totalStores || (h.stores || []).length} sklepów)`;
+    document.getElementById('generatedAt').textContent = DATA.generatedAt ? `Aktualizacja: ${DATA.generatedAt}` : '';
+  }
+
+  function renderHealth() {
+    const stores = (DATA.health && DATA.health.stores) || [];
+    const byLayer = { pl_retail: [], eu_retail: [], pl_resale: [] };
+    for (const s of stores) {
+      (byLayer[s.layer] = byLayer[s.layer] || []).push(s);
+    }
+    const container = document.getElementById('healthLayers');
+    let html = '';
+    for (const layerKey of ['pl_retail', 'eu_retail', 'pl_resale']) {
+      const list = byLayer[layerKey] || [];
+      if (!list.length) continue;
+      html += `<div><div class="layer-title">${esc(LAYER_LABELS[layerKey] || layerKey)} (${list.length})</div><div class="health-grid">`;
+      for (const s of list) {
+        const st = s.status || 'yellow';
+        const errLabel = s.errorType && s.errorType !== 'none'
+          ? s.errorType.replace('http_', 'HTTP ').replace('zero_offers', '0 ofert').toUpperCase()
+          : `${s.latencyMs || 0} ms`;
+        const activeCls = state.store === s.storeId ? 'active' : '';
+        html += `
+          <button type="button" class="store-chip ${activeCls}" data-store-id="${esc(s.storeId)}" title="${esc(s.errorMessage || s.storeName)}">
+            <div class="store-chip-top">
+              <span style="display:flex;align-items:center;gap:6px;min-width:0;">
+                <span class="dot ${esc(st)}"></span>
+                <span class="store-chip-name">${esc(s.storeName)}</span>
+              </span>
+              <span class="err-tag ${esc(st)}">${esc(errLabel)}</span>
+            </div>
+            <div class="store-chip-meta">
+              <span>${Number(s.offersCount || 0)} ofert</span>
+              <span>HTTP ${Number(s.httpStatus || 0)}</span>
+            </div>
+          </button>`;
+      }
+      html += '</div></div>';
+    }
+    container.innerHTML = html || '<div style="font-size:12px;color:var(--muted);">Brak danych o zdrowiu sklepów.</div>';
+
+    container.querySelectorAll('.store-chip').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const id = btn.getAttribute('data-store-id') || '';
+        state.store = state.store === id ? '' : id;
+        document.getElementById('fStore').value = state.store;
+        renderHealth();
+        renderFeed();
+      });
+    });
+  }
+
+  function populateControls() {
+    const storeSel = document.getElementById('fStore');
+    const seen = new Map();
+    for (const s of ((DATA.health && DATA.health.stores) || [])) seen.set(s.storeId, s.storeName);
+    for (const item of feedItems) if (!seen.has(item.source)) seen.set(item.source, item.sourceName || item.source);
+    for (const [id, name] of [...seen.entries()].sort((a, b) => a[1].localeCompare(b[1]))) {
+      const opt = document.createElement('option');
+      opt.value = id;
+      opt.textContent = name;
+      storeSel.appendChild(opt);
+    }
+
+    const brands = DATA.enabledBrands || ['Nike', 'Jordan', 'adidas', 'New Balance', 'Asics', 'Salomon'];
+    const bp = document.getElementById('brandPills');
+    bp.innerHTML = `<button type="button" class="pill active" data-brand="">Wszystkie marki</button>` +
+      brands.map(b => `<button type="button" class="pill" data-brand="${esc(b)}">${esc(b)}</button>`).join('');
+    bp.querySelectorAll('.pill').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.brand = btn.getAttribute('data-brand') || '';
+        bp.querySelectorAll('.pill').forEach(x => x.classList.toggle('active', x === btn));
+        renderFeed();
+      });
+    });
+  }
+
+  function renderFeed() {
+    const q = state.search.trim().toLowerCase();
+    let list = feedItems.filter(item => {
+      if (state.store && item.source !== state.store) return false;
+      if (state.brand && item.brand !== state.brand) return false;
+      if (state.layer && item.layer !== state.layer) return false;
+      if (state.hotOnly && !(item.hotSizes && item.hotSizes.length)) return false;
+      if (state.arbOnly && !item.isArbitrage) return false;
+      if (Number(item.netProfitPLN || 0) < state.minProfit) return false;
+      if (q) {
+        const hay = `${item.sku || ''} ${item.brand || ''} ${item.model || ''} ${item.colorway || ''} ${item.title || ''} ${item.sourceName || ''}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+
+    list.sort((a, b) => {
+      if (state.sort === 'roi') return (b.roiPct || 0) - (a.roiPct || 0);
+      if (state.sort === 'price') return (a.totalCostPLN || 99999) - (b.totalCostPLN || 99999);
+      if (state.sort === 'discount') return (b.discountPct || 0) - (a.discountPct || 0);
+      return (b.netProfitPLN || 0) - (a.netProfitPLN || 0);
+    });
+
+    document.getElementById('feedCount').textContent = `Wyświetlono ${list.length} z ${feedItems.length} okazji`;
+    const grid = document.getElementById('feedGrid');
+    if (!list.length) {
+      grid.innerHTML = '<div class="empty">Brak okazji spełniających aktywne filtry. Zmniejsz próg zysku lub wyczyść filtr sklepu.</div>';
+      return;
+    }
+
+    grid.innerHTML = list.map(item => {
+      const sku = item.sku || item.styleCode || '';
+      const links = lookupLinksFor(item);
+      const hotSet = new Set(item.hotSizes || []);
+      const sizesHtml = (item.sizesEU || []).slice(0, 12).map(sz =>
+        `<span class="sz ${hotSet.has(sz) ? 'hot' : ''}">${esc(sz)}</span>`
+      ).join('') || '<span class="sz">Sprawdź rozmiary</span>';
+      const imgHtml = item.imageUrl
+        ? `<img class="thumb" src="${esc(item.imageUrl)}" alt="${esc(item.title)}" loading="lazy">`
+        : `<div class="thumb-fallback">👟</div>`;
+      const arbBadge = item.isArbitrage
+        ? `<span class="tag tag-arb">⚡ ARBITRAŻ (${item.peerStoresCount} sklepów • ${fmtPln(item.marketMedianPLN)})</span>`
+        : '';
+      const discBadge = item.discountPct > 0 ? `<span class="tag tag-disc">-${Math.round(item.discountPct)}%</span>` : '';
+      const shipTxt = item.shippingPLN > 0 ? `+ ${Math.round(item.shippingPLN)} zł wys.` : 'darmowa wys.';
+      const skuBtn = sku
+        ? `<button type="button" class="btn btn-sku js-copy-sku" data-sku="${esc(sku)}" title="Kliknij aby skopiować SKU">📋 ${esc(sku)}</button>`
+        : '';
+
+      return `
+        <article class="card grade-${esc(item.grade || 'C')}">
+          <div class="card-top">
+            ${imgHtml}
+            <div class="card-info">
+              <div class="card-badges">
+                <span class="tag tag-grade-${esc(item.grade || 'C')}">GRADE ${esc(item.grade || 'C')}</span>
+                ${arbBadge}
+                ${discBadge}
+              </div>
+              <div class="card-title">${esc(item.title || `${item.brand} ${item.model}`)}</div>
+              <div class="card-sub">
+                <span><b>${esc(item.brand)}</b>${item.model ? ` • ${esc(item.model)}` : ''}</span>
+                <span>🏪 ${esc(item.sourceName || item.source)}</span>
+              </div>
+            </div>
+          </div>
+          <div class="card-metrics">
+            <div class="metric-box">
+              <div class="metric-label">Koszt zakupu</div>
+              <div class="metric-val">${fmtPln(item.totalCostPLN)}</div>
+              <div class="metric-sub">${fmtPln(item.buyPricePLN)} (${shipTxt})</div>
+            </div>
+            <div class="metric-box">
+              <div class="metric-label">Zysk netto / ROI</div>
+              <div class="metric-val profit">+${fmtPln(item.netProfitPLN)}</div>
+              <div class="metric-sub">+${Math.round(item.roiPct || 0)}% ROI ${item.marketMedianPLN ? `• rynek ${fmtPln(item.marketMedianPLN)}` : ''}</div>
+            </div>
+          </div>
+          <div class="sizes-row">${sizesHtml}</div>
+          <div class="card-actions">
+            <a class="btn btn-buy" href="${esc(item.url)}" target="_blank" rel="noopener noreferrer">Kup teraz ↗</a>
+            ${skuBtn}
+            <a class="btn btn-link" href="${esc(links.stockx)}" target="_blank" rel="noopener noreferrer">StockX</a>
+            <a class="btn btn-link" href="${esc(links.vinted)}" target="_blank" rel="noopener noreferrer">Vinted</a>
+            <a class="btn btn-link" href="${esc(links.goat)}" target="_blank" rel="noopener noreferrer">GOAT</a>
+            <a class="btn btn-link" href="${esc(links.klekt)}" target="_blank" rel="noopener noreferrer">Klekt</a>
+          </div>
+        </article>`;
+    }).join('');
+
+    grid.querySelectorAll('.js-copy-sku').forEach(btn => {
+      btn.addEventListener('click', () => copySku(btn.getAttribute('data-sku') || ''));
+    });
+  }
+
+  // Event wiring
+  document.getElementById('healthToggle').addEventListener('click', () => {
+    document.getElementById('healthLayers').classList.toggle('collapsed');
+  });
+  document.getElementById('fSearch').addEventListener('input', e => { state.search = e.target.value; renderFeed(); });
+  document.getElementById('fStore').addEventListener('change', e => { state.store = e.target.value; renderHealth(); renderFeed(); });
+  document.getElementById('fMinProfit').addEventListener('change', e => { state.minProfit = Number(e.target.value) || 0; renderFeed(); });
+  document.getElementById('fSort').addEventListener('change', e => { state.sort = e.target.value; renderFeed(); });
+  document.getElementById('btnHotOnly').addEventListener('click', e => {
+    state.hotOnly = !state.hotOnly;
+    e.currentTarget.classList.toggle('active', state.hotOnly);
+    renderFeed();
+  });
+  document.getElementById('btnArbOnly').addEventListener('click', e => {
+    state.arbOnly = !state.arbOnly;
+    e.currentTarget.classList.toggle('active', state.arbOnly);
+    renderFeed();
+  });
+  document.querySelectorAll('#quickPills [data-layer]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      state.layer = btn.getAttribute('data-layer') || '';
+      document.querySelectorAll('#quickPills [data-layer]').forEach(x => x.classList.toggle('active', x === btn));
+      renderFeed();
+    });
+  });
+
+  renderTopKpis();
+  populateControls();
+  renderHealth();
+  renderFeed();
+})();
+</script>
+</body>
+</html>
