@@ -425,7 +425,7 @@ function formatDiscordPayload(deal, { priceDropPct = 0 } = {}) {
     url: deal.url || undefined,
     color: embedColor,
     fields,
-    footer: { text: 'Perelki Unified Resell Master Sniper v5 (33 Sklepy)' },
+    footer: { text: 'Perelki Unified Resell Master Sniper v8 (43 Sklepy)' },
     timestamp: new Date().toISOString(),
   };
   if (deal.imageUrl) {

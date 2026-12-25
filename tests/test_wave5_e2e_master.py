@@ -367,22 +367,22 @@ class Wave5UnifiedMasterE2ETest(unittest.TestCase):
     def tearDownClass(cls) -> None:
         cls.tmpdir.cleanup()
 
-    def test_01_all_33_stores_configured_and_registered_across_3_layers(self):
+    def test_01_all_43_stores_configured_and_registered_across_3_layers(self):
         stores = self.cfg["stores"]
-        self.assertEqual(len(stores), 33)
-        self.assertEqual(len(ADAPTER_REGISTRY), 33)
+        self.assertEqual(len(stores), 43)
+        self.assertEqual(len(ADAPTER_REGISTRY), 43)
         layers = {"pl_retail": 0, "eu_retail": 0, "pl_resale": 0}
         for s in stores:
             self.assertIn(s["adapter"], ADAPTER_REGISTRY)
             layers[s["layer"]] += 1
-        self.assertEqual(layers, {"pl_retail": 14, "eu_retail": 16, "pl_resale": 3})
+        self.assertEqual(layers, {"pl_retail": 19, "eu_retail": 21, "pl_resale": 3})
 
-    def test_02_all_30_retail_store_domains_whitelisted_in_both_engines(self):
+    def test_02_all_40_retail_store_domains_whitelisted_in_both_engines(self):
         retail_urls = []
         for s in self.cfg["stores"]:
             if s["layer"] != "pl_resale":
                 retail_urls.append((s["id"], s["urls"][0]))
-        self.assertEqual(len(retail_urls), 30)
+        self.assertEqual(len(retail_urls), 40)
 
         # Python resell_engine subdomain-aware check
         for sid, url in retail_urls:
@@ -408,13 +408,13 @@ class Wave5UnifiedMasterE2ETest(unittest.TestCase):
         )
         self.assertEqual(json.loads(r.stdout), [], f"Retail stores not whitelisted in antifake_detector.js: {r.stdout}")
 
-    def test_03_e2e_scan1_runs_all_33_stores_with_health_green_yellow_red(self):
-        self.assertTrue(self.scan1["version"].startswith(("5.", "6.")))
-        self.assertEqual(self.scan1["storesConfigured"], 33)
-        self.assertEqual(self.scan1["storesScanned"], 33)
+    def test_03_e2e_scan1_runs_all_43_stores_with_health_green_yellow_red(self):
+        self.assertTrue(self.scan1["version"].startswith(("5.", "6.", "8.")))
+        self.assertEqual(self.scan1["storesConfigured"], 43)
+        self.assertEqual(self.scan1["storesScanned"], 43)
         h = self.scan1["health"]
-        self.assertEqual(h["totalStores"], 33)
-        self.assertEqual(h["green"], 31)
+        self.assertEqual(h["totalStores"], 43)
+        self.assertEqual(h["green"], 41)
         self.assertEqual(h["yellow"], 1)
         self.assertEqual(h["red"], 1)
         red_ids = [s["storeId"] for s in h["stores"] if s["status"] == "red"]
@@ -576,8 +576,8 @@ class Wave5UnifiedMasterE2ETest(unittest.TestCase):
             )
             if fmt == "json":
                 d = json.loads(r.stdout)
-                self.assertEqual(d["storeHealthReport"]["totalStores"], 33)
-                self.assertEqual(d["storeHealthReport"]["green"], 31)
+                self.assertEqual(d["storeHealthReport"]["totalStores"], 43)
+                self.assertEqual(d["storeHealthReport"]["green"], 41)
                 self.assertEqual(d["storeHealthReport"]["red"], 1)
                 self.assertEqual(d["storeHealthReport"]["yellow"], 1)
                 self.assertGreaterEqual(d["priceDiffSummary"]["priceErrors"], 1)
@@ -589,7 +589,7 @@ class Wave5UnifiedMasterE2ETest(unittest.TestCase):
                 self.assertFalse(any(x["source"] == "vinted_pl" for x in d["top10Deals"]))
                 self.assertFalse(any(x["sourceName"] == "Vinted.pl" for x in d["priceErrorAlerts"]))
             elif fmt == "markdown":
-                self.assertIn("33", r.stdout)
+                self.assertIn("43", r.stdout)
                 self.assertIn("Błędy Cenowe", r.stdout)
                 self.assertIn("Restocki rozmiarów HOT", r.stdout)
                 self.assertIn("M2002RDA", r.stdout)
@@ -597,10 +597,10 @@ class Wave5UnifiedMasterE2ETest(unittest.TestCase):
             elif fmt == "telegram":
                 self.assertLessEqual(len(r.stdout), 4096)
                 self.assertIn("RESTOCKI ROZMIARÓW HOT", r.stdout)
-                self.assertIn("Sklepy (33)", r.stdout)
+                self.assertIn("Sklepy (43)", r.stdout)
             elif fmt == "discord":
                 emb = json.loads(r.stdout)["embeds"][0]
-                self.assertIn("33 Sklepy", emb["footer"]["text"])
+                self.assertIn("43 Sklepy", emb["footer"]["text"])
                 for f in emb["fields"]:
                     self.assertLessEqual(len(f["value"]), 1024)
 
@@ -610,7 +610,7 @@ class Wave5UnifiedMasterE2ETest(unittest.TestCase):
         self.assertTrue(idx_path.exists())
         self.assertTrue((out_dir / "data.json").exists())
         html = idx_path.read_text(encoding="utf-8")
-        self.assertTrue("UNIFIED v5 · 33 SKLEPY" in html or "UNIFIED v6 · 33 SKLEPY" in html)
+        self.assertTrue("UNIFIED v8 · 43 SKLEPY" in html or "UNIFIED v6 · 33 SKLEPY" in html)
         self.assertIn("btnDiffOnly", html)
         self.assertIn("PRICE_ERROR", html)
         self.assertIn("restockedHotSizes", html)
@@ -627,8 +627,8 @@ class Wave5UnifiedMasterE2ETest(unittest.TestCase):
     def test_13_e2e_full_9_stage_chain_data_consistency(self):
         # Single consistency check verifying all 9 pipeline artifacts agree on SKU & counts
         data_json = json.loads((self.tmp / "deals_scan2.json").read_text(encoding="utf-8"))
-        self.assertEqual(data_json["storesScanned"], 33)
-        self.assertGreaterEqual(data_json["offersCount"], 31)
+        self.assertEqual(data_json["storesScanned"], 43)
+        self.assertGreaterEqual(data_json["offersCount"], 41)
         self.assertGreaterEqual(data_json["arbitrageCount"], 5)
         self.assertGreaterEqual(data_json["resellStats"]["topGems"], 3)
         self.assertGreaterEqual(data_json["resellStats"]["benchmarkHits"], 5)
@@ -643,7 +643,7 @@ class Wave5UnifiedMasterE2ETest(unittest.TestCase):
         for req in ("scan:all", "scan:health", "digest:daily", "alerts:dry-run", "test:all"):
             self.assertIn(req, scripts, f"Missing required npm script: {req}")
 
-    def test_15_npm_scan_health_command_works_with_33_store_health_file(self):
+    def test_15_npm_scan_health_command_works_with_43_store_health_file(self):
         r = subprocess.run(
             ["npm", "run", "--silent", "scan:health", "--", "--health", str(self.health_file), "--json"],
             cwd=str(ROOT),
@@ -652,8 +652,8 @@ class Wave5UnifiedMasterE2ETest(unittest.TestCase):
             check=True,
         )
         rep = json.loads(r.stdout)
-        self.assertEqual(rep["configuredStores"], 33)
-        self.assertEqual(rep["green"], 31)
+        self.assertEqual(rep["configuredStores"], 43)
+        self.assertEqual(rep["green"], 41)
         self.assertEqual(rep["yellow"], 1)
         self.assertEqual(rep["red"], 1)
         self.assertEqual(len(rep["storesNeedingAttention"]), 2)
@@ -674,7 +674,7 @@ class Wave5UnifiedMasterE2ETest(unittest.TestCase):
         # Skip the `==> Generating...` header line before JSON
         json_start = r.stdout.index("{")
         rep = json.loads(r.stdout[json_start:])
-        self.assertEqual(rep["storeHealthReport"]["totalStores"], 33)
+        self.assertEqual(rep["storeHealthReport"]["totalStores"], 43)
         self.assertGreaterEqual(rep["priceDiffSummary"]["hotSizeRestocks"], 2)
 
     def test_17_npm_alerts_dry_run_command_works_with_scan2_fixture(self):
@@ -693,7 +693,7 @@ class Wave5UnifiedMasterE2ETest(unittest.TestCase):
         self.assertTrue(rep["dryRun"])
         self.assertGreaterEqual(rep["matchedThresholds"], 3)
 
-    def test_18_npm_lint_js_passes_all_10_scripts_and_configs(self):
+    def test_18_npm_lint_js_passes_all_21_scripts_and_configs(self):
         r = subprocess.run(
             ["npm", "run", "--silent", "lint:js"],
             cwd=str(ROOT),
@@ -701,7 +701,7 @@ class Wave5UnifiedMasterE2ETest(unittest.TestCase):
             text=True,
             check=True,
         )
-        self.assertIn("33 stores, 50 benchmarks", r.stdout)
+        self.assertIn("43 stores, 50 benchmarks", r.stdout)
 
     def test_19_infer_return_origin_for_wave5_de_uk_pl_stores(self):
         self.assertEqual(infer_return_origin("eu_retail", "afew_eu", "https://en.afew-store.com/p/1"), "de_cz")
@@ -864,12 +864,12 @@ class Wave5UnifiedMasterE2ETest(unittest.TestCase):
         self.assertTrue(out["dErr"]["allow"])
         self.assertEqual(out["dErr"]["reason"], "price_error")
 
-    def test_27_ci_workflow_validates_all_wave5_tests_scripts_and_33_stores(self):
+    def test_27_ci_workflow_validates_all_wave5_tests_scripts_and_43_stores(self):
         ci_text = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
         self.assertIn("test_price_diff_tracker.test.js", ci_text)
         self.assertIn("scripts/price_diff_tracker.js", ci_text)
         self.assertIn("scripts/perelki_cli.js", ci_text)
-        self.assertIn("== 33", ci_text)
+        self.assertIn("== 43", ci_text)
         self.assertIn("== 50", ci_text)
 
     def test_28_gitignore_protects_wave5_runtime_snapshots_and_digests(self):
@@ -877,10 +877,10 @@ class Wave5UnifiedMasterE2ETest(unittest.TestCase):
         for entry in (".env", "data/price_snapshots.json", "data/multistore_deals_prev.json", "data/daily_digest.md", "build_master/"):
             self.assertIn(entry, gi)
 
-    def test_29_all_33_adapters_instantiate_cleanly_via_build_adapters(self):
+    def test_29_all_43_adapters_instantiate_cleanly_via_build_adapters(self):
         adapters = build_adapters(self.cfg, only_enabled=True)
-        self.assertEqual(len(adapters), 33)
-        self.assertEqual(len({a.store_id for a in adapters}), 33)
+        self.assertEqual(len(adapters), 43)
+        self.assertEqual(len({a.store_id for a in adapters}), 43)
 
     def test_30_wave5_new_files_contain_zero_hardcoded_secrets(self):
         secret_patterns = [

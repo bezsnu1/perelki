@@ -300,11 +300,11 @@ test('daily_digest: integrates Price-Drop (>=25% / PRICE_ERROR) and HOT Restocks
   assert.doesNotMatch(md, /Vinted\.pl/);
 });
 
-test('antifake_detector: whitelists all 30 configured PL/EU retail store domains (zero false price anomalies)', () => {
+test('antifake_detector: whitelists all 40 configured PL/EU retail store domains (zero false price anomalies)', () => {
   const af = require('../scripts/antifake_detector.js');
   const stores = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'config', 'stores.json'), 'utf8')).stores;
   const retail = stores.filter(s => s.layer !== 'pl_resale');
-  assert.equal(retail.length, 30);
+  assert.equal(retail.length, 40);
   for (const st of retail) {
     const det = af.detectPlatform({ url: st.urls[0] });
     assert.equal(det.isAuthorizedRetail, true, `Expected ${st.id} (${st.urls[0]}) to be authorized retail`);

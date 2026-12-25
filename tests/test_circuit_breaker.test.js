@@ -111,21 +111,21 @@ test('CircuitBreaker: full OPEN -> HALF_OPEN -> CLOSED auto-recovery when probe 
   assert.equal(okDec.tripCount, 0);
 });
 
-test('CircuitBreaker: partitionStores isolates broken stores so remaining 32 stores proceed unblocked', () => {
+test('CircuitBreaker: partitionStores isolates broken stores so remaining 41 stores proceed unblocked', () => {
   const storesCfg = JSON.parse(fs.readFileSync(path.join(ROOT, 'config', 'stores.json'), 'utf8')).stores;
-  const all33 = storesCfg.map(s => s.id);
-  assert.equal(all33.length, 33);
+  const all43 = storesCfg.map(s => s.id);
+  assert.equal(all43.length, 43);
 
   const store = new cb.CircuitBreakerStore(tmpStatePath());
   const t0 = Date.parse('2026-12-25T00:00:00Z');
   store.forceOpen('sportano_pl', { errorType: 'http_403', cooldownMinutes: 60, nowMs: t0 });
   store.forceOpen('zalando_pl', { errorType: 'http_429', cooldownMinutes: 10, nowMs: t0 });
 
-  // At t0 + 20m: sportano_pl is OPEN (skipped), zalando_pl is HALF_OPEN (probe), other 31 are ACTIVE!
-  const part = store.partitionStores(all33, { nowMs: t0 + 20 * 60000, recordSkips: true });
+  // At t0 + 20m: sportano_pl is OPEN (skipped), zalando_pl is HALF_OPEN (probe), other 41 are ACTIVE!
+  const part = store.partitionStores(all43, { nowMs: t0 + 20 * 60000, recordSkips: true });
   assert.deepEqual(part.skipped, ['sportano_pl']);
   assert.deepEqual(part.probes, ['zalando_pl']);
-  assert.equal(part.active.length, 31);
+  assert.equal(part.active.length, 41);
   assert.equal(part.summary.open, 1);
   assert.equal(part.summary.halfOpen, 1);
   assert.equal(part.summary.massOutageDetected, false);

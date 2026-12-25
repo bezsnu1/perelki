@@ -41,6 +41,8 @@ TRUSTED_RETAIL_DOMAINS = frozenset({
     "afew-store.com", "sneakersnstuff.com", "nakedcph.com", "rezetstore.com", "baskets-store.com",
     "bstn.com", "endclothing.com", "sivasdescalzo.com", "solebox.com", "asos.com",
     "footpatrol.com", "size.co.uk", "courir.com", "43einhalb.com", "kith.com", "halfprice.eu",
+    "skstore.eu", "ataf.pl", "chmielna20.pl", "footshop.eu", "footshop.pl",
+    "queens.global", "sneakerbaas.com", "shinzo.paris",
     "bergzeit.pl", "8a.pl", "skalnik.pl", "decathlon.pl", "sportisimo.pl", "supersklep.pl",
     "patta.nl", "footdistrict.com", "oneblockdown.it", "caliroots.com",
 })

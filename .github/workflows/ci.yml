@@ -34,7 +34,7 @@ jobs:
       - name: Run Python test suite (unittest)
         run: python -m unittest discover -s tests -v
       - name: Run Node.js test suite
-        run: node --test tests/test_js_tools.test.js tests/test_antifake_and_pricing.test.js tests/test_price_diff_tracker.test.js tests/test_resell_finance_polish.test.js tests/test_circuit_breaker.test.js tests/test_quick_flip_evaluator.test.js tests/test_brand_size_matrix_and_chaos.test.js tests/test_wave7_readiness_and_hype.test.js
+        run: node --test tests/test_js_tools.test.js tests/test_antifake_and_pricing.test.js tests/test_price_diff_tracker.test.js tests/test_resell_finance_polish.test.js tests/test_circuit_breaker.test.js tests/test_quick_flip_evaluator.test.js tests/test_brand_size_matrix_and_chaos.test.js tests/test_wave7_readiness_and_hype.test.js tests/test_wave8_command_center_and_stores.test.js
       - name: Verify JavaScript syntax (scripts & inline dashboard JS)
         run: |
           node --check scripts/sku_extractor.js
@@ -54,6 +54,7 @@ jobs:
           node --check scripts/brand_size_matrix.js
           node --check scripts/live_readiness_check.js
           node --check scripts/hype_calendar.js
+          node --check scripts/command_center_server.js
           node --check scripts/perelki_cli.js
           node --check scripts/lens_extractor.js
           node --check scripts/code_extractor.js
@@ -80,9 +81,9 @@ jobs:
           import json, pathlib
           for p in ('package.json', 'config/stores.json', 'config/v7.json', 'data/sku_price_cache.json', 'data/resell_benchmarks.json'):
               json.loads(pathlib.Path(p).read_text(encoding='utf-8'))
-          assert len(json.loads(pathlib.Path('config/stores.json').read_text(encoding='utf-8'))['stores']) == 33
+          assert len(json.loads(pathlib.Path('config/stores.json').read_text(encoding='utf-8'))['stores']) == 43
           assert len(json.loads(pathlib.Path('data/resell_benchmarks.json').read_text(encoding='utf-8'))['models']) == 50
-          print('All JSON config (33 stores), benchmark (50 models), package.json & cache files valid')
+          print('All JSON config (43 stores), benchmark (50 models), package.json & cache files valid')
           "
       - name: Public-repo secret leak guard
         run: |

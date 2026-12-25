@@ -257,6 +257,14 @@ def find_cross_store_arbitrage(
                     )
                 else:
                     resale_ref = round(market_median * float(retail_benchmark_factor), 2)
+                    if benchmarks_data is not None:
+                        bench = find_benchmark_by_sku(sku, benchmarks_data)
+                        if bench:
+                            sz_tier_hint = "HOT" if cheapest.hotSizes else "MID"
+                            b_resale = float(((bench.get("sizes") or {}).get(sz_tier_hint) or {}).get("market_resale_pln") or 0)
+                            b_retail = float(bench.get("retail_pln") or 0)
+                            if b_resale > b_retail > 0 and b_resale > resale_ref:
+                                resale_ref = round(b_resale, 2)
             elif sku_cache is not None:
                 hit = sku_cache.lookup(brand, sku, now=now)
                 if (

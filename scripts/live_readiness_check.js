@@ -215,13 +215,13 @@ function checkEnvReadiness({ envPath = path.join(ROOT, '.env'), baseEnv = proces
 /**
  * 2. Walidacja konfiguracji wszystkich 33 sklepów (`config/stores.json`).
  */
-function checkStoresConfig({ configPath = path.join(ROOT, 'config', 'stores.json'), expectedCount = 33 } = {}) {
+function checkStoresConfig({ configPath = path.join(ROOT, 'config', 'stores.json'), expectedCount = 43 } = {}) {
   const errors = [];
   const warnings = [];
   if (!fs.existsSync(configPath)) {
     return {
       id: 'stores',
-      name: 'Konfiguracja 33 sklepów (config/stores.json)',
+      name: 'Konfiguracja 43 sklepów (config/stores.json)',
       status: 'FAIL',
       errors: [`Brak pliku konfiguracji sklepów: ${configPath}`],
       warnings,
@@ -235,7 +235,7 @@ function checkStoresConfig({ configPath = path.join(ROOT, 'config', 'stores.json
   } catch (err) {
     return {
       id: 'stores',
-      name: 'Konfiguracja 33 sklepów (config/stores.json)',
+      name: 'Konfiguracja 43 sklepów (config/stores.json)',
       status: 'FAIL',
       errors: [`Niepoprawny JSON w ${configPath}: ${err.message}`],
       warnings,
@@ -296,7 +296,7 @@ function checkStoresConfig({ configPath = path.join(ROOT, 'config', 'stores.json
   const status = errors.length > 0 ? 'FAIL' : (warnings.length > 0 ? 'WARN' : 'PASS');
   return {
     id: 'stores',
-    name: 'Konfiguracja 33 sklepów (config/stores.json)',
+    name: 'Konfiguracja 43 sklepów (config/stores.json)',
     status,
     errors,
     warnings,
@@ -309,7 +309,7 @@ function checkStoresConfig({ configPath = path.join(ROOT, 'config', 'stores.json
  */
 function checkCircuitBreakerReadiness({
   cbPath = path.join(ROOT, 'data', 'circuit_breaker.json'),
-  totalConfigured = 33,
+  totalConfigured = 43,
 } = {}) {
   const errors = [];
   const warnings = [];
@@ -526,7 +526,7 @@ async function runLiveReadinessCheck(options = {}) {
 
   const envCheck = checkEnvReadiness({ envPath, baseEnv });
   const storesCheck = checkStoresConfig({ configPath });
-  const cbCheck = checkCircuitBreakerReadiness({ cbPath, totalConfigured: storesCheck.details.total || 33 });
+  const cbCheck = checkCircuitBreakerReadiness({ cbPath, totalConfigured: storesCheck.details.total || 43 });
   const dataCheck = checkCoreDataReadiness({ benchmarksPath, skuCachePath, gitignorePath });
   const sniperCheck = await generateSniperDryRunPreview({ dealsPath, resolvedEnv: envCheck.resolvedEnv });
 

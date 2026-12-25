@@ -1,12 +1,14 @@
 {
   "name": "perelki-resell-master",
-  "version": "6.0.0",
+  "version": "8.0.0",
   "private": true,
-  "description": "Perełki Unified Resell Master v7 — 33 PL/EU Stores + Live Readiness Switchboard + Seasonal Hype Calendar & EU Heatmap + Per-Store Circuit Breaker + 6-Brand SKU + Anti-Fake + 6-Platform Pricing + Price-Drop/Restock + PL Tax/NDG & UK Customs + Win-Rate Leaderboard + Quick-Flip & Bookmarklet + Sniper Alerts + Daily Digest",
+  "description": "Perełki Unified Resell Master v8 — 43 PL/EU Stores + 1-Command Web Command Center (npm start) + Live Readiness Switchboard + Seasonal Hype Calendar & EU Heatmap + 6-Brand Sizing Matrix + Per-Store Circuit Breaker + 6-Brand SKU + Anti-Fake + 6-Platform Pricing + Price-Drop/Restock + PL Tax/NDG & UK Customs + Win-Rate Leaderboard + Quick-Flip & Bookmarklet + Sniper Alerts + Daily Digest",
   "engines": {
     "node": ">=20.0.0"
   },
   "scripts": {
+    "start": "node scripts/command_center_server.js",
+    "command-center:build": "node scripts/command_center_server.js --build-only",
     "check:live-ready": "node scripts/live_readiness_check.js",
     "hype:calendar": "node scripts/hype_calendar.js",
     "scan:all": "node scripts/perelki_cli.js scan-all",

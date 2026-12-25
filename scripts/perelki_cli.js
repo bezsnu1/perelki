@@ -36,6 +36,7 @@ const JS_SCRIPTS = [
   'scripts/brand_size_matrix.js',
   'scripts/live_readiness_check.js',
   'scripts/hype_calendar.js',
+  'scripts/command_center_server.js',
   'scripts/perelki_cli.js',
 ];
 
@@ -48,6 +49,7 @@ const NODE_TEST_FILES = [
   'tests/test_quick_flip_evaluator.test.js',
   'tests/test_brand_size_matrix_and_chaos.test.js',
   'tests/test_wave7_readiness_and_hype.test.js',
+  'tests/test_wave8_command_center_and_stores.test.js',
 ];
 
 function runOrExit(cmd, args, { label = '', cwd = ROOT } = {}) {
@@ -233,12 +235,12 @@ for html_path in ("scanner/board7.html", "scanner/flip_dashboard.html", "scanner
         pathlib.Path(tmp).unlink(missing_ok=True)
         assert r.returncode == 0, f"Inline JS syntax error in {html_path}: {r.stderr}"
 stores = json.loads(pathlib.Path("config/stores.json").read_text(encoding="utf-8"))["stores"]
-assert len(stores) == 33, f"Expected 33 stores, got {len(stores)}"
+assert len(stores) == 43, f"Expected 43 stores, got {len(stores)}"
 bench = json.loads(pathlib.Path("data/resell_benchmarks.json").read_text(encoding="utf-8"))["models"]
 assert len(bench) == 50, f"Expected 50 benchmarks, got {len(bench)}"
-print(f"OK lint-js: {len(stores)} stores, {len(bench)} benchmarks, all 20 JS scripts & 3 inline HTML apps valid.")
+print(f"OK lint-js: {len(stores)} stores, {len(bench)} benchmarks, all 21 JS scripts & 3 inline HTML apps valid.")
 `;
-  runOrExit('python3', ['-c', inlineCheck], { label: 'Checking inline HTML JS (3 apps), 33 stores & 50 benchmarks' });
+  runOrExit('python3', ['-c', inlineCheck], { label: 'Checking inline HTML JS (3 apps), 43 stores & 50 benchmarks' });
 }
 
 function cmdTestAll() {
@@ -250,14 +252,14 @@ function cmdTestAll() {
 
 function printHelp() {
   process.stdout.write(
-    'Perelki Unified Resell Master v7 CLI\n'
+    'Perelki Unified Resell Master v8 CLI\n'
     + 'Usage: node scripts/perelki_cli.js <command> [options]\n\n'
     + 'Commands:\n'
-    + '  scan-all        Run full 33-store scan + Circuit Breaker + Price-Drop/Restock + Fast Flip Dashboard\n'
-    + '  scan-health     Print 33-store Health Monitor & Circuit Breaker status summary (--json supported)\n'
+    + '  scan-all        Run full 43-store scan + Circuit Breaker + Price-Drop/Restock + Fast Flip Dashboard\n'
+    + '  scan-health     Print 43-store Health Monitor & Circuit Breaker status summary (--json supported)\n'
     + '  digest-daily    Generate Daily Resell Market Digest (Markdown/Telegram/Discord/JSON)\n'
     + '  alerts-dry-run  Run Sniper Alerts in safe dry-run mode (never sends messages)\n'
-    + '  lint-js         Run node --check on all 20 JS scripts & 3 inline HTML apps + config validation\n'
+    + '  lint-js         Run node --check on all 21 JS scripts & 3 inline HTML apps + config validation\n'
     + '  test-all        Run full Python + Node.js test suite + data integrity checks\n',
   );
 }

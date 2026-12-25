@@ -161,6 +161,11 @@
     overkill_eu: { id: 'overkill_eu', name: 'Overkill Shop (DE -> PL)', country: 'DE', zone: 'EU', currency: 'EUR', shippingNative: 9.90, freeShippingFromNative: 150.0, ddpIncluded: true, carrier: 'none', notes: 'UE (Niemcy) — 0% cła, VAT w cenie.' },
     naked_cph_eu: { id: 'naked_cph_eu', name: 'Naked Copenhagen (DK/EU -> PL)', country: 'DK', zone: 'EU', currency: 'EUR', shippingNative: 12.0, freeShippingFromNative: 200.0, ddpIncluded: true, carrier: 'none', notes: 'UE (Dania) — 0% cła, VAT w cenie.' },
     kith_eu: { id: 'kith_eu', name: 'Kith Europe (NL/EU -> PL)', country: 'NL', zone: 'EU', currency: 'EUR', shippingNative: 10.0, freeShippingFromNative: 250.0, ddpIncluded: true, carrier: 'none', notes: 'UE (Holandia) — 0% cła, VAT w cenie.' },
+    footshop_eu: { id: 'footshop_eu', name: 'Footshop (CZ/EU -> PL)', country: 'CZ', zone: 'EU', currency: 'EUR', shippingNative: 9.0, freeShippingFromNative: 140.0, ddpIncluded: true, carrier: 'none', notes: 'UE (Czechy) — 0% cła, VAT w cenie, szybka dostawa do PL.' },
+    queens_eu: { id: 'queens_eu', name: 'Queens (CZ/EU -> PL)', country: 'CZ', zone: 'EU', currency: 'EUR', shippingNative: 9.0, freeShippingFromNative: 140.0, ddpIncluded: true, carrier: 'none', notes: 'UE (Czechy) — 0% cła, VAT w cenie.' },
+    sneakerbaas_eu: { id: 'sneakerbaas_eu', name: 'Sneakerbaas (NL/EU -> PL)', country: 'NL', zone: 'EU', currency: 'EUR', shippingNative: 12.95, freeShippingFromNative: 150.0, ddpIncluded: true, carrier: 'none', notes: 'UE (Holandia) — 0% cła, VAT w cenie.' },
+    shinzo_eu: { id: 'shinzo_eu', name: 'Shinzo Paris (FR/EU -> PL)', country: 'FR', zone: 'EU', currency: 'EUR', shippingNative: 15.0, freeShippingFromNative: 200.0, ddpIncluded: true, carrier: 'none', notes: 'UE (Francja) — 0% cła, VAT w cenie.' },
+    slamjam_eu: { id: 'slamjam_eu', name: 'Slam Jam (IT/EU -> PL)', country: 'IT', zone: 'EU', currency: 'EUR', shippingNative: 15.0, freeShippingFromNative: 250.0, ddpIncluded: true, carrier: 'none', notes: 'UE (Włochy) — 0% cła, VAT w cenie.' },
 
     // --- Polska ---
     pl_domestic: { id: 'pl_domestic', name: 'Sklep PL (krajowy)', country: 'PL', zone: 'PL', currency: 'PLN', shippingNative: 0.0, freeShippingFromNative: 0.0, ddpIncluded: true, carrier: 'none', notes: 'Zakup krajowy PL — 0% cła, 0% FX.' },
@@ -188,6 +193,11 @@
     naked: 'naked_cph_eu',
     naked_cph: 'naked_cph_eu',
     kith: 'kith_eu',
+    footshop: 'footshop_eu',
+    queens: 'queens_eu',
+    sneakerbaas: 'sneakerbaas_eu',
+    shinzo: 'shinzo_eu',
+    slamjam: 'slamjam_eu',
     pl: 'pl_domestic',
   };
 

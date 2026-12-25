@@ -207,6 +207,11 @@ function buildQuickFlipHtml() {
           <option value="overkill_eu">Overkill DE (EUR — 0% cła)</option>
           <option value="naked_cph_eu">Naked CPH (EUR — 0% cła)</option>
           <option value="kith_eu">Kith EU (EUR — 0% cła)</option>
+          <option value="footshop_eu">Footshop CZ/EU (EUR — 0% cła)</option>
+          <option value="queens_eu">Queens CZ/EU (EUR — 0% cła)</option>
+          <option value="sneakerbaas_eu">Sneakerbaas NL (EUR — 0% cła)</option>
+          <option value="shinzo_eu">Shinzo Paris FR (EUR — 0% cła)</option>
+          <option value="slamjam_eu">Slam Jam IT (EUR — 0% cła)</option>
           <option value="courir_eu">Courir FR (EUR — 0% cła)</option>
         </select>
       </label>

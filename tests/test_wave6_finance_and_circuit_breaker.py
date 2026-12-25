@@ -99,7 +99,7 @@ class Wave6CircuitBreakerAndFinanceTest(unittest.TestCase):
         self.assertEqual(s1["version"], "6.0.0")
         self.assertGreater(calls1.get("sportano.pl", 0), 0)
         self.assertEqual(s1["circuitBreaker"]["open"], 0)
-        self.assertEqual(s1["storesScanned"], 33)
+        self.assertEqual(s1["storesScanned"], 43)
 
         # Scan 2 (t=+10m): sportano_pl returns 403 (#2 failure -> TRIPS OPEN for 60 min!)
         tr2, calls2 = self._make_counting_transport(sportano_status=403)
@@ -118,7 +118,7 @@ class Wave6CircuitBreakerAndFinanceTest(unittest.TestCase):
         self.assertEqual(s2["resellStats"]["circuitOpenStores"], 1)
 
         # Scan 3 (t=+25m, inside 60m cooldown): sportano_pl receives ZERO HTTP calls (0 ms skip!),
-        # while all other 32 stores scan normally without delay!
+        # while all other 42 stores scan normally without delay!
         tr3, calls3 = self._make_counting_transport(sportano_status=403)
         c3 = RateLimitedHttpClient(default_rate_limit_ms=0, max_retries=0, sleep_fn=lambda _: None, transport=tr3)
         s3 = run_scan(
@@ -134,7 +134,7 @@ class Wave6CircuitBreakerAndFinanceTest(unittest.TestCase):
         self.assertEqual(s3["resellStats"]["circuitSkippedThisRun"], 1)
         self.assertEqual(s3["health"]["circuitOpen"], 1)
         self.assertEqual(s3["health"]["skippedByCircuit"], 1)
-        self.assertEqual(s3["health"]["green"], 31)  # Other 31 healthy stores completely unaffected!
+        self.assertEqual(s3["health"]["green"], 41)  # Other 41 healthy stores completely unaffected!
         sp_rec = next(x for x in s3["health"]["stores"] if x["storeId"] == "sportano_pl")
         self.assertEqual(sp_rec["circuitState"], "open")
         self.assertEqual(sp_rec["errorType"], "circuit_open")
@@ -156,7 +156,7 @@ class Wave6CircuitBreakerAndFinanceTest(unittest.TestCase):
         )
         self.assertEqual(calls4.get("sportano.pl", 0), 1, "HALF_OPEN probe should fetch at most 1 URL!")
         # sportano_pl auto-recovered CLOSED & GREEN, while worldbox_pl hit its 4th consecutive zero_offers -> OPEN 90m!
-        self.assertEqual(s4["health"]["green"], 32)
+        self.assertEqual(s4["health"]["green"], 42)
         sp_rec4 = next(x for x in s4["health"]["stores"] if x["storeId"] == "sportano_pl")
         self.assertEqual(sp_rec4["circuitState"], "closed")
         self.assertEqual(sp_rec4["status"], "green")
@@ -265,7 +265,7 @@ class Wave6CircuitBreakerAndFinanceTest(unittest.TestCase):
         out_dir = self.tmp / "dash_v6"
         idx = render_dashboard(snap, out_dir)
         html = idx.read_text(encoding="utf-8")
-        self.assertIn("UNIFIED v6 · 33 SKLEPY", html)
+        self.assertIn("UNIFIED v8 · 43 SKLEPY", html)
         self.assertIn("tabBtnFinance", html)
         self.assertIn("viewFinance", html)
         self.assertIn("dot cooldown", html)
@@ -374,12 +374,12 @@ class Wave6CircuitBreakerAndFinanceTest(unittest.TestCase):
         self.assertEqual(lb["storesLeaderboard"][0]["label"], "HalfPrice.eu")
         self.assertGreater(lb["storesLeaderboard"][0]["efficiencyScore"], 50)
 
-    def test_12_package_json_v6_scripts_and_zero_dependencies(self):
+    def test_12_package_json_v8_scripts_and_zero_dependencies(self):
         pkg = json.loads((ROOT / "package.json").read_text(encoding="utf-8"))
-        self.assertEqual(pkg["version"], "6.0.0")
+        self.assertEqual(pkg["version"], "8.0.0")
         self.assertEqual(pkg["dependencies"], {})
         self.assertEqual(pkg["devDependencies"], {})
-        for s in ("scan:all", "scan:health", "circuit:status", "circuit:reset", "digest:daily", "alerts:dry-run", "finance:tax", "finance:import", "finance:leaderboard", "test:all"):
+        for s in ("start", "scan:all", "scan:health", "circuit:status", "circuit:reset", "digest:daily", "alerts:dry-run", "finance:tax", "finance:import", "finance:leaderboard", "test:all"):
             self.assertIn(s, pkg["scripts"])
 
     def test_13_npm_circuit_status_command_works(self):
@@ -397,7 +397,7 @@ class Wave6CircuitBreakerAndFinanceTest(unittest.TestCase):
     def test_14_npm_scan_health_reports_circuit_open_count(self):
         health_file = self.tmp / "npm_h_cb.json"
         health_file.write_text(json.dumps({
-            "totalStores": 33, "green": 31, "yellow": 1, "red": 1, "circuitOpen": 1, "totalOffers": 300,
+            "totalStores": 43, "green": 41, "yellow": 1, "red": 1, "circuitOpen": 1, "totalOffers": 300,
             "stores": [{"storeId": "sportano_pl", "storeName": "Sportano.pl", "status": "yellow", "circuitState": "open", "cooldownRemainingMin": 40, "httpStatus": 403, "errorType": "circuit_open"}],
         }), encoding="utf-8")
         r = subprocess.run(
@@ -408,20 +408,20 @@ class Wave6CircuitBreakerAndFinanceTest(unittest.TestCase):
             check=True,
         )
         rep = json.loads(r.stdout)
-        self.assertEqual(rep["configuredStores"], 33)
+        self.assertEqual(rep["configuredStores"], 43)
         self.assertEqual(rep["circuitOpen"], 1)
         self.assertEqual(rep["storesNeedingAttention"][0]["circuitState"], "open")
 
-    def test_15_npm_lint_js_validates_all_20_scripts_33_stores_50_benchmarks(self):
+    def test_15_npm_lint_js_validates_all_21_scripts_43_stores_50_benchmarks(self):
         r = subprocess.run(["npm", "run", "--silent", "lint:js"], cwd=str(ROOT), capture_output=True, text=True, check=True)
-        self.assertIn("all 20 JS scripts", r.stdout)
+        self.assertIn("all 21 JS scripts", r.stdout)
 
-    def test_16_perelki_cli_registers_all_20_js_scripts_and_8_node_test_files(self):
+    def test_16_perelki_cli_registers_all_21_js_scripts_and_9_node_test_files(self):
         js = "const c = require('./scripts/perelki_cli.js'); console.log(JSON.stringify(c));"
         r = subprocess.run(["node", "-e", js], cwd=str(ROOT), capture_output=True, text=True, check=True)
         meta = json.loads(r.stdout)
-        self.assertEqual(len(meta["JS_SCRIPTS"]), 20)
-        self.assertEqual(len(meta["NODE_TEST_FILES"]), 8)
+        self.assertEqual(len(meta["JS_SCRIPTS"]), 21)
+        self.assertEqual(len(meta["NODE_TEST_FILES"]), 9)
         self.assertIn("scripts/circuit_breaker.js", meta["JS_SCRIPTS"])
         self.assertIn("scripts/resell_tax_pl.js", meta["JS_SCRIPTS"])
         self.assertIn("scripts/quick_flip_evaluator.js", meta["JS_SCRIPTS"])
@@ -429,11 +429,13 @@ class Wave6CircuitBreakerAndFinanceTest(unittest.TestCase):
         self.assertIn("scripts/brand_size_matrix.js", meta["JS_SCRIPTS"])
         self.assertIn("scripts/live_readiness_check.js", meta["JS_SCRIPTS"])
         self.assertIn("scripts/hype_calendar.js", meta["JS_SCRIPTS"])
+        self.assertIn("scripts/command_center_server.js", meta["JS_SCRIPTS"])
         self.assertIn("tests/test_circuit_breaker.test.js", meta["NODE_TEST_FILES"])
         self.assertIn("tests/test_resell_finance_polish.test.js", meta["NODE_TEST_FILES"])
         self.assertIn("tests/test_quick_flip_evaluator.test.js", meta["NODE_TEST_FILES"])
         self.assertIn("tests/test_brand_size_matrix_and_chaos.test.js", meta["NODE_TEST_FILES"])
         self.assertIn("tests/test_wave7_readiness_and_hype.test.js", meta["NODE_TEST_FILES"])
+        self.assertIn("tests/test_wave8_command_center_and_stores.test.js", meta["NODE_TEST_FILES"])
 
     def test_17_ci_yml_includes_all_wave6_tests_and_14_js_scripts(self):
         txt = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")

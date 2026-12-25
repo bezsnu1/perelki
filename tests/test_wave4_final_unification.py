@@ -295,7 +295,7 @@ class AntiFakeAndBestPlatformIntegrationTest(unittest.TestCase):
             }
             out = render_dashboard(snap, Path(tmp) / "site")
             txt = out.read_text(encoding="utf-8")
-            self.assertTrue("UNIFIED v4" in txt or "UNIFIED v5" in txt or "UNIFIED v6" in txt)
+            self.assertTrue(any(v in txt for v in ("UNIFIED v4", "UNIFIED v5", "UNIFIED v6", "UNIFIED v8")))
             self.assertIn("Optymalna (Auto)", txt)
             self.assertIn("btnSafeOnly", txt)
             self.assertIn("tag-af-SAFE", txt)

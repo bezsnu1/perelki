@@ -324,7 +324,7 @@ def run_scan(
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Perelki Unified Resell Master Scanner (33 Stores + Circuit Breaker)")
+    parser = argparse.ArgumentParser(description="Perelki Unified Resell Master Scanner (43 Stores + Circuit Breaker)")
     parser.add_argument("--config", default="config/stores.json", help="Path to stores.json config")
     parser.add_argument("--stores", default="", help="Comma-separated store IDs to run")
     parser.add_argument("--layers", default="", help="Comma-separated layers (pl_retail,eu_retail,pl_resale)")

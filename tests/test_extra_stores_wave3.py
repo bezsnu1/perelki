@@ -99,7 +99,7 @@ class Wave3RegistryTest(unittest.TestCase):
         self.assertEqual(len(EXTRA_ADAPTERS), 10)
         self.assertEqual(len(EXTRA_EU_ADAPTERS), 8)
         self.assertEqual(len(EXTRA_PL_ADAPTERS), 2)
-        self.assertEqual(len(cfg["stores"]), 33)
+        self.assertEqual(len(cfg["stores"]), 43)
 
         for sid in NEW_STORE_IDS:
             self.assertIn(sid, by_id, f"Missing store {sid} in config/stores.json")

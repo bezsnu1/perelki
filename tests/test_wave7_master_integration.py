@@ -47,7 +47,7 @@ class Wave7ReadinessHypeAndPlaybookTest(unittest.TestCase):
         self.assertIn(rep["verdict"], ("GO", "GO_WITH_WARNINGS"))
         by_id = {c["id"]: c for c in rep["checks"]}
         self.assertEqual(by_id["stores"]["status"], "PASS")
-        self.assertEqual(by_id["stores"]["details"]["total"], 33)
+        self.assertEqual(by_id["stores"]["details"]["total"], 43)
         self.assertEqual(by_id["circuit_breaker"]["status"], "PASS")
         self.assertEqual(by_id["core_data"]["status"], "PASS")
         self.assertEqual(by_id["core_data"]["details"]["benchmarkCount"], 50)
@@ -64,7 +64,7 @@ class Wave7ReadinessHypeAndPlaybookTest(unittest.TestCase):
         )
         self.assertIn("LIVE READINESS SWITCHBOARD", r.stdout)
         self.assertIn("Podgląd alertu Sniper (--dry-run", r.stdout)
-        self.assertIn("33 skonfigurowanych", r.stdout)
+        self.assertIn("43 skonfigurowanych", r.stdout)
 
     def test_03_npm_hype_calendar_json_and_markdown_work(self):
         rj = subprocess.run(

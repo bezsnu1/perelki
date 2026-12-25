@@ -1,4 +1,4 @@
-"""Plugin registry & dynamic loader for all 33 PL, EU, and resale store adapters."""
+"""Plugin registry & dynamic loader for all 43 PL, EU, and resale store adapters."""
 from __future__ import annotations
 
 import json
@@ -12,9 +12,10 @@ from .eu_stores import EU_ADAPTERS as _BASE_EU_ADAPTERS
 from .extra_stores import EXTRA_ADAPTERS, EXTRA_EU_ADAPTERS, EXTRA_PL_ADAPTERS
 from .pl_stores import PL_ADAPTERS as _BASE_PL_ADAPTERS
 from .resale_pl import RESALE_ADAPTERS
+from .wave8_stores import WAVE8_ADAPTERS, WAVE8_EU_ADAPTERS, WAVE8_PL_ADAPTERS
 
-PL_ADAPTERS: dict[str, type[StoreAdapter]] = {**_BASE_PL_ADAPTERS, **EXTRA_PL_ADAPTERS}
-EU_ADAPTERS: dict[str, type[StoreAdapter]] = {**_BASE_EU_ADAPTERS, **EXTRA_EU_ADAPTERS}
+PL_ADAPTERS: dict[str, type[StoreAdapter]] = {**_BASE_PL_ADAPTERS, **EXTRA_PL_ADAPTERS, **WAVE8_PL_ADAPTERS}
+EU_ADAPTERS: dict[str, type[StoreAdapter]] = {**_BASE_EU_ADAPTERS, **EXTRA_EU_ADAPTERS, **WAVE8_EU_ADAPTERS}
 
 ADAPTER_REGISTRY: dict[str, type[StoreAdapter]] = {
     **PL_ADAPTERS,
@@ -105,6 +106,9 @@ __all__ = [
     "EXTRA_PL_ADAPTERS",
     "PL_ADAPTERS",
     "RESALE_ADAPTERS",
+    "WAVE8_ADAPTERS",
+    "WAVE8_EU_ADAPTERS",
+    "WAVE8_PL_ADAPTERS",
     "build_adapters",
     "create_adapter",
     "load_stores_config",

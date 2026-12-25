@@ -132,15 +132,15 @@ test('LiveReadiness: NO-GO when Circuit Breaker detects mass outage (>=65% store
     const cbPath = path.join(dir, 'mass_cb.json');
     const cfg = JSON.parse(fs.readFileSync(path.join(ROOT, 'config', 'stores.json'), 'utf8'));
     const store = new cb.CircuitBreakerStore(cbPath);
-    const outcomes = cfg.stores.slice(0, 24).map((s) => ({
+    const outcomes = cfg.stores.slice(0, 30).map((s) => ({
       storeId: s.id,
       status: 'red',
       httpStatus: 403,
       errorType: 'http_403',
     }));
     const now = Date.now();
-    store.recordBatch(outcomes, { nowMs: now, totalConfigured: 33 });
-    store.recordBatch(outcomes, { nowMs: now + 1000, totalConfigured: 33 });
+    store.recordBatch(outcomes, { nowMs: now, totalConfigured: cfg.stores.length });
+    store.recordBatch(outcomes, { nowMs: now + 1000, totalConfigured: cfg.stores.length });
     store.save();
 
     const report = await readiness.runLiveReadinessCheck({
@@ -228,7 +228,7 @@ test('LiveReadiness CLI: `--json` and `--help` work cleanly on repository defaul
   const jsonOut = execFileSync('node', ['scripts/live_readiness_check.js', '--json'], { cwd: ROOT, encoding: 'utf8' });
   const parsed = JSON.parse(jsonOut);
   assert.equal(parsed.go, true);
-  assert.equal(parsed.checks.find((c) => c.id === 'stores').details.total, 33);
+  assert.equal(parsed.checks.find((c) => c.id === 'stores').details.total, 43);
   assert.equal(parsed.checks.find((c) => c.id === 'core_data').details.benchmarkCount, 50);
 });
 

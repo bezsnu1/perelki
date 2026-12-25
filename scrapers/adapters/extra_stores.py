@@ -37,8 +37,12 @@ from ..base import (
 )
 
 
+def _as_dict(val: Any) -> dict[str, Any]:
+    return val if isinstance(val, dict) else {}
+
+
 def _try_json(body: str) -> Any:
-    s = (body or "").lstrip()
+    s = str(body or "").replace("\x00", "").lstrip("\ufeff").lstrip()
     if not s or s[0] not in "{[":
         return None
     try:
@@ -181,7 +185,7 @@ class _JdMeshUkAdapter(StoreAdapter):
                 price=cur_p,
                 original_price=orig_p,
                 currency=cur,
-                brand_hint=it.get("brand") if isinstance(it.get("brand"), str) else (it.get("brand") or {}).get("name", ""),
+                brand_hint=it.get("brand") if isinstance(it.get("brand"), str) else _as_dict(it.get("brand")).get("name", ""),
                 sku_hint=str(it.get("styleCode") or it.get("manufacturerCode") or it.get("sku") or it.get("plu") or ""),
                 colorway_hint=str(it.get("colour") or it.get("color") or ""),
                 sizes=sizes,
@@ -198,7 +202,7 @@ class _JdMeshUkAdapter(StoreAdapter):
             items = (
                 raw_json.get("products")
                 or raw_json.get("items")
-                or (raw_json.get("data") or {}).get("products")
+                or _as_dict(raw_json.get("data")).get("products")
             )
             if items is None and isinstance(raw_json.get("results"), list) and raw_json["results"]:
                 first = raw_json["results"][0]
@@ -315,7 +319,7 @@ class CourirAdapter(StoreAdapter):
             tc: dict[str, Any] = {}
             if tc_raw:
                 try:
-                    tc = json.loads(htmlmod.unescape(tc_raw))
+                    tc = _as_dict(json.loads(htmlmod.unescape(tc_raw)))
                 except ValueError:
                     tc = {}
             href_m = re.search(r'<a\b[^>]*class="[^"]*(?:product__link|name-link|thumb-link)[^"]*"[^>]*href="([^"]+)"', card, re.I) or re.search(
@@ -375,7 +379,7 @@ class FourtyThreeEinhalbAdapter(StoreAdapter):
         raw_json = _try_json(body)
         items = None
         if isinstance(raw_json, dict):
-            items = raw_json.get("products") or raw_json.get("items") or (raw_json.get("data") or {}).get("products")
+            items = raw_json.get("products") or raw_json.get("items") or _as_dict(raw_json.get("data")).get("products")
         if items is None:
             items = extract_embedded_json(body, self._PRODUCTS_RX)
 
@@ -383,7 +387,7 @@ class FourtyThreeEinhalbAdapter(StoreAdapter):
             for it in items:
                 if not isinstance(it, dict):
                     continue
-                price_d = it.get("price") if isinstance(it.get("price"), dict) else {}
+                price_d = _as_dict(it.get("price"))
                 cur_p = price_d.get("current") or price_d.get("sale") or it.get("salePrice") or it.get("price")
                 orig_p = price_d.get("regular") or price_d.get("old") or it.get("regularPrice") or it.get("oldPrice")
                 o = self.build_offer(
@@ -392,7 +396,7 @@ class FourtyThreeEinhalbAdapter(StoreAdapter):
                     price=cur_p,
                     original_price=orig_p,
                     currency=str(price_d.get("currency") or it.get("currency") or self.currency),
-                    brand_hint=it.get("brand") if isinstance(it.get("brand"), str) else (it.get("brand") or {}).get("name", ""),
+                    brand_hint=it.get("brand") if isinstance(it.get("brand"), str) else _as_dict(it.get("brand")).get("name", ""),
                     sku_hint=str(it.get("manufacturerNumber") or it.get("styleCode") or it.get("sku") or ""),
                     colorway_hint=str(it.get("color") or it.get("colorway") or ""),
                     sizes=_extract_sizes_from_node(it.get("sizes") or it.get("availableSizes") or []),
@@ -467,7 +471,7 @@ class IntersportPlAdapter(StoreAdapter):
         offers: list[NormalizedOffer] = []
         raw_json = _try_json(body)
         if isinstance(raw_json, dict):
-            items = raw_json.get("products") or raw_json.get("items") or (raw_json.get("data") or {}).get("items")
+            items = raw_json.get("products") or raw_json.get("items") or _as_dict(raw_json.get("data")).get("items")
             if isinstance(items, list):
                 for it in items:
                     if not isinstance(it, dict):
@@ -500,7 +504,7 @@ class IntersportPlAdapter(StoreAdapter):
             gtm: dict[str, Any] = {}
             if gtm_raw:
                 try:
-                    gtm = json.loads(htmlmod.unescape(gtm_raw))
+                    gtm = _as_dict(json.loads(htmlmod.unescape(gtm_raw)))
                 except ValueError:
                     gtm = {}
             href_m = re.search(r'<a\b[^>]*class="[^"]*(?:product-item-link|product-link)[^"]*"[^>]*href="([^"]+)"', card, re.I) or re.search(
@@ -547,7 +551,7 @@ class HalfPricePlAdapter(StoreAdapter):
         for it in items:
             if not isinstance(it, dict):
                 continue
-            price_d = it.get("price") if isinstance(it.get("price"), dict) else {}
+            price_d = _as_dict(it.get("price"))
             cur_p = price_d.get("final") or price_d.get("current") or it.get("salePrice") or it.get("price")
             orig_p = price_d.get("regular") or price_d.get("retail") or it.get("retailPrice") or it.get("regularPrice") or it.get("oldPrice")
             o = self.build_offer(
@@ -556,7 +560,7 @@ class HalfPricePlAdapter(StoreAdapter):
                 price=cur_p,
                 original_price=orig_p,
                 currency=str(price_d.get("currency") or it.get("currency") or self.currency),
-                brand_hint=it.get("brand") if isinstance(it.get("brand"), str) else (it.get("brand") or {}).get("name", ""),
+                brand_hint=it.get("brand") if isinstance(it.get("brand"), str) else _as_dict(it.get("brand")).get("name", ""),
                 sku_hint=str(it.get("manufacturerCode") or it.get("modelCode") or it.get("sku") or ""),
                 colorway_hint=str(it.get("color") or ""),
                 sizes=_extract_sizes_from_node(it.get("sizes") or it.get("availableSizes") or []),
@@ -570,7 +574,7 @@ class HalfPricePlAdapter(StoreAdapter):
     def parse(self, body: str, url: str) -> list[NormalizedOffer]:
         raw_json = _try_json(body)
         if isinstance(raw_json, dict):
-            items = raw_json.get("products") or raw_json.get("items") or (raw_json.get("data") or {}).get("products")
+            items = raw_json.get("products") or raw_json.get("items") or _as_dict(raw_json.get("data")).get("products")
             if isinstance(items, list):
                 parsed = self._parse_hp_items(items, url)
                 if parsed:
@@ -578,8 +582,8 @@ class HalfPricePlAdapter(StoreAdapter):
 
         nd = extract_next_data(body)
         if nd:
-            pp = (nd.get("props") or {}).get("pageProps") or {}
-            items = pp.get("products") or pp.get("items") or (pp.get("catalog") or {}).get("products")
+            pp = _as_dict(_as_dict(nd.get("props")).get("pageProps"))
+            items = pp.get("products") or pp.get("items") or _as_dict(pp.get("catalog")).get("products")
             if isinstance(items, list):
                 parsed = self._parse_hp_items(items, url)
                 if parsed:

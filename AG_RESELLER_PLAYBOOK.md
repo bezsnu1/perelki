@@ -1,13 +1,13 @@
-# 📘 Perełki Reseller Playbook — Podręcznik Operatora (v7)
+# 📘 Perełki Reseller Playbook — Podręcznik Operatora (v8)
 
-> **Dla kogo:** Właściciel / operator skanera **Perełki Unified Resell Master** (33 sklepy PL/EU/UK/P2P).  
+> **Dla kogo:** Właściciel / operator skanera **Perełki Unified Resell Master v8** (**43 sklepy** PL/EU/UK/P2P + Web Resell Command Center `npm start`).  
 > **Zasada #1 bezpieczeństwa:** To repozytorium jest **PUBLICZNE** — wszystkie klucze (`TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`, `DISCORD_WEBHOOK_URL`) trzymaj **wyłącznie** w lokalnym pliku `.env` (gitignored) lub w GitHub Actions Secrets. Nigdy nie wklejaj tokenów w kod, testy ani commity.
 
 ---
 
 ## 1. Pre-Flight Checklist (Pierwsze 5 minut po mergu do `main`)
 
-Zanim puścisz pierwszy automatyczny skan w `cron` lub GitHub Actions, odpal 1-komendowy **Live Readiness Switchboard**:
+Zanim puścisz pierwszy automatyczny skan w `cron` lub GitHub Actions, odpal 1-komendowy **Live Readiness Switchboard** i **Web Resell Command Center**:
 
 ```bash
 # 1. Pobierz najnowszy main i utwórz lokalny .env
@@ -15,25 +15,26 @@ git checkout main && git pull --ff-only origin main
 cp .env.example .env
 # Uzupełnij w .env (opcjonalnie): TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID, DISCORD_WEBHOOK_URL
 
-# 2. Pre-Flight GO / NO-GO (waliduje .env, 33 sklepy, Circuit Breaker, benchmarki + podgląd Sniper --dry-run!)
+# 2. Pre-Flight GO / NO-GO (waliduje .env, 43 sklepy, Circuit Breaker, benchmarki + podgląd Sniper --dry-run!)
 npm run check:live-ready
 # W trybie rygorystycznym (wymaga aktywnego Telegram lub Discord):
 npm run check:live-ready -- --strict
 
-# 3. Sprawdź zdrowie 33 sklepów i stan Circuit Breakera
+# 3. Sprawdź zdrowie wszystkich 43 sklepów i stan Circuit Breakera
 npm run scan:health
 npm run circuit:status
 
-# 4. Szybki próbny skan 3 sklepów + bezpieczny podgląd alertów bez wysyłki
-npm run scan:all -- --stores halfprice_pl,bstn_eu,eobuwie_pl
+# 4. Szybki próbny skan + uruchomienie lokalnego Web Resell Command Center (http://127.0.0.1:4343/)
+npm run scan:all -- --stores skstore_pl,footshop_eu,slamjam_eu,halfprice_pl,bstn_eu
 npm run alerts:dry-run
+npm start
 
-# 5. Pełna weryfikacja 614 testów i integralności JSON
+# 5. Pełna weryfikacja 709 testów (+ 803 subtestów) i integralności JSON
 npm run test:all
 ```
 
 **Interpretacja werdyktu Switchboardu:**
-- **`🟢 GO`** — `.env`, kanały alertów, 33 sklepy, Circuit Breaker i dry-run Sniper są w 100% gotowe.
+- **`🟢 GO`** — `.env`, kanały alertów, 43 sklepy, Circuit Breaker i dry-run Sniper są w 100% gotowe.
 - **`🟡 GO (Z OSTRZEŻENIAMI)`** — skaner, dashboard i Daily Digest działają w pełni poprawnie, ale brak aktywnego Telegram/Discord (lub wybrane sklepy są w cooldownie).
 - **`🔴 NO-GO`** — wykryto krytyczny bloker (np. błędny format tokena/webhooka, literówka w kursie FX typu `430` zamiast `4.30`, uszkodzony JSON lub masowa awaria Circuit Breakera). Napraw pozycje `[BLOKER]` z listy kontrolnej przed startem.
 
@@ -94,7 +95,7 @@ Moduł [`scripts/hype_calendar.js`](scripts/hype_calendar.js) (`npm run hype:cal
 
 Zanim klikniesz „Kup” w sklepie z Wielkiej Brytanii, uruchom `npm run finance:import` lub zakładkę **Quick-Flip / Finanse PL**:
 
-- **Jednolity Rynek UE (`BSTN`, `AFEW`, `43einhalb`, `Overkill`, `Asphaltgold`, `SNS`, `SVD`, `Naked CPH`, `Kith EU`, `Courir`, `Solebox`):** **`0%` cła, `0 zł` VAT importowego, `0 zł` agencji celnej**. Płacisz cenę w EUR + wysyłkę (często `0 €` powyżej `150 €`) + spread karty ~`0,5%`.
+- **Jednolity Rynek UE (`BSTN`, `AFEW`, `43einhalb`, `Overkill`, `Asphaltgold`, `SNS`, `SVD`, `Naked CPH`, `Kith EU`, `Courir`, `Solebox`, `Footshop`, `Queens`, `Sneakerbaas`, `Shinzo Paris`, `Slam Jam`):** **`0%` cła, `0 zł` VAT importowego, `0 zł` agencji celnej**. Płacisz cenę w EUR + wysyłkę (często `0 €` powyżej `140–250 €`) + spread karty ~`0,5%`.
 - **UK DDP (`END. Clothing EU`, `ASOS EU`):** cło i VAT rozliczone z góry w koszyku — `0 zł` dopłat u kuriera.
 - **UK DDU (`Footpatrol UK`, `size? UK`, `END. UK`, `Offspring UK` — GBP):**
   - Do `150 EUR` wartości towaru: `0%` cła, ALE **`+23% VAT PL`** od `(towar + wysyłka)` + **`65–75 zł` agencji celnej DHL/UPS**!
@@ -131,13 +132,13 @@ System blokuje podejrzane ogłoszenia automatycznie (`antiFakeBlocked: true`), a
 
 ## 8. Runbook Operacyjny: Circuit Breaker i Awarie Sklepów
 
-Gdy jeden z 33 sklepów zacznie zwracać `403` (WAF/Cloudflare), `429` (rate limit), `timeout` lub `0 ofert`:
+Gdy jeden z 43 sklepów zacznie zwracać `403` (WAF/Cloudflare), `429` (rate limit), `timeout` lub `0 ofert`:
 - **Co robi system automatycznie:**
   - `403` / `blocked`: 2 błędy → **60 min** cooldown (`OPEN`).
   - `429`: 2 błędy → **45 min** cooldown.
   - `timeout` / `5xx`: 3 błędy → **30 min** cooldown.
   - `0 ofert` / `parse_error`: 4 błędy → **90 min** cooldown.
-  - W stanie `OPEN` sklep jest pomijany w **`0 ms` i przy `0` żądaniach HTTP** — pozostałe 32 sklepy działają bez żadnego opóźnienia!
+  - W stanie `OPEN` sklep jest pomijany w **`0 ms` i przy `0` żądaniach HTTP** — pozostałe 42 sklepy działają bez żadnego opóźnienia!
   - Po wygaśnięciu cooldownu system wykonuje lekką sondę `HALF_OPEN` (**1 URL, 0 retry**): sukces wraca do `CLOSED`, porażka podwaja cooldown (`×2`, maks. `360 min`).
 - **Co robisz jako operator:**
   - Pojedynczy chip `⏸ COOLDOWN Xm`: **nic nie rób** — poczekaj na automatyczną sondę `HALF_OPEN`.
@@ -146,13 +147,15 @@ Gdy jeden z 33 sklepów zacznie zwracać `403` (WAF/Cloudflare), `429` (rate lim
 
 ---
 
-## 9. Kompletna Ściągawka Komend CLI (`npm run ...`)
+## 9. Kompletna Ściągawka Komend CLI (`npm ...`)
 
 ```bash
-npm run check:live-ready            # Pre-Flight GO / NO-GO (.env + 33 sklepy + CB + Sniper dry-run)
+npm start                           # Uruchom kompletny Web Resell Command Center (http://127.0.0.1:4343/)
+npm run command-center:build        # Zbuduj statyczny build_master/index.html + quick_flip.html (43 sklepy)
+npm run check:live-ready            # Pre-Flight GO / NO-GO (.env + 43 sklepy + CB + Sniper dry-run)
 npm run check:live-ready -- --strict # Tryb ścisły (wymaga aktywnego Telegram lub Discord)
-npm run scan:health                 # Raport zdrowia 33 sklepów i Circuit Breakera
-npm run scan:all                    # Pełny skan 33 sklepów + Diff + CB + budowa dashboardu
+npm run scan:health                 # Raport zdrowia 43 sklepów i Circuit Breakera
+npm run scan:all                    # Pełny skan 43 sklepów + Diff + CB + budowa dashboardu
 npm run circuit:status              # Stan Per-Store Circuit Breakera (-- --json)
 npm run circuit:reset -- --all      # Ręczny reset cooldownów (lub --store <id>)
 npm run hype:calendar               # Sezonowy kalendarz Q1–Q4 + mapa rozmiarów EU (-- --quarter Q3)
@@ -160,11 +163,11 @@ npm run alerts:dry-run              # Podgląd alertów Sniper bez wysyłki
 npm run alerts:send                 # Wysyłka alertów Sniper (Telegram + Discord)
 npm run digest:daily                # Dzienny raport rynku (-- --format telegram|discord --send)
 npm run quickflip:eval -- --price 275 --currency PLN --source vinted --sku DD1391-100 --size 43
-npm run quickflip:build             # Przebudowa samowystarczalnego scanner/quick_flip.html
+npm run quickflip:build             # Przebudowa samowystarczalnego scanner/quick_flip.html (40 domen retail)
 npm run sizing:matrix               # Macierz rozmiarowa 6 marek (US/UK/CM -> EU + GS trap guard)
 npm run finance:tax -- --input data/flip_portfolio.json --year 2026 --export-csv ewidencja_2026.csv
-npm run finance:import -- --store footpatrol_uk --price 135 --category footwear --sale 1050
+npm run finance:import -- --store footshop_eu --price 145 --category footwear --sale 980
 npm run finance:leaderboard         # Ranking Win-Rate & ROI sklepów i marek
 npm run portfolio:stats             # Statystyki Flip Portfolio
-npm run test:all                    # Pełna weryfikacja: 20 skryptów JS + 3 HTML + 636 testów + JSON
+npm run test:all                    # Pełna weryfikacja: 21 skryptów JS + 3 HTML + 709 testów + JSON
 ```

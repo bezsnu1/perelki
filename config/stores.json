@@ -316,6 +316,96 @@
       "notes": "Sklep off-price grupy CCC — glebokie przeceny na Nike, adidas, New Balance, Asics i Salomon."
     },
     {
+      "id": "skstore_pl",
+      "name": "Sklep Koszykarza (skstore.eu)",
+      "adapter": "skstore_pl",
+      "layer": "pl_retail",
+      "country": "PL",
+      "enabled": true,
+      "currency": "PLN",
+      "shippingCost": 14.99,
+      "freeShippingFrom": 299.0,
+      "rateLimitMs": 1100,
+      "extraction": "catalog_json+json_ld+html",
+      "urls": [
+        "https://skstore.eu/pl/wyprzedaz/buty",
+        "https://skstore.eu/pl/wyprzedaz/odziez"
+      ],
+      "notes": "Topowy polski sklep koszykarski — Air Jordan Retro, Nike Kobe/Dunk/AF1 i czeste wyprzedaze rozmiarow HOT."
+    },
+    {
+      "id": "ataf_pl",
+      "name": "ATAF (ataf.pl)",
+      "adapter": "ataf_pl",
+      "layer": "pl_retail",
+      "country": "PL",
+      "enabled": true,
+      "currency": "PLN",
+      "shippingCost": 14.99,
+      "freeShippingFrom": 350.0,
+      "rateLimitMs": 1100,
+      "extraction": "catalog_json+json_ld+html",
+      "urls": [
+        "https://www.ataf.pl/wyprzedaz/obuwie",
+        "https://www.ataf.pl/wyprzedaz/odziez"
+      ],
+      "notes": "Kultowy polski sklep sneakerowy — szybkie dropy i promocje na Air Jordan, Nike Dunk, NB 2002R/9060 i Asics."
+    },
+    {
+      "id": "chmielna20_pl",
+      "name": "Chmielna20 Lab (chmielna20.pl)",
+      "adapter": "chmielna20_pl",
+      "layer": "pl_retail",
+      "country": "PL",
+      "enabled": true,
+      "currency": "PLN",
+      "shippingCost": 15.0,
+      "freeShippingFrom": 350.0,
+      "rateLimitMs": 1100,
+      "extraction": "next_data+json_ld+html",
+      "urls": [
+        "https://chmielna20.pl/wyprzedaz/obuwie",
+        "https://chmielna20.pl/wyprzedaz/odziez"
+      ],
+      "notes": "Warszawski flagship streetwear — limitowane wydania Nike, Jordan, New Balance, Asics i Salomon XT-6."
+    },
+    {
+      "id": "runcolors_pl",
+      "name": "RunColors (runcolors.pl)",
+      "adapter": "runcolors_pl",
+      "layer": "pl_retail",
+      "country": "PL",
+      "enabled": true,
+      "currency": "PLN",
+      "shippingCost": 14.99,
+      "freeShippingFrom": 300.0,
+      "rateLimitMs": 1100,
+      "extraction": "catalog_json+json_ld+html",
+      "urls": [
+        "https://runcolors.pl/wyprzedaz/buty",
+        "https://runcolors.pl/wyprzedaz/odziez"
+      ],
+      "notes": "Polski specjalista sneakers/runners — mocne wyprzedaze na New Balance 2002R/1906R/9060, Asics Gel i adidas."
+    },
+    {
+      "id": "basketzone_pl",
+      "name": "BasketZone (basketzone.pl)",
+      "adapter": "basketzone_pl",
+      "layer": "pl_retail",
+      "country": "PL",
+      "enabled": true,
+      "currency": "PLN",
+      "shippingCost": 15.0,
+      "freeShippingFrom": 400.0,
+      "rateLimitMs": 1200,
+      "extraction": "catalog_json+json_ld+html",
+      "urls": [
+        "https://basketzone.pl/wyprzedaz/obuwie",
+        "https://basketzone.pl/wyprzedaz/jordan"
+      ],
+      "notes": "Specjalistyczny sklep Jordan & Nike Basketball — Retro AJ1/AJ4/Dunk oraz wyprzedaze sezonowe."
+    },
+    {
       "id": "bstn_eu",
       "name": "BSTN (DE -> PL)",
       "adapter": "bstn",
@@ -596,6 +686,94 @@
         "https://eu.kith.com/collections/sale/products.json?limit=100"
       ],
       "notes": "Europejski oddzial Kith — Shopify JSON, limitowane pary Asics, New Balance, Salomon, Nike i Jordan."
+    },
+    {
+      "id": "footshop_eu",
+      "name": "Footshop (CZ/EU -> PL)",
+      "adapter": "footshop_eu",
+      "layer": "eu_retail",
+      "country": "CZ",
+      "enabled": true,
+      "currency": "EUR",
+      "shippingCost": 9.0,
+      "freeShippingFrom": 140.0,
+      "rateLimitMs": 1100,
+      "extraction": "catalog_json+json_ld+html",
+      "urls": [
+        "https://www.footshop.eu/en/10-sale/sneakers",
+        "https://www.footshop.eu/en/10-sale/clothing"
+      ],
+      "notes": "Czeski gigant sneakerowy UE (0% cla, szybka dostawa do PL) — agresywne flash-sale na wszystkie 6 marek."
+    },
+    {
+      "id": "queens_eu",
+      "name": "Queens (CZ/EU -> PL)",
+      "adapter": "queens_eu",
+      "layer": "eu_retail",
+      "country": "CZ",
+      "enabled": true,
+      "currency": "EUR",
+      "shippingCost": 9.0,
+      "freeShippingFrom": 140.0,
+      "rateLimitMs": 1100,
+      "extraction": "catalog_json+json_ld+html",
+      "urls": [
+        "https://www.queens.global/en/sale/sneakers",
+        "https://www.queens.global/en/sale/clothing"
+      ],
+      "notes": "Czeski boutique UE (grupa Footshop, 0% cla) — mocne ceny na Nike Dunk, Jordan, NB 550/9060 i adidas."
+    },
+    {
+      "id": "sneakerbaas_eu",
+      "name": "Sneakerbaas (NL/EU -> PL)",
+      "adapter": "sneakerbaas_eu",
+      "layer": "eu_retail",
+      "country": "NL",
+      "enabled": true,
+      "currency": "EUR",
+      "shippingCost": 12.95,
+      "freeShippingFrom": 150.0,
+      "rateLimitMs": 1100,
+      "extraction": "shopify_json+json_ld+html",
+      "urls": [
+        "https://www.sneakerbaas.com/collections/sale/products.json?limit=100"
+      ],
+      "notes": "Holenderski boutique UE (Shopify JSON, 0% cla) — czeste obnizki -35/-50% na Nike Air Max, NB i Asics."
+    },
+    {
+      "id": "shinzo_eu",
+      "name": "Shinzo Paris (FR/EU -> PL)",
+      "adapter": "shinzo_eu",
+      "layer": "eu_retail",
+      "country": "FR",
+      "enabled": true,
+      "currency": "EUR",
+      "shippingCost": 15.0,
+      "freeShippingFrom": 200.0,
+      "rateLimitMs": 1200,
+      "extraction": "catalog_json+json_ld+html",
+      "urls": [
+        "https://www.shinzo.paris/en/32-sale-sneakers",
+        "https://www.shinzo.paris/en/33-sale-basketball"
+      ],
+      "notes": "Paryski Tier-0 basketball/sneaker boutique UE (0% cla) — unikatowe Jordan Retro, Nike SB/Dunk i Asics."
+    },
+    {
+      "id": "slamjam_eu",
+      "name": "Slam Jam (IT/EU -> PL)",
+      "adapter": "slamjam_eu",
+      "layer": "eu_retail",
+      "country": "IT",
+      "enabled": true,
+      "currency": "EUR",
+      "shippingCost": 15.0,
+      "freeShippingFrom": 250.0,
+      "rateLimitMs": 1200,
+      "extraction": "shopify_json+json_ld+html",
+      "urls": [
+        "https://www.slamjam.com/collections/sale-footwear/products.json?limit=100"
+      ],
+      "notes": "Mediolanski Tier-0 boutique UE (0% cla) — topowe przeceny na Salomon XT-6, Asics Gel-Kayano 14, NB i Nike."
     },
     {
       "id": "vinted_pl",

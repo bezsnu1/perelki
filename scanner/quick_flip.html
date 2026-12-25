@@ -162,6 +162,11 @@
           <option value="overkill_eu">Overkill DE (EUR — 0% cła)</option>
           <option value="naked_cph_eu">Naked CPH (EUR — 0% cła)</option>
           <option value="kith_eu">Kith EU (EUR — 0% cła)</option>
+          <option value="footshop_eu">Footshop CZ/EU (EUR — 0% cła)</option>
+          <option value="queens_eu">Queens CZ/EU (EUR — 0% cła)</option>
+          <option value="sneakerbaas_eu">Sneakerbaas NL (EUR — 0% cła)</option>
+          <option value="shinzo_eu">Shinzo Paris FR (EUR — 0% cła)</option>
+          <option value="slamjam_eu">Slam Jam IT (EUR — 0% cła)</option>
           <option value="courir_eu">Courir FR (EUR — 0% cła)</option>
         </select>
       </label>
@@ -1094,6 +1099,11 @@ if (typeof require !== 'undefined' && typeof module !== 'undefined' && require.m
     overkill_eu: { id: 'overkill_eu', name: 'Overkill Shop (DE -> PL)', country: 'DE', zone: 'EU', currency: 'EUR', shippingNative: 9.90, freeShippingFromNative: 150.0, ddpIncluded: true, carrier: 'none', notes: 'UE (Niemcy) — 0% cła, VAT w cenie.' },
     naked_cph_eu: { id: 'naked_cph_eu', name: 'Naked Copenhagen (DK/EU -> PL)', country: 'DK', zone: 'EU', currency: 'EUR', shippingNative: 12.0, freeShippingFromNative: 200.0, ddpIncluded: true, carrier: 'none', notes: 'UE (Dania) — 0% cła, VAT w cenie.' },
     kith_eu: { id: 'kith_eu', name: 'Kith Europe (NL/EU -> PL)', country: 'NL', zone: 'EU', currency: 'EUR', shippingNative: 10.0, freeShippingFromNative: 250.0, ddpIncluded: true, carrier: 'none', notes: 'UE (Holandia) — 0% cła, VAT w cenie.' },
+    footshop_eu: { id: 'footshop_eu', name: 'Footshop (CZ/EU -> PL)', country: 'CZ', zone: 'EU', currency: 'EUR', shippingNative: 9.0, freeShippingFromNative: 140.0, ddpIncluded: true, carrier: 'none', notes: 'UE (Czechy) — 0% cła, VAT w cenie, szybka dostawa do PL.' },
+    queens_eu: { id: 'queens_eu', name: 'Queens (CZ/EU -> PL)', country: 'CZ', zone: 'EU', currency: 'EUR', shippingNative: 9.0, freeShippingFromNative: 140.0, ddpIncluded: true, carrier: 'none', notes: 'UE (Czechy) — 0% cła, VAT w cenie.' },
+    sneakerbaas_eu: { id: 'sneakerbaas_eu', name: 'Sneakerbaas (NL/EU -> PL)', country: 'NL', zone: 'EU', currency: 'EUR', shippingNative: 12.95, freeShippingFromNative: 150.0, ddpIncluded: true, carrier: 'none', notes: 'UE (Holandia) — 0% cła, VAT w cenie.' },
+    shinzo_eu: { id: 'shinzo_eu', name: 'Shinzo Paris (FR/EU -> PL)', country: 'FR', zone: 'EU', currency: 'EUR', shippingNative: 15.0, freeShippingFromNative: 200.0, ddpIncluded: true, carrier: 'none', notes: 'UE (Francja) — 0% cła, VAT w cenie.' },
+    slamjam_eu: { id: 'slamjam_eu', name: 'Slam Jam (IT/EU -> PL)', country: 'IT', zone: 'EU', currency: 'EUR', shippingNative: 15.0, freeShippingFromNative: 250.0, ddpIncluded: true, carrier: 'none', notes: 'UE (Włochy) — 0% cła, VAT w cenie.' },
 
     // --- Polska ---
     pl_domestic: { id: 'pl_domestic', name: 'Sklep PL (krajowy)', country: 'PL', zone: 'PL', currency: 'PLN', shippingNative: 0.0, freeShippingFromNative: 0.0, ddpIncluded: true, carrier: 'none', notes: 'Zakup krajowy PL — 0% cła, 0% FX.' },
@@ -1121,6 +1131,11 @@ if (typeof require !== 'undefined' && typeof module !== 'undefined' && require.m
     naked: 'naked_cph_eu',
     naked_cph: 'naked_cph_eu',
     kith: 'kith_eu',
+    footshop: 'footshop_eu',
+    queens: 'queens_eu',
+    sneakerbaas: 'sneakerbaas_eu',
+    shinzo: 'shinzo_eu',
+    slamjam: 'slamjam_eu',
     pl: 'pl_domestic',
   };
 
@@ -1492,6 +1507,17 @@ if (typeof require !== 'undefined' && typeof module !== 'undefined' && require.m
     'overkillshop.com',
     'nakedcph.com',
     'kith.com',
+    'skstore.eu',
+    'ataf.pl',
+    'chmielna20.pl',
+    'runcolors.pl',
+    'basketzone.pl',
+    'footshop.eu',
+    'footshop.pl',
+    'queens.global',
+    'sneakerbaas.com',
+    'shinzo.paris',
+    'slamjam.com',
     'decathlon.pl',
     'martessport.com.pl',
     '50style.pl',
@@ -4371,6 +4397,11 @@ if (typeof require !== 'undefined' && typeof module !== 'undefined' && require.m
     ['sportano.pl', 'pl_domestic', 'PLN'],
     ['intersport.pl', 'pl_domestic', 'PLN'],
     ['halfprice.eu', 'pl_domestic', 'PLN'],
+    ['skstore.eu', 'pl_domestic', 'PLN'],
+    ['ataf.pl', 'pl_domestic', 'PLN'],
+    ['chmielna20.pl', 'pl_domestic', 'PLN'],
+    ['runcolors.pl', 'pl_domestic', 'PLN'],
+    ['basketzone.pl', 'pl_domestic', 'PLN'],
     ['nike.com', 'pl_domestic', 'PLN'],
     ['adidas.pl', 'pl_domestic', 'PLN'],
     ['bstn.com', 'bstn_eu', 'EUR'],
@@ -4387,6 +4418,12 @@ if (typeof require !== 'undefined' && typeof module !== 'undefined' && require.m
     ['overkillshop.com', 'overkill_eu', 'EUR'],
     ['nakedcph.com', 'naked_cph_eu', 'EUR'],
     ['eu.kith.com', 'kith_eu', 'EUR'],
+    ['footshop.eu', 'footshop_eu', 'EUR'],
+    ['footshop.pl', 'pl_domestic', 'PLN'],
+    ['queens.global', 'queens_eu', 'EUR'],
+    ['sneakerbaas.com', 'sneakerbaas_eu', 'EUR'],
+    ['shinzo.paris', 'shinzo_eu', 'EUR'],
+    ['slamjam.com', 'slamjam_eu', 'EUR'],
     ['courir.com', 'courir_eu', 'EUR'],
     ['footlocker.', 'footlocker_eu', 'EUR'],
     ['asos.com', 'asos_eu', 'EUR'],
@@ -4589,7 +4626,7 @@ if (typeof require !== 'undefined' && typeof module !== 'undefined' && require.m
    */
   function buildBookmarkletUri(evaluatorUrl = DEFAULT_EVALUATOR_URL) {
     const cleanBase = validateEvaluatorBaseUrl(evaluatorUrl);
-    const code = `(function(){try{var d=document,l=location,u=l.href;if(!/^https?:/i.test(u)){alert('Otwórz stronę produktu (Vinted/OLX/eobuwie/BSTN/END).');return;}var t=(d.querySelector('meta[property="og:title"]')||{}).content||d.title||'';var p=0,c='',k='',z='',ds=(d.querySelector('meta[name="description"]')||{}).content||'';var pm=d.querySelector('meta[property="product:price:amount"],meta[property="og:price:amount"]');var cm=d.querySelector('meta[property="product:price:currency"],meta[property="og:price:currency"]');var pn=function(x){var m=String(x||'').match(/\\d[\\d\\s\\u00a0.,']*/);if(!m)return 0;var s=m[0].replace(/[\\s\\u00a0']/g,'').replace(/[.,]+$/,'');if(s.indexOf(',')>-1&&s.indexOf('.')>-1)s=s.lastIndexOf(',')>s.lastIndexOf('.')?s.replace(/\\./g,'').replace(',','.'):s.replace(/,/g,'');else if(s.indexOf(',')>-1)s=s.replace(',','.');var v=Number(s);return v>0?Math.round(v*100)/100:0;};if(pm)p=pn(pm.content);if(cm)c=String(cm.content||'').toUpperCase();var es=function(x){var up=String(x||'').toUpperCase(),ps=[/\\b(\\d{4}[A-Z]\\d{3}-\\d{3})\\b/,/\\b([A-Z]{2}\\d{4}-\\d{3}|\\d{6}-\\d{3})\\b/,/\\b(L\\d{8})\\b/,/\\b((?:U|M|ML|MR|BB|W|CM|GC)\\d{3,4}[A-Z]{1,3}\\d?)\\b/,/\\b([A-Z]{2}\\d{4}|[A-Z]\\d{5})\\b/];for(var i=0;i<ps.length;i++){var m=up.match(ps[i]);if(m)return m[1];}return '';};var ld=d.querySelectorAll('script[type="application/ld+json"]');for(var i=0;i<ld.length;i++){try{var j=JSON.parse(ld[i].textContent||'{}'),arr=Array.isArray(j)?j:(j['@graph']||[j]);for(var n=0;n<arr.length;n++){var o=arr[n];if(o&&String(o['@type']||'').toLowerCase()==='product'){if(o.name)t=String(o.name);if(!k)k=es((o.sku||'')+' '+(o.mpn||''));if(!ds&&o.description)ds=String(o.description);var of=Array.isArray(o.offers)?o.offers[0]:o.offers;if(of){var pv=pn(of.price||of.lowPrice);if(pv>0){p=pv;if(of.priceCurrency)c=String(of.priceCurrency).toUpperCase();}}}}}catch(e){}}var bt=(d.body&&d.body.innerText||'').slice(0,3000);if(!p){var m1=bt.match(/(\\d[\\d\\s\\u00a0]{0,5}(?:[.,]\\d{2})?)\\s*(?:z\\u0142|zl|PLN)(?![a-zA-Z])/i),m2=bt.match(/£\\s*(\\d[\\d.,]{1,7})/),m3=bt.match(/€\\s*(\\d[\\d.,]{1,7})|(\\d[\\d.,]{1,7})\\s*(?:€|EUR\\b)/i);if(m1){p=pn(m1[1]);c=c||'PLN';}else if(m2){p=pn(m2[1]);c=c||'GBP';}else if(m3){p=pn(m3[1]||m3[2]);c=c||'EUR';}}if(!k)k=es(t+' '+u+' '+bt);var mz=(t+' '+bt).match(/(?:rozmiar|size|eu|eur)\\s*[:#-]?\\s*(?:eu\\s*)?(3[5-9](?:[.,]5|\\s+[12]\\/3)?|4[0-9](?:[.,]5|\\s+[12]\\/3)?|5[0-2](?:[.,]5)?)\\b/i);if(mz)z=mz[1].replace(',','.');var h=l.hostname.replace(/^www\\./,'').toLowerCase(),sr='pl_domestic';var hm=[['vinted.','vinted','PLN'],['olx.','olx','PLN'],['allegrolokalnie.','allegro_lokalnie','PLN'],['footpatrol.','footpatrol_uk','GBP'],['size.co.uk','size_uk','GBP'],['endclothing.com','end_clothing_eu','EUR'],['bstn.com','bstn_eu','EUR'],['sneakersnstuff.com','sns_eu','EUR'],['sivasdescalzo.com','svd_eu','EUR'],['asphaltgold.com','asphaltgold_eu','EUR'],['afew-store.com','afew_eu','EUR'],['43einhalb.com','einhalb43_eu','EUR'],['overkillshop.com','overkill_eu','EUR'],['nakedcph.com','naked_cph_eu','EUR'],['eu.kith.com','kith_eu','EUR'],['courir.com','courir_eu','EUR'],['solebox.com','solebox_eu','EUR'],['asos.com','asos_eu','EUR']];for(var j=0;j<hm.length;j++){if(h.indexOf(hm[j][0])>-1){sr=hm[j][1];if(!c)c=hm[j][2];break;}}if(sr==='end_clothing_eu'&&(c==='GBP'||/\\/(?:gb|uk)\\//i.test(u))){sr='end_clothing_uk';c='GBP';}if(!c)c='PLN';var q=new URLSearchParams();if(p)q.set('price',String(p));q.set('currency',c);if(k)q.set('sku',k);if(z)q.set('size',z);if(t)q.set('title',t.replace(/\\s+/g,' ').trim().slice(0,140));if(sr==='vinted'||sr==='olx'||sr==='allegro_lokalnie')q.set('desc',(ds||bt).replace(/\\s+/g,' ').trim().slice(0,260));q.set('source',sr);q.set('url',u.slice(0,500));window.open(${JSON.stringify(cleanBase)}+'?'+q.toString(),'_blank','noopener');}catch(err){alert('Quick-Flip error: '+(err&&err.message||err));}})();`;
+    const code = `(function(){try{var d=document,l=location,u=l.href;if(!/^https?:/i.test(u)){alert('Otwórz stronę produktu (Vinted/OLX/eobuwie/BSTN/END).');return;}var t=(d.querySelector('meta[property="og:title"]')||{}).content||d.title||'';var p=0,c='',k='',z='',ds=(d.querySelector('meta[name="description"]')||{}).content||'';var pm=d.querySelector('meta[property="product:price:amount"],meta[property="og:price:amount"]');var cm=d.querySelector('meta[property="product:price:currency"],meta[property="og:price:currency"]');var pn=function(x){var m=String(x||'').match(/\\d[\\d\\s\\u00a0.,']*/);if(!m)return 0;var s=m[0].replace(/[\\s\\u00a0']/g,'').replace(/[.,]+$/,'');if(s.indexOf(',')>-1&&s.indexOf('.')>-1)s=s.lastIndexOf(',')>s.lastIndexOf('.')?s.replace(/\\./g,'').replace(',','.'):s.replace(/,/g,'');else if(s.indexOf(',')>-1)s=s.replace(',','.');var v=Number(s);return v>0?Math.round(v*100)/100:0;};if(pm)p=pn(pm.content);if(cm)c=String(cm.content||'').toUpperCase();var es=function(x){var up=String(x||'').toUpperCase(),ps=[/\\b(\\d{4}[A-Z]\\d{3}-\\d{3})\\b/,/\\b([A-Z]{2}\\d{4}-\\d{3}|\\d{6}-\\d{3})\\b/,/\\b(L\\d{8})\\b/,/\\b((?:U|M|ML|MR|BB|W|CM|GC)\\d{3,4}[A-Z]{1,3}\\d?)\\b/,/\\b([A-Z]{2}\\d{4}|[A-Z]\\d{5})\\b/];for(var i=0;i<ps.length;i++){var m=up.match(ps[i]);if(m)return m[1];}return '';};var ld=d.querySelectorAll('script[type="application/ld+json"]');for(var i=0;i<ld.length;i++){try{var j=JSON.parse(ld[i].textContent||'{}'),arr=Array.isArray(j)?j:(j['@graph']||[j]);for(var n=0;n<arr.length;n++){var o=arr[n];if(o&&String(o['@type']||'').toLowerCase()==='product'){if(o.name)t=String(o.name);if(!k)k=es((o.sku||'')+' '+(o.mpn||''));if(!ds&&o.description)ds=String(o.description);var of=Array.isArray(o.offers)?o.offers[0]:o.offers;if(of){var pv=pn(of.price||of.lowPrice);if(pv>0){p=pv;if(of.priceCurrency)c=String(of.priceCurrency).toUpperCase();}}}}}catch(e){}}var bt=(d.body&&d.body.innerText||'').slice(0,3000);if(!p){var m1=bt.match(/(\\d[\\d\\s\\u00a0]{0,5}(?:[.,]\\d{2})?)\\s*(?:z\\u0142|zl|PLN)(?![a-zA-Z])/i),m2=bt.match(/£\\s*(\\d[\\d.,]{1,7})/),m3=bt.match(/€\\s*(\\d[\\d.,]{1,7})|(\\d[\\d.,]{1,7})\\s*(?:€|EUR\\b)/i);if(m1){p=pn(m1[1]);c=c||'PLN';}else if(m2){p=pn(m2[1]);c=c||'GBP';}else if(m3){p=pn(m3[1]||m3[2]);c=c||'EUR';}}if(!k)k=es(t+' '+u+' '+bt);var mz=(t+' '+bt).match(/(?:rozmiar|size|eu|eur)\\s*[:#-]?\\s*(?:eu\\s*)?(3[5-9](?:[.,]5|\\s+[12]\\/3)?|4[0-9](?:[.,]5|\\s+[12]\\/3)?|5[0-2](?:[.,]5)?)\\b/i);if(mz)z=mz[1].replace(',','.');var h=l.hostname.replace(/^www\\./,'').toLowerCase(),sr='pl_domestic';var hm=[['vinted.','vinted','PLN'],['olx.','olx','PLN'],['allegrolokalnie.','allegro_lokalnie','PLN'],['footpatrol.','footpatrol_uk','GBP'],['size.co.uk','size_uk','GBP'],['endclothing.com','end_clothing_eu','EUR'],['bstn.com','bstn_eu','EUR'],['sneakersnstuff.com','sns_eu','EUR'],['sivasdescalzo.com','svd_eu','EUR'],['asphaltgold.com','asphaltgold_eu','EUR'],['afew-store.com','afew_eu','EUR'],['43einhalb.com','einhalb43_eu','EUR'],['overkillshop.com','overkill_eu','EUR'],['nakedcph.com','naked_cph_eu','EUR'],['eu.kith.com','kith_eu','EUR'],['footshop.eu','footshop_eu','EUR'],['queens.global','queens_eu','EUR'],['sneakerbaas.com','sneakerbaas_eu','EUR'],['shinzo.paris','shinzo_eu','EUR'],['slamjam.com','slamjam_eu','EUR'],['courir.com','courir_eu','EUR'],['solebox.com','solebox_eu','EUR'],['asos.com','asos_eu','EUR']];for(var j=0;j<hm.length;j++){if(h.indexOf(hm[j][0])>-1){sr=hm[j][1];if(!c)c=hm[j][2];break;}}if(sr==='end_clothing_eu'&&(c==='GBP'||/\\/(?:gb|uk)\\//i.test(u))){sr='end_clothing_uk';c='GBP';}if(!c)c='PLN';var q=new URLSearchParams();if(p)q.set('price',String(p));q.set('currency',c);if(k)q.set('sku',k);if(z)q.set('size',z);if(t)q.set('title',t.replace(/\\s+/g,' ').trim().slice(0,140));if(sr==='vinted'||sr==='olx'||sr==='allegro_lokalnie')q.set('desc',(ds||bt).replace(/\\s+/g,' ').trim().slice(0,260));q.set('source',sr);q.set('url',u.slice(0,500));window.open(${JSON.stringify(cleanBase)}+'?'+q.toString(),'_blank','noopener');}catch(err){alert('Quick-Flip error: '+(err&&err.message||err));}})();`;
     return `javascript:${encodeURIComponent(code)}`;
   }
 

@@ -594,7 +594,7 @@ function formatDigestDiscord(digest) {
           { name: '🩺 Sklepy Wymagające Naprawy', value: repairText, inline: false },
           { name: '💼 Flip Portfolio Tracker', value: pfText, inline: false },
         ],
-        footer: { text: 'Perelki Unified Resell Master v5 • 33 Sklepy • Daily Digest' },
+        footer: { text: `Perelki Unified Resell Master v8 • ${h.totalStores || 43} Sklepy • Daily Digest` },
         timestamp: digest.generatedAt,
       },
     ],

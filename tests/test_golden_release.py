@@ -82,7 +82,7 @@ class GoldenReleaseAuditTest(unittest.TestCase):
         self.assertTrue(idx.exists())
         self.assertTrue(qf.exists())
         idx_html = idx.read_text(encoding="utf-8")
-        self.assertIn("UNIFIED v6 · 33 SKLEPY", idx_html)
+        self.assertIn("UNIFIED v8 · 43 SKLEPY", idx_html)
         self.assertIn('id="linkQuickFlip"', idx_html)
         self.assertIn('href="quick_flip.html"', idx_html)
         self.assertIn("tabBtnFinance", idx_html)
@@ -219,9 +219,9 @@ class GoldenReleaseAuditTest(unittest.TestCase):
         self.assertIn("quickflip:eval", pkg["scripts"])
         self.assertIn("quickflip:build", pkg["scripts"])
 
-    def test_11_all_33_store_configs_schema_and_adapter_registry_audit(self):
+    def test_11_all_43_store_configs_schema_and_adapter_registry_audit(self):
         stores = self.stores_cfg["stores"]
-        self.assertEqual(len(stores), 33)
+        self.assertEqual(len(stores), 43)
         ids = [s["id"] for s in stores]
         self.assertEqual(len(ids), len(set(ids)), "Duplicate store IDs found in config/stores.json")
 
@@ -239,35 +239,35 @@ class GoldenReleaseAuditTest(unittest.TestCase):
             urls = s.get("urls") or []
             self.assertTrue(urls and all(str(u).startswith("https://") for u in urls), f"Invalid URLs for {s['id']}")
 
-        self.assertEqual(layer_counts, {"pl_retail": 14, "eu_retail": 16, "pl_resale": 3})
+        self.assertEqual(layer_counts, {"pl_retail": 19, "eu_retail": 21, "pl_resale": 3})
 
         adapters = build_adapters(self.stores_cfg)
-        self.assertEqual(len(adapters), 33)
+        self.assertEqual(len(adapters), 43)
         self.assertEqual({a.store_id for a in adapters}, set(ids))
 
-    def test_12_circuit_breaker_handles_all_33_configured_stores_cleanly(self):
-        cb_path = self.tmp / "all33_cb.json"
+    def test_12_circuit_breaker_handles_all_43_configured_stores_cleanly(self):
+        cb_path = self.tmp / "all43_cb.json"
         ids = [s["id"] for s in self.stores_cfg["stores"]]
         t0 = 1798250000000
 
-        # Initially all 33 stores active
+        # Initially all 43 stores active
         plan0 = check_circuit_breaker(ids, state_path=cb_path, now_ms=t0)
-        self.assertEqual(len(plan0["active"]), 33)
+        self.assertEqual(len(plan0["active"]), 43)
         self.assertEqual(plan0["skipped"], [])
 
-        # Trip 2 stores (403 x2) while 31 stay healthy
+        # Trip 2 stores (403 x2) while 41 stay healthy
         for step in range(2):
             outcomes = [
                 {"storeId": sid, "status": "red" if sid in ("sportano_pl", "footpatrol_uk") else "green", "httpStatus": 403 if sid in ("sportano_pl", "footpatrol_uk") else 200, "errorType": "http_403" if sid in ("sportano_pl", "footpatrol_uk") else "none"}
                 for sid in ids
             ]
-            res = update_circuit_breaker(outcomes, state_path=cb_path, save_state=True, total_configured=33, now_ms=t0 + step * 1000)
+            res = update_circuit_breaker(outcomes, state_path=cb_path, save_state=True, total_configured=43, now_ms=t0 + step * 1000)
 
         self.assertEqual(res["summary"]["open"], 2)
         self.assertFalse(res["summary"]["massOutageDetected"])
         plan1 = check_circuit_breaker(ids, state_path=cb_path, now_ms=t0 + 5 * 60_000)
         self.assertEqual(set(plan1["skipped"]), {"sportano_pl", "footpatrol_uk"})
-        self.assertEqual(len(plan1["active"]), 31)
+        self.assertEqual(len(plan1["active"]), 41)
 
     def test_13_all_50_resell_benchmarks_schema_integrity(self):
         raw = json.loads((ROOT / "data" / "resell_benchmarks.json").read_text(encoding="utf-8"))
@@ -406,9 +406,9 @@ class GoldenReleaseAuditTest(unittest.TestCase):
             check=True,
         )
         rep = json.loads(r.stdout)
-        self.assertEqual(rep["configuredStores"], 33)
-        self.assertEqual(rep["enabledStores"], 33)
-        self.assertEqual(rep["layers"], {"pl_retail": 14, "eu_retail": 16, "pl_resale": 3})
+        self.assertEqual(rep["configuredStores"], 43)
+        self.assertEqual(rep["enabledStores"], 43)
+        self.assertEqual(rep["layers"], {"pl_retail": 19, "eu_retail": 21, "pl_resale": 3})
         self.assertEqual(rep["circuitOpen"], 0)
         self.assertFalse(rep["massOutageDetected"])
 
