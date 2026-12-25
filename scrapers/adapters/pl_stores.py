@@ -41,8 +41,16 @@ def _split_chunks(body: str, start_rx: re.Pattern[str], max_len: int = 18000) ->
     return out
 
 
+def _as_list(val: Any) -> list[Any]:
+    return val if isinstance(val, list) else []
+
+
+def _as_dict(val: Any) -> dict[str, Any]:
+    return val if isinstance(val, dict) else {}
+
+
 def _try_json(body: str) -> Any:
-    s = (body or "").lstrip()
+    s = (body or "").replace("\x00", "").lstrip("\ufeff").lstrip()
     if not s or s[0] not in "{[":
         return None
     try:
@@ -77,15 +85,16 @@ class EobuwieAdapter(StoreAdapter):
                 orig_p = price_obj.get("regular") or price_obj.get("original") or it.get("regularPrice") or it.get("oldPrice")
                 sizes = [
                     str(s.get("label") or s.get("size") or s.get("eu") or s) if isinstance(s, dict) else str(s)
-                    for s in (it.get("sizes") or it.get("availableSizes") or [])
+                    for s in (_as_list(it.get("sizes")) or _as_list(it.get("availableSizes")))
                     if not (isinstance(s, dict) and s.get("available") is False)
                 ]
+                brand_v = it.get("brand")
                 o = self.build_offer(
                     title=it.get("name") or it.get("title") or "",
                     url=it.get("url") or it.get("slug") or "",
                     price=final_p,
                     original_price=orig_p,
-                    brand_hint=it.get("brand") if isinstance(it.get("brand"), str) else (it.get("brand") or {}).get("name", ""),
+                    brand_hint=brand_v if isinstance(brand_v, str) else _as_dict(brand_v).get("name", ""),
                     sku_hint=str(it.get("sku") or it.get("manufacturerCode") or it.get("producerCode") or ""),
                     colorway_hint=str(it.get("color") or ""),
                     sizes=sizes,
@@ -140,16 +149,17 @@ class ModivoAdapter(StoreAdapter):
             for it in items:
                 if not isinstance(it, dict):
                     continue
-                price_d = it.get("price") if isinstance(it.get("price"), dict) else {}
+                price_d = _as_dict(it.get("price"))
+                brand_v = it.get("brand")
                 o = self.build_offer(
                     title=it.get("name") or it.get("title") or "",
                     url=it.get("url") or "",
                     price=price_d.get("final") or it.get("finalPrice") or it.get("price"),
                     original_price=price_d.get("regular") or it.get("regularPrice") or it.get("oldPrice"),
-                    brand_hint=it.get("brand") if isinstance(it.get("brand"), str) else (it.get("brand") or {}).get("name", ""),
+                    brand_hint=brand_v if isinstance(brand_v, str) else _as_dict(brand_v).get("name", ""),
                     sku_hint=str(it.get("sku") or it.get("manufacturerCode") or ""),
                     colorway_hint=str(it.get("color") or ""),
-                    sizes=[str(s.get("name") or s) if isinstance(s, dict) else str(s) for s in (it.get("sizes") or [])],
+                    sizes=[str(s.get("name") or s) if isinstance(s, dict) else str(s) for s in _as_list(it.get("sizes"))],
                     image_url=it.get("image") or "",
                     base_url=url,
                 )
@@ -200,6 +210,9 @@ class SizeerAdapter(StoreAdapter):
         raw_json = _try_json(body)
         if isinstance(raw_json, dict) and isinstance(raw_json.get("products"), list):
             for it in raw_json["products"]:
+                if not isinstance(it, dict):
+                    continue
+                raw_sizes = it.get("sizes")
                 o = self.build_offer(
                     title=it.get("name") or "",
                     url=it.get("url") or "",
@@ -207,7 +220,7 @@ class SizeerAdapter(StoreAdapter):
                     original_price=it.get("oldPrice") or it.get("regularPrice"),
                     brand_hint=it.get("brand") or "",
                     sku_hint=str(it.get("mpn") or it.get("sku") or it.get("code") or ""),
-                    sizes=it.get("sizes") or [],
+                    sizes=raw_sizes if isinstance(raw_sizes, list) else [],
                     image_url=it.get("image") or "",
                     base_url=url,
                 )
@@ -227,7 +240,8 @@ class SizeerAdapter(StoreAdapter):
             gtm: dict[str, Any] = {}
             if gtm_raw:
                 try:
-                    gtm = json.loads(htmlmod.unescape(gtm_raw))
+                    parsed_gtm = json.loads(htmlmod.unescape(gtm_raw))
+                    gtm = parsed_gtm if isinstance(parsed_gtm, dict) else {}
                 except ValueError:
                     gtm = {}
             href_m = re.search(r'<a\b[^>]*href="([^"]+)"', card, re.I)
@@ -240,6 +254,7 @@ class SizeerAdapter(StoreAdapter):
             price = gtm.get("price") or (price_m.group(1) if price_m else 0)
             orig = gtm.get("oldPrice") or (old_m.group(1) if old_m else None)
             if title and price and (href_m or gtm.get("url")):
+                gtm_sizes = gtm.get("sizes")
                 o = self.build_offer(
                     title=title,
                     url=href_m.group(1) if href_m else gtm.get("url", ""),
@@ -247,7 +262,7 @@ class SizeerAdapter(StoreAdapter):
                     original_price=orig,
                     brand_hint=gtm.get("brand") or "",
                     sku_hint=str(gtm.get("mpn") or gtm.get("sku") or extract_attr(card[:400], "data-mpn")),
-                    sizes=sizes or gtm.get("sizes") or [],
+                    sizes=sizes or (gtm_sizes if isinstance(gtm_sizes, list) else []),
                     image_url=img_m.group(1) if img_m else "",
                     base_url=url,
                 )
@@ -270,6 +285,9 @@ class JdSportsPlAdapter(StoreAdapter):
         raw_json = _try_json(body)
         if isinstance(raw_json, dict) and isinstance(raw_json.get("products"), list):
             for it in raw_json["products"]:
+                if not isinstance(it, dict):
+                    continue
+                raw_sizes = it.get("sizes")
                 o = self.build_offer(
                     title=it.get("name") or it.get("title") or "",
                     url=it.get("url") or "",
@@ -277,7 +295,7 @@ class JdSportsPlAdapter(StoreAdapter):
                     original_price=it.get("wasPrice") or it.get("originalPrice"),
                     brand_hint=it.get("brand") or "",
                     sku_hint=str(it.get("mpn") or it.get("sku") or ""),
-                    sizes=it.get("sizes") or [],
+                    sizes=raw_sizes if isinstance(raw_sizes, list) else [],
                     image_url=it.get("image") or "",
                     base_url=url,
                 )
@@ -375,11 +393,12 @@ class PrmAdapter(StoreAdapter):
             for it in items:
                 if not isinstance(it, dict):
                     continue
-                price_val = it.get("price") or (it.get("prices") or {}).get("sale")
-                orig_val = it.get("priceRegular") or it.get("regularPrice") or (it.get("prices") or {}).get("regular")
+                prices_d = _as_dict(it.get("prices"))
+                price_val = it.get("price") or prices_d.get("sale")
+                orig_val = it.get("priceRegular") or it.get("regularPrice") or prices_d.get("regular")
                 sizes = [
                     str(s.get("name") or s.get("eu") or s) if isinstance(s, dict) else str(s)
-                    for s in (it.get("sizes") or [])
+                    for s in _as_list(it.get("sizes"))
                     if not (isinstance(s, dict) and s.get("available") is False)
                 ]
                 o = self.build_offer(
@@ -436,22 +455,23 @@ class Ws2Adapter(StoreAdapter):
         if isinstance(raw_json, dict):
             products = raw_json.get("products") or raw_json.get("items")
         elif next_data:
-            pp = (next_data.get("props") or {}).get("pageProps") or {}
-            products = pp.get("products") or (pp.get("catalog") or {}).get("items")
+            pp = _as_dict(_as_dict(next_data.get("props")).get("pageProps"))
+            products = pp.get("products") or _as_dict(pp.get("catalog")).get("items")
 
         if isinstance(products, list):
             for it in products:
                 if not isinstance(it, dict):
                     continue
+                brand_v = it.get("brand")
                 o = self.build_offer(
                     title=it.get("name") or it.get("title") or "",
                     url=it.get("url") or it.get("slug") or "",
                     price=it.get("salePrice") or it.get("price"),
                     original_price=it.get("regularPrice") or it.get("oldPrice"),
-                    brand_hint=it.get("brand") if isinstance(it.get("brand"), str) else (it.get("brand") or {}).get("name", ""),
+                    brand_hint=brand_v if isinstance(brand_v, str) else _as_dict(brand_v).get("name", ""),
                     sku_hint=str(it.get("sku") or it.get("styleCode") or it.get("code") or ""),
                     colorway_hint=str(it.get("colorway") or it.get("color") or ""),
-                    sizes=[str(s.get("eu") or s.get("label") or s) if isinstance(s, dict) else str(s) for s in (it.get("sizes") or [])],
+                    sizes=[str(s.get("eu") or s.get("label") or s) if isinstance(s, dict) else str(s) for s in _as_list(it.get("sizes"))],
                     image_url=it.get("image") or it.get("thumbnail") or "",
                     base_url=url,
                 )
@@ -540,15 +560,16 @@ class ZalandoPlAdapter(StoreAdapter):
             for it in articles:
                 if not isinstance(it, dict):
                     continue
-                price_obj = it.get("price") if isinstance(it.get("price"), dict) else {}
+                price_obj = _as_dict(it.get("price"))
                 cur_p = price_obj.get("promotional") or price_obj.get("current") or price_obj.get("original") or it.get("price")
                 orig_p = price_obj.get("original") or price_obj.get("previous") or it.get("originalPrice")
                 sizes = [
                     str(s.get("size") or s.get("eu") or s) if isinstance(s, dict) else str(s)
-                    for s in (it.get("sizes") or it.get("simples") or [])
+                    for s in (_as_list(it.get("sizes")) or _as_list(it.get("simples")))
                     if not (isinstance(s, dict) and s.get("available") is False)
                 ]
-                brand_hint = it.get("brand_name") or (it.get("brand") or {}).get("name", "") if isinstance(it.get("brand"), dict) else str(it.get("brand_name") or it.get("brand") or "")
+                brand_v = it.get("brand")
+                brand_hint = it.get("brand_name") or (_as_dict(brand_v).get("name", "") if isinstance(brand_v, dict) else str(brand_v or ""))
                 o = self.build_offer(
                     title=it.get("name") or it.get("title") or "",
                     url=it.get("url_key") or it.get("url") or it.get("uri") or "",
@@ -604,19 +625,19 @@ class NikePlAdapter(StoreAdapter):
             for prod in prods:
                 if not isinstance(prod, dict):
                     continue
-                copy = prod.get("copy") or {}
-                prices = prod.get("prices") or {}
+                copy = _as_dict(prod.get("copy"))
+                prices = _as_dict(prod.get("prices"))
                 title = copy.get("title") or prod.get("title") or ""
                 subtitle = copy.get("subTitle") or prod.get("subtitle") or ""
                 full_title = f"{title} {subtitle}".strip()
-                pdp = prod.get("pdpUrl") or {}
+                pdp = prod.get("pdpUrl")
                 p_url = pdp.get("url") if isinstance(pdp, dict) else (prod.get("url") or "")
-                img_obj = prod.get("colorwayImages") or {}
+                img_obj = _as_dict(prod.get("colorwayImages"))
                 img = img_obj.get("squarishURL") or img_obj.get("portraitURL") or prod.get("image") or ""
                 cur_p = prices.get("currentPrice") or prices.get("discountedPrice") or prod.get("currentPrice")
                 orig_p = prices.get("initialPrice") or prices.get("fullPrice") or prod.get("fullPrice")
                 sku = str(prod.get("productCode") or prod.get("styleColor") or prod.get("sku") or "")
-                sizes = [str(s) for s in (prod.get("sizes") or prod.get("availableSizes") or [])]
+                sizes = [str(s) for s in (_as_list(prod.get("sizes")) or _as_list(prod.get("availableSizes")))]
                 o = self.build_offer(
                     title=full_title,
                     url=p_url,
@@ -644,15 +665,21 @@ class NikePlAdapter(StoreAdapter):
             if isinstance(raw_json.get("objects"), list):
                 offers: list[NormalizedOffer] = []
                 for obj in raw_json["objects"]:
-                    for pi in obj.get("productInfo") or []:
-                        mp = pi.get("merchProduct") or {}
-                        mp_price = pi.get("merchPrice") or {}
-                        pc = pi.get("productContent") or {}
-                        sizes = [
-                            str(sk.get("nikeSize") or sk.get("countrySpecifications", [{}])[0].get("localizedSize", ""))
-                            for sk in (pi.get("skus") or [])
-                            if sk.get("available", True)
-                        ]
+                    if not isinstance(obj, dict):
+                        continue
+                    for pi in _as_list(obj.get("productInfo")):
+                        if not isinstance(pi, dict):
+                            continue
+                        mp = _as_dict(pi.get("merchProduct"))
+                        mp_price = _as_dict(pi.get("merchPrice"))
+                        pc = _as_dict(pi.get("productContent"))
+                        sizes: list[str] = []
+                        for sk in _as_list(pi.get("skus")):
+                            if not isinstance(sk, dict) or not sk.get("available", True):
+                                continue
+                            cs = _as_list(sk.get("countrySpecifications"))
+                            loc = _as_dict(cs[0]).get("localizedSize", "") if cs else ""
+                            sizes.append(str(sk.get("nikeSize") or loc))
                         title = pc.get("fullTitle") or pc.get("title") or ""
                         o = self.build_offer(
                             title=title,
@@ -664,7 +691,7 @@ class NikePlAdapter(StoreAdapter):
                             sku_hint=str(mp.get("styleColor") or ""),
                             colorway_hint=str(pc.get("colorDescription") or ""),
                             sizes=sizes,
-                            image_url=(pi.get("imageUrls") or {}).get("productImageUrl", ""),
+                            image_url=_as_dict(pi.get("imageUrls")).get("productImageUrl", ""),
                             base_url=url,
                         )
                         if o:
@@ -674,9 +701,9 @@ class NikePlAdapter(StoreAdapter):
 
         next_data = extract_next_data(body)
         if next_data:
-            pp = (next_data.get("props") or {}).get("pageProps") or {}
-            init_state = pp.get("initialState") or {}
-            wall = init_state.get("Wall") or pp.get("wall") or {}
+            pp = _as_dict(_as_dict(next_data.get("props")).get("pageProps"))
+            init_state = _as_dict(pp.get("initialState"))
+            wall = _as_dict(init_state.get("Wall")) or _as_dict(pp.get("wall"))
             groupings = wall.get("productGroupings") or pp.get("productGroupings") or []
             if isinstance(groupings, list) and groupings:
                 res = self._parse_groupings(groupings, url)
@@ -714,8 +741,8 @@ class AdidasPlAdapter(StoreAdapter):
                     brand_hint="adidas",
                     sku_hint=str(it.get("productId") or it.get("article") or it.get("sku") or ""),
                     colorway_hint=str(it.get("color") or it.get("subTitle") or ""),
-                    sizes=[str(s) for s in (it.get("sizes") or it.get("availableSizes") or [])],
-                    image_url=(it.get("image") or {}).get("src", "") if isinstance(it.get("image"), dict) else str(it.get("image") or ""),
+                    sizes=[str(s) for s in (_as_list(it.get("sizes")) or _as_list(it.get("availableSizes")))],
+                    image_url=_as_dict(it.get("image")).get("src", "") if isinstance(it.get("image"), dict) else str(it.get("image") or ""),
                     base_url=url,
                 )
                 if o:

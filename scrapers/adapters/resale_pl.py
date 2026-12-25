@@ -124,8 +124,10 @@ class OlxPlAdapter(StoreAdapter):
     _PRERENDER_RX = re.compile(r'window\.__PRERENDERED_STATE__\s*=\s*')
     _CARD_RX = re.compile(r'<div\b[^>]*data-cy=["\']l-card["\']', re.I)
 
-    def _extract_olx_param(self, params: list[Any], keys: tuple[str, ...]) -> str:
-        for p in params or []:
+    def _extract_olx_param(self, params: Any, keys: tuple[str, ...]) -> str:
+        if not isinstance(params, list):
+            return ""
+        for p in params:
             if not isinstance(p, dict):
                 continue
             if str(p.get("key") or "").lower() in keys:
@@ -157,20 +159,22 @@ class OlxPlAdapter(StoreAdapter):
                 else:
                     state = extract_embedded_json(body, self._PRERENDER_RX)
                 if isinstance(state, dict):
-                    listing = (state.get("listing") or {}).get("listing") or state.get("listing") or {}
-                    ads = listing.get("ads")
+                    outer_listing = state.get("listing") if isinstance(state.get("listing"), dict) else {}
+                    inner_listing = outer_listing.get("listing") if isinstance(outer_listing.get("listing"), dict) else outer_listing
+                    ads = inner_listing.get("ads")
 
         if isinstance(ads, list):
             for ad in ads:
                 if not isinstance(ad, dict):
                     continue
-                params = ad.get("params") or []
+                params = ad.get("params") if isinstance(ad.get("params"), list) else []
                 price_node = ad.get("price") if isinstance(ad.get("price"), dict) else {}
                 reg_price = price_node.get("regularPrice") if isinstance(price_node.get("regularPrice"), dict) else {}
                 p_val = reg_price.get("value") or price_node.get("displayValue") or self._extract_olx_param(params, ("price",))
                 size_v = self._extract_olx_param(params, ("size", "shoe_size", "rozmiar"))
                 state_v = self._extract_olx_param(params, ("state", "condition", "stan")) or str(ad.get("state") or "")
-                photos = ad.get("photos") or []
+                raw_photos = ad.get("photos")
+                photos = raw_photos if isinstance(raw_photos, list) else []
                 img = ""
                 if photos:
                     img = photos[0].get("link", "") if isinstance(photos[0], dict) else str(photos[0])

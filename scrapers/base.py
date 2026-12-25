@@ -4,6 +4,7 @@ from __future__ import annotations
 import abc
 import html as htmlmod
 import json
+import math
 import re
 from dataclasses import asdict, dataclass, field
 from typing import Any, Iterable
@@ -22,7 +23,7 @@ from .sku import DEFAULT_ENABLED_BRANDS, canonical_brand, extract_colorway, extr
 
 TAG_RE = re.compile(r"<[^>]+>")
 WS_RE = re.compile(r"\s+")
-NUM_RE = re.compile(r"\d[\d\s\u00a0\u202f.,']*")
+NUM_RE = re.compile(r"(?P<sign>^[-−]\s*|[-−](?=[€£$\d]))?(?:[€£$]\s*)?(?P<num>\d[\d\s\u00a0\u202f.,']*)")
 JSON_LD_RE = re.compile(
     r'<script\b[^>]*type\s*=\s*["\']application/ld\+json["\'][^>]*>(.*?)</script>',
     re.I | re.S,
@@ -41,19 +42,26 @@ WOMEN_HINT_RE = re.compile(r"\b(?:women'?s?|wmns|damski\w*|kobiety|female|dla\s+
 def clean_text(raw: Any) -> str:
     if raw is None:
         return ""
-    return WS_RE.sub(" ", htmlmod.unescape(TAG_RE.sub(" ", str(raw)))).strip()
+    s = str(raw).replace("\x00", "").lstrip("\ufeff")
+    return WS_RE.sub(" ", htmlmod.unescape(TAG_RE.sub(" ", s))).strip()
 
 
 def parse_price(raw: Any) -> float:
     """Parse prices like '329,99 zł', '€ 129,95', '1 299,00 PLN', '£89.99', '1.199,00'."""
+    if isinstance(raw, bool):
+        return 0.0
     if isinstance(raw, (int, float)):
-        return float(raw) if raw > 0 else 0.0
+        v = float(raw)
+        return v if (math.isfinite(v) and v > 0) else 0.0
     if not raw:
         return 0.0
-    m = NUM_RE.search(htmlmod.unescape(str(raw)))
+    text = htmlmod.unescape(str(raw)).replace("\x00", "").lstrip("\ufeff").strip()
+    m = NUM_RE.search(text)
     if not m:
         return 0.0
-    s = re.sub(r"[\s\u00a0\u202f']", "", m.group(0)).rstrip(".,")
+    if m.group("sign"):
+        return 0.0
+    s = re.sub(r"[\s\u00a0\u202f']", "", m.group("num")).rstrip(".,")
     if "," in s and "." in s:
         if s.rfind(",") > s.rfind("."):
             s = s.replace(".", "").replace(",", ".")
@@ -66,7 +74,7 @@ def parse_price(raw: Any) -> float:
         s = s.replace(".", "")
     try:
         v = float(s)
-        return v if v > 0 else 0.0
+        return v if (math.isfinite(v) and v > 0) else 0.0
     except ValueError:
         return 0.0
 
@@ -81,8 +89,9 @@ def extract_attr(tag: str, name: str) -> str:
 def extract_json_ld(html_text: str) -> list[Any]:
     """Extract all valid JSON-LD payloads from HTML."""
     blocks: list[Any] = []
-    for m in JSON_LD_RE.finditer(html_text or ""):
-        raw = m.group(1).strip()
+    safe_html = str(html_text or "").replace("\x00", "")
+    for m in JSON_LD_RE.finditer(safe_html):
+        raw = m.group(1).lstrip("\ufeff").strip()
         if not raw:
             continue
         try:
@@ -355,9 +364,11 @@ class StoreAdapter(abc.ABC):
             if t == "product":
                 products.append(node)
             elif t == "itemlist":
-                for el in node.get("itemListElement") or []:
-                    if isinstance(el, dict):
-                        _collect(el.get("item") or el)
+                elems = node.get("itemListElement")
+                if isinstance(elems, list):
+                    for el in elems:
+                        if isinstance(el, dict):
+                            _collect(el.get("item") or el)
             if "@graph" in node:
                 _collect(node["@graph"])
 
@@ -370,7 +381,13 @@ class StoreAdapter(abc.ABC):
             brand_hint = brand_obj.get("name", "") if isinstance(brand_obj, dict) else str(brand_obj or "")
             sku_hint = str(prod.get("sku") or prod.get("mpn") or prod.get("productID") or "")
             img_raw = prod.get("image")
-            image_url = img_raw[0] if isinstance(img_raw, list) and img_raw else (img_raw if isinstance(img_raw, str) else "")
+            if isinstance(img_raw, list) and img_raw:
+                first_img = img_raw[0]
+                image_url = first_img.get("url", "") if isinstance(first_img, dict) else (first_img if isinstance(first_img, str) else "")
+            elif isinstance(img_raw, dict):
+                image_url = str(img_raw.get("url") or "")
+            else:
+                image_url = img_raw if isinstance(img_raw, str) else ""
             color = str(prod.get("color") or "")
             desc = str(prod.get("description") or "")
 
@@ -407,7 +424,7 @@ class StoreAdapter(abc.ABC):
             if prod.get("size"):
                 raw_sz = prod["size"]
                 if isinstance(raw_sz, list):
-                    sizes.extend(str(s) for s in raw_sz)
+                    sizes.extend(str(s) for s in raw_sz if s is not None)
                 else:
                     sizes.append(str(raw_sz))
 
@@ -432,8 +449,10 @@ class StoreAdapter(abc.ABC):
 
     def parse_shopify_json(self, body: str, base_url: str) -> list[NormalizedOffer]:
         """Standard Shopify /products.json parser shared by EU boutique adapters (SNS, Asphaltgold, etc.)."""
+        if not isinstance(body, str) or not body.strip():
+            return []
         try:
-            data = json.loads(body)
+            data = json.loads(body.replace("\x00", "").lstrip("\ufeff"))
         except ValueError:
             return []
         products = data.get("products") if isinstance(data, dict) else None
@@ -446,7 +465,8 @@ class StoreAdapter(abc.ABC):
             title = str(prod.get("title") or "")
             vendor = str(prod.get("vendor") or "")
             handle = str(prod.get("handle") or "")
-            variants = [v for v in (prod.get("variants") or []) if isinstance(v, dict)]
+            raw_variants = prod.get("variants")
+            variants = [v for v in (raw_variants if isinstance(raw_variants, list) else []) if isinstance(v, dict)]
             avail_variants = [v for v in variants if v.get("available", True)]
             if not avail_variants:
                 continue
@@ -465,7 +485,8 @@ class StoreAdapter(abc.ABC):
                     prod.get("body_html") or "",
                 ] if x
             )
-            images = prod.get("images") or []
+            raw_images = prod.get("images")
+            images = raw_images if isinstance(raw_images, list) else []
             img = images[0].get("src", "") if images and isinstance(images[0], dict) else ""
             offer = self.build_offer(
                 title=title,

@@ -62,16 +62,22 @@
   ];
 
   function parseNumericPrice(raw) {
-    if (typeof raw === 'number') return raw > 0 ? Math.round(raw * 100) / 100 : 0;
-    const m = String(raw || '').match(/\d[\d\s\u00a0.,']*/);
-    if (!m) return 0;
-    let s = m[0].replace(/[\s\u00a0']/g, '').replace(/[.,]+$/, '');
+    if (typeof raw === 'number') {
+      return Number.isFinite(raw) && raw > 0 ? Math.round(raw * 100) / 100 : 0;
+    }
+    if (raw === null || raw === undefined || typeof raw === 'boolean' || typeof raw === 'object') return 0;
+    const txt = String(raw).replace(/\0/g, '').replace(/^\ufeff/, '').trim();
+    const m = txt.match(/(^[-−]\s*|[-−](?=[€£$\d]))?(?:[€£$]\s*)?(\d[\d\s\u00a0\u202f.,']*)/);
+    if (!m || m[1]) return 0;
+    let s = m[2].replace(/[\s\u00a0\u202f']/g, '').replace(/[.,]+$/, '');
     if (s.includes(',') && s.includes('.')) {
       s = s.lastIndexOf(',') > s.lastIndexOf('.') ? s.replace(/\./g, '').replace(',', '.') : s.replace(/,/g, '');
     } else if (s.includes(',')) {
       const idx = s.lastIndexOf(',');
       const tail = s.slice(idx + 1);
       s = tail.length === 3 ? s.replace(/,/g, '') : `${s.slice(0, idx).replace(/,/g, '')}.${tail}`;
+    } else if ((s.match(/\./g) || []).length > 1 || (s.includes('.') && s.split('.').pop().length === 3)) {
+      s = s.replace(/\./g, '');
     }
     const v = Number(s);
     return Number.isFinite(v) && v > 0 ? Math.round(v * 100) / 100 : 0;
@@ -134,7 +140,8 @@
    *
    * @param {object} snap - `{ url, title, jsonLdBlocks, meta, bodyText }`
    */
-  function extractFromPageSnapshot(snap = {}) {
+  function extractFromPageSnapshot(rawSnap = {}) {
+    const snap = rawSnap && typeof rawSnap === 'object' ? rawSnap : {};
     const url = String(snap.url || '').trim();
     const meta = snap.meta && typeof snap.meta === 'object' ? snap.meta : {};
     const blocks = Array.isArray(snap.jsonLdBlocks) ? snap.jsonLdBlocks : [];
@@ -173,13 +180,17 @@
     blocks.forEach(walk);
 
     // 2. Fallback z widocznego tekstu strony (Vinted, OLX, sklepy bez JSON-LD)
+    // Zawsze sprawdzaj prefiks waluty (€149.95, £119.00) PRZED sufiksem (149,95 €),
+    // aby SKU zakończone "-100 €149.95" nigdy nie złapało "100 €"!
     if (price <= 0) {
-      const mPln = bodyText.match(/(\d[\d\s\u00a0]{0,5}(?:[.,]\d{2})?)\s*(?:zł|zl|PLN)(?![a-zA-Ząćęłńóśźż])/i);
-      const mGbp = bodyText.match(/£\s*(\d[\d.,]{1,7})|(\d[\d.,]{1,7})\s*GBP\b/i);
-      const mEur = bodyText.match(/€\s*(\d[\d.,]{1,7})|(\d[\d.,]{1,7})\s*(?:€|EUR\b)/i);
+      const mPln = bodyText.match(/(?:^|[\s:(])(\d[\d\s\u00a0\u202f]{0,6}(?:[.,]\d{2})?)\s*(?:zł|zl|PLN)(?![a-zA-Ząćęłńóśźż])/i);
+      const mGbpPre = bodyText.match(/£\s*(\d[\d\s\u00a0\u202f.,']{0,9})/);
+      const mGbpSuf = bodyText.match(/(?:^|[\s:(])(\d[\d\s\u00a0\u202f.,']{0,9})\s*GBP\b/i);
+      const mEurPre = bodyText.match(/€\s*(\d[\d\s\u00a0\u202f.,']{0,9})/);
+      const mEurSuf = bodyText.match(/(?:^|[\s:(])(\d[\d\s\u00a0\u202f.,']{0,9})\s*(?:€|EUR\b)/i);
       if (mPln) { price = parseNumericPrice(mPln[1]); currency = currency || 'PLN'; }
-      else if (mGbp) { price = parseNumericPrice(mGbp[1] || mGbp[2]); currency = currency || 'GBP'; }
-      else if (mEur) { price = parseNumericPrice(mEur[1] || mEur[2]); currency = currency || 'EUR'; }
+      else if (mGbpPre || mGbpSuf) { price = parseNumericPrice((mGbpPre && mGbpPre[1]) || (mGbpSuf && mGbpSuf[1])); currency = currency || 'GBP'; }
+      else if (mEurPre || mEurSuf) { price = parseNumericPrice((mEurPre && mEurPre[1]) || (mEurSuf && mEurSuf[1])); currency = currency || 'EUR'; }
     }
 
     const hostMeta = detectHostMeta(url, currency);

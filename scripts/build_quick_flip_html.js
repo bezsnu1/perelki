@@ -38,6 +38,7 @@ function buildQuickFlipHtml() {
     readScript('scripts/platform_fees.js'),
     readScript('scripts/import_cost_calc.js'),
     readScript('scripts/antifake_detector.js'),
+    readScript('scripts/brand_size_matrix.js'),
     readScript('scripts/quick_flip_evaluator.js'),
     readScript('scripts/quick_flip_bookmarklet.js'),
   ].join('\n;\n');
@@ -122,7 +123,7 @@ function buildQuickFlipHtml() {
   .tag { font-size: 11px; font-weight: 800; padding: 2px 8px; border-radius: 6px; display: inline-block; }
   .tag-HOT { background: var(--green-soft); color: #6ee7b7; }
   .tag-MID { background: var(--yellow-soft); color: #fcd34d; }
-  .tag-BRICK { background: var(--red-soft); color: #fca5a5; }
+  .tag-BRICK, .tag-YOUTH_GS { background: var(--red-soft); color: #fca5a5; }
   .tag-SAFE { background: var(--green-soft); color: #6ee7b7; }
   .tag-CAUTION { background: var(--yellow-soft); color: #fcd34d; }
   .tag-HIGH_RISK, .tag-LIKELY_FAKE { background: var(--red-soft); color: #fca5a5; }
@@ -152,7 +153,7 @@ function buildQuickFlipHtml() {
   <header class="topbar">
     <div class="brand">
       <span>⚡ Quick-Flip Live Evaluator</span>
-      <span class="pill-badge">6 PLATFORM • CŁO UK/EU • ANTI-FAKE</span>
+      <span class="pill-badge">6 PLATFORM • CŁO UK/EU • MATRYCA 6 MAREK • ANTI-FAKE</span>
     </div>
     <div style="display:flex;gap:6px;flex-wrap:wrap;">
       <a class="btn" href="index.html" style="font-size:12px;padding:6px 10px;min-height:32px;">← Dashboard</a>
@@ -184,8 +185,8 @@ function buildQuickFlipHtml() {
         <input type="text" id="qSku" class="input" list="top50Skus" placeholder="np. DD1391-100" value="DD1391-100" style="font-family:var(--mono);">
         <datalist id="top50Skus"></datalist>
       </label>
-      <label>Rozmiar EU / Odzież
-        <input type="text" id="qSize" class="input" placeholder="np. 43, 38.5, 42 2/3, L" value="43">
+      <label>Rozmiar (EU / US / UK / CM / GS)
+        <input type="text" id="qSize" class="input" placeholder="np. 43, US 10.5, UK 9, 44 2/3, 6.5Y, L" value="43">
       </label>
       <label>Sklep / Źródło
         <select id="qSource" class="select">
@@ -386,9 +387,9 @@ ${safeInlineScript(bundleJs)}
         <div class="kpi-sub">\${bp ? \`ROI \${bp.roiPct}% • rynek \${fmtPln(res.thresholds.marketResalePln)}\` : 'Podaj cenę odsprzedaży'}</div>
       </div>
       <div class="kpi-card">
-        <div class="kpi-label">Płynność &amp; Progi Zakupu</div>
-        <div class="kpi-val"><span class="tag tag-\${esc(res.sizeLiquidity.tier)}">\${esc(res.sizeLiquidity.tier)}</span> <span style="font-size:14px;">~\${res.sizeLiquidity.estSellDays} dni</span></div>
-        <div class="kpi-sub">Target Buy: <b>\${res.thresholds.targetBuyPln ? fmtPln(res.thresholds.targetBuyPln) : '—'}</b> • Break-Even: <b>\${res.thresholds.breakEvenBuyPln ? fmtPln(res.thresholds.breakEvenBuyPln) : '—'}</b></div>
+        <div class="kpi-label">Płynność &amp; Matryca Rozmiaru</div>
+        <div class="kpi-val"><span class="tag tag-\${esc(res.sizeLiquidity.liquidityCode || res.sizeLiquidity.tier)}">\${esc(res.sizeLiquidity.liquidityCode || res.sizeLiquidity.tier)}</span> <span style="font-size:14px;">~\${res.sizeLiquidity.estSellDays} dni</span></div>
+        <div class="kpi-sub">\${res.sizeLiquidity.conversion && res.sizeLiquidity.conversion.valid && !res.sizeLiquidity.conversion.isApparel && res.sizeLiquidity.conversion.eu ? \`EU \${esc(res.sizeLiquidity.conversion.eu)}\${res.sizeLiquidity.conversion.usLabel ? \` • \${esc(res.sizeLiquidity.conversion.usLabel)}\` : ''}\${res.sizeLiquidity.conversion.uk != null ? \` • UK \${res.sizeLiquidity.conversion.uk}\` : ''} (\${esc(res.sizeLiquidity.brandLabel || '')})<br>\` : ''}Target Buy: <b>\${res.thresholds.targetBuyPln ? fmtPln(res.thresholds.targetBuyPln) : '—'}</b> • Break-Even: <b>\${res.thresholds.breakEvenBuyPln ? fmtPln(res.thresholds.breakEvenBuyPln) : '—'}</b></div>
       </div>
       <div class="kpi-card">
         <div class="kpi-label">Anti-Fake Risk Score</div>
