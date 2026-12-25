@@ -123,6 +123,10 @@ function escapeHtml(raw) {
 }
 
 function getHotSizes(deal) {
+  if (Array.isArray(deal.restockedHotSizes) && deal.restockedHotSizes.length) {
+    const base = Array.isArray(deal.hotSizes) ? deal.hotSizes.map(String) : [];
+    return [...new Set([...deal.restockedHotSizes.map(String), ...base])];
+  }
   if (Array.isArray(deal.hotSizes) && deal.hotSizes.length) {
     return deal.hotSizes.map(String);
   }
@@ -135,6 +139,49 @@ function dealKey(deal) {
   const src = String(deal.source || 'unknown').trim().toLowerCase();
   if (sku) return `${sku}|${src}`;
   return `${src}|${String(deal.url || deal.title || '').trim().toLowerCase()}`;
+}
+
+/**
+ * Merge standard arbitrage deals with `price_diff_tracker.js` sniperQueue / events,
+ * deduplicating by `SKU|source` while always preserving Anti-Fake safety fields.
+ */
+function mergeDealsWithPriceDiff(deals = [], priceDiff = null) {
+  const merged = new Map();
+  for (const d of (Array.isArray(deals) ? deals : [])) {
+    if (!d || typeof d !== 'object') continue;
+    merged.set(dealKey(d), { ...d });
+  }
+  const queue = Array.isArray(priceDiff)
+    ? priceDiff
+    : (priceDiff && Array.isArray(priceDiff.sniperQueue) ? priceDiff.sniperQueue : []);
+
+  for (const q of queue) {
+    if (!q || typeof q !== 'object') continue;
+    const k = dealKey(q);
+    const existing = merged.get(k);
+    if (existing) {
+      merged.set(k, {
+        ...existing,
+        diffEventType: q.diffEventType || existing.diffEventType || '',
+        diffEventTypes: q.diffEventTypes || existing.diffEventTypes || [],
+        sniperPriority: q.sniperPriority || existing.sniperPriority || '',
+        sniperTag: q.sniperTag || existing.sniperTag || '',
+        priceDrop24hPct: Number(q.priceDrop24hPct || existing.priceDrop24hPct || 0),
+        priceDrop24hPLN: Number(q.priceDrop24hPLN || existing.priceDrop24hPLN || 0),
+        restockedHotSizes: Array.isArray(q.restockedHotSizes) && q.restockedHotSizes.length
+          ? q.restockedHotSizes
+          : (existing.restockedHotSizes || []),
+        diffSummaryPl: q.diffSummaryPl || existing.diffSummaryPl || '',
+        // Never allow a diff queue item to clear an Anti-Fake block
+        antiFakeBlocked: Boolean(existing.antiFakeBlocked || q.antiFakeBlocked),
+        antiFakeRiskScore: Math.max(Number(existing.antiFakeRiskScore || 0), Number(q.antiFakeRiskScore || 0)),
+        isRisky: Boolean(existing.isRisky || q.isRisky),
+      });
+    } else {
+      merged.set(k, { ...q });
+    }
+  }
+  return [...merged.values()];
 }
 
 function filterAlertableDeals(deals, config = DEFAULT_CONFIG) {
@@ -151,12 +198,14 @@ function filterAlertableDeals(deals, config = DEFAULT_CONFIG) {
     const brand = String(deal.brand || '').toLowerCase();
     if (allowedBrands.size && brand && !allowedBrands.has(brand)) return false;
 
-    const profit = Number(deal.netProfitPLN ?? deal.net_profit_pln ?? deal.profitPLN ?? 0);
-    const roi = Number(deal.roiPct ?? deal.roi_pct ?? 0);
+    const profit = Number(deal.bestNetProfitPLN ?? deal.netProfitPLN ?? deal.net_profit_pln ?? deal.profitPLN ?? 0);
+    const roi = Number(deal.bestRoiPct ?? deal.roiPct ?? deal.roi_pct ?? 0);
+    const isCriticalPriceError = deal.diffEventType === 'PRICE_ERROR' || deal.sniperPriority === 'P0_CRITICAL';
+
     if (!Number.isFinite(profit) || profit < cfg.minProfitPLN) return false;
     if (!Number.isFinite(roi) || roi < cfg.minRoiPct) return false;
 
-    if (cfg.minResellScore > 0) {
+    if (cfg.minResellScore > 0 && !isCriticalPriceError) {
       const score = Number(deal.resellScore ?? deal.resell_score ?? 0);
       if (!Number.isFinite(score) || score < cfg.minResellScore) return false;
     }
@@ -197,6 +246,12 @@ class AlertHistoryStore {
     if (!prev) {
       return { allow: true, reason: 'new_deal', key };
     }
+    // Immediate re-alert when a tracked SKU gets a fresh HOT size restock not alerted before
+    const restocked = Array.isArray(deal.restockedHotSizes) ? deal.restockedHotSizes.map(String) : [];
+    const prevRestocked = new Set(Array.isArray(prev.lastRestockedHotSizes) ? prev.lastRestockedHotSizes.map(String) : []);
+    if (restocked.length > 0 && restocked.some(sz => !prevRestocked.has(sz))) {
+      return { allow: true, reason: 'hot_size_restock', restockedHotSizes: restocked, key };
+    }
     const elapsedMin = (nowMs - Number(prev.lastAlertMs || 0)) / 60000;
     if (elapsedMin >= cooldownMinutes) {
       return { allow: true, reason: 'cooldown_expired', key };
@@ -208,6 +263,9 @@ class AlertHistoryStore {
         return { allow: true, reason: 'price_drop', dropPct: Math.round(dropPct * 10) / 10, key };
       }
     }
+    if (deal.diffEventType === 'PRICE_ERROR' && prev.lastDiffEventType !== 'PRICE_ERROR') {
+      return { allow: true, reason: 'price_error', dropPct: Number(deal.priceDrop24hPct || 0), key };
+    }
     return { allow: false, reason: 'cooldown_active', remainingMin: Math.ceil(cooldownMinutes - elapsedMin), key };
   }
 
@@ -218,7 +276,9 @@ class AlertHistoryStore {
       sku: deal.sku || deal.styleCode || '',
       source: deal.source || '',
       lastPricePLN: price,
-      lastProfitPLN: Number(deal.netProfitPLN ?? 0),
+      lastProfitPLN: Number(deal.bestNetProfitPLN ?? deal.netProfitPLN ?? 0),
+      lastDiffEventType: deal.diffEventType || '',
+      lastRestockedHotSizes: Array.isArray(deal.restockedHotSizes) ? deal.restockedHotSizes.map(String) : [],
       lastAlertMs: nowMs,
       lastAlertAt: new Date(nowMs).toISOString(),
       channels,
@@ -254,6 +314,9 @@ function formatTelegramMessage(deal, { priceDropPct = 0 } = {}) {
   const links = deal.lookupLinks || buildLookupLinks(sku, deal.brand, deal.title);
   const hotSizes = getHotSizes(deal);
   const allSizes = Array.isArray(deal.sizesEU) ? deal.sizesEU : [];
+  const restockedHot = Array.isArray(deal.restockedHotSizes) ? deal.restockedHotSizes : [];
+  const diffDropPct = Number(deal.priceDrop24hPct || 0);
+  const effectiveDropPct = priceDropPct > 0 ? priceDropPct : diffDropPct;
   const grade = deal.grade || 'A';
   const scoreVal = Number(deal.resellScore ?? deal.resell_score ?? 0);
   const sizeTier = String(deal.sizeTier || deal.size_tier || (hotSizes.length ? 'HOT' : '')).toUpperCase();
@@ -285,6 +348,13 @@ function formatTelegramMessage(deal, { priceDropPct = 0 } = {}) {
     `💰 Zysk netto: <b>+${profit} zł</b> (<b>+${roi}% ROI</b>)${bestPlat ? ` • 🎯 <b>${escapeHtml(bestPlat)}</b>` : ''}`,
     `👟 Rozmiary${sizeTier ? ` [${escapeHtml(sizeTier)}]` : ' HOT'}: <b>${escapeHtml(hotSizes.length ? hotSizes.join(', ') : (allSizes.slice(0, 8).join(', ') || 'brak'))}</b>`,
   ];
+  if (effectiveDropPct >= 25) {
+    const dropPlnTxt = Number(deal.priceDrop24hPLN || 0) > 0 ? ` (-${Math.round(Number(deal.priceDrop24hPLN))} zł)` : '';
+    lines.push(`⚡ Spadek 24h: <b>-${effectiveDropPct}%${dropPlnTxt}</b>${deal.sniperPriority ? ` • <b>${escapeHtml(deal.sniperPriority)}</b>` : ''}`);
+  }
+  if (restockedHot.length) {
+    lines.push(`🔥 Restock HOT: <b>${escapeHtml(restockedHot.join(', '))}</b>`);
+  }
   if (afVerdict) {
     lines.push(`🛡️ Anti-Fake: <b>${escapeHtml(afVerdict)}${afSafety !== null ? ` (${afSafety}/100)` : ''}</b>`);
   }
@@ -303,6 +373,9 @@ function formatDiscordPayload(deal, { priceDropPct = 0 } = {}) {
   const sku = deal.sku || deal.styleCode || 'BRAK-SKU';
   const links = deal.lookupLinks || buildLookupLinks(sku, deal.brand, deal.title);
   const hotSizes = getHotSizes(deal);
+  const restockedHot = Array.isArray(deal.restockedHotSizes) ? deal.restockedHotSizes : [];
+  const diffDropPct = Number(deal.priceDrop24hPct || 0);
+  const effectiveDropPct = priceDropPct > 0 ? priceDropPct : diffDropPct;
   const grade = deal.grade || 'A';
   const scoreVal = Number(deal.resellScore ?? deal.resell_score ?? 0);
   const sizeTier = String(deal.sizeTier || deal.size_tier || (hotSizes.length ? 'HOT' : 'N/A')).toUpperCase();
@@ -321,26 +394,38 @@ function formatDiscordPayload(deal, { priceDropPct = 0 } = {}) {
     ? `🔥 PRICE DROP -${priceDropPct}% | `
     : (deal.sniperTag ? `${deal.sniperTag} | ` : '🎯 ');
   const scoreTag = scoreVal > 0 ? ` [${scoreVal}/100]` : '';
+  const fields = [
+    { name: '🔑 SKU', value: `\`${sku}\``, inline: true },
+    { name: '🏪 Sklep', value: String(deal.sourceName || deal.source || '-'), inline: true },
+    { name: '💸 Koszt całkowity', value: `**${total} zł** (${buyPrice} + ${ship} wys.)`, inline: true },
+    { name: '📊 Rynek / Arbitraż', value: `**${market} zł** (${deal.peerStoresCount || 1} porównań)`, inline: true },
+    { name: '💰 Zysk netto / ROI', value: `**+${profit} zł** (**+${roi}%**)`, inline: true },
+    { name: '🎯 Optymalna platforma', value: String(bestPlat), inline: true },
+    { name: `👟 Rozmiary (${sizeTier})`, value: hotSizes.length ? hotSizes.join(', ') : 'brak', inline: true },
+    { name: '🛡️ Anti-Fake', value: `${afVerdict} (${afSafety})`, inline: true },
+  ];
+  if (effectiveDropPct >= 25 || restockedHot.length) {
+    const parts = [];
+    if (effectiveDropPct >= 25) parts.push(`⚡ **-${effectiveDropPct}%** w 24h`);
+    if (restockedHot.length) parts.push(`🔥 Restock HOT: **${restockedHot.join(', ')}**`);
+    fields.push({ name: '🚨 Price-Drop / Restock', value: parts.join(' • '), inline: false });
+  }
+  fields.push({
+    name: '🔎 1-Klik Research',
+    value: `[StockX](${links.stockx}) • [Vinted PL](${links.vinted}) • [GOAT](${links.goat}) • [Klekt](${links.klekt})`,
+    inline: false,
+  });
+
+  const embedColor = deal.diffEventType === 'PRICE_ERROR'
+    ? 0xef4444
+    : (restockedHot.length ? 0xf59e0b : (colorMap[grade] || 0x22c55e));
+
   const embed = {
     title: `${prefix}[${grade}]${scoreTag} ${deal.title || `${deal.brand} ${deal.model}`.trim()}`.slice(0, 250),
     url: deal.url || undefined,
-    color: colorMap[grade] || 0x22c55e,
-    fields: [
-      { name: '🔑 SKU', value: `\`${sku}\``, inline: true },
-      { name: '🏪 Sklep', value: String(deal.sourceName || deal.source || '-'), inline: true },
-      { name: '💸 Koszt całkowity', value: `**${total} zł** (${buyPrice} + ${ship} wys.)`, inline: true },
-      { name: '📊 Rynek / Arbitraż', value: `**${market} zł** (${deal.peerStoresCount || 1} porównań)`, inline: true },
-      { name: '💰 Zysk netto / ROI', value: `**+${profit} zł** (**+${roi}%**)`, inline: true },
-      { name: '🎯 Optymalna platforma', value: String(bestPlat), inline: true },
-      { name: `👟 Rozmiary (${sizeTier})`, value: hotSizes.length ? hotSizes.join(', ') : 'brak', inline: true },
-      { name: '🛡️ Anti-Fake', value: `${afVerdict} (${afSafety})`, inline: true },
-      {
-        name: '🔎 1-Klik Research',
-        value: `[StockX](${links.stockx}) • [Vinted PL](${links.vinted}) • [GOAT](${links.goat}) • [Klekt](${links.klekt})`,
-        inline: false,
-      },
-    ],
-    footer: { text: 'Perelki Unified Resell Master Sniper v4' },
+    color: embedColor,
+    fields,
+    footer: { text: 'Perelki Unified Resell Master Sniper v5 (33 Sklepy)' },
     timestamp: new Date().toISOString(),
   };
   if (deal.imageUrl) {
@@ -382,12 +467,13 @@ async function sendDiscordAlert(deal, config, { fetchFn = fetch, priceDropPct = 
   return { ok: Boolean(resp && resp.ok), status: resp ? resp.status : 0 };
 }
 
-async function dispatchAlerts(deals, config, { dryRun = true, nowMs = Date.now(), fetchFn = fetch } = {}) {
+async function dispatchAlerts(deals, config, { dryRun = true, nowMs = Date.now(), fetchFn = fetch, priceDiff = null } = {}) {
   const cfg = { ...DEFAULT_CONFIG, ...config };
   const history = new AlertHistoryStore(cfg.historyFile);
   history.prune(14, nowMs);
 
-  const candidates = filterAlertableDeals(deals, cfg);
+  const combinedDeals = priceDiff ? mergeDealsWithPriceDiff(deals, priceDiff) : deals;
+  const candidates = filterAlertableDeals(combinedDeals, cfg);
   const sent = [];
   const skipped = [];
 
@@ -412,6 +498,7 @@ async function dispatchAlerts(deals, config, { dryRun = true, nowMs = Date.now()
         key: decision.key,
         sku: deal.sku,
         reason: decision.reason,
+        diffEventType: deal.diffEventType || '',
         channels,
         telegramPreview: formatTelegramMessage(deal, { priceDropPct }),
         discordPreview: formatDiscordPayload(deal, { priceDropPct }),
@@ -423,7 +510,7 @@ async function dispatchAlerts(deals, config, { dryRun = true, nowMs = Date.now()
       if (dc.ok) channels.push('discord');
       if (channels.length) {
         history.markAlerted(deal, { nowMs, channels });
-        sent.push({ key: decision.key, sku: deal.sku, reason: decision.reason, channels });
+        sent.push({ key: decision.key, sku: deal.sku, reason: decision.reason, diffEventType: deal.diffEventType || '', channels });
       } else {
         skipped.push({ key: decision.key, sku: deal.sku, reason: 'no_channel_delivered' });
       }
@@ -434,7 +521,7 @@ async function dispatchAlerts(deals, config, { dryRun = true, nowMs = Date.now()
     history.save();
   }
   return {
-    checked: Array.isArray(deals) ? deals.length : 0,
+    checked: Array.isArray(combinedDeals) ? combinedDeals.length : 0,
     matchedThresholds: candidates.length,
     sentCount: sent.length,
     skippedCount: skipped.length,
@@ -452,6 +539,7 @@ module.exports = {
   buildLookupLinks,
   getHotSizes,
   dealKey,
+  mergeDealsWithPriceDiff,
   filterAlertableDeals,
   AlertHistoryStore,
   formatTelegramMessage,
@@ -464,11 +552,24 @@ module.exports = {
 if (require.main === module) {
   (async () => {
     const args = process.argv.slice(2);
+    if (args.includes('--help') || args.includes('-h')) {
+      process.stdout.write(
+        'Usage: node scripts/sniper_alerts.js [options]\n'
+        + '  --input, -i <path>  Deals JSON (default: data/multistore_deals.json)\n'
+        + '  --diff <path>       Optional Price-Drop/Restock diff JSON from price_diff_tracker.js\n'
+        + '  --env <path>        Path to .env file (default: .env)\n'
+        + '  --dry-run           Preview matching alerts without sending (default)\n'
+        + '  --send              Send Telegram/Discord alerts using credentials from .env\n',
+      );
+      return;
+    }
     let inputFile = 'data/multistore_deals.json';
+    let diffFile = '';
     let envFile = '.env';
     let dryRun = true;
     for (let i = 0; i < args.length; i++) {
       if ((args[i] === '--input' || args[i] === '-i') && args[i + 1]) inputFile = args[++i];
+      else if (args[i] === '--diff' && args[i + 1]) diffFile = args[++i];
       else if (args[i] === '--env' && args[i + 1]) envFile = args[++i];
       else if (args[i] === '--send') dryRun = false;
       else if (args[i] === '--dry-run') dryRun = true;
@@ -481,7 +582,11 @@ if (require.main === module) {
     }
     const raw = JSON.parse(fs.readFileSync(inputFile, 'utf8'));
     const deals = Array.isArray(raw) ? raw : (raw.arbitrage || raw.deals || []);
-    const result = await dispatchAlerts(deals, config, { dryRun });
+    let priceDiff = (!Array.isArray(raw) && raw.priceDiff) ? raw.priceDiff : null;
+    if (diffFile && fs.existsSync(diffFile)) {
+      priceDiff = JSON.parse(fs.readFileSync(diffFile, 'utf8'));
+    }
+    const result = await dispatchAlerts(deals, config, { dryRun, priceDiff });
     process.stdout.write(`${JSON.stringify({
       dryRun,
       checked: result.checked,

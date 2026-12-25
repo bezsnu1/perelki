@@ -219,6 +219,137 @@ test('daily_digest: generates Markdown, Telegram HTML, and Discord Embed with To
 
   const dc = dd.formatDigestDiscord(digest);
   assert.equal(dc.embeds.length, 1);
-  assert.equal(dc.embeds[0].fields.length, 4);
+  assert.equal(dc.embeds[0].fields.length, 5);
 });
 
+test('sniper_alerts: mergeDealsWithPriceDiff enriches deals and NEVER clears Anti-Fake blocks', () => {
+  const arbDeals = [
+    { sku: 'M2002RDA', brand: 'New Balance', source: 'halfprice_pl', totalCostPLN: 260, netProfitPLN: 320, roiPct: 120, hotSizes: ['43'], antiFakeBlocked: false, antiFakeRiskScore: 0 },
+    { sku: 'DH6927-111', brand: 'Jordan', source: 'vinted_pl', totalCostPLN: 195, netProfitPLN: 800, roiPct: 400, hotSizes: ['43'], antiFakeBlocked: true, antiFakeRiskScore: 92, isRisky: true },
+  ];
+  const priceDiff = {
+    sniperQueue: [
+      { sku: 'M2002RDA', source: 'halfprice_pl', diffEventType: 'PRICE_ERROR', sniperPriority: 'P0_CRITICAL', sniperTag: '🚨 PRICE_ERROR', priceDrop24hPct: 58, restockedHotSizes: ['43'] },
+      { sku: 'DH6927-111', source: 'vinted_pl', diffEventType: 'PRICE_ERROR', sniperPriority: 'P0_CRITICAL', sniperTag: '🚨 PRICE_ERROR', priceDrop24hPct: 50 },
+    ],
+  };
+  const merged = sniper.mergeDealsWithPriceDiff(arbDeals, priceDiff);
+  assert.equal(merged.length, 2);
+  const hp = merged.find(x => x.sku === 'M2002RDA');
+  const vinted = merged.find(x => x.sku === 'DH6927-111');
+  assert.equal(hp.diffEventType, 'PRICE_ERROR');
+  assert.equal(hp.priceDrop24hPct, 58);
+  assert.equal(vinted.antiFakeBlocked, true);
+  assert.equal(vinted.isRisky, true);
+
+  const kept = sniper.filterAlertableDeals(merged, { minProfitPLN: 100, minRoiPct: 25, requireHotSize: true, allowRisky: false });
+  assert.equal(kept.length, 1);
+  assert.equal(kept[0].sku, 'M2002RDA');
+});
+
+test('sniper_alerts: formats 24h Price-Drop and HOT Restock badges in Telegram & Discord', () => {
+  const deal = {
+    sku: 'DH6927-111', brand: 'Jordan', model: 'Jordan 4 Military Black', title: 'Air Jordan 4 Military Black',
+    source: 'afew_eu', sourceName: 'AFEW Store', url: 'https://en.afew-store.com/p/dh6927-111',
+    buyPricePLN: 680, shippingPLN: 42, totalCostPLN: 722, marketMedianPLN: 1120,
+    bestPlatformLabel: 'Vinted PL', bestNetProfitPLN: 320, bestRoiPct: 44, grade: 'S', resellScore: 91,
+    hotSizes: ['42', '43', '44'], restockedHotSizes: ['42', '43'], diffEventType: 'PRICE_ERROR',
+    priceDrop24hPct: 46, priceDrop24hPLN: 420, sniperPriority: 'P0_CRITICAL', sniperTag: '🚨 PRICE_ERROR',
+    antiFakeVerdict: 'SAFE', antiFakeScore: 100,
+  };
+  const tg = sniper.formatTelegramMessage(deal);
+  assert.match(tg, /PRICE_ERROR/);
+  assert.match(tg, /Spadek 24h.*-46%/);
+  assert.match(tg, /Restock HOT.*42, 43/);
+
+  const dc = sniper.formatDiscordPayload(deal);
+  assert.equal(dc.embeds[0].color, 0xef4444);
+  const diffField = dc.embeds[0].fields.find(f => f.name.includes('Price-Drop / Restock'));
+  assert.ok(diffField);
+  assert.match(diffField.value, /-46%/);
+  assert.match(diffField.value, /42, 43/);
+});
+
+test('daily_digest: integrates Price-Drop (>=25% / PRICE_ERROR) and HOT Restocks while filtering fakes', () => {
+  const dd = require('../scripts/daily_digest.js');
+  const digest = dd.buildDigestData({
+    dealsSnapshot: {
+      arbitrage: [
+        { sku: 'M2002RDA', brand: 'New Balance', model: '2002R', source: 'halfprice_pl', sourceName: 'HalfPrice.eu', totalCostPLN: 260, bestNetProfitPLN: 320, bestRoiPct: 123, bestPlatformLabel: 'Vinted PL', antiFakeBlocked: false, fetchedAt: '2026-12-25T01:00:00Z' },
+        { sku: 'DH6927-111', brand: 'Jordan', model: 'AJ4', source: 'vinted_pl', sourceName: 'Vinted.pl', totalCostPLN: 195, bestNetProfitPLN: 850, antiFakeBlocked: true, antiFakeRiskScore: 95, fetchedAt: '2026-12-25T01:00:00Z' },
+      ],
+      priceDiff: {
+        events: [
+          { eventType: 'PRICE_ERROR', priority: 'P0_CRITICAL', sniperTag: '🚨 PRICE_ERROR', sku: 'M2002RDA', brand: 'New Balance', model: '2002R', source: 'halfprice_pl', sourceName: 'HalfPrice.eu', totalCostPLN: 260, previousPeak24hPLN: 620, dropPln24h: 360, dropPct24h: 58.1 },
+          { eventType: 'PRICE_ERROR', priority: 'P0_CRITICAL', sniperTag: '🚨 PRICE_ERROR', sku: 'DH6927-111', brand: 'Jordan', model: 'AJ4', source: 'vinted_pl', sourceName: 'Vinted.pl', totalCostPLN: 195, previousPeak24hPLN: 400, dropPln24h: 205, dropPct24h: 51.3 },
+          { eventType: 'HOT_SIZE_RESTOCK', priority: 'P0_CRITICAL', sniperTag: '🔥 HOT_RESTOCK_BELOW_TARGET', sku: 'B75806', brand: 'adidas', model: 'Samba OG', source: 'naked_cph_eu', sourceName: 'Naked Copenhagen', totalCostPLN: 310, restockedHotSizes: ['38 2/3', '39 1/3'], belowTargetBuy: true },
+        ],
+      },
+    },
+    healthData: { totalStores: 33, green: 32, yellow: 1, red: 0, totalOffers: 520, stores: [] },
+  }, { nowMs: Date.parse('2026-12-25T02:00:00Z') });
+
+  assert.equal(digest.priceDiffSummary.priceErrors, 1);
+  assert.equal(digest.priceDiffSummary.hotSizeRestocks, 1);
+  assert.equal(digest.biggestPriceDrops[0].dropSource, 'price_error_24h');
+  assert.equal(digest.biggestPriceDrops[0].sku, 'M2002RDA');
+
+  const md = dd.formatDigestMarkdown(digest);
+  assert.match(md, /Błędy Cenowe/);
+  assert.match(md, /38 2\/3, 39 1\/3/);
+  assert.doesNotMatch(md, /Vinted\.pl/);
+});
+
+test('antifake_detector: whitelists all 30 configured PL/EU retail store domains (zero false price anomalies)', () => {
+  const af = require('../scripts/antifake_detector.js');
+  const stores = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'config', 'stores.json'), 'utf8')).stores;
+  const retail = stores.filter(s => s.layer !== 'pl_resale');
+  assert.equal(retail.length, 30);
+  for (const st of retail) {
+    const det = af.detectPlatform({ url: st.urls[0] });
+    assert.equal(det.isAuthorizedRetail, true, `Expected ${st.id} (${st.urls[0]}) to be authorized retail`);
+  }
+});
+
+test('perelki_cli & package.json: expose all 1-command npm scripts with zero external dependencies', () => {
+  const pkg = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'package.json'), 'utf8'));
+  assert.deepEqual(pkg.dependencies, {});
+  assert.deepEqual(pkg.devDependencies, {});
+  for (const name of ['scan:all', 'scan:health', 'digest:daily', 'alerts:dry-run', 'test:all']) {
+    assert.ok(pkg.scripts[name], `Missing script ${name}`);
+  }
+  const cli = require('../scripts/perelki_cli.js');
+  assert.ok(cli.JS_SCRIPTS.includes('scripts/price_diff_tracker.js'));
+  assert.ok(cli.NODE_TEST_FILES.includes('tests/test_price_diff_tracker.test.js'));
+});
+
+test('e2e JS chain: price_diff_tracker -> sniper_alerts -> daily_digest -> flip_tracker', async () => {
+  const diff = require('../scripts/price_diff_tracker.js');
+  const dd = require('../scripts/daily_digest.js');
+  const benchmarks = diff.loadBenchmarks();
+  const t0 = Date.parse('2026-12-25T00:00:00Z');
+  const t1 = t0 + 2 * 3600 * 1000;
+
+  const r1 = diff.diffSnapshots(
+    [{ sku: 'M2002RDA', brand: 'New Balance', model: '2002R Protection Pack', source: 'halfprice_pl', sourceName: 'HalfPrice.eu', pricePLN: 620, totalCostPLN: 620, sizesEU: [] }],
+    null,
+    { benchmarks, nowMs: t0 },
+  );
+  const r2 = diff.diffSnapshots(
+    [{ sku: 'M2002RDA', brand: 'New Balance', model: '2002R Protection Pack', source: 'halfprice_pl', sourceName: 'HalfPrice.eu', pricePLN: 280, totalCostPLN: 280, sizesEU: ['42.5', '43'] }],
+    r1.nextState,
+    { benchmarks, nowMs: t1 },
+  );
+  assert.ok(r2.summary.priceErrors >= 1);
+  assert.ok(r2.summary.hotSizeRestocks >= 1);
+
+  const histPath = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-js-')), 'h.json');
+  const alertRes = await sniper.dispatchAlerts([], { minProfitPLN: 100, minRoiPct: 25, requireHotSize: true, historyFile: histPath }, { dryRun: true, nowMs: t1, priceDiff: r2 });
+  assert.equal(alertRes.sentCount, 1);
+  assert.match(alertRes.sent[0].telegramPreview, /Spadek 24h/);
+
+  const digest = dd.buildDigestData({ dealsSnapshot: { arbitrage: r2.sniperQueue, priceDiff: r2 }, healthData: { totalStores: 33, green: 33, yellow: 0, red: 0, stores: [] } }, { nowMs: t1 });
+  assert.equal(digest.priceDiffSummary.priceErrors, 1);
+  assert.equal(digest.priceDiffSummary.hotSizeRestocks, 1);
+  assert.equal(digest.storeHealthReport.totalStores, 33);
+});

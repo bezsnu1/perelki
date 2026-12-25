@@ -30,7 +30,7 @@ jobs:
       - name: Weryfikacja testów (Python + Node.js)
         run: |
           python -m unittest discover -s tests
-          node --test tests/test_js_tools.test.js tests/test_antifake_and_pricing.test.js
+          node --test tests/test_js_tools.test.js tests/test_antifake_and_pricing.test.js tests/test_price_diff_tracker.test.js
       - uses: actions/cache/restore@v5
         with:
           path: data/history7.db

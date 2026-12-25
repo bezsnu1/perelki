@@ -20,6 +20,16 @@ from .arbitrage import find_cross_store_arbitrage
 from .base import NormalizedOffer
 from .health import HealthMonitor, utc_now_iso
 from .http_client import RateLimitedHttpClient
+from .pricing_bridge import run_price_diff
+
+
+def _diff_lookup_key(source: str, sku: str, url: str = "") -> str:
+    src = str(source or "unknown").strip().lower()
+    norm_sku = "".join(ch for ch in str(sku or "").upper() if ch.isalnum())
+    if norm_sku:
+        return f"{src}|{norm_sku}"
+    clean_url = str(url or "").strip().lower().split("?")[0].split("#")[0]
+    return f"{src}|url:{clean_url}"
 
 
 def run_scan(
@@ -34,6 +44,11 @@ def run_scan(
     sku_cache_path: str | Path | None = None,
     use_sku_cache: bool = True,
     exclude_risky: bool = False,
+    snapshots_path: str | Path | None = None,
+    save_snapshots: bool = False,
+    mark_missing_oos: bool = False,
+    run_diff: bool = False,
+    diff_now_ms: int | None = None,
 ) -> dict[str, Any]:
     cfg = load_stores_config(config_path)
     adapters = build_adapters(
@@ -72,7 +87,104 @@ def run_scan(
         exclude_risky=exclude_risky,
     )
 
+    arbitrage_dicts = [a.to_dict() for a in arbitrage]
+    offer_dicts = [o.to_dict() for o in all_offers]
+
+    # Price-Drop (>=25% / PRICE_ERROR) & HOT Size Restock Diff Engine integration
+    arb_by_key = {
+        _diff_lookup_key(a.get("source", ""), a.get("sku", ""), a.get("url", "")): a
+        for a in arbitrage_dicts
+    }
+    price_diff: dict[str, Any] = {
+        "generatedAt": utc_now_iso(),
+        "summary": {
+            "scannedOffers": len(offer_dicts),
+            "trackedTotal": 0,
+            "totalEvents": 0,
+            "priceErrors": 0,
+            "sharpDrops24h": 0,
+            "hotSizeRestocks": 0,
+            "newDropDeals": 0,
+            "p0CriticalCount": 0,
+            "p1HighCount": 0,
+            "sniperQueueCount": 0,
+        },
+        "events": [],
+        "sniperQueue": [],
+    }
+
+    if snapshots_path or run_diff:
+        diff_inputs: list[dict[str, Any]] = []
+        for od in offer_dicts:
+            k = _diff_lookup_key(od.get("source", ""), od.get("sku", ""), od.get("url", ""))
+            enriched = dict(od)
+            matched_arb = arb_by_key.get(k)
+            if matched_arb:
+                enriched["marketMedianPLN"] = matched_arb.get("marketMedianPLN") or enriched.get("originalPricePLN") or 0
+                enriched["resellScore"] = matched_arb.get("resellScore", 0)
+                enriched["antiFakeBlocked"] = matched_arb.get("antiFakeBlocked", False)
+                enriched["antiFakeRiskScore"] = matched_arb.get("antiFakeRiskScore", 0)
+                enriched["antiFakeVerdict"] = matched_arb.get("antiFakeVerdict", "SAFE")
+                enriched["antiFakeScore"] = matched_arb.get("antiFakeScore", 100)
+                enriched["bestPlatform"] = matched_arb.get("bestPlatform", "")
+                enriched["bestPlatformLabel"] = matched_arb.get("bestPlatformLabel", "")
+                enriched["bestNetProfitPLN"] = matched_arb.get("bestNetProfitPLN")
+                enriched["bestRoiPct"] = matched_arb.get("bestRoiPct")
+                enriched["isRisky"] = matched_arb.get("isRisky", False)
+            diff_inputs.append(enriched)
+
+        price_diff = run_price_diff(
+            diff_inputs,
+            snapshots_path=snapshots_path,
+            save_snapshots=save_snapshots,
+            mark_missing_oos=mark_missing_oos,
+            now_ms=diff_now_ms,
+        )
+
+        # Propagate Anti-Fake / Optimal Platform guards into sniperQueue & map events onto deals/offers
+        diff_by_key: dict[str, dict[str, Any]] = {}
+        for sq in price_diff.get("sniperQueue") or []:
+            sq_key = _diff_lookup_key(sq.get("source", ""), sq.get("sku", ""), sq.get("url", ""))
+            matched_arb = arb_by_key.get(sq_key)
+            if matched_arb:
+                sq["antiFakeBlocked"] = bool(matched_arb.get("antiFakeBlocked"))
+                sq["antiFakeRiskScore"] = matched_arb.get("antiFakeRiskScore", 0)
+                sq["antiFakeVerdict"] = matched_arb.get("antiFakeVerdict", "SAFE")
+                sq["antiFakeScore"] = matched_arb.get("antiFakeScore", 100)
+                sq["isRisky"] = bool(matched_arb.get("isRisky"))
+                if matched_arb.get("bestPlatformLabel"):
+                    sq["bestPlatform"] = matched_arb.get("bestPlatform", "")
+                    sq["bestPlatformLabel"] = matched_arb.get("bestPlatformLabel", "")
+                if matched_arb.get("bestNetProfitPLN") is not None:
+                    sq["bestNetProfitPLN"] = matched_arb.get("bestNetProfitPLN")
+                    sq["bestRoiPct"] = matched_arb.get("bestRoiPct")
+            diff_by_key[sq_key] = sq
+
+        events_by_key: dict[str, list[dict[str, Any]]] = {}
+        for ev in price_diff.get("events") or []:
+            ek = _diff_lookup_key(ev.get("source", ""), ev.get("sku", ""), ev.get("url", ""))
+            events_by_key.setdefault(ek, []).append(ev)
+
+        for target_list in (arbitrage_dicts, offer_dicts):
+            for rec in target_list:
+                rk = _diff_lookup_key(rec.get("source", ""), rec.get("sku", ""), rec.get("url", ""))
+                sq = diff_by_key.get(rk)
+                evs = events_by_key.get(rk) or []
+                if sq or evs:
+                    primary_ev = evs[0] if evs else {}
+                    drop_ev = next((e for e in evs if e.get("eventType") in ("PRICE_ERROR", "SHARP_DROP_24H")), None)
+                    restock_ev = next((e for e in evs if e.get("eventType") == "HOT_SIZE_RESTOCK"), None)
+                    rec["diffEventType"] = (sq or primary_ev).get("diffEventType") or primary_ev.get("eventType") or ""
+                    rec["diffEventTypes"] = (sq or {}).get("diffEventTypes") or [e.get("eventType") for e in evs if e.get("eventType")]
+                    rec["sniperPriority"] = (sq or primary_ev).get("sniperPriority") or primary_ev.get("priority") or ""
+                    rec["sniperTag"] = (sq or primary_ev).get("sniperTag") or primary_ev.get("sniperTag") or ""
+                    rec["priceDrop24hPct"] = float((drop_ev or {}).get("dropPct24h") or (sq or {}).get("priceDrop24hPct") or 0)
+                    rec["priceDrop24hPLN"] = float((drop_ev or {}).get("dropPln24h") or 0)
+                    rec["restockedHotSizes"] = list((restock_ev or {}).get("restockedHotSizes") or (sq or {}).get("restockedHotSizes") or [])
+                    rec["diffSummaryPl"] = str(primary_ev.get("summaryPl") or (sq or {}).get("diffSummaryPl") or "")
+
     health_summary = health.summary()
+    diff_sum = price_diff.get("summary") or {}
     resell_stats = {
         "topGems": sum(1 for a in arbitrage if not a.isRisky and not a.antiFakeBlocked and a.resellScore >= 65 and a.netProfitPLN >= 80),
         "hotSizes": sum(1 for a in arbitrage if a.sizeTier == "HOT" and not a.isRisky),
@@ -82,10 +194,15 @@ def run_scan(
         "antiFakeCaution": sum(1 for a in arbitrage if a.antiFakeVerdict == "CAUTION"),
         "skuCacheHits": sum(1 for a in arbitrage if a.skuCacheUsed),
         "benchmarkHits": sum(1 for a in arbitrage if a.benchmarkMatch is not None),
+        "priceErrors": int(diff_sum.get("priceErrors", 0)),
+        "sharpDrops24h": int(diff_sum.get("sharpDrops24h", 0)),
+        "hotSizeRestocks": int(diff_sum.get("hotSizeRestocks", 0)),
+        "newDropDeals": int(diff_sum.get("newDropDeals", 0)),
+        "p0CriticalDiffs": int(diff_sum.get("p0CriticalCount", 0)),
     }
 
     snapshot = {
-        "version": "4.0.0",
+        "version": "5.0.0",
         "generatedAt": utc_now_iso(),
         "enabledBrands": resolve_enabled_brands(cfg, override_brands=enabled_brands),
         "storesConfigured": len(cfg.get("stores") or []),
@@ -93,8 +210,9 @@ def run_scan(
         "offersCount": len(all_offers),
         "arbitrageCount": len(arbitrage),
         "resellStats": resell_stats,
-        "arbitrage": [a.to_dict() for a in arbitrage],
-        "offers": [o.to_dict() for o in all_offers],
+        "arbitrage": arbitrage_dicts,
+        "offers": offer_dicts,
+        "priceDiff": price_diff,
         "health": health_summary,
     }
 
@@ -111,7 +229,7 @@ def run_scan(
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Perelki Unified Resell Master Scanner")
+    parser = argparse.ArgumentParser(description="Perelki Unified Resell Master Scanner (33 Stores)")
     parser.add_argument("--config", default="config/stores.json", help="Path to stores.json config")
     parser.add_argument("--stores", default="", help="Comma-separated store IDs to run")
     parser.add_argument("--layers", default="", help="Comma-separated layers (pl_retail,eu_retail,pl_resale)")
@@ -119,6 +237,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--output", default="data/multistore_deals.json", help="Deals & arbitrage output JSON")
     parser.add_argument("--health", default="data/store_health.json", help="Health monitor output JSON")
     parser.add_argument("--sku-cache", default="", help="Path to sku_price_cache.json")
+    parser.add_argument("--snapshots", default="data/price_snapshots.json", help="Path to price_snapshots.json for Price-Drop & Restock diff")
+    parser.add_argument("--save-snapshots", action="store_true", help="Persist updated price_snapshots.json after diff")
+    parser.add_argument("--mark-missing-oos", action="store_true", help="Mark missing offers in scanned stores as OOS for restock detection")
     parser.add_argument("--exclude-risky", action="store_true", help="Exclude risky/anti-trap flagged arbitrage deals")
     parser.add_argument("--html", default="", help="Optional output dir for Mobile-First Fast Flip & Portfolio Dashboard")
     parser.add_argument("--portfolio", default="", help="Optional flip_portfolio.json path to embed in Dashboard")
@@ -137,15 +258,21 @@ def main(argv: list[str] | None = None) -> int:
         output_path=args.output,
         sku_cache_path=args.sku_cache or None,
         exclude_risky=args.exclude_risky,
+        snapshots_path=args.snapshots or None,
+        save_snapshots=args.save_snapshots,
+        mark_missing_oos=args.mark_missing_oos,
+        run_diff=bool(args.snapshots),
     )
     if args.html:
         from .dashboard import render_dashboard
         render_dashboard(snapshot, args.html, portfolio_path=args.portfolio or None)
 
+    rs = snapshot["resellStats"]
     print(
         f"Scan complete: {snapshot['storesScanned']} stores | "
         f"{snapshot['offersCount']} offers | "
-        f"{snapshot['arbitrageCount']} arbitrage deals (TopGems:{snapshot['resellStats']['topGems']}, Risky:{snapshot['resellStats']['riskyBlocked']}) | "
+        f"{snapshot['arbitrageCount']} arbitrage deals (TopGems:{rs['topGems']}, Risky:{rs['riskyBlocked']}, FakeBlk:{rs['antiFakeBlocked']}) | "
+        f"diff Err:{rs['priceErrors']} Drop24h:{rs['sharpDrops24h']} Restock:{rs['hotSizeRestocks']} | "
         f"health G:{snapshot['health']['green']} Y:{snapshot['health']['yellow']} R:{snapshot['health']['red']}"
     )
     return 0

@@ -153,7 +153,19 @@ def infer_return_origin(layer: str, source: str, url: str) -> str:
     if layer == "pl_retail":
         return "pl"
     u = (url or "").lower()
-    if any(k in u for k in ("bstn.com", "asphaltgold.com", "solebox.com", ".de/", "footlocker.de")):
+    if any(
+        k in u
+        for k in (
+            "bstn.com",
+            "asphaltgold.com",
+            "solebox.com",
+            ".de/",
+            "footlocker.de",
+            "afew-store.com",
+            "43einhalb.com",
+            "overkillshop.com",
+        )
+    ):
         return "de_cz"
     return "eu"
 
@@ -215,3 +227,101 @@ def evaluate_batch_antifake_and_platforms(
         }
         for _ in items
     ]
+
+
+_DIFF_JS = r"""
+const diff = require('./scripts/price_diff_tracker.js');
+
+let raw = '';
+process.stdin.setEncoding('utf8');
+process.stdin.on('data', chunk => { raw += chunk; });
+process.stdin.on('end', () => {
+  const req = JSON.parse(raw || '{}');
+  const offers = Array.isArray(req.offers) ? req.offers : [];
+  const snapshotsPath = req.snapshotsPath || '';
+  const benchmarks = diff.loadBenchmarks(req.benchmarksPath || undefined);
+  const opts = {
+    benchmarks,
+    markMissingAsOutOfStock: Boolean(req.markMissingOos),
+  };
+  if (req.nowMs) opts.nowMs = Number(req.nowMs);
+
+  let res;
+  if (snapshotsPath) {
+    const store = new diff.PriceSnapshotStore(snapshotsPath);
+    res = store.processScan(offers, opts);
+    if (req.saveSnapshots) {
+      store.save();
+    }
+  } else {
+    res = diff.diffSnapshots(offers, req.previousState || null, opts);
+  }
+  process.stdout.write(JSON.stringify({
+    generatedAt: res.generatedAt,
+    summary: res.summary,
+    events: res.events,
+    sniperQueue: res.sniperQueue,
+  }));
+});
+"""
+
+
+def run_price_diff(
+    offers: list[dict[str, Any]],
+    *,
+    snapshots_path: str | Path | None = None,
+    benchmarks_path: str | Path | None = None,
+    save_snapshots: bool = False,
+    mark_missing_oos: bool = False,
+    previous_state: dict[str, Any] | None = None,
+    now_ms: int | None = None,
+) -> dict[str, Any]:
+    """Run canonical scripts/price_diff_tracker.js in ONE fast batched Node.js call."""
+    empty_res: dict[str, Any] = {
+        "generatedAt": "",
+        "summary": {
+            "scannedOffers": len(offers),
+            "trackedTotal": 0,
+            "totalEvents": 0,
+            "priceErrors": 0,
+            "sharpDrops24h": 0,
+            "hotSizeRestocks": 0,
+            "newDropDeals": 0,
+            "p0CriticalCount": 0,
+            "p1HighCount": 0,
+            "sniperQueueCount": 0,
+        },
+        "events": [],
+        "sniperQueue": [],
+    }
+    if not offers:
+        return empty_res
+
+    req_payload: dict[str, Any] = {
+        "offers": offers,
+        "snapshotsPath": str(snapshots_path) if snapshots_path else "",
+        "benchmarksPath": str(benchmarks_path) if benchmarks_path else "",
+        "saveSnapshots": bool(save_snapshots),
+        "markMissingOos": bool(mark_missing_oos),
+        "previousState": previous_state,
+    }
+    if now_ms is not None:
+        req_payload["nowMs"] = int(now_ms)
+
+    try:
+        proc = subprocess.run(
+            ["node", "-e", _DIFF_JS],
+            input=json.dumps(req_payload, ensure_ascii=False),
+            cwd=str(ROOT),
+            capture_output=True,
+            text=True,
+            timeout=25,
+            check=True,
+        )
+        parsed = json.loads(proc.stdout)
+        if isinstance(parsed, dict) and isinstance(parsed.get("summary"), dict):
+            return parsed
+    except Exception:
+        pass
+    return empty_res
+

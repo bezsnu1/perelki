@@ -122,6 +122,7 @@
   .pill.hot.active { background: var(--green-soft); color: var(--green); border-color: rgba(16,185,129,.5); }
   .pill.arb.active { background: rgba(167,139,250,.18); color: var(--purple); border-color: rgba(167,139,250,.55); }
   .pill.shield.active { background: var(--yellow-soft); color: #fcd34d; border-color: rgba(245,158,11,.5); }
+  .pill.drop.active { background: var(--red-soft); color: #fca5a5; border-color: rgba(239,68,68,.55); }
 
   /* Feed Grid & Deal Cards */
   .feed-meta { display: flex; align-items: center; justify-content: space-between; font-size: 12px; color: var(--muted); margin: 4px 2px 10px; }
@@ -136,6 +137,7 @@
   }
   .card.grade-S { border-color: rgba(16, 185, 129, 0.55); box-shadow: 0 0 0 1px rgba(16,185,129,.18); }
   .card.grade-A { border-color: rgba(56, 189, 248, 0.4); }
+  .card.price-error { border-color: rgba(239, 68, 68, 0.72); box-shadow: 0 0 0 1px rgba(239,68,68,.28); }
   .card.risky { border-color: rgba(239, 68, 68, 0.55); opacity: 0.9; }
   .card-top { display: flex; gap: 12px; padding: 12px; }
   .thumb, .thumb-fallback {
@@ -162,6 +164,10 @@
   .tag-af-HIGH_RISK, .tag-af-LIKELY_FAKE { background: var(--red-soft); color: #fca5a5; border: 1px solid rgba(239,68,68,.5); }
   .tag-best-plat { background: var(--blue-soft); color: #7dd3fc; border: 1px solid rgba(56,189,248,.4); }
   .tag-bench { background: rgba(251,191,36,.14); color: #fde68a; border: 1px solid rgba(251,191,36,.35); }
+  .tag-price-error { background: var(--red); color: #fff; }
+  .tag-sharp-drop { background: rgba(249,115,22,.22); color: #fdba74; border: 1px solid rgba(249,115,22,.5); }
+  .tag-restock { background: rgba(16,185,129,.24); color: #a7f3d0; border: 1px solid rgba(16,185,129,.6); }
+  .tag-new-drop { background: var(--blue-soft); color: #bae6fd; border: 1px solid rgba(56,189,248,.45); }
   .lc-bar {
     margin: 0 12px 8px; padding: 6px 9px; border-radius: 8px;
     background: var(--yellow-soft); border: 1px solid rgba(245,158,11,.35);
@@ -184,6 +190,7 @@
   .sizes-row { padding: 0 12px 10px; display: flex; flex-wrap: wrap; gap: 5px; }
   .sz { font-size: 11px; font-weight: 600; padding: 3px 7px; border-radius: 6px; background: var(--surface-2); color: var(--muted); border: 1px solid var(--border); }
   .sz.hot { background: var(--green-soft); color: #6ee7b7; border-color: rgba(16,185,129,.45); }
+  .sz.restock { background: rgba(245,158,11,.24); color: #fde68a; border-color: rgba(245,158,11,.65); font-weight: 800; }
   .card-actions {
     margin-top: auto; padding: 10px 12px 12px; border-top: 1px solid var(--border);
     display: flex; flex-wrap: wrap; gap: 6px; align-items: center;
@@ -246,7 +253,7 @@
   <header class="topbar">
     <div class="brand-title">
       <span>🎯 Perełki Resell Master</span>
-      <span class="badge-v3">UNIFIED v4</span>
+      <span class="badge-v3">UNIFIED v5 · 33 SKLEPY</span>
     </div>
     <div class="kpi-row" id="kpiRow"></div>
   </header>
@@ -290,6 +297,7 @@
         </select>
         <select id="fSort" class="select" aria-label="Sortowanie">
           <option value="score">Sort: Resell Score ↓</option>
+          <option value="diff">Sort: Price-Drop / Restock ↓</option>
           <option value="profit">Sort: Najwyższy zysk</option>
           <option value="roi">Sort: Najwyższe ROI %</option>
           <option value="price">Sort: Najniższa cena</option>
@@ -300,7 +308,8 @@
       <div class="pills" id="quickPills">
         <button type="button" class="pill shield active" id="btnHideRisky">🛡️ Ukryj ryzykowne / GS / Fake / BRICK</button>
         <button type="button" class="pill hot" id="btnSafeOnly">✅ Tylko Anti-Fake SAFE</button>
-        <button type="button" class="pill hot" id="btnHotOnly">🔥 Tylko rozmiary HOT (41–45)</button>
+        <button type="button" class="pill drop" id="btnDiffOnly">🚨 Tylko Price-Drop / Restock</button>
+        <button type="button" class="pill hot" id="btnHotOnly">🔥 Tylko rozmiary HOT (37.5–45)</button>
         <button type="button" class="pill arb" id="btnArbOnly">⚡ Tylko Arbitraż SKU</button>
         <button type="button" class="pill active" data-layer="">Wszystkie warstwy</button>
         <button type="button" class="pill" data-layer="pl_retail">🇵🇱 PL Sklepy</button>
@@ -423,7 +432,7 @@
 (function() {
   const DATA = /*DASHBOARD_DATA*/null || {
     offers: [], arbitrage: [], health: { stores: [], green: 0, yellow: 0, red: 0, totalOffers: 0 },
-    resellStats: {}, portfolio: { items: [] },
+    resellStats: {}, portfolio: { items: [] }, priceDiff: { summary: {}, events: [], sniperQueue: [] },
     enabledBrands: ['Nike', 'Jordan', 'adidas', 'New Balance', 'Asics', 'Salomon'], generatedAt: ''
   };
 
@@ -446,7 +455,7 @@
 
   const state = {
     tab: 'feed', search: '', store: '', brand: '', layer: '', platform: 'auto',
-    hotOnly: false, safeOnly: false, arbOnly: false, hideRisky: true, minProfit: 0, sort: 'score', pfStatus: '',
+    hotOnly: false, safeOnly: false, diffOnly: false, arbOnly: false, hideRisky: true, minProfit: 0, sort: 'score', pfStatus: '',
   };
 
   const esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -492,26 +501,62 @@
     };
   }
 
+  // Index Price-Drop / Restock events from DATA.priceDiff
+  const diffKeyOf = x => `${String(x.source || '').toLowerCase()}|${String(x.sku || x.styleCode || '').toUpperCase().replace(/[^A-Z0-9]/g, '')}`;
+  const diffQueueByKey = new Map();
+  for (const q of ((DATA.priceDiff && DATA.priceDiff.sniperQueue) || [])) {
+    diffQueueByKey.set(diffKeyOf(q), q);
+  }
+  function attachDiffFields(item) {
+    const dq = diffQueueByKey.get(diffKeyOf(item));
+    if (!dq) return item;
+    return {
+      ...item,
+      diffEventType: item.diffEventType || dq.diffEventType || '',
+      diffEventTypes: (item.diffEventTypes && item.diffEventTypes.length) ? item.diffEventTypes : (dq.diffEventTypes || []),
+      sniperPriority: item.sniperPriority || dq.sniperPriority || '',
+      sniperTag: item.sniperTag || dq.sniperTag || '',
+      priceDrop24hPct: Number(item.priceDrop24hPct || dq.priceDrop24hPct || 0),
+      restockedHotSizes: (item.restockedHotSizes && item.restockedHotSizes.length) ? item.restockedHotSizes : (dq.restockedHotSizes || []),
+      diffSummaryPl: item.diffSummaryPl || dq.diffSummaryPl || '',
+    };
+  }
+
   // Build normalized feed items
   const arbMap = new Map();
   for (const a of (DATA.arbitrage || [])) arbMap.set(`${a.sku}|${a.source}`, a);
   const feedItems = [];
   for (const a of (DATA.arbitrage || [])) {
-    feedItems.push({ ...a, isArbitrage: true, pricePLN: a.buyPricePLN });
+    feedItems.push(attachDiffFields({ ...a, isArbitrage: true, pricePLN: a.buyPricePLN }));
   }
   for (const o of (DATA.offers || [])) {
     if (o.sku && arbMap.has(`${o.sku}|${o.source}`)) continue;
     const estProfit = o.originalPricePLN && o.originalPricePLN > o.totalCostPLN
       ? Math.round(o.originalPricePLN * 0.78 - o.totalCostPLN) : 0;
     const estRoi = o.totalCostPLN > 0 ? Math.round((estProfit / o.totalCostPLN) * 100) : 0;
-    feedItems.push({
+    feedItems.push(attachDiffFields({
       ...o, buyPricePLN: o.pricePLN, netProfitPLN: Math.max(0, estProfit), roiPct: Math.max(0, estRoi),
       bestPlatform: 'vinted', bestPlatformLabel: 'Vinted PL', bestNetProfitPLN: Math.max(0, estProfit), bestRoiPct: Math.max(0, estRoi),
       antiFakeScore: 100, antiFakeRiskScore: 0, antiFakeVerdict: 'SAFE', antiFakeBlocked: false, antiFakeChecks: [],
       marketMedianPLN: o.originalPricePLN || 0, peerStoresCount: 0, grade: estProfit >= 150 ? 'B' : 'C',
       resellScore: estProfit >= 150 ? 60 : 35, sizeTier: (o.hotSizes && o.hotSizes.length) ? 'HOT' : 'MID',
       isRisky: false, traps: [], isArbitrage: false, lookupLinks: lookupLinksFor(o),
-    });
+    }));
+  }
+
+  function hasPriceDiffSignal(item) {
+    return Boolean(
+      item.diffEventType
+      || Number(item.priceDrop24hPct || 0) >= 25
+      || (Array.isArray(item.restockedHotSizes) && item.restockedHotSizes.length > 0)
+    );
+  }
+  function diffPriorityScore(item) {
+    if (item.diffEventType === 'PRICE_ERROR') return 4;
+    if (Array.isArray(item.restockedHotSizes) && item.restockedHotSizes.length) return 3;
+    if (item.diffEventType === 'SHARP_DROP_24H' || Number(item.priceDrop24hPct || 0) >= 25) return 2;
+    if (item.diffEventType === 'NEW_DROP_DEAL') return 1;
+    return 0;
   }
 
   function profitForPlatform(item) {
@@ -638,12 +683,17 @@
   function renderTopKpis() {
     const h = DATA.health || {};
     const rs = DATA.resellStats || {};
+    const ds = (DATA.priceDiff && DATA.priceDiff.summary) || {};
+    const diffAlertsCount = Number(ds.priceErrors || rs.priceErrors || 0)
+      + Number(ds.sharpDrops24h || rs.sharpDrops24h || 0)
+      + Number(ds.hotSizeRestocks || rs.hotSizeRestocks || 0);
     const pfStats = computePfStats(portfolioItems);
     document.getElementById('kpiRow').innerHTML = `
       <span class="kpi"><span class="dot green"></span>${h.green || 0} OK</span>
       <span class="kpi"><span class="dot yellow"></span>${h.yellow || 0} Uwaga</span>
       <span class="kpi"><span class="dot red"></span>${h.red || 0} Błąd</span>
       <span class="kpi">⚡ ${(DATA.arbitrage || []).length} Arbitraż</span>
+      <span class="kpi">🚨 ${diffAlertsCount} Drop/Restock</span>
       <span class="kpi">🛡️ ${rs.antiFakeBlocked || 0} Fake zablok.</span>
       <span class="kpi">💼 ${pfStats.totalProfit >= 0 ? '+' : ''}${Math.round(pfStats.totalProfit)} zł zysku</span>
     `;
@@ -724,17 +774,19 @@
       if (state.layer && item.layer !== state.layer) return false;
       if (state.hideRisky && (item.isRisky || item.antiFakeBlocked || item.sizeTier === 'BRICK')) return false;
       if (state.safeOnly && (item.antiFakeVerdict && item.antiFakeVerdict !== 'SAFE')) return false;
+      if (state.diffOnly && !hasPriceDiffSignal(item)) return false;
       if (state.hotOnly && !(item.sizeTier === 'HOT' || (item.hotSizes && item.hotSizes.length))) return false;
       if (state.arbOnly && !item.isArbitrage) return false;
       if (profitForPlatform(item).profit < state.minProfit) return false;
       if (q) {
-        const hay = `${item.sku || ''} ${item.brand || ''} ${item.model || ''} ${item.colorway || ''} ${item.title || ''} ${item.sourceName || ''} ${item.bestPlatformLabel || ''}`.toLowerCase();
+        const hay = `${item.sku || ''} ${item.brand || ''} ${item.model || ''} ${item.colorway || ''} ${item.title || ''} ${item.sourceName || ''} ${item.bestPlatformLabel || ''} ${item.diffEventType || ''}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
     });
 
     list.sort((a, b) => {
+      if (state.sort === 'diff') return (diffPriorityScore(b) - diffPriorityScore(a)) || (Number(b.priceDrop24hPct || 0) - Number(a.priceDrop24hPct || 0)) || (profitForPlatform(b).profit - profitForPlatform(a).profit);
       if (state.sort === 'profit') return profitForPlatform(b).profit - profitForPlatform(a).profit;
       if (state.sort === 'roi') return profitForPlatform(b).roi - profitForPlatform(a).roi;
       if (state.sort === 'price') return (a.totalCostPLN || 99999) - (b.totalCostPLN || 99999);
@@ -745,7 +797,7 @@
     document.getElementById('feedCount').textContent = `Wyświetlono ${list.length} z ${feedItems.length} okazji`;
     const grid = document.getElementById('feedGrid');
     if (!list.length) {
-      grid.innerHTML = '<div class="empty">Brak okazji dla aktywnych filtrów. Zmniejsz próg zysku lub odznacz filtr Anti-Trap/HOT.</div>';
+      grid.innerHTML = '<div class="empty">Brak okazji dla aktywnych filtrów. Zmniejsz próg zysku lub odznacz filtr Anti-Trap/HOT/Drop.</div>';
       return;
     }
 
@@ -754,9 +806,12 @@
       const links = lookupLinksFor(item);
       const pf = profitForPlatform(item);
       const hotSet = new Set(item.hotSizes || []);
-      const sizesHtml = (item.sizesEU || []).slice(0, 12).map(sz =>
-        `<span class="sz ${hotSet.has(sz) ? 'hot' : ''}">${esc(sz)}</span>`
-      ).join('') || '<span class="sz">Sprawdź rozmiary</span>';
+      const restockSet = new Set(item.restockedHotSizes || []);
+      const sizesHtml = (item.sizesEU || []).slice(0, 12).map(sz => {
+        const cls = restockSet.has(sz) ? 'restock' : (hotSet.has(sz) ? 'hot' : '');
+        const label = restockSet.has(sz) ? `🔥 ${sz}` : sz;
+        return `<span class="sz ${cls}">${esc(label)}</span>`;
+      }).join('') || '<span class="sz">Sprawdź rozmiary</span>';
       const imgHtml = item.imageUrl
         ? `<img class="thumb" src="${esc(item.imageUrl)}" alt="${esc(item.title)}" loading="lazy">`
         : `<div class="thumb-fallback">👟</div>`;
@@ -770,6 +825,16 @@
         ? `<span class="tag tag-bench">📊 Target ≤${Math.round(item.benchmarkMatch.targetBuyPLN)} zł • ~${item.benchmarkMatch.estSellDays || '?'}d</span>` : '';
       const arbBadge = item.isArbitrage ? `<span class="tag tag-arb">⚡ ARBITRAŻ (${item.peerStoresCount || 1} • ${fmtPln(item.marketMedianPLN)})</span>` : '';
       const discBadge = item.discountPct > 0 ? `<span class="tag tag-disc">-${Math.round(item.discountPct)}%</span>` : '';
+      let diffBadge = '';
+      if (item.diffEventType === 'PRICE_ERROR') {
+        diffBadge = `<span class="tag tag-price-error">🚨 PRICE ERROR -${Math.round(item.priceDrop24hPct || 0)}%</span>`;
+      } else if (item.diffEventType === 'SHARP_DROP_24H' || Number(item.priceDrop24hPct || 0) >= 25) {
+        diffBadge = `<span class="tag tag-sharp-drop">⚡ DROP 24h -${Math.round(item.priceDrop24hPct || 0)}%</span>`;
+      } else if (item.diffEventType === 'NEW_DROP_DEAL') {
+        diffBadge = `<span class="tag tag-new-drop">🆕 NEW DROP</span>`;
+      }
+      const restockBadge = (item.restockedHotSizes && item.restockedHotSizes.length)
+        ? `<span class="tag tag-restock">🔥 RESTOCK: ${esc(item.restockedHotSizes.slice(0, 4).join(', '))}</span>` : '';
       const trapHtml = (item.traps && item.traps.length)
         ? `<div class="trap-bar">⚠ Anti-Trap: ${esc(item.traps.map(t => t.code || t.reason).join(' • '))}</div>` : '';
       const lcHtml = (afVerdict !== 'SAFE' && item.antiFakeChecks && item.antiFakeChecks.length)
@@ -778,13 +843,13 @@
       const skuBtn = sku ? `<button type="button" class="btn btn-sku js-copy-sku" data-sku="${esc(sku)}">📋 ${esc(sku)}</button>` : '';
 
       return `
-        <article class="card grade-${esc(item.grade || 'C')} ${(item.isRisky || item.antiFakeBlocked) ? 'risky' : ''}">
+        <article class="card grade-${esc(item.grade || 'C')} ${item.diffEventType === 'PRICE_ERROR' ? 'price-error' : ''} ${(item.isRisky || item.antiFakeBlocked) ? 'risky' : ''}">
           <div class="card-top">
             ${imgHtml}
             <div class="card-info">
               <div class="card-badges">
                 <span class="tag tag-grade-${esc(item.grade || 'C')}">GRADE ${esc(item.grade || 'C')}</span>
-                ${scoreBadge}${afBadge}${sizeBadge}${bestPlatBadge}${benchBadge}${arbBadge}${discBadge}
+                ${diffBadge}${restockBadge}${scoreBadge}${afBadge}${sizeBadge}${bestPlatBadge}${benchBadge}${arbBadge}${discBadge}
               </div>
               <div class="card-title">${esc(item.title || `${item.brand} ${item.model}`)}</div>
               <div class="card-sub">
@@ -827,7 +892,7 @@
       btn.addEventListener('click', () => {
         const item = list[Number(btn.getAttribute('data-feed-idx'))];
         if (!item) return;
-        const sizePick = (item.hotSizes && item.hotSizes[0]) || (item.sizesEU && item.sizesEU[0]) || '';
+        const sizePick = (item.restockedHotSizes && item.restockedHotSizes[0]) || (item.hotSizes && item.hotSizes[0]) || (item.sizesEU && item.sizesEU[0]) || '';
         portfolioItems.unshift(normalizeFlip({
           purchaseDate: todayIso(), sku: item.sku || '', brand: item.brand || '', model: item.model || item.title || '',
           sizeEU: sizePick, sourceStore: item.sourceName || item.source || '',
@@ -931,6 +996,7 @@
   document.getElementById('fSort').addEventListener('change', e => { state.sort = e.target.value; renderFeed(); });
   document.getElementById('btnHideRisky').addEventListener('click', e => { state.hideRisky = !state.hideRisky; e.currentTarget.classList.toggle('active', state.hideRisky); renderFeed(); });
   document.getElementById('btnSafeOnly').addEventListener('click', e => { state.safeOnly = !state.safeOnly; e.currentTarget.classList.toggle('active', state.safeOnly); renderFeed(); });
+  document.getElementById('btnDiffOnly').addEventListener('click', e => { state.diffOnly = !state.diffOnly; e.currentTarget.classList.toggle('active', state.diffOnly); renderFeed(); });
   document.getElementById('btnHotOnly').addEventListener('click', e => { state.hotOnly = !state.hotOnly; e.currentTarget.classList.toggle('active', state.hotOnly); renderFeed(); });
   document.getElementById('btnArbOnly').addEventListener('click', e => { state.arbOnly = !state.arbOnly; e.currentTarget.classList.toggle('active', state.arbOnly); renderFeed(); });
   document.querySelectorAll('#quickPills [data-layer]').forEach(btn => {

@@ -224,45 +224,72 @@ def find_cross_store_arbitrage(
                 best_per_store[of.source] = of
 
         ranked = sorted(best_per_store.values(), key=lambda x: x.totalCostPLN)
-        cheapest = ranked[0]
-        peers = ranked[1:]
-        match_type = "sku"
-        sku_cache_used = False
-        resale_above: list[float] = []
+        candidates: list[NormalizedOffer] = [ranked[0]]
+        if len(ranked) >= 2 and (ranked[0].layer == "pl_resale" or not ranked[0].hotSizes):
+            for alt in ranked[1:]:
+                if alt.layer != "pl_resale" or (not ranked[0].hotSizes and bool(alt.hotSizes)):
+                    candidates.append(alt)
+                    # Stop after finding the best clean retail/HOT alternative per SKU
+                    if alt.layer != "pl_resale" and alt.hotSizes:
+                        break
 
-        if len(peers) >= min_peer_stores:
-            peer_prices = sorted(p.pricePLN for p in peers if p.pricePLN > 0)
-            if not peer_prices:
-                continue
-            market_median = round(statistics.median(peer_prices), 2)
-            market_high = round(max(peer_prices), 2)
-            market_low_peer = round(min(peer_prices), 2)
-            resale_above = sorted(p for p in resale_prices if p > cheapest.totalCostPLN)
-            if resale_above:
-                resale_ref = round(
-                    _quantile(resale_above, 0.35) if len(resale_above) >= 3 else statistics.median(resale_above), 2
-                )
-            else:
-                resale_ref = round(market_median * float(retail_benchmark_factor), 2)
-        elif sku_cache is not None:
-            hit = sku_cache.lookup(brand, sku, now=now)
-            if (
-                not hit
-                or hit.get("match_type") != "exact_sku"
-                or hit.get("confidence") not in ("high", "medium")
-                or float(hit.get("est_resale_pln") or 0) <= cheapest.totalCostPLN
-            ):
-                hit = None
-            if hit:
-                match_type = "sku_cache"
-                sku_cache_used = True
-                resale_ref = round(float(hit["est_resale_pln"]), 2)
-                market_median = round(float(hit.get("retail_med") or hit.get("retail_low") or resale_ref), 2)
-                market_high = round(float(hit.get("retail_med") or market_median), 2)
-                market_low_peer = round(float(hit.get("retail_low") or market_median), 2)
-            else:
-                # Fallback to Top 50 Resell Benchmarks (exact SKU)
-                bench = find_benchmark_by_sku(sku, benchmarks_data) if benchmarks_data else None
+        for cheapest in candidates:
+            peers = [p for p in ranked if p.source != cheapest.source]
+            # Exclude only cheaper P2P resale outliers (potential fakes) when computing retail peer benchmarks;
+            # keep legitimate higher-priced resale comps in peerStoresCount.
+            clean_peers = [p for p in peers if p.layer != "pl_resale" or p.pricePLN >= cheapest.totalCostPLN]
+            benchmark_peers = clean_peers if (cheapest.layer != "pl_resale" and len(clean_peers) >= min_peer_stores) else peers
+            match_type = "sku"
+            sku_cache_used = False
+            resale_above: list[float] = []
+
+            if len(benchmark_peers) >= min_peer_stores:
+                peer_prices = sorted(p.pricePLN for p in benchmark_peers if p.pricePLN > 0)
+                if not peer_prices:
+                    continue
+                market_median = round(statistics.median(peer_prices), 2)
+                market_high = round(max(peer_prices), 2)
+                market_low_peer = round(min(peer_prices), 2)
+                resale_above = sorted(p for p in resale_prices if p > cheapest.totalCostPLN)
+                if resale_above:
+                    resale_ref = round(
+                        _quantile(resale_above, 0.35) if len(resale_above) >= 3 else statistics.median(resale_above), 2
+                    )
+                else:
+                    resale_ref = round(market_median * float(retail_benchmark_factor), 2)
+            elif sku_cache is not None:
+                hit = sku_cache.lookup(brand, sku, now=now)
+                if (
+                    not hit
+                    or hit.get("match_type") != "exact_sku"
+                    or hit.get("confidence") not in ("high", "medium")
+                    or float(hit.get("est_resale_pln") or 0) <= cheapest.totalCostPLN
+                ):
+                    hit = None
+                if hit:
+                    match_type = "sku_cache"
+                    sku_cache_used = True
+                    resale_ref = round(float(hit["est_resale_pln"]), 2)
+                    market_median = round(float(hit.get("retail_med") or hit.get("retail_low") or resale_ref), 2)
+                    market_high = round(float(hit.get("retail_med") or market_median), 2)
+                    market_low_peer = round(float(hit.get("retail_low") or market_median), 2)
+                else:
+                    # Fallback to Top 50 Resell Benchmarks (exact SKU)
+                    bench = find_benchmark_by_sku(sku, benchmarks_data) if benchmarks_data else None
+                    if not bench:
+                        continue
+                    sz_tier_hint = "HOT" if cheapest.hotSizes else "MID"
+                    tier_info = (bench.get("sizes") or {}).get(sz_tier_hint) or {}
+                    b_resale = float(tier_info.get("market_resale_pln") or 0)
+                    if b_resale <= cheapest.totalCostPLN:
+                        continue
+                    match_type = "benchmark"
+                    resale_ref = round(b_resale, 2)
+                    market_median = round(max(float(bench.get("retail_pln") or 0), b_resale), 2)
+                    market_high = market_median
+                    market_low_peer = round(b_resale, 2)
+            elif benchmarks_data is not None:
+                bench = find_benchmark_by_sku(sku, benchmarks_data)
                 if not bench:
                     continue
                 sz_tier_hint = "HOT" if cheapest.hotSizes else "MID"
@@ -275,150 +302,136 @@ def find_cross_store_arbitrage(
                 market_median = round(max(float(bench.get("retail_pln") or 0), b_resale), 2)
                 market_high = market_median
                 market_low_peer = round(b_resale, 2)
-        elif benchmarks_data is not None:
-            bench = find_benchmark_by_sku(sku, benchmarks_data)
-            if not bench:
+            else:
                 continue
-            sz_tier_hint = "HOT" if cheapest.hotSizes else "MID"
-            tier_info = (bench.get("sizes") or {}).get(sz_tier_hint) or {}
-            b_resale = float(tier_info.get("market_resale_pln") or 0)
-            if b_resale <= cheapest.totalCostPLN:
+
+            fee_pln = round(resale_ref * float(resale_fee_pct), 2)
+            net_profit = round(resale_ref - fee_pln - cheapest.totalCostPLN, 2)
+            roi_pct = round((net_profit / cheapest.totalCostPLN) * 100.0, 1) if cheapest.totalCostPLN > 0 else 0.0
+            price_gap_pct = round((1.0 - cheapest.totalCostPLN / market_median) * 100.0, 1) if market_median > 0 else 0.0
+
+            if net_profit < min_net_profit_pln or roi_pct < min_roi_pct or price_gap_pct < min_price_gap_pct:
                 continue
-            match_type = "benchmark"
-            resale_ref = round(b_resale, 2)
-            market_median = round(max(float(bench.get("retail_pln") or 0), b_resale), 2)
-            market_high = market_median
-            market_low_peer = round(b_resale, 2)
-        else:
-            continue
 
-        fee_pln = round(resale_ref * float(resale_fee_pct), 2)
-        net_profit = round(resale_ref - fee_pln - cheapest.totalCostPLN, 2)
-        roi_pct = round((net_profit / cheapest.totalCostPLN) * 100.0, 1) if cheapest.totalCostPLN > 0 else 0.0
-        price_gap_pct = round((1.0 - cheapest.totalCostPLN / market_median) * 100.0, 1) if market_median > 0 else 0.0
+            eng = _evaluate_with_resell_engine(
+                cheapest,
+                resale_ref=resale_ref,
+                market_median=market_median,
+                peer_count=len(benchmark_peers),
+                match_type=match_type,
+                sku_cache=sku_cache,
+                now=now,
+            )
 
-        if net_profit < min_net_profit_pln or roi_pct < min_roi_pct or price_gap_pct < min_price_gap_pct:
-            continue
+            model = cheapest.model or next((p.model for p in peers if p.model), "")
+            colorway = cheapest.colorway or next((p.colorway for p in peers if p.colorway), "")
+            image_url = cheapest.imageUrl or next((p.imageUrl for p in peers if p.imageUrl), "")
 
-        eng = _evaluate_with_resell_engine(
-            cheapest,
-            resale_ref=resale_ref,
-            market_median=market_median,
-            peer_count=len(peers),
-            match_type=match_type,
-            sku_cache=sku_cache,
-            now=now,
-        )
+            size_tier = str(eng.get("size_tier") or ("HOT" if cheapest.hotSizes else "UNKNOWN"))
+            is_risky = bool(eng.get("is_risky"))
+            grade = _grade_for(net_profit, roi_pct, size_tier, is_risky)
 
-        model = cheapest.model or next((p.model for p in peers if p.model), "")
-        colorway = cheapest.colorway or next((p.colorway for p in peers if p.colorway), "")
-        image_url = cheapest.imageUrl or next((p.imageUrl for p in peers if p.imageUrl), "")
+            peer_summary = [
+                {
+                    "source": p.source,
+                    "sourceName": p.sourceName,
+                    "layer": p.layer,
+                    "pricePLN": p.pricePLN,
+                    "totalCostPLN": p.totalCostPLN,
+                    "url": p.url,
+                }
+                for p in benchmark_peers
+            ]
 
-        size_tier = str(eng.get("size_tier") or ("HOT" if cheapest.hotSizes else "UNKNOWN"))
-        is_risky = bool(eng.get("is_risky"))
-        grade = _grade_for(net_profit, roi_pct, size_tier, is_risky)
+            # Pick initial best platform from resell_engine platform_profits (refined below by platform_fees.js)
+            plat_profits = dict(eng.get("platform_profits") or {})
+            best_plat_key = "vinted"
+            best_plat_net = net_profit
+            best_plat_roi = roi_pct
+            if plat_profits:
+                eligible_plats = [(k, v) for k, v in plat_profits.items() if v.get("eligible", True)]
+                if eligible_plats:
+                    best_plat_key, best_v = max(eligible_plats, key=lambda kv: float(kv[1].get("net_profit_pln", -1e9)))
+                    best_plat_net = float(best_v.get("net_profit_pln", net_profit))
+                    best_plat_roi = float(best_v.get("roi_pct", roi_pct))
+            best_plat_label = (resell_engine.PLATFORMS.get(best_plat_key) or {}).get("label", best_plat_key)
 
-        peer_summary = [
-            {
-                "source": p.source,
-                "sourceName": p.sourceName,
-                "layer": p.layer,
-                "pricePLN": p.pricePLN,
-                "totalCostPLN": p.totalCostPLN,
-                "url": p.url,
-            }
-            for p in peers
-        ]
-
-        # Pick initial best platform from resell_engine platform_profits (refined below by platform_fees.js)
-        plat_profits = dict(eng.get("platform_profits") or {})
-        best_plat_key = "vinted"
-        best_plat_net = net_profit
-        best_plat_roi = roi_pct
-        if plat_profits:
-            eligible_plats = [(k, v) for k, v in plat_profits.items() if v.get("eligible", True)]
-            if eligible_plats:
-                best_plat_key, best_v = max(eligible_plats, key=lambda kv: float(kv[1].get("net_profit_pln", -1e9)))
-                best_plat_net = float(best_v.get("net_profit_pln", net_profit))
-                best_plat_roi = float(best_v.get("roi_pct", roi_pct))
-        best_plat_label = (resell_engine.PLATFORMS.get(best_plat_key) or {}).get("label", best_plat_key)
-
-        opp = ArbitrageOpportunity(
-            sku=sku,
-            styleCode=sku,
-            brand=brand,
-            model=model,
-            colorway=colorway,
-            title=cheapest.title or f"{brand} {model} {sku}".strip(),
-            source=cheapest.source,
-            sourceName=cheapest.sourceName,
-            layer=cheapest.layer,
-            url=cheapest.url,
-            imageUrl=image_url,
-            buyPricePLN=cheapest.pricePLN,
-            shippingPLN=cheapest.shippingPLN,
-            totalCostPLN=cheapest.totalCostPLN,
-            originalPricePLN=cheapest.originalPricePLN,
-            discountPct=cheapest.discountPct,
-            sizesEU=list(cheapest.sizesEU),
-            hotSizes=list(cheapest.hotSizes),
-            condition=cheapest.condition,
-            fetchedAt=cheapest.fetchedAt,
-            marketMedianPLN=market_median,
-            marketHighPLN=market_high,
-            marketLowPeerPLN=market_low_peer,
-            resaleReferencePLN=resale_ref,
-            resaleFeePLN=fee_pln,
-            netProfitPLN=net_profit,
-            roiPct=roi_pct,
-            priceGapPct=price_gap_pct,
-            peerStoresCount=len(peers),
-            resaleCompsCount=len(resale_above),
-            grade=grade,
-            matchType=match_type,
-            peerOffers=peer_summary,
-            lookupLinks=build_lookup_links(sku, brand, cheapest.title),
-            resellScore=int(eng.get("resell_score") or 0),
-            sizeTier=size_tier,
-            sizeScore=int(eng.get("size_score") or 0),
-            midSizes=list(eng.get("mid_sizes") or []),
-            brickSizes=list(eng.get("brick_sizes") or []),
-            sizeNote=str(eng.get("size_note") or ""),
-            conditionGrade=str(eng.get("condition_grade") or "DS"),
-            traps=list(eng.get("traps") or []),
-            trapCodes=list(eng.get("trap_codes") or []),
-            riskLevel=str(eng.get("risk_level") or "low"),
-            isRisky=is_risky,
-            confidenceScore=int(eng.get("confidence_score") or 0),
-            confidenceLabel=str(eng.get("confidence_label") or "Średnia"),
-            resellLabel=str(eng.get("resell_label") or ""),
-            platformProfits=plat_profits,
-            skuCacheUsed=bool(sku_cache_used or eng.get("sku_cache_used")),
-            bestPlatform=best_plat_key,
-            bestPlatformLabel=best_plat_label,
-            bestNetProfitPLN=round(best_plat_net, 2),
-            bestRoiPct=round(best_plat_roi, 1),
-        )
-        opportunities.append(opp)
-        batch_inputs.append({
-            "title": opp.title,
-            "description": "",
-            "buyPricePLN": opp.buyPricePLN,
-            "shippingPLN": opp.shippingPLN,
-            "totalCostPLN": opp.totalCostPLN,
-            "marketMedianPLN": opp.marketMedianPLN,
-            "resaleRefPLN": opp.resaleReferencePLN,
-            "sku": opp.sku,
-            "brand": opp.brand,
-            "sizeSample": (opp.hotSizes or opp.sizesEU or [""])[0],
-            "sizeTier": opp.sizeTier,
-            "category": cheapest.category,
-            "currency": cheapest.currency,
-            "conditionGrade": opp.conditionGrade,
-            "platformHint": infer_platform_hint(opp.layer, opp.source),
-            "returnRiskOrigin": infer_return_origin(opp.layer, opp.source, opp.url),
-            "url": opp.url,
-        })
+            opp = ArbitrageOpportunity(
+                sku=sku,
+                styleCode=sku,
+                brand=brand,
+                model=model,
+                colorway=colorway,
+                title=cheapest.title or f"{brand} {model} {sku}".strip(),
+                source=cheapest.source,
+                sourceName=cheapest.sourceName,
+                layer=cheapest.layer,
+                url=cheapest.url,
+                imageUrl=image_url,
+                buyPricePLN=cheapest.pricePLN,
+                shippingPLN=cheapest.shippingPLN,
+                totalCostPLN=cheapest.totalCostPLN,
+                originalPricePLN=cheapest.originalPricePLN,
+                discountPct=cheapest.discountPct,
+                sizesEU=list(cheapest.sizesEU),
+                hotSizes=list(cheapest.hotSizes),
+                condition=cheapest.condition,
+                fetchedAt=cheapest.fetchedAt,
+                marketMedianPLN=market_median,
+                marketHighPLN=market_high,
+                marketLowPeerPLN=market_low_peer,
+                resaleReferencePLN=resale_ref,
+                resaleFeePLN=fee_pln,
+                netProfitPLN=net_profit,
+                roiPct=roi_pct,
+                priceGapPct=price_gap_pct,
+                peerStoresCount=len(benchmark_peers),
+                resaleCompsCount=len(resale_above),
+                grade=grade,
+                matchType=match_type,
+                peerOffers=peer_summary,
+                lookupLinks=build_lookup_links(sku, brand, cheapest.title),
+                resellScore=int(eng.get("resell_score") or 0),
+                sizeTier=size_tier,
+                sizeScore=int(eng.get("size_score") or 0),
+                midSizes=list(eng.get("mid_sizes") or []),
+                brickSizes=list(eng.get("brick_sizes") or []),
+                sizeNote=str(eng.get("size_note") or ""),
+                conditionGrade=str(eng.get("condition_grade") or "DS"),
+                traps=list(eng.get("traps") or []),
+                trapCodes=list(eng.get("trap_codes") or []),
+                riskLevel=str(eng.get("risk_level") or "low"),
+                isRisky=is_risky,
+                confidenceScore=int(eng.get("confidence_score") or 0),
+                confidenceLabel=str(eng.get("confidence_label") or "Średnia"),
+                resellLabel=str(eng.get("resell_label") or ""),
+                platformProfits=plat_profits,
+                skuCacheUsed=bool(sku_cache_used or eng.get("sku_cache_used")),
+                bestPlatform=best_plat_key,
+                bestPlatformLabel=best_plat_label,
+                bestNetProfitPLN=round(best_plat_net, 2),
+                bestRoiPct=round(best_plat_roi, 1),
+            )
+            opportunities.append(opp)
+            batch_inputs.append({
+                "title": opp.title,
+                "description": "",
+                "buyPricePLN": opp.buyPricePLN,
+                "shippingPLN": opp.shippingPLN,
+                "totalCostPLN": opp.totalCostPLN,
+                "marketMedianPLN": opp.marketMedianPLN,
+                "resaleRefPLN": opp.resaleReferencePLN,
+                "sku": opp.sku,
+                "brand": opp.brand,
+                "sizeSample": (opp.hotSizes or opp.sizesEU or [""])[0],
+                "sizeTier": opp.sizeTier,
+                "category": cheapest.category,
+                "currency": cheapest.currency,
+                "conditionGrade": opp.conditionGrade,
+                "platformHint": infer_platform_hint(opp.layer, opp.source),
+                "returnRiskOrigin": infer_return_origin(opp.layer, opp.source, opp.url),
+                "url": opp.url,
+            })
 
     # Batched Wave 4 Anti-Fake Score + 6-Platform Optimal Seller + Top 50 Benchmark enrichment
     if use_antifake_and_fees and opportunities:

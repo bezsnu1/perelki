@@ -34,7 +34,7 @@ jobs:
       - name: Run Python test suite (unittest)
         run: python -m unittest discover -s tests -v
       - name: Run Node.js test suite
-        run: node --test tests/test_js_tools.test.js tests/test_antifake_and_pricing.test.js
+        run: node --test tests/test_js_tools.test.js tests/test_antifake_and_pricing.test.js tests/test_price_diff_tracker.test.js
       - name: Verify JavaScript syntax (scripts & inline dashboard JS)
         run: |
           node --check scripts/sku_extractor.js
@@ -43,6 +43,8 @@ jobs:
           node --check scripts/antifake_detector.js
           node --check scripts/platform_fees.js
           node --check scripts/daily_digest.js
+          node --check scripts/price_diff_tracker.js
+          node --check scripts/perelki_cli.js
           node --check scripts/lens_extractor.js
           node --check scripts/code_extractor.js
           python -c "
@@ -64,9 +66,11 @@ jobs:
           python scripts/merge_data_json.py --verify
           python -c "
           import json, pathlib
-          for p in ('config/stores.json', 'config/v7.json', 'data/sku_price_cache.json', 'data/resell_benchmarks.json'):
+          for p in ('package.json', 'config/stores.json', 'config/v7.json', 'data/sku_price_cache.json', 'data/resell_benchmarks.json'):
               json.loads(pathlib.Path(p).read_text(encoding='utf-8'))
-          print('All JSON config, benchmark & cache files valid')
+          assert len(json.loads(pathlib.Path('config/stores.json').read_text(encoding='utf-8'))['stores']) == 33
+          assert len(json.loads(pathlib.Path('data/resell_benchmarks.json').read_text(encoding='utf-8'))['models']) == 50
+          print('All JSON config (33 stores), benchmark (50 models), package.json & cache files valid')
           "
       - name: Public-repo secret leak guard
         run: |

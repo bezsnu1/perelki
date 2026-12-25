@@ -87,6 +87,7 @@ function buildDigestData(
     previousSnapshot = null,
     healthData = null,
     portfolioData = null,
+    priceDiffData = null,
   } = {},
   {
     nowMs = Date.now(),
@@ -100,9 +101,31 @@ function buildDigestData(
     : (Array.isArray(dealsSnapshot.arbitrage) ? dealsSnapshot.arbitrage : []);
   const offers = Array.isArray(dealsSnapshot.offers) ? dealsSnapshot.offers : [];
   const health = healthData || dealsSnapshot.health || { stores: [], green: 0, yellow: 0, red: 0, totalStores: 0, totalOffers: 0 };
+  const rawPriceDiff = priceDiffData || (!Array.isArray(dealsSnapshot) && dealsSnapshot.priceDiff) || null;
 
-  // 1. Top 10 Most Profitable Deals from the last 24h (excluding blocked fakes & risky traps)
-  const cleanAll = arbitrage.filter(d => d && !d.isRisky && !d.antiFakeBlocked && Number(d.antiFakeRiskScore ?? 0) < 50);
+  // Build set of blocked Anti-Fake keys so fakes never leak into Digest or Diff alerts
+  const blockedKeys = new Set();
+  for (const d of arbitrage) {
+    if (d && (d.antiFakeBlocked || Number(d.antiFakeRiskScore ?? 0) >= 50)) {
+      const k = `${String(d.source || '').toLowerCase()}|${String(d.sku || d.styleCode || '').toUpperCase().replace(/[^A-Z0-9]/g, '')}`;
+      blockedKeys.add(k);
+    }
+  }
+  const isDiffEventClean = ev => {
+    if (!ev) return false;
+    if (ev.antiFakeBlocked || Number(ev.antiFakeRiskScore ?? 0) >= 50 || ev.isRisky) return false;
+    const k = `${String(ev.source || '').toLowerCase()}|${String(ev.sku || '').toUpperCase().replace(/[^A-Z0-9]/g, '')}`;
+    return !blockedKeys.has(k);
+  };
+
+  // 1. Top 10 Most Profitable Deals from the last 24h (excluding blocked fakes, risky traps & BRICK-only sizes)
+  const cleanAll = arbitrage.filter(
+    d => d
+      && !d.isRisky
+      && !d.antiFakeBlocked
+      && Number(d.antiFakeRiskScore ?? 0) < 50
+      && String(d.sizeTier || '').toUpperCase() !== 'BRICK'
+  );
   const recent = cleanAll.filter(d => isWithinHours(d.fetchedAt, nowMs, windowHours));
   const pool = recent.length > 0 ? recent : cleanAll;
 
@@ -127,6 +150,10 @@ function buildDigestData(
         hotSizes: Array.isArray(d.hotSizes) ? d.hotSizes : [],
         antiFakeVerdict: d.antiFakeVerdict || 'SAFE',
         antiFakeScore: d.antiFakeScore !== undefined ? Number(d.antiFakeScore) : 100,
+        diffEventType: d.diffEventType || '',
+        sniperTag: d.sniperTag || '',
+        priceDrop24hPct: Number(d.priceDrop24hPct || 0),
+        restockedHotSizes: Array.isArray(d.restockedHotSizes) ? d.restockedHotSizes : [],
         grade: d.grade || 'A',
         fetchedAt: d.fetchedAt || '',
         lookupLinks: d.lookupLinks || sniper.buildLookupLinks(d.sku || '', d.brand || '', d.title || ''),
@@ -135,7 +162,58 @@ function buildDigestData(
     .sort((a, b) => (b.netProfitPLN - a.netProfitPLN) || (b.resellScore - a.resellScore) || (b.roiPct - a.roiPct))
     .slice(0, topLimit);
 
-  // 2. Biggest Price Drops per SKU (run-over-run previous snapshot OR vs original/market median)
+  // 1b. Price-Drop (>=25% / PRICE_ERROR) & HOT Size Restock events from price_diff_tracker.js
+  const rawEvents = (rawPriceDiff && Array.isArray(rawPriceDiff.events)) ? rawPriceDiff.events.filter(isDiffEventClean) : [];
+  const priceErrorAlerts = rawEvents
+    .filter(e => e.eventType === 'PRICE_ERROR' || e.eventType === 'SHARP_DROP_24H')
+    .map(e => ({
+      eventType: e.eventType,
+      priority: e.priority || 'P1_HIGH',
+      sniperTag: e.sniperTag || (e.eventType === 'PRICE_ERROR' ? '🚨 PRICE_ERROR' : '⚡ SHARP_DROP_24H'),
+      sku: e.sku || '',
+      brand: e.brand || '',
+      model: e.model || '',
+      title: e.title || `${e.brand || ''} ${e.model || ''}`.trim(),
+      sourceName: e.sourceName || e.source || '',
+      url: e.url || '',
+      currentPricePLN: round2(e.totalCostPLN ?? e.currentPricePLN ?? 0),
+      previousPeak24hPLN: round2(e.previousPricePLN ?? e.previousPeak24hPLN ?? 0),
+      dropPLN: round2(e.dropPln24h ?? 0),
+      dropPct: round1(e.dropPct24h ?? 0),
+      hotSizes: Array.isArray(e.hotSizes) ? e.hotSizes : [],
+      estimatedNetProfitPLN: e.estimatedNetProfitPLN != null ? round2(e.estimatedNetProfitPLN) : null,
+      summaryPl: e.summaryPl || '',
+    }));
+
+  const hotSizeRestocks = rawEvents
+    .filter(e => e.eventType === 'HOT_SIZE_RESTOCK')
+    .map(e => ({
+      eventType: 'HOT_SIZE_RESTOCK',
+      priority: e.priority || 'P1_HIGH',
+      sniperTag: e.sniperTag || '🔥 HOT_SIZE_RESTOCK',
+      sku: e.sku || '',
+      brand: e.brand || '',
+      model: e.model || '',
+      title: e.title || `${e.brand || ''} ${e.model || ''}`.trim(),
+      sourceName: e.sourceName || e.source || '',
+      url: e.url || '',
+      totalCostPLN: round2(e.totalCostPLN ?? e.currentPricePLN ?? 0),
+      restockedHotSizes: Array.isArray(e.restockedHotSizes) ? e.restockedHotSizes : [],
+      wasCompletelySoldOut: Boolean(e.wasCompletelySoldOut),
+      belowTargetBuy: Boolean(e.belowTargetBuy),
+      estimatedNetProfitPLN: e.estimatedNetProfitPLN != null ? round2(e.estimatedNetProfitPLN) : null,
+      summaryPl: e.summaryPl || '',
+    }));
+
+  const priceDiffSummary = {
+    priceErrors: rawEvents.filter(e => e.eventType === 'PRICE_ERROR').length,
+    sharpDrops24h: rawEvents.filter(e => e.eventType === 'SHARP_DROP_24H').length,
+    hotSizeRestocks: hotSizeRestocks.length,
+    newDropDeals: rawEvents.filter(e => e.eventType === 'NEW_DROP_DEAL').length,
+    totalEvents: rawEvents.length,
+  };
+
+  // 2. Biggest Price Drops per SKU (price_diff 24h errors/drops > previous snapshot > market median / RRP)
   const prevMinBySku = new Map();
   if (previousSnapshot) {
     const prevAll = [
@@ -151,7 +229,40 @@ function buildDigestData(
     }
   }
 
+  const dropPriority = src => {
+    if (src === 'price_error_24h') return 0;
+    if (src === 'sharp_drop_24h') return 1;
+    if (src === 'vs_prev_24h') return 2;
+    return 3;
+  };
+
   const dropBySku = new Map();
+  // Seed from canonical 24h Price-Drop tracker first
+  for (const pe of priceErrorAlerts) {
+    const sku = String(pe.sku || '').trim().toUpperCase();
+    if (!sku || pe.dropPct < 10) continue;
+    const dropSource = pe.eventType === 'PRICE_ERROR' ? 'price_error_24h' : 'sharp_drop_24h';
+    const prevBest = dropBySku.get(sku);
+    const isBetter = !prevBest
+      || dropPriority(dropSource) < dropPriority(prevBest.dropSource)
+      || (dropSource === prevBest.dropSource && pe.dropPct > prevBest.dropPct);
+    if (isBetter) {
+      dropBySku.set(sku, {
+        sku,
+        brand: pe.brand,
+        model: pe.model,
+        title: pe.title,
+        sourceName: pe.sourceName,
+        url: pe.url,
+        currentPricePLN: pe.currentPricePLN,
+        referencePricePLN: pe.previousPeak24hPLN,
+        dropPLN: pe.dropPLN,
+        dropPct: pe.dropPct,
+        dropSource,
+      });
+    }
+  }
+
   const candidatesForDrops = [...cleanAll, ...offers.filter(o => o && o.sku)];
   for (const item of candidatesForDrops) {
     const sku = String(item.sku || item.styleCode || '').trim().toUpperCase();
@@ -175,9 +286,8 @@ function buildDigestData(
     if (dropPct < 10) continue;
 
     const prevBest = dropBySku.get(sku);
-    // Prefer direct 24h snapshot drops first, then higher dropPct
     const isBetter = !prevBest
-      || (dropSource === 'vs_prev_24h' && prevBest.dropSource !== 'vs_prev_24h')
+      || dropPriority(dropSource) < dropPriority(prevBest.dropSource)
       || (dropSource === prevBest.dropSource && (dropPct > prevBest.dropPct || (dropPct === prevBest.dropPct && dropPLN > prevBest.dropPLN)));
     if (isBetter) {
       dropBySku.set(sku, {
@@ -196,14 +306,10 @@ function buildDigestData(
     }
   }
   const biggestPriceDrops = [...dropBySku.values()]
-    .sort((a, b) => {
-      const pA = a.dropSource === 'vs_prev_24h' ? 0 : 1;
-      const pB = b.dropSource === 'vs_prev_24h' ? 0 : 1;
-      return (pA - pB) || (b.dropPct - a.dropPct) || (b.dropPLN - a.dropPLN);
-    })
+    .sort((a, b) => (dropPriority(a.dropSource) - dropPriority(b.dropSource)) || (b.dropPct - a.dropPct) || (b.dropPLN - a.dropPLN))
     .slice(0, dropLimit);
 
-  // 3. Health Report for all 23 stores (best gem producers + stores needing repair)
+  // 3. Health Report for all 33 stores (best gem producers + stores needing repair)
   const storesList = Array.isArray(health.stores) ? health.stores : [];
   const gemsByStore = new Map();
   for (const d of cleanAll) {
@@ -219,7 +325,6 @@ function buildDigestData(
     cur.totalPotentialProfitPLN = round2(cur.totalPotentialProfitPLN + normalizeDealProfit(d).profit);
     gemsByStore.set(id, cur);
   }
-  // Also attach offer counts from health records
   const healthById = new Map(storesList.map(s => [s.storeId, s]));
   const topDealStores = [...gemsByStore.values()]
     .map(s => ({
@@ -269,6 +374,9 @@ function buildDigestData(
     totalScannedDeals: arbitrage.length,
     antiFakeBlockedCount: arbitrage.filter(d => d && (d.antiFakeBlocked || Number(d.antiFakeRiskScore ?? 0) >= 50)).length,
     top10Deals,
+    priceDiffSummary,
+    priceErrorAlerts,
+    hotSizeRestocks,
     biggestPriceDrops,
     storeHealthReport,
     portfolioSummary,
@@ -282,10 +390,11 @@ function mdCell(raw) {
 function formatDigestMarkdown(digest) {
   const h = digest.storeHealthReport;
   const pf = digest.portfolioSummary;
+  const pds = digest.priceDiffSummary || { priceErrors: 0, sharpDrops24h: 0, hotSizeRestocks: 0, newDropDeals: 0 };
   const lines = [
     `# 📊 Perełki Daily Resell Market Digest — ${digest.date}`,
     '',
-    `> Zakres: ostatnie **${digest.windowHours}h** | Przeanalizowane okazje arbitrażowe: **${digest.totalScannedDeals}** | Zablokowane fake'i: **${digest.antiFakeBlockedCount}** | Zdrowie sklepów: 🟢 **${h.green}** / 🟡 **${h.yellow}** / 🔴 **${h.red}** (łącznie **${h.totalStores}** sklepów, **${h.totalOffers}** ofert)`,
+    `> Zakres: ostatnie **${digest.windowHours}h** | Przeanalizowane okazje arbitrażowe: **${digest.totalScannedDeals}** | Zablokowane fake'i: **${digest.antiFakeBlockedCount}** | Price-Drop/Restock: 🚨 **${pds.priceErrors}** błędów / ⚡ **${pds.sharpDrops24h}** spadków ≥25% / 🔥 **${pds.hotSizeRestocks}** restocków HOT | Zdrowie sklepów: 🟢 **${h.green}** / 🟡 **${h.yellow}** / 🔴 **${h.red}** (łącznie **${h.totalStores}** sklepów, **${h.totalOffers}** ofert)`,
     '',
     '## 🏆 Top 10 Najbardziej Zyskownych Perełek (24h)',
     '',
@@ -296,12 +405,29 @@ function formatDigestMarkdown(digest) {
     lines.push('|---:|---|---|---|---:|---|---:|---:|---:|---|---|');
     digest.top10Deals.forEach((d, idx) => {
       const sizes = d.hotSizes.length ? d.hotSizes.slice(0, 4).join(', ') : d.sizeTier;
+      const diffBadge = d.sniperTag ? ` (${d.sniperTag})` : '';
       lines.push(
-        `| ${idx + 1} | \`${mdCell(d.sku || '-')}\` | ${mdCell(`${d.brand} ${d.model || d.title}`)} | ${mdCell(d.sourceName)} | ${Math.round(d.totalCostPLN)} zł | **${mdCell(d.bestPlatformLabel)}** | **+${Math.round(d.netProfitPLN)} zł** | +${Math.round(d.roiPct)}% | ${d.resellScore}/100 | ${mdCell(d.antiFakeVerdict)} (${d.antiFakeScore}%) | ${mdCell(sizes)} |`
+        `| ${idx + 1} | \`${mdCell(d.sku || '-')}\` | ${mdCell(`${d.brand} ${d.model || d.title}${diffBadge}`)} | ${mdCell(d.sourceName)} | ${Math.round(d.totalCostPLN)} zł | **${mdCell(d.bestPlatformLabel)}** | **+${Math.round(d.netProfitPLN)} zł** | +${Math.round(d.roiPct)}% | ${d.resellScore}/100 | ${mdCell(d.antiFakeVerdict)} (${d.antiFakeScore}%) | ${mdCell(sizes)} |`
       );
     });
   } else {
     lines.push('_Brak czystych perełek spełniających progi w ostatnich 24h._');
+  }
+
+  if ((digest.priceErrorAlerts && digest.priceErrorAlerts.length) || (digest.hotSizeRestocks && digest.hotSizeRestocks.length)) {
+    lines.push('', '## ⚡ Błędy Cenowe (≥25% / 24h) & Restocki Rozmiarów HOT', '');
+    if (digest.priceErrorAlerts && digest.priceErrorAlerts.length) {
+      lines.push('### 🚨 Gwałtowne spadki cen / Price Errors (24h):');
+      for (const pe of digest.priceErrorAlerts.slice(0, 8)) {
+        lines.push(`- ${pe.sniperTag} \`${mdCell(pe.sku || '-')}\` **${mdCell(`${pe.brand} ${pe.model || pe.title}`)}** (${mdCell(pe.sourceName)}): **${Math.round(pe.currentPricePLN)} zł** (z ${Math.round(pe.previousPeak24hPLN)} zł, **-${pe.dropPct}%**)`);
+      }
+    }
+    if (digest.hotSizeRestocks && digest.hotSizeRestocks.length) {
+      lines.push('', '### 🔥 Restocki rozmiarów HOT (Top 50 Benchmarks):');
+      for (const rs of digest.hotSizeRestocks.slice(0, 8)) {
+        lines.push(`- ${rs.sniperTag} \`${mdCell(rs.sku || '-')}\` **${mdCell(`${rs.brand} ${rs.model || rs.title}`)}** (${mdCell(rs.sourceName)}): rozmiary **${mdCell(rs.restockedHotSizes.join(', '))}** za **${Math.round(rs.totalCostPLN)} zł**${rs.belowTargetBuy ? ' (≤ Target Buy!)' : ''}`);
+      }
+    }
   }
 
   lines.push('', '## 📉 Największe Spadki Cen per SKU', '');
@@ -309,7 +435,11 @@ function formatDigestMarkdown(digest) {
     lines.push('| SKU | Model | Sklep | Obecna cena | Cena ref. | Spadek | Źródło |');
     lines.push('|---|---|---|---:|---:|---:|---|');
     for (const dr of digest.biggestPriceDrops) {
-      const srcLabel = dr.dropSource === 'vs_prev_24h' ? '24h drop' : (dr.dropSource === 'vs_market_median' ? 'vs rynek' : 'vs RRP');
+      const srcLabel = dr.dropSource === 'price_error_24h'
+        ? '🚨 PRICE_ERROR'
+        : (dr.dropSource === 'sharp_drop_24h'
+          ? '⚡ 24h ≥25%'
+          : (dr.dropSource === 'vs_prev_24h' ? '24h drop' : (dr.dropSource === 'vs_market_median' ? 'vs rynek' : 'vs RRP')));
       lines.push(
         `| \`${mdCell(dr.sku)}\` | ${mdCell(`${dr.brand} ${dr.model || dr.title}`)} | ${mdCell(dr.sourceName)} | **${Math.round(dr.currentPricePLN)} zł** | ${Math.round(dr.referencePricePLN)} zł | **-${Math.round(dr.dropPLN)} zł (-${dr.dropPct}%)** | ${srcLabel} |`
       );
@@ -357,9 +487,11 @@ function formatDigestMarkdown(digest) {
 function formatDigestTelegram(digest) {
   const h = digest.storeHealthReport;
   const pf = digest.portfolioSummary;
+  const pds = digest.priceDiffSummary || { priceErrors: 0, sharpDrops24h: 0, hotSizeRestocks: 0 };
   const lines = [
     `📊 <b>PEREŁKI DAILY DIGEST — ${escapeHtml(digest.date)}</b>`,
-    `Sklepy: 🟢 ${h.green} | 🟡 ${h.yellow} | 🔴 ${h.red} • Fake zablok.: 🛡️ ${digest.antiFakeBlockedCount}`,
+    `Sklepy (${h.totalStores}): 🟢 ${h.green} | 🟡 ${h.yellow} | 🔴 ${h.red} • Fake zablok.: 🛡️ ${digest.antiFakeBlockedCount}`,
+    `Diff 24h: 🚨 ${pds.priceErrors} Price-Error | ⚡ ${pds.sharpDrops24h} Drop ≥25% | 🔥 ${pds.hotSizeRestocks} Restock HOT`,
     '',
     '🏆 <b>TOP PEREŁKI (24h):</b>',
   ];
@@ -372,6 +504,13 @@ function formatDigestTelegram(digest) {
     });
   } else {
     lines.push('Brak nowych perełek w ostatnich 24h.');
+  }
+
+  if (digest.hotSizeRestocks && digest.hotSizeRestocks.length) {
+    lines.push('', '🔥 <b>RESTOCKI ROZMIARÓW HOT:</b>');
+    digest.hotSizeRestocks.slice(0, 5).forEach(rs => {
+      lines.push(`• <code>${escapeHtml(rs.sku || '-')}</code> ${escapeHtml(rs.brand)} ${escapeHtml(rs.model)}: <b>${escapeHtml(rs.restockedHotSizes.join(', '))}</b> (${escapeHtml(rs.sourceName)}, ${Math.round(rs.totalCostPLN)} zł)`);
+    });
   }
 
   if (digest.biggestPriceDrops.length) {
@@ -405,6 +544,7 @@ function formatDigestTelegram(digest) {
 function formatDigestDiscord(digest) {
   const h = digest.storeHealthReport;
   const pf = digest.portfolioSummary;
+  const pds = digest.priceDiffSummary || { priceErrors: 0, sharpDrops24h: 0, hotSizeRestocks: 0 };
 
   const topText = digest.top10Deals.length
     ? digest.top10Deals.slice(0, 10).map((d, i) =>
@@ -417,6 +557,12 @@ function formatDigestDiscord(digest) {
       `• \`${dr.sku}\` ${dr.brand} ${dr.model}: **${Math.round(dr.currentPricePLN)} zł** (z ${Math.round(dr.referencePricePLN)} zł, **-${dr.dropPct}%**)`
     ).join('\n').slice(0, 1020)
     : 'Brak spadków >10%.';
+
+  const restockText = (digest.hotSizeRestocks && digest.hotSizeRestocks.length)
+    ? digest.hotSizeRestocks.slice(0, 5).map(rs =>
+      `• ${rs.sniperTag} \`${rs.sku || '-'}\` **${rs.brand} ${rs.model}** (${rs.sourceName}): **${rs.restockedHotSizes.join(', ')}** — ${Math.round(rs.totalCostPLN)} zł`
+    ).join('\n').slice(0, 1020)
+    : 'Brak nowych restocków HOT w tym oknie.';
 
   const repairText = h.needsRepair.length
     ? h.needsRepair.slice(0, 6).map(r => `${r.status === 'red' ? '🔴' : '🟡'} **${r.storeName}** — \`${r.errorType}\` (HTTP ${r.httpStatus})`).join('\n').slice(0, 1020)
@@ -434,15 +580,16 @@ function formatDigestDiscord(digest) {
     embeds: [
       {
         title: `📊 Perełki Daily Resell Market Digest — ${digest.date}`,
-        color: h.red > 3 ? 0xf59e0b : 0x10b981,
-        description: `Okno: **${digest.windowHours}h** | Sklepy: 🟢 **${h.green}** 🟡 **${h.yellow}** 🔴 **${h.red}** | Ofert: **${h.totalOffers}** | Fake zablokowane: **${digest.antiFakeBlockedCount}**`,
+        color: pds.priceErrors > 0 ? 0xef4444 : (h.red > 3 ? 0xf59e0b : 0x10b981),
+        description: `Okno: **${digest.windowHours}h** | Sklepy (${h.totalStores}): 🟢 **${h.green}** 🟡 **${h.yellow}** 🔴 **${h.red}** | Ofert: **${h.totalOffers}** | Fake zablok.: **${digest.antiFakeBlockedCount}** | 🚨 **${pds.priceErrors}** Err / ⚡ **${pds.sharpDrops24h}** Drop / 🔥 **${pds.hotSizeRestocks}** Restock`,
         fields: [
           { name: '🏆 Top 10 Perełek (24h)', value: topText, inline: false },
+          { name: '🔥 Restocki Rozmiarów HOT', value: restockText, inline: false },
           { name: '📉 Największe Spadki Cen SKU', value: dropText, inline: false },
           { name: '🩺 Sklepy Wymagające Naprawy', value: repairText, inline: false },
           { name: '💼 Flip Portfolio Tracker', value: pfText, inline: false },
         ],
-        footer: { text: 'Perelki Unified Resell Master v4 • Daily Digest' },
+        footer: { text: 'Perelki Unified Resell Master v5 • 33 Sklepy • Daily Digest' },
         timestamp: digest.generatedAt,
       },
     ],
@@ -492,6 +639,7 @@ if (require.main === module) {
         'Usage: node scripts/daily_digest.js [options]\n'
         + '  --deals <path>      Deals snapshot JSON (default: data/multistore_deals.json)\n'
         + '  --prev <path>       Previous deals snapshot JSON for 24h SKU price drops\n'
+        + '  --diff <path>       Optional Price-Drop/Restock diff JSON from price_diff_tracker.js\n'
         + '  --health <path>     Store health JSON (default: data/store_health.json)\n'
         + '  --portfolio <path>  Flip Portfolio JSON (default: $FLIP_PORTFOLIO_FILE or data/flip_portfolio.json)\n'
         + '  --format <fmt>      markdown | telegram | discord | json (default: markdown)\n'
@@ -511,6 +659,7 @@ if (require.main === module) {
 
     const dealsFile = getArg('--deals', 'data/multistore_deals.json');
     const prevFile = getArg('--prev', '');
+    const diffFile = getArg('--diff', '');
     const healthFile = getArg('--health', 'data/store_health.json');
     const portfolioFile = getArg('--portfolio', process.env.FLIP_PORTFOLIO_FILE || 'data/flip_portfolio.json');
     const format = getArg('--format', 'markdown').toLowerCase();
@@ -521,6 +670,7 @@ if (require.main === module) {
     const digest = buildDigestData({
       dealsSnapshot: readJsonSafe(dealsFile, {}) || {},
       previousSnapshot: prevFile ? readJsonSafe(prevFile, null) : null,
+      priceDiffData: diffFile ? readJsonSafe(diffFile, null) : null,
       healthData: readJsonSafe(healthFile, null),
       portfolioData: readJsonSafe(portfolioFile, { items: [] }),
     }, { windowHours: hours });

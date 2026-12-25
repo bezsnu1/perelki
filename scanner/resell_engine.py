@@ -40,9 +40,17 @@ TRUSTED_RETAIL_DOMAINS = frozenset({
     "runcolors.pl", "xwearfactory.pl", "asphaltgold.com", "overkillshop.com", "slamjam.com",
     "afew-store.com", "sneakersnstuff.com", "nakedcph.com", "rezetstore.com", "baskets-store.com",
     "bstn.com", "endclothing.com", "sivasdescalzo.com", "solebox.com", "asos.com",
+    "footpatrol.com", "size.co.uk", "courir.com", "43einhalb.com", "kith.com", "halfprice.eu",
     "bergzeit.pl", "8a.pl", "skalnik.pl", "decathlon.pl", "sportisimo.pl", "supersklep.pl",
     "patta.nl", "footdistrict.com", "oneblockdown.it", "caliroots.com",
 })
+
+
+def _is_trusted_retail_domain(domain: str) -> bool:
+    d = str(domain or "").strip().lower().removeprefix("www.")
+    if not d:
+        return False
+    return any(d == td or d.endswith("." + td) for td in TRUSTED_RETAIL_DOMAINS)
 
 # Profile kosztowe platform odsprzedaży w Polsce / UE.
 PLATFORMS: dict[str, dict[str, Any]] = {
@@ -353,7 +361,7 @@ def detect_return_risk_tier(domain: str = "", url: str = "", currency: str = "PL
         return "med_de_cz", "średnie (DE/CZ/AT)"
     if dom.endswith((".fr", ".it", ".es", ".nl", ".be", ".dk", ".se", ".fi", ".pt", ".uk", ".co.uk", ".ie")):
         return "high_eu", "wysokie (UE/UK)"
-    if dom.endswith(".pl") or dom in valuation7.POLISH_COM or (cur == "PLN" and dom in TRUSTED_RETAIL_DOMAINS):
+    if dom.endswith(".pl") or dom in valuation7.POLISH_COM or (cur == "PLN" and _is_trusted_retail_domain(dom)):
         return "low_pl", "niskie (PL)"
     if cur != "PLN":
         return "high_eu", "wysokie (UE/zagranica)"
@@ -983,7 +991,7 @@ def detect_traps(
         })
 
     is_hype_counterfeit = bool(_HIGH_FAKE_RISK_MODEL_RE.search(M.norm(title)))
-    is_trusted_retail = domain in TRUSTED_RETAIL_DOMAINS and source_type != "local"
+    is_trusted_retail = _is_trusted_retail_domain(domain) and source_type != "local"
     if market_ref_pln > 0 and buy_price > 0:
         ratio = buy_price / market_ref_pln
         if source_type == "local":
