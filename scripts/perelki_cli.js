@@ -36,7 +36,10 @@ const JS_SCRIPTS = [
   'scripts/brand_size_matrix.js',
   'scripts/live_readiness_check.js',
   'scripts/hype_calendar.js',
+  'scripts/hold_vs_flip_advisor.js',
+  'scripts/capital_allocator.js',
   'scripts/command_center_server.js',
+  'scripts/release_gate.js',
   'scripts/perelki_cli.js',
 ];
 
@@ -50,6 +53,8 @@ const NODE_TEST_FILES = [
   'tests/test_brand_size_matrix_and_chaos.test.js',
   'tests/test_wave7_readiness_and_hype.test.js',
   'tests/test_wave8_command_center_and_stores.test.js',
+  'tests/test_hold_and_capital_allocator.test.js',
+  'tests/test_ultimate_sync_release.test.js',
 ];
 
 function runOrExit(cmd, args, { label = '', cwd = ROOT } = {}) {
@@ -238,7 +243,7 @@ stores = json.loads(pathlib.Path("config/stores.json").read_text(encoding="utf-8
 assert len(stores) == 43, f"Expected 43 stores, got {len(stores)}"
 bench = json.loads(pathlib.Path("data/resell_benchmarks.json").read_text(encoding="utf-8"))["models"]
 assert len(bench) == 50, f"Expected 50 benchmarks, got {len(bench)}"
-print(f"OK lint-js: {len(stores)} stores, {len(bench)} benchmarks, all 21 JS scripts & 3 inline HTML apps valid.")
+print(f"OK lint-js: {len(stores)} stores, {len(bench)} benchmarks, all ${JS_SCRIPTS.length} JS scripts & 3 inline HTML apps valid.")
 `;
   runOrExit('python3', ['-c', inlineCheck], { label: 'Checking inline HTML JS (3 apps), 43 stores & 50 benchmarks' });
 }

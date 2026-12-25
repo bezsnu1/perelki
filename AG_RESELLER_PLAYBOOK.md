@@ -151,6 +151,7 @@ Gdy jeden z 43 sklepów zacznie zwracać `403` (WAF/Cloudflare), `429` (rate lim
 
 ```bash
 npm start                           # Uruchom kompletny Web Resell Command Center (http://127.0.0.1:4343/)
+npm run test:release                # 1-komendowa bramka wydaniowa (8 bramek: 0 sekretów, CSP/CORS, 43 sklepy, 759 testów)
 npm run command-center:build        # Zbuduj statyczny build_master/index.html + quick_flip.html (43 sklepy)
 npm run check:live-ready            # Pre-Flight GO / NO-GO (.env + 43 sklepy + CB + Sniper dry-run)
 npm run check:live-ready -- --strict # Tryb ścisły (wymaga aktywnego Telegram lub Discord)
@@ -159,6 +160,8 @@ npm run scan:all                    # Pełny skan 43 sklepów + Diff + CB + budo
 npm run circuit:status              # Stan Per-Store Circuit Breakera (-- --json)
 npm run circuit:reset -- --all      # Ręczny reset cooldownów (lub --store <id>)
 npm run hype:calendar               # Sezonowy kalendarz Q1–Q4 + mapa rozmiarów EU (-- --quarter Q3)
+npm run hold:advise -- --sku DH6927-111 --size 43 --buy 980 --profit 220 --quarter Q1 --capcost 12
+npm run capital:allocate -- --file data/multistore_deals.json --budget 5000 --strategy balanced
 npm run alerts:dry-run              # Podgląd alertów Sniper bez wysyłki
 npm run alerts:send                 # Wysyłka alertów Sniper (Telegram + Discord)
 npm run digest:daily                # Dzienny raport rynku (-- --format telegram|discord --send)
@@ -169,5 +172,5 @@ npm run finance:tax -- --input data/flip_portfolio.json --year 2026 --export-csv
 npm run finance:import -- --store footshop_eu --price 145 --category footwear --sale 980
 npm run finance:leaderboard         # Ranking Win-Rate & ROI sklepów i marek
 npm run portfolio:stats             # Statystyki Flip Portfolio
-npm run test:all                    # Pełna weryfikacja: 21 skryptów JS + 3 HTML + 709 testów + JSON
+npm run test:all                    # Pełna weryfikacja: 24 skrypty JS + 3 HTML + 759 testów + JSON
 ```

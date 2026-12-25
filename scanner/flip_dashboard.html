@@ -293,6 +293,7 @@
     <button type="button" class="main-tab" id="tabBtnPortfolio" data-tab="portfolio">💼 Flip Portfolio &amp; Zyski <span id="tabPortfolioBadge"></span></button>
     <button type="button" class="main-tab" id="tabBtnFinance" data-tab="finance">🇵🇱 Finanse PL, Cło UK/EU &amp; Leaderboard</button>
     <button type="button" class="main-tab" id="tabBtnHype" data-tab="hype">📅 Hype Calendar &amp; Mapa EU</button>
+    <button type="button" class="main-tab" id="tabBtnStrategy" data-tab="strategy">💎 Hold vs Flip &amp; Alokator</button>
     <a class="main-tab" id="linkQuickFlip" href="quick_flip.html" style="flex:0 1 auto;">🎯 Quick-Flip &amp; Bookmarklet ↗</a>
   </nav>
 
@@ -526,6 +527,95 @@
       </div>
       <div id="hypeHeatmapMeta" style="font-size:12px;color:var(--muted);margin:6px 0 4px;"></div>
       <div class="sz-heatmap" id="hypeSizeHeatmap"></div>
+    </div>
+  </div>
+
+  <!-- TAB 5: HOLD-VS-FLIP FORECASTER & 0-1 KNAPSACK CAPITAL ALLOCATOR -->
+  <div id="viewStrategy" class="view-panel">
+    <div class="panel-box">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+        <h3>⏳ Deadstock Hold-vs-Flip Forecaster (<code>adviseHoldVsFlip</code>)</h3>
+        <span style="font-size:11px;color:var(--muted);">18 profili sylwetek · płynność 0–100 · koszt kapitału · Annualized ROI %</span>
+      </div>
+      <div class="pf-form" style="margin-top:8px;">
+        <label>Model / SKU
+          <select id="holdSku" class="select">
+            <option value="DH6927-111">AJ4 Military Black (DH6927-111)</option>
+            <option value="L41086600">Salomon XT-6 Phantom (L41086600)</option>
+            <option value="1201A019-108">Asics Gel-Kayano 14 (1201A019-108)</option>
+            <option value="M2002RDA">NB 2002R Protection Pack (M2002RDA)</option>
+            <option value="U9060MAC">NB 9060 Sea Salt (U9060MAC)</option>
+            <option value="DD1391-100">Nike Dunk Low Panda (DD1391-100)</option>
+            <option value="B75806">adidas Samba OG (B75806)</option>
+            <option value="DZ5485-612">AJ1 High Lost &amp; Found (DZ5485-612)</option>
+          </select>
+        </label>
+        <label>Rozmiar EU
+          <input type="text" id="holdSize" class="input" value="43">
+        </label>
+        <label>Koszt zakupu (PLN)
+          <input type="number" id="holdBuy" class="input" min="50" step="10" value="720">
+        </label>
+        <label>Zysk teraz (PLN, opcjonalnie)
+          <input type="number" id="holdProfit" class="input" step="10" value="240">
+        </label>
+        <label>Kwartał zakupu
+          <select id="holdQuarter" class="select">
+            <option value="Q1">Q1 (Sty–Mar)</option>
+            <option value="Q2">Q2 (Kwi–Cze)</option>
+            <option value="Q3">Q3 (Lip–Wrz)</option>
+            <option value="Q4">Q4 (Paź–Gru)</option>
+          </select>
+        </label>
+        <label>Stan
+          <select id="holdCondition" class="select">
+            <option value="DS">DS (Nowe z pudełkiem)</option>
+            <option value="NO_BOX">NO_BOX (Brak pudełka)</option>
+            <option value="USED">USED (Używane)</option>
+          </select>
+        </label>
+        <label>Koszt kapitału (%/rok)
+          <input type="number" id="holdCapCost" class="input" min="0" max="100" step="1" value="15">
+        </label>
+        <div style="display:flex;align-items:flex-end;">
+          <button type="button" class="btn btn-buy" id="btnRunHold">Analizuj Hold vs Flip</button>
+        </div>
+      </div>
+      <div id="holdResultBox" style="margin-top:12px;font-size:12px;color:var(--muted);">Wybierz parametry i kliknij „Analizuj Hold vs Flip” (działa na żywo z <code>npm start</code>).</div>
+    </div>
+
+    <div class="panel-box">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+        <h3>🧮 0-1 Branch-and-Bound Capital Allocator (<code>capital_allocator.js</code>)</h3>
+        <span style="font-size:11px;color:var(--muted);">Dokładny plecak 0-1 vs naiwny Greedy · dywersyfikacja marek HHI · blokada fake/GS/BRICK</span>
+      </div>
+      <div class="pf-form" style="margin-top:8px;">
+        <label>Budżet zakupowy (PLN)
+          <input type="number" id="capBudget" class="input" min="200" step="100" value="2000">
+        </label>
+        <label>Profil strategii
+          <select id="capStrategy" class="select">
+            <option value="balanced" selected>Balanced (max 50% marka, max 35% Long Hold)</option>
+            <option value="fast_cashflow">Fast Cashflow (szybki obrót, max 15% Long Hold)</option>
+            <option value="growth_hold">Growth Hold (do 65% DS kolekcjonerski)</option>
+          </select>
+        </label>
+        <label>Kwartał rynku
+          <select id="capQuarter" class="select">
+            <option value="Q1">Q1 (Sty–Mar)</option>
+            <option value="Q2" selected>Q2 (Kwi–Cze)</option>
+            <option value="Q3">Q3 (Lip–Wrz)</option>
+            <option value="Q4">Q4 (Paź–Gru)</option>
+          </select>
+        </label>
+        <div style="display:flex;align-items:flex-end;gap:6px;flex-wrap:wrap;">
+          <button type="button" class="btn" data-cap-preset="2000">2 000 zł</button>
+          <button type="button" class="btn" data-cap-preset="5000">5 000 zł</button>
+          <button type="button" class="btn" data-cap-preset="10000">10 000 zł</button>
+          <button type="button" class="btn btn-buy" id="btnRunCapital">Optymalizuj Koszyk</button>
+        </div>
+      </div>
+      <div id="capResultBox" style="margin-top:12px;font-size:12px;color:var(--muted);">Kliknij „Optymalizuj Koszyk”, aby policzyć optymalny portfel zakupowy Branch-and-Bound + symulację 2k / 5k / 10k zł.</div>
     </div>
   </div>
 </div>
@@ -1139,9 +1229,11 @@
       document.getElementById('viewPortfolio').classList.toggle('active', state.tab === 'portfolio');
       document.getElementById('viewFinance').classList.toggle('active', state.tab === 'finance');
       document.getElementById('viewHype').classList.toggle('active', state.tab === 'hype');
+      document.getElementById('viewStrategy').classList.toggle('active', state.tab === 'strategy');
       if (state.tab === 'portfolio') renderPortfolio();
       if (state.tab === 'finance') renderFinancePanel();
       if (state.tab === 'hype') renderHypePanel();
+      if (state.tab === 'strategy') renderStrategyPanel();
     });
   });
 
@@ -1590,6 +1682,124 @@
 
   document.getElementById('hypePeriodSelect').addEventListener('change', renderHypePanel);
   document.getElementById('hypeSilhouetteSelect').addEventListener('change', renderHypePanel);
+
+  // ---------------- ULTIMATE SYNC: HOLD-VS-FLIP & 0-1 KNAPSACK CAPITAL ALLOCATOR ----------------
+  let strategyLoadedOnce = false;
+  function isCommandCenterHttp() {
+    return typeof location !== 'undefined' && /^https?:$/i.test(location.protocol || '');
+  }
+
+  async function runHoldAdvisorUi() {
+    const box = document.getElementById('holdResultBox');
+    if (!box) return;
+    if (!isCommandCenterHttp()) {
+      box.innerHTML = '<div class="fin-banner warn">Tryb statycznego pliku (file://): uruchom <code>npm start</code> i otwórz <code>http://127.0.0.1:4343/</code>, aby korzystać z live API <code>/api/hold-advisor</code>.</div>';
+      return;
+    }
+    const qs = new URLSearchParams({
+      sku: document.getElementById('holdSku').value,
+      size: document.getElementById('holdSize').value || '43',
+      buy: document.getElementById('holdBuy').value || '720',
+      profit: document.getElementById('holdProfit').value || '',
+      quarter: document.getElementById('holdQuarter').value || 'Q1',
+      condition: document.getElementById('holdCondition').value || 'DS',
+      capcost: document.getElementById('holdCapCost').value || '15',
+    });
+    box.innerHTML = '<div style="color:var(--muted);">Obliczam prognozę Hold-vs-Flip...</div>';
+    try {
+      const resp = await fetch(`/api/hold-advisor?${qs.toString()}`);
+      const payload = await resp.json();
+      if (!resp.ok || !payload.ok) throw new Error(payload.error || 'Błąd API');
+      const a = payload.advice;
+      const sc = a.scenarios || {};
+      const badgeCls = a.recommendation === 'LONG_HOLD' ? 'ok' : (a.recommendation === 'SHORT_HOLD' ? 'warn' : 'ok');
+      const rows = ['QUICK_FLIP', 'SHORT_HOLD', 'LONG_HOLD'].filter(k => sc[k]).map(k => {
+        const s = sc[k];
+        const mark = a.recommendation === k ? ' ⭐' : '';
+        return `<tr>
+          <td><b>${esc(s.labelPl || k)}${mark}</b></td>
+          <td>${esc(s.targetQuarter || a.input.quarter)} (${s.holdMonths ?? 0} mies.)</td>
+          <td><b>${s.projectedNetProfitPln >= 0 ? '+' : ''}${fmtPln(s.projectedNetProfitPln)}</b></td>
+          <td style="color:${(s.economicNetProfitPln ?? 0) >= 0 ? 'var(--green)' : 'var(--red)'};font-weight:700;">${(s.economicNetProfitPln ?? 0) >= 0 ? '+' : ''}${fmtPln(s.economicNetProfitPln)}</td>
+          <td>${s.annualizedRoiPct != null ? `${Math.round(s.annualizedRoiPct)}%/rok` : '—'}</td>
+        </tr>`;
+      }).join('');
+      box.innerHTML = `
+        <div class="fin-banner ${badgeCls}">💎 Decyzja: <b>${esc(a.recommendationLabelPl)}</b> (Pewność: ${a.confidence}% • Płynność: ${a.liquidity.liquidityScore}/100 · ~${a.liquidity.estSellDays} dni)</div>
+        <div style="margin:8px 0;color:var(--text);">${esc(a.summaryPl)}</div>
+        <div class="table-wrap"><table><thead><tr><th>Horyzont</th><th>Okno</th><th>Zysk nominalny</th><th>Zysk ekonomiczny</th><th>Annualized ROI</th></tr></thead><tbody>${rows}</tbody></table></div>
+        ${(a.reasonsPl && a.reasonsPl.length) ? `<div style="margin-top:8px;"><b>Uzasadnienie:</b> ${a.reasonsPl.map(r => esc(r)).join(' · ')}</div>` : ''}
+        ${(a.risksPl && a.risksPl.length) ? `<div style="margin-top:4px;color:#fcd34d;"><b>Ryzyka:</b> ${a.risksPl.map(r => esc(r)).join(' · ')}</div>` : ''}`;
+    } catch (err) {
+      box.innerHTML = `<div class="fin-banner crit">Błąd Hold-vs-Flip API: ${esc(err && err.message ? err.message : err)}</div>`;
+    }
+  }
+
+  async function runCapitalAllocatorUi() {
+    const box = document.getElementById('capResultBox');
+    if (!box) return;
+    if (!isCommandCenterHttp()) {
+      box.innerHTML = '<div class="fin-banner warn">Tryb statycznego pliku (file://): uruchom <code>npm start</code> i otwórz <code>http://127.0.0.1:4343/</code>, aby uruchomić 0-1 Branch-and-Bound Capital Allocator.</div>';
+      return;
+    }
+    const qs = new URLSearchParams({
+      budget: document.getElementById('capBudget').value || '2000',
+      strategy: document.getElementById('capStrategy').value || 'balanced',
+      quarter: document.getElementById('capQuarter').value || 'Q2',
+      simulate: '2000,5000,10000',
+    });
+    box.innerHTML = '<div style="color:var(--muted);">Optymalizuję koszyk 0-1 Branch-and-Bound...</div>';
+    try {
+      const resp = await fetch(`/api/capital-allocator?${qs.toString()}`);
+      const payload = await resp.json();
+      if (!resp.ok || !payload.ok) throw new Error(payload.error || 'Błąd API');
+      const r = payload.result;
+      const m = r.metrics || {};
+      const opt = r.optimization || {};
+      const div = r.diversification || {};
+      const srcLabel = payload.poolSource === 'live' ? `Live oferty (${payload.candidateCount})` : `Pula pokazowa 6 marek (${payload.candidateCount} par — uruchom npm run scan:all dla live)`;
+      const selRows = (r.selected || []).map(x => `<tr>
+        <td><code>${esc(x.sku)}</code></td>
+        <td><b>${esc(x.brand)}</b> ${esc(x.title || '')}</td>
+        <td>EU ${esc(x.size)}</td>
+        <td>${fmtPln(x.buyCostPln)}</td>
+        <td style="color:var(--green);font-weight:700;">+${fmtPln(x.plannedProfitPln ?? x.netProfitPln)} (${Math.round(x.roiPct || 0)}%)</td>
+        <td>${esc(x.holdRecommendation || 'QUICK_FLIP')}</td>
+      </tr>`).join('');
+      const simRows = (payload.simulation && payload.simulation.tiers || []).map(t => `<tr>
+        <td><b>${fmtPln(t.budgetPln)}</b></td>
+        <td>${t.selectedCount ?? 0} par</td>
+        <td>${fmtPln(t.totalCostPln)} (${Math.round(t.capitalUtilizationPct || 0)}%)</td>
+        <td style="color:var(--green);font-weight:700;">+${fmtPln(t.totalExpectedNetProfitPln)}</td>
+        <td>${Math.round(t.portfolioRoiPct || 0)}%</td>
+      </tr>`).join('');
+      const extraGreedy = Number(opt.extraProfitVsGreedyPln || 0);
+      box.innerHTML = `
+        <div class="fin-banner ok">🧮 ${esc(r.strategyLabelPl || r.strategy)} • Koszyk: <b>${(r.selected || []).length} par</b> za <b>${fmtPln(m.totalCostPln)}</b> (${Math.round(m.capitalUtilizationPct || 0)}% budżetu) → Zysk netto: <b>+${fmtPln(m.totalExpectedNetProfitPln)}</b> (${Math.round(m.portfolioRoiPct || 0)}% ROI)${extraGreedy > 0 ? ` • 🏆 +${fmtPln(extraGreedy)} lepiej niż Greedy!` : ''}</div>
+        <div style="margin:6px 0;font-size:11px;color:var(--muted);">Źródło puli: ${esc(srcLabel)} · HHI: <b>${div.hhiBrandIndex ?? '—'}</b> (${esc(div.grade || '')}) · Śr. obrót: <b>~${m.weightedAvgSellDays ?? '—'} dni</b> · Odrzucono filtrami: ${(r.rejected || []).length}</div>
+        ${selRows ? `<div class="table-wrap" style="margin-top:8px;"><table><thead><tr><th>SKU</th><th>Model</th><th>Rozmiar</th><th>Koszt</th><th>Zysk / ROI</th><th>Strategia</th></tr></thead><tbody>${selRows}</tbody></table></div>` : '<div class="empty">Brak par mieszczących się w tym budżecie.</div>'}
+        ${simRows ? `<h4 style="margin:12px 0 6px;font-size:12px;color:var(--muted);">📊 Symulacja progów budżetowych (2 000 / 5 000 / 10 000 zł)</h4><div class="table-wrap"><table><thead><tr><th>Budżet</th><th>Wybrane pary</th><th>Wydano</th><th>Zysk netto</th><th>ROI portfela</th></tr></thead><tbody>${simRows}</tbody></table></div>` : ''}`;
+    } catch (err) {
+      box.innerHTML = `<div class="fin-banner crit">Błąd Capital Allocator API: ${esc(err && err.message ? err.message : err)}</div>`;
+    }
+  }
+
+  function renderStrategyPanel() {
+    if (!strategyLoadedOnce) {
+      strategyLoadedOnce = true;
+      runHoldAdvisorUi();
+      runCapitalAllocatorUi();
+    }
+  }
+
+  document.getElementById('btnRunHold').addEventListener('click', runHoldAdvisorUi);
+  document.getElementById('btnRunCapital').addEventListener('click', runCapitalAllocatorUi);
+  document.querySelectorAll('[data-cap-preset]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.getElementById('capBudget').value = btn.getAttribute('data-cap-preset');
+      runCapitalAllocatorUi();
+    });
+  });
 
   renderTopKpis();
   populateControls();

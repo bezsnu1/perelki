@@ -2,7 +2,7 @@
 'use strict';
 
 /**
- * Perelki Wave 8 — 1-Command Local Web Resell Command Center Launcher (`npm start`).
+ * Perelki Unified Resell Master v8 — 1-Command Local Web Resell Command Center Launcher (`npm start`).
  * (`scripts/command_center_server.js`)
  *
  * Uruchamia kompletny lokalny Command Center na http://127.0.0.1:4343/ łączący w jednym UI:
@@ -10,13 +10,17 @@
  *   - 💼 Flip Portfolio & Profit Tracker (zysk netto PLN, ROI %, czas obrotu)
  *   - 🇵🇱 Finanse PL (NDG 2026 kwartalny / 2025 miesięczny / DAC7 / CSV UTF-8 BOM) & Cło UK/EU + Leaderboard
  *   - 📅 Seasonal Hype Calendar (Q1–Q4) & Wizualna Mapa Opłacalności Rozmiarów EU
+ *   - 💎 Deadstock Hold-vs-Flip Forecaster (`adviseHoldVsFlip`) & 0-1 Knapsack Capital Allocator (`optimizeBasket`)
  *   - 🎯 Quick-Flip Live Evaluator & 100% Read-Only Browser Bookmarklet (`/quick_flip.html`)
- *   - 🚦 Live API Endpoints (`/api/status`, `/api/health`, `/api/readiness`, `/api/hype`,
- *     `/api/portfolio`, `/api/deals`, `/api/stores`, `/api/quickflip`)
+ *   - 🚦 Live API Endpoints (`/api/status`, `/api/stores`, `/api/health`, `/api/readiness`,
+ *     `/api/hype`, `/api/portfolio`, `/api/deals`, `/api/quickflip`, `/api/hold-advisor`, `/api/capital-allocator`)
  *
  * Bezpieczeństwo:
  *   - Bindowanie wyłącznie do `127.0.0.1` (localhost-only).
- *   - Tylko odczyt (`GET` / `HEAD`), twarda ochrona przed path traversal i wyciekiem sekretów.
+ *   - Tylko odczyt (`GET` / `HEAD` + ścisły preflight `OPTIONS` dla localhost).
+ *   - Rygorystyczny CSP (`default-src 'none'`), `Cross-Origin-Resource-Policy: same-origin`,
+ *     ścisły CORS localhost-only (blokada `403` obcych `Origin` na `/api/*`, NIGDY `Access-Control-Allow-Origin: *`).
+ *   - Twarda ochrona przed path traversal (`403`) i wyciekiem sekretów.
  *   - Pure Node.js 22 (ZERO zewnętrznych zależności npm, ZERO zakodowanych sekretów).
  */
 
@@ -29,10 +33,27 @@ const hype = require('./hype_calendar.js');
 const readiness = require('./live_readiness_check.js');
 const taxPl = require('./resell_tax_pl.js');
 const quickFlip = require('./quick_flip_evaluator.js');
+const holdAdvisor = require('./hold_vs_flip_advisor.js');
+const capitalAllocator = require('./capital_allocator.js');
 
 const ROOT = path.resolve(__dirname, '..');
 const DEFAULT_HOST = '127.0.0.1';
 const DEFAULT_PORT = 4343;
+
+const LOCALHOST_ORIGIN_RX = /^http:\/\/(?:127\.0\.0\.1|localhost)(?::\d{1,5})?$/i;
+
+const HTML_CSP = [
+  "default-src 'none'",
+  "style-src 'unsafe-inline'",
+  "script-src 'unsafe-inline'",
+  'img-src https: data:',
+  "connect-src 'self'",
+  "base-uri 'none'",
+  "form-action 'none'",
+  "frame-ancestors 'self'",
+].join('; ');
+
+const API_CSP = "default-src 'none'; frame-ancestors 'none'";
 
 const MIME_TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -43,6 +64,101 @@ const MIME_TYPES = {
   '.png': 'image/png',
   '.ico': 'image/x-icon',
 };
+
+/**
+ * Curated 6-brand demo pool used by `/api/capital-allocator` ONLY when no live
+ * `data/multistore_deals.json` arbitrage deals exist yet (e.g. fresh checkout before first scan).
+ */
+const DEMO_ALLOCATOR_POOL = [
+  {
+    sku: 'DH6927-111',
+    brand: 'Jordan',
+    title: 'Air Jordan 4 Retro Military Black',
+    size: '43',
+    source: 'skstore_pl',
+    sourceName: 'Sklep Koszykarza',
+    buyCostPln: 720,
+    netProfitPln: 390,
+    condition: 'DS',
+  },
+  {
+    sku: 'M2002RDA',
+    brand: 'New Balance',
+    title: 'New Balance 2002R Protection Pack Rain Cloud',
+    size: '43',
+    source: 'footshop_eu',
+    sourceName: 'Footshop (CZ/EU)',
+    buyCostPln: 420,
+    netProfitPln: 280,
+    condition: 'DS',
+  },
+  {
+    sku: 'L41086600',
+    brand: 'Salomon',
+    title: 'Salomon XT-6 Black Phantom',
+    size: '43 1/3',
+    source: 'slamjam_eu',
+    sourceName: 'Slam Jam (IT/EU)',
+    buyCostPln: 460,
+    netProfitPln: 255,
+    condition: 'DS',
+  },
+  {
+    sku: '1201A019-108',
+    brand: 'Asics',
+    title: 'Asics Gel-Kayano 14 Cream Black',
+    size: '43.5',
+    source: 'runcolors_pl',
+    sourceName: 'RunColors',
+    buyCostPln: 490,
+    netProfitPln: 265,
+    condition: 'DS',
+  },
+  {
+    sku: 'U9060MAC',
+    brand: 'New Balance',
+    title: 'New Balance 9060 Sea Salt',
+    size: '42.5',
+    source: 'queens_eu',
+    sourceName: 'Queens (CZ/EU)',
+    buyCostPln: 470,
+    netProfitPln: 240,
+    condition: 'DS',
+  },
+  {
+    sku: 'DD1391-100',
+    brand: 'Nike',
+    title: 'Nike Dunk Low Retro Panda',
+    size: '43',
+    source: 'ataf_pl',
+    sourceName: 'ATAF',
+    buyCostPln: 290,
+    netProfitPln: 115,
+    condition: 'DS',
+  },
+  {
+    sku: 'B75806',
+    brand: 'adidas',
+    title: 'adidas Samba OG Cloud White',
+    size: '38 2/3',
+    source: 'naked_cph_eu',
+    sourceName: 'Naked Copenhagen',
+    buyCostPln: 310,
+    netProfitPln: 145,
+    condition: 'DS',
+  },
+  {
+    sku: 'DZ5485-612',
+    brand: 'Jordan',
+    title: 'Air Jordan 1 Retro High OG Lost & Found',
+    size: '44',
+    source: 'basketzone_pl',
+    sourceName: 'BasketZone',
+    buyCostPln: 780,
+    netProfitPln: 340,
+    condition: 'DS',
+  },
+];
 
 function safeInlineJson(obj) {
   return JSON.stringify(obj)
@@ -60,6 +176,29 @@ function readJsonSafe(filePath, fallback = null) {
   } catch {
     return fallback;
   }
+}
+
+function isAllowedLocalhostOrigin(origin) {
+  if (!origin) return true;
+  return LOCALHOST_ORIGIN_RX.test(String(origin).trim());
+}
+
+function buildSecurityHeaders(req, { isHtml = false } = {}) {
+  const origin = req && req.headers ? String(req.headers.origin || '').trim() : '';
+  const headers = {
+    'Content-Security-Policy': isHtml ? HTML_CSP : API_CSP,
+    'X-Content-Type-Options': 'nosniff',
+    'X-Frame-Options': 'SAMEORIGIN',
+    'Referrer-Policy': 'no-referrer',
+    'Cross-Origin-Resource-Policy': 'same-origin',
+    'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=()',
+    Vary: 'Origin',
+  };
+  if (origin && isAllowedLocalhostOrigin(origin)) {
+    headers['Access-Control-Allow-Origin'] = origin;
+    headers['Access-Control-Allow-Methods'] = 'GET, HEAD, OPTIONS';
+  }
+  return headers;
 }
 
 function loadStoresMetadata(configPath = path.join(ROOT, 'config', 'stores.json')) {
@@ -208,28 +347,28 @@ function ensureCommandCenterBuild({
   };
 }
 
-function sendJson(res, statusCode, payload) {
+function sendJson(req, res, statusCode, payload) {
   const body = `${JSON.stringify(payload, null, 2)}\n`;
   res.writeHead(statusCode, {
+    ...buildSecurityHeaders(req, { isHtml: false }),
     'Content-Type': 'application/json; charset=utf-8',
     'Content-Length': Buffer.byteLength(body),
-    'X-Content-Type-Options': 'nosniff',
-    'X-Frame-Options': 'SAMEORIGIN',
-    'Referrer-Policy': 'no-referrer',
     'Cache-Control': 'no-store',
   });
-  res.end(body);
+  if (req && String(req.method || '').toUpperCase() === 'HEAD') {
+    res.end();
+  } else {
+    res.end(body);
+  }
 }
 
-function sendFile(res, filePath, method = 'GET') {
+function sendFile(req, res, filePath, method = 'GET') {
   const ext = path.extname(filePath).toLowerCase();
   const content = fs.readFileSync(filePath);
   res.writeHead(200, {
+    ...buildSecurityHeaders(req, { isHtml: ext === '.html' }),
     'Content-Type': MIME_TYPES[ext] || 'application/octet-stream',
     'Content-Length': content.length,
-    'X-Content-Type-Options': 'nosniff',
-    'X-Frame-Options': 'SAMEORIGIN',
-    'Referrer-Policy': 'no-referrer',
     'Cache-Control': 'no-cache',
   });
   if (method === 'HEAD') {
@@ -237,6 +376,26 @@ function sendFile(res, filePath, method = 'GET') {
   } else {
     res.end(content);
   }
+}
+
+function mapDealToAllocatorOffer(d) {
+  const sizes = Array.isArray(d.hotSizes) && d.hotSizes.length
+    ? d.hotSizes
+    : (Array.isArray(d.sizesEU) ? d.sizesEU : []);
+  return {
+    sku: d.sku || d.styleCode || '',
+    brand: d.brand || '',
+    title: d.title || `${d.brand || ''} ${d.model || ''}`.trim(),
+    size: d.size || d.sizeEU || sizes[0] || '43',
+    source: d.source || '',
+    sourceName: d.sourceName || d.source || '',
+    buyCostPln: Number(d.buyCostPln ?? d.totalCostPLN ?? d.buyPricePLN ?? d.pricePLN ?? 0),
+    netProfitPln: Number(d.netProfitPln ?? d.bestNetProfitPLN ?? d.netProfitPLN ?? 0),
+    marketResalePln: Number(d.marketResalePln ?? d.resaleReferencePLN ?? d.marketMedianPLN ?? 0) || undefined,
+    condition: d.condition || 'DS',
+    antiFakeBlocked: Boolean(d.antiFakeBlocked),
+    riskScore: Number(d.antiFakeRiskScore ?? d.riskScore ?? 0),
+  };
 }
 
 /**
@@ -263,14 +422,31 @@ function createCommandCenterServer(options = {}) {
   const server = http.createServer(async (req, res) => {
     try {
       const method = String(req.method || 'GET').toUpperCase();
+      const origin = req.headers ? String(req.headers.origin || '').trim() : '';
+
+      // Ścisły CORS localhost-only: blokuj obce Origin na każdym zapytaniu (ochrona przed cross-origin exfiltracją!)
+      if (origin && !isAllowedLocalhostOrigin(origin)) {
+        sendJson(req, res, 403, { ok: false, error: 'Cross-origin request blocked (localhost-only Command Center)' });
+        return;
+      }
+
+      if (method === 'OPTIONS') {
+        res.writeHead(204, {
+          ...buildSecurityHeaders(req, { isHtml: false }),
+          'Access-Control-Max-Age': '600',
+        });
+        res.end();
+        return;
+      }
+
       if (method !== 'GET' && method !== 'HEAD') {
-        sendJson(res, 405, { ok: false, error: 'Method Not Allowed (read-only Command Center server)' });
+        sendJson(req, res, 405, { ok: false, error: 'Method Not Allowed (read-only Command Center server)' });
         return;
       }
 
       const rawUrl = String(req.url || '/');
       if (rawUrl.includes('\0') || /%2e%2e|\.\./i.test(rawUrl)) {
-        sendJson(res, 403, { ok: false, error: 'Forbidden path' });
+        sendJson(req, res, 403, { ok: false, error: 'Forbidden path' });
         return;
       }
 
@@ -283,7 +459,7 @@ function createCommandCenterServer(options = {}) {
         const cbSum = fs.existsSync(cbPath)
           ? new cb.CircuitBreakerStore(cbPath).summary({ totalConfigured: meta.total })
           : { open: 0, halfOpen: 0, closed: meta.total, massOutageDetected: false };
-        sendJson(res, 200, {
+        sendJson(req, res, 200, {
           ok: true,
           service: 'Perelki Web Resell Command Center',
           version: '8.0.0',
@@ -291,6 +467,12 @@ function createCommandCenterServer(options = {}) {
           enabledStores: meta.enabled,
           layers: meta.layers,
           circuitBreaker: cbSum,
+          security: {
+            localhostOnly: true,
+            readOnly: true,
+            cspEnforced: true,
+            strictLocalhostCors: true,
+          },
           modules: [
             'fast_flip_feed',
             'store_health_43',
@@ -301,6 +483,8 @@ function createCommandCenterServer(options = {}) {
             'win_rate_leaderboard',
             'seasonal_hype_calendar',
             'live_readiness_switchboard',
+            'hold_vs_flip_advisor',
+            'knapsack_capital_allocator',
           ],
           endpoints: [
             '/',
@@ -313,19 +497,21 @@ function createCommandCenterServer(options = {}) {
             '/api/portfolio',
             '/api/deals',
             '/api/quickflip',
+            '/api/hold-advisor',
+            '/api/capital-allocator',
           ],
         });
         return;
       }
 
       if (pathname === '/api/stores') {
-        sendJson(res, 200, loadStoresMetadata(configPath));
+        sendJson(req, res, 200, loadStoresMetadata(configPath));
         return;
       }
 
       if (pathname === '/api/health') {
         const snap = buildCommandCenterSnapshot({ rootDir, configPath, dealsPath, healthPath, portfolioPath, cbPath });
-        sendJson(res, 200, {
+        sendJson(req, res, 200, {
           ok: true,
           storesConfigured: snap.storesConfigured,
           circuitBreaker: snap.circuitBreaker,
@@ -344,7 +530,7 @@ function createCommandCenterServer(options = {}) {
           skuCachePath: path.join(rootDir, 'data', 'sku_price_cache.json'),
           gitignorePath: path.join(rootDir, '.gitignore'),
         });
-        sendJson(res, 200, rep);
+        sendJson(req, res, 200, rep);
         return;
       }
 
@@ -353,7 +539,7 @@ function createCommandCenterServer(options = {}) {
         const quarterParam = parsedUrl.searchParams.get('quarter');
         const silParam = parsedUrl.searchParams.get('silhouette') || 'nike_dunk_low';
         const month = monthParam ? Number(monthParam) : null;
-        sendJson(res, 200, {
+        sendJson(req, res, 200, {
           ok: true,
           snapshot: hype.getSeasonalSnapshot({ month, quarter: quarterParam || null }),
           heatmap: hype.getSizeValueHeatmap(silParam),
@@ -366,13 +552,13 @@ function createCommandCenterServer(options = {}) {
         const items = Array.isArray(pfRaw) ? pfRaw : (Array.isArray(pfRaw.items) ? pfRaw.items : []);
         const year = Number(parsedUrl.searchParams.get('year') || 2026);
         const finance = taxPl.analyzeResellerFinances(items, { year });
-        sendJson(res, 200, { ok: true, count: items.length, items, finance });
+        sendJson(req, res, 200, { ok: true, count: items.length, items, finance });
         return;
       }
 
       if (pathname === '/api/deals') {
         const snap = buildCommandCenterSnapshot({ rootDir, configPath, dealsPath, healthPath, portfolioPath, cbPath });
-        sendJson(res, 200, {
+        sendJson(req, res, 200, {
           ok: true,
           generatedAt: snap.generatedAt,
           storesConfigured: snap.storesConfigured,
@@ -387,7 +573,7 @@ function createCommandCenterServer(options = {}) {
       if (pathname === '/api/quickflip') {
         const price = Number(parsedUrl.searchParams.get('price') || 0);
         if (!Number.isFinite(price) || price <= 0) {
-          sendJson(res, 400, { ok: false, error: 'Missing positive `price` query parameter' });
+          sendJson(req, res, 400, { ok: false, error: 'Missing positive `price` query parameter' });
           return;
         }
         const evalRes = quickFlip.evaluateQuickFlip({
@@ -401,7 +587,87 @@ function createCommandCenterServer(options = {}) {
           condition: parsedUrl.searchParams.get('condition') || 'DS',
           taxMode: parsedUrl.searchParams.get('tax') || 'ryczalt_3',
         });
-        sendJson(res, 200, { ok: true, evaluation: evalRes });
+        sendJson(req, res, 200, { ok: true, evaluation: evalRes });
+        return;
+      }
+
+      if (pathname === '/api/hold-advisor') {
+        const sku = parsedUrl.searchParams.get('sku') || 'DH6927-111';
+        const title = parsedUrl.searchParams.get('title') || '';
+        const brand = parsedUrl.searchParams.get('brand') || '';
+        const size = parsedUrl.searchParams.get('size') || '43';
+        const buyRaw = parsedUrl.searchParams.get('buy') ?? parsedUrl.searchParams.get('buyCostPln');
+        const profitRaw = parsedUrl.searchParams.get('profit') ?? parsedUrl.searchParams.get('netProfitPln');
+        const resaleRaw = parsedUrl.searchParams.get('resale') ?? parsedUrl.searchParams.get('marketResalePln');
+        const capCostRaw = parsedUrl.searchParams.get('capcost') ?? parsedUrl.searchParams.get('capitalCostAnnualPct');
+        const storageRaw = parsedUrl.searchParams.get('storage');
+        const quarter = parsedUrl.searchParams.get('quarter') || undefined;
+        const condition = parsedUrl.searchParams.get('condition') || 'DS';
+
+        const params = { sku, title, brand, size, quarter, condition };
+        if (buyRaw !== null && buyRaw !== '') {
+          const buyNum = Number(buyRaw);
+          if (!Number.isFinite(buyNum) || buyNum <= 0) {
+            sendJson(req, res, 400, { ok: false, error: 'Parameter `buy` must be a positive number' });
+            return;
+          }
+          params.buyCostPln = buyNum;
+        }
+        if (profitRaw !== null && profitRaw !== '') params.netProfitPln = Number(profitRaw);
+        if (resaleRaw !== null && resaleRaw !== '') params.marketResalePln = Number(resaleRaw);
+        if (capCostRaw !== null && capCostRaw !== '') params.capitalCostAnnualPct = Number(capCostRaw);
+        if (storageRaw !== null && storageRaw !== '') params.storagePlnPerMonth = Number(storageRaw);
+
+        const advice = holdAdvisor.adviseHoldVsFlip(params);
+        sendJson(req, res, 200, {
+          ok: true,
+          profilesCount: Object.keys(holdAdvisor.SILHOUETTE_PROFILES).length,
+          advice,
+        });
+        return;
+      }
+
+      if (pathname === '/api/capital-allocator') {
+        const budgetRaw = parsedUrl.searchParams.get('budget');
+        const budgetPln = budgetRaw !== null && budgetRaw !== '' ? Number(budgetRaw) : 5000;
+        if (!Number.isFinite(budgetPln) || budgetPln <= 0) {
+          sendJson(req, res, 400, { ok: false, error: 'Parameter `budget` must be a positive PLN number' });
+          return;
+        }
+        const strategy = parsedUrl.searchParams.get('strategy') || 'balanced';
+        const quarter = parsedUrl.searchParams.get('quarter') || undefined;
+        const reserveRaw = parsedUrl.searchParams.get('reservePct');
+        const maxBrandRaw = parsedUrl.searchParams.get('maxBrandPct');
+        const simulateRaw = parsedUrl.searchParams.get('simulate') || '';
+        const mode = (parsedUrl.searchParams.get('pool') || 'auto').toLowerCase();
+
+        const snap = buildCommandCenterSnapshot({ rootDir, configPath, dealsPath, healthPath, portfolioPath, cbPath });
+        const useLive = mode !== 'demo' && Array.isArray(snap.arbitrage) && snap.arbitrage.length > 0;
+        const rawPool = useLive ? snap.arbitrage.map(mapDealToAllocatorOffer) : DEMO_ALLOCATOR_POOL;
+        const poolSource = useLive ? 'live' : 'demo_catalog';
+
+        const allocOpts = { budgetPln, strategy, quarter };
+        if (reserveRaw !== null && reserveRaw !== '') allocOpts.reserveCashPct = Number(reserveRaw);
+        if (maxBrandRaw !== null && maxBrandRaw !== '') allocOpts.maxBrandSharePct = Number(maxBrandRaw);
+
+        const result = capitalAllocator.optimizeBasket(rawPool, allocOpts);
+        let simulation = null;
+        if (simulateRaw) {
+          const tiers = simulateRaw
+            .split(',')
+            .map((x) => Number(x.trim()))
+            .filter((n) => Number.isFinite(n) && n > 0);
+          if (tiers.length) {
+            simulation = capitalAllocator.simulateBudgetTiers(rawPool, { tiers, strategy, quarter });
+          }
+        }
+        sendJson(req, res, 200, {
+          ok: true,
+          poolSource,
+          candidateCount: rawPool.length,
+          result,
+          simulation,
+        });
         return;
       }
 
@@ -409,9 +675,9 @@ function createCommandCenterServer(options = {}) {
       if (pathname === '/board.html') {
         const boardPath = path.join(rootDir, 'build7', 'index.html');
         if (fs.existsSync(boardPath)) {
-          sendFile(res, boardPath, method);
+          sendFile(req, res, boardPath, method);
         } else {
-          sendJson(res, 404, { ok: false, error: 'build7/index.html not built yet — run `python3 scripts/build_site.py build7`' });
+          sendJson(req, res, 404, { ok: false, error: 'build7/index.html not built yet — run `python3 scripts/build_site.py build7`' });
         }
         return;
       }
@@ -419,16 +685,16 @@ function createCommandCenterServer(options = {}) {
       const relTarget = pathname === '/' ? 'index.html' : pathname.replace(/^\/+/, '');
       const fullPath = path.resolve(resolvedOutDir, relTarget);
       if (!fullPath.startsWith(resolvedOutDir + path.sep) && fullPath !== resolvedOutDir) {
-        sendJson(res, 403, { ok: false, error: 'Forbidden path' });
+        sendJson(req, res, 403, { ok: false, error: 'Forbidden path' });
         return;
       }
       if (fs.existsSync(fullPath) && fs.statSync(fullPath).isFile()) {
-        sendFile(res, fullPath, method);
+        sendFile(req, res, fullPath, method);
         return;
       }
-      sendJson(res, 404, { ok: false, error: `Not Found: ${pathname}` });
+      sendJson(req, res, 404, { ok: false, error: `Not Found: ${pathname}` });
     } catch (err) {
-      sendJson(res, 500, { ok: false, error: err && err.message ? err.message : 'Internal server error' });
+      sendJson(req, res, 500, { ok: false, error: err && err.message ? err.message : 'Internal server error' });
     }
   });
 
@@ -474,15 +740,18 @@ if (require.main === module) {
     const base = `http://${DEFAULT_HOST}:${actualPort}`;
     const storesTotal = server._buildInfo ? server._buildInfo.storesConfigured : 43;
     console.log('==============================================================================');
-    console.log(`🚀 PEREŁKI WEB RESELL COMMAND CENTER v8 (${storesTotal} SKLEPÓW PL/EU/P2P)`);
+    console.log(`🚀 PEREŁKI WEB RESELL COMMAND CENTER v8 (${storesTotal} SKLEPÓW · 11 MODUŁÓW)`);
     console.log('==============================================================================');
-    console.log(`  ⚡ Command Center (Feed + Health 43 + Portfolio + Finanse + Hype): ${base}/`);
-    console.log(`  🎯 Quick-Flip Live Evaluator & Bookmarklet:                        ${base}/quick_flip.html`);
-    console.log(`  🚦 Live Readiness Switchboard API (GO/NO-GO):                      ${base}/api/readiness`);
-    console.log(`  🩺 Store Health & Circuit Breaker API:                             ${base}/api/health`);
-    console.log(`  📅 Seasonal Hype Calendar & EU Heatmap API:                        ${base}/api/hype`);
-    console.log(`  💼 Flip Portfolio & PL NDG/JDG Tax API:                            ${base}/api/portfolio`);
+    console.log(`  ⚡ Command Center (Feed + Health 43 + Portfolio + Finanse + Hype + Hold/Cap): ${base}/`);
+    console.log(`  🎯 Quick-Flip Live Evaluator & Bookmarklet:                                  ${base}/quick_flip.html`);
+    console.log(`  ⏳ Hold-vs-Flip Forecaster API (adviseHoldVsFlip):                           ${base}/api/hold-advisor`);
+    console.log(`  🧮 0-1 Knapsack Capital Allocator API (Branch-and-Bound):                    ${base}/api/capital-allocator`);
+    console.log(`  🚦 Live Readiness Switchboard API (GO/NO-GO):                                ${base}/api/readiness`);
+    console.log(`  🩺 Store Health & Circuit Breaker API:                                       ${base}/api/health`);
+    console.log(`  📅 Seasonal Hype Calendar & EU Heatmap API:                                  ${base}/api/hype`);
+    console.log(`  💼 Flip Portfolio & PL NDG/JDG Tax API:                                      ${base}/api/portfolio`);
     console.log('------------------------------------------------------------------------------');
+    console.log('  Bezpieczeństwo: localhost-only (127.0.0.1), read-only, strict CSP & CORS.');
     console.log('  Zatrzymaj serwer kombinacją Ctrl+C.');
   });
 
@@ -496,6 +765,10 @@ if (require.main === module) {
 module.exports = {
   DEFAULT_HOST,
   DEFAULT_PORT,
+  HTML_CSP,
+  API_CSP,
+  DEMO_ALLOCATOR_POOL,
+  isAllowedLocalhostOrigin,
   loadStoresMetadata,
   buildCommandCenterSnapshot,
   ensureCommandCenterBuild,

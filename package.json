@@ -2,7 +2,7 @@
   "name": "perelki-resell-master",
   "version": "8.0.0",
   "private": true,
-  "description": "Perełki Unified Resell Master v8 — 43 PL/EU Stores + 1-Command Web Command Center (npm start) + Live Readiness Switchboard + Seasonal Hype Calendar & EU Heatmap + 6-Brand Sizing Matrix + Per-Store Circuit Breaker + 6-Brand SKU + Anti-Fake + 6-Platform Pricing + Price-Drop/Restock + PL Tax/NDG & UK Customs + Win-Rate Leaderboard + Quick-Flip & Bookmarklet + Sniper Alerts + Daily Digest",
+  "description": "Perełki Unified Resell Master v8 — 43 PL/EU Stores + 1-Command Web Command Center (npm start) + Deadstock Hold-vs-Flip Forecaster & 0-1 Knapsack Capital Allocator + Live Readiness Switchboard + Seasonal Hype Calendar & EU Heatmap + 6-Brand Sizing Matrix + Per-Store Circuit Breaker + Anti-Fake + 6-Platform Pricing + PL Tax/NDG & UK Customs + Quick-Flip & Bookmarklet + Release Gate",
   "engines": {
     "node": ">=20.0.0"
   },
@@ -11,6 +11,8 @@
     "command-center:build": "node scripts/command_center_server.js --build-only",
     "check:live-ready": "node scripts/live_readiness_check.js",
     "hype:calendar": "node scripts/hype_calendar.js",
+    "hold:advise": "node scripts/hold_vs_flip_advisor.js",
+    "capital:allocate": "node scripts/capital_allocator.js",
     "scan:all": "node scripts/perelki_cli.js scan-all",
     "scan:health": "node scripts/perelki_cli.js scan-health",
     "circuit:status": "node scripts/circuit_breaker.js status",
@@ -28,7 +30,8 @@
     "sizing:matrix": "node scripts/brand_size_matrix.js",
     "verify:data": "python3 scripts/merge_data_json.py --verify",
     "lint:js": "node scripts/perelki_cli.js lint-js",
-    "test:all": "node scripts/perelki_cli.js test-all"
+    "test:all": "node scripts/perelki_cli.js test-all",
+    "test:release": "node scripts/release_gate.js"
   },
   "dependencies": {},
   "devDependencies": {}
