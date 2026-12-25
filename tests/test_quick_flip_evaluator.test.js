@@ -333,7 +333,7 @@ test('QuickFlip HTML: wbudowane silniki UMD i Top 50 działają 1:1 w środowisk
   assert.ok(sandbox.PerelkiAntiFake);
   assert.ok(sandbox.PerelkiQuickFlip);
   assert.ok(sandbox.PerelkiBookmarklet);
-  assert.equal(sandbox.EMBEDDED_BENCHMARKS.count, 50);
+  assert.equal(sandbox.EMBEDDED_BENCHMARKS.count, 150);
 
   // Porównaj wynik w przeglądarce vs wynik w Node.js -> musi być 100% identyczny!
   const sample = { price: 115, currency: 'EUR', sku: 'U9060MAC', size: '43', source: 'bstn_eu', title: 'New Balance 9060 Sea Salt' };
@@ -342,4 +342,10 @@ test('QuickFlip HTML: wbudowane silniki UMD i Top 50 działają 1:1 w środowisk
   assert.equal(browserRes.decision, nodeRes.decision);
   assert.equal(browserRes.bestPlatform.netProfitPln, nodeRes.bestPlatform.netProfitPln);
   assert.equal(browserRes.importCost.effectiveLandedCostPln, nodeRes.importCost.effectiveLandedCostPln);
+
+  // Nowy model z Top 150 (Kobe 6 Protro Reverse Grinch) działa 1:1 offline w quick_flip.html
+  const kobeSample = { price: 849, currency: 'PLN', sku: 'FV4921-600', size: '44', source: 'nike_pl', title: 'Nike Kobe 6 Protro Reverse Grinch' };
+  const kobeBrowser = sandbox.PerelkiQuickFlip.evaluateQuickFlip(kobeSample, { benchmarks: sandbox.EMBEDDED_BENCHMARKS });
+  assert.equal(kobeBrowser.decision, 'KUP');
+  assert.ok(kobeBrowser.benchmark && kobeBrowser.benchmark.sku === 'FV4921-600');
 });

@@ -15,9 +15,9 @@ class TestWave2BenchmarksAndJsSuite(unittest.TestCase):
         self.assertTrue(BENCHMARKS_PATH.exists(), "Brak pliku data/resell_benchmarks.json")
         data = json.loads(BENCHMARKS_PATH.read_text(encoding="utf-8"))
 
-        self.assertEqual(data["count"], 50)
+        self.assertEqual(data["count"], 150)
         models = data["models"]
-        self.assertEqual(len(models), 50)
+        self.assertEqual(len(models), 150)
 
         brands = {m["brand"] for m in models}
         self.assertEqual(
