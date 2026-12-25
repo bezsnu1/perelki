@@ -22,7 +22,8 @@ BAD = re.compile(
     r'compression|sporttight\w*|tights?|leggings?|leggins\w*|capri|radlerhose|bluzk\w*|b ware|'
     r'trainingsmatte|fitnessmatte|high visibility|hi ?vis|sicherheitsweste|warnweste|'
     r'odblaskow\w*|trainingsleibchen|leibchen|znacznik\w*|szalik|komin|opaska|getry|'
-    r'ochraniacz\w*|poncho|maseczk\w*|short sleeve hood\w*|badeschlappen|klapki|flip ?flop\w*|spodnic\w*|skirt|sukienk\w*|dress|122 128|128 137|137 147|147 158|158 170)\b'
+    r'ochraniacz\w*|poncho|maseczk\w*|short sleeve hood\w*|badeschlappen|klapki|flip ?flop\w*|spodnic\w*|skirt|sukienk\w*|dress|'
+    r'sac a dos|sedziowsk\w*|122 128|128 137|137 147|147 158|158 170)\b'
 )
 SHORT_SLEEVE_HOODIE_RE = re.compile(r'(?:bluz\w*.{0,45}krotki\w*\s+rekaw\w*|krotki\w*\s+rekaw\w*.{0,45}bluz\w*)')
 CLOTH = re.compile(r'\b(?:tee|t ?shirt\w*|koszul\w*|jack\w*|kurt\w*|spodn\w*|jogger\w*|dres\w*|hood\w*|sweatshirt\w*|shorts?|szorty|pants?|shirts?|pol[o]|top|bluz(?:a|y|e|ie|o)?|polar\w*|fleece|swet\w*|jeans|tracksuit|kamizel\w*|west[e]|hose|trouser\w*|crewneck|windbreaker|pullover|bomber|track ?tops?)\b')

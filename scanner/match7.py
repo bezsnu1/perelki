@@ -25,7 +25,8 @@ LABEL = (r'(?:kod(?:\s+(?:produktu|producenta|towaru|modelu))?|symbol|model|sku|
          r'reference|ref|producentvarenummer|varenummer|supplier\s*sku)')
 KIDS_RE = re.compile(
     r'\b(?:dzieci\w*|dziecko|junior\w*|kids?|chlopie\w*|dziewcz\w*|mlodziez\w*|niemowl\w*|infant\w*|toddler\w*|'
-    r'youth|boys?|girls?|kinder\w*|jugend\w*|baby|bobas\w*)\b')
+    r'youth|yth|boys?|girls?|kinder\w*|jugend\w*|baby|bobas\w*|gs|ps|td|bg|bp|bt|jr|jnr|'
+    r'grade ?school|pre ?school|big ?kids?|little ?kids?|older ?kids?|younger ?kids?)\b')
 # Ogłoszenia i rzeczy używane nie są ceną nowego towaru w sklepie.
 SECOND_HAND_RE = re.compile(
     r'(?:^|\.)(?:wallapop|vinted|olx|allegrolokalnie|sprzedajemy|gumtree|retromarche|footy|ebay|depop|grailed|'
@@ -34,7 +35,9 @@ SECOND_HAND_RE = re.compile(
 SOFT_FAIL = ('http_', 'net_err', 'blocked_page')
 # Strona działa, tylko ceny nie da się odczytać programem. Cena z Google zostaje, ale jako niepotwierdzona.
 UNREAD = ('no_price', 'currency_unknown')
-USED_RE = re.compile(r'\b(?:uzywan\w*|pre ?owned|second ?hand|vintage|refurbished)\b')
+USED_RE = re.compile(
+    r'\b(?:uzywan\w*|pre ?owned|second ?hand|vintage|refurbished|b ?grade|b ?ware|ii ?gatun\w*|'
+    r'defekt\w*|powystawow\w*|bez pudelk\w*|no ?box)\b')
 
 
 def norm_code(sku: str) -> str:
