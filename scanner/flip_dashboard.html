@@ -157,6 +157,16 @@
   .tag-size-HOT { background: var(--green-soft); color: #6ee7b7; }
   .tag-size-MID { background: var(--yellow-soft); color: #fcd34d; }
   .tag-size-BRICK { background: var(--red-soft); color: #fca5a5; }
+  .tag-af-SAFE { background: var(--green-soft); color: #6ee7b7; border: 1px solid rgba(16,185,129,.35); }
+  .tag-af-CAUTION { background: var(--yellow-soft); color: #fcd34d; border: 1px solid rgba(245,158,11,.4); }
+  .tag-af-HIGH_RISK, .tag-af-LIKELY_FAKE { background: var(--red-soft); color: #fca5a5; border: 1px solid rgba(239,68,68,.5); }
+  .tag-best-plat { background: var(--blue-soft); color: #7dd3fc; border: 1px solid rgba(56,189,248,.4); }
+  .tag-bench { background: rgba(251,191,36,.14); color: #fde68a; border: 1px solid rgba(251,191,36,.35); }
+  .lc-bar {
+    margin: 0 12px 8px; padding: 6px 9px; border-radius: 8px;
+    background: var(--yellow-soft); border: 1px solid rgba(245,158,11,.35);
+    color: #fde68a; font-size: 11px; font-weight: 600;
+  }
   .trap-bar {
     margin: 0 12px 8px; padding: 6px 9px; border-radius: 8px;
     background: var(--red-soft); border: 1px solid rgba(239,68,68,.35);
@@ -236,7 +246,7 @@
   <header class="topbar">
     <div class="brand-title">
       <span>🎯 Perełki Resell Master</span>
-      <span class="badge-v3">UNIFIED v3</span>
+      <span class="badge-v3">UNIFIED v4</span>
     </div>
     <div class="kpi-row" id="kpiRow"></div>
   </header>
@@ -261,13 +271,14 @@
         <input type="search" id="fSearch" class="input" placeholder="Szukaj SKU (np. DD1391-100, M2002RDA), modelu, sklepu..." autocomplete="off">
         <select id="fStore" class="select" aria-label="Sklep"><option value="">Wszystkie sklepy</option></select>
         <select id="fPlatform" class="select" aria-label="Platforma wyceny">
+          <option value="auto" selected>Wycena: Optymalna (Auto)</option>
           <option value="vinted">Wycena: Vinted PL</option>
           <option value="allegro_lokalnie">Wycena: Allegro Lokalnie</option>
           <option value="allegro">Wycena: Allegro</option>
           <option value="olx">Wycena: OLX</option>
-          <option value="stockx">Wycena: StockX</option>
-          <option value="goat">Wycena: GOAT</option>
-          <option value="klekt">Wycena: Klekt</option>
+          <option value="stockx">Wycena: StockX EU</option>
+          <option value="goat">Wycena: GOAT / Alias EU</option>
+          <option value="klekt">Wycena: Klekt / Restocks EU</option>
         </select>
         <select id="fMinProfit" class="select" aria-label="Min. zysk netto">
           <option value="0">Zysk: każdy</option>
@@ -287,7 +298,8 @@
       </div>
       <div class="pills" id="brandPills"></div>
       <div class="pills" id="quickPills">
-        <button type="button" class="pill shield active" id="btnHideRisky">🛡️ Ukryj ryzykowne / GS / BRICK</button>
+        <button type="button" class="pill shield active" id="btnHideRisky">🛡️ Ukryj ryzykowne / GS / Fake / BRICK</button>
+        <button type="button" class="pill hot" id="btnSafeOnly">✅ Tylko Anti-Fake SAFE</button>
         <button type="button" class="pill hot" id="btnHotOnly">🔥 Tylko rozmiary HOT (41–45)</button>
         <button type="button" class="pill arb" id="btnArbOnly">⚡ Tylko Arbitraż SKU</button>
         <button type="button" class="pill active" data-layer="">Wszystkie warstwy</button>
@@ -433,8 +445,8 @@
   const PF_STORAGE_KEY = 'perelki_flip_portfolio_v1';
 
   const state = {
-    tab: 'feed', search: '', store: '', brand: '', layer: '', platform: 'vinted',
-    hotOnly: false, arbOnly: false, hideRisky: true, minProfit: 0, sort: 'score', pfStatus: '',
+    tab: 'feed', search: '', store: '', brand: '', layer: '', platform: 'auto',
+    hotOnly: false, safeOnly: false, arbOnly: false, hideRisky: true, minProfit: 0, sort: 'score', pfStatus: '',
   };
 
   const esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -494,6 +506,8 @@
     const estRoi = o.totalCostPLN > 0 ? Math.round((estProfit / o.totalCostPLN) * 100) : 0;
     feedItems.push({
       ...o, buyPricePLN: o.pricePLN, netProfitPLN: Math.max(0, estProfit), roiPct: Math.max(0, estRoi),
+      bestPlatform: 'vinted', bestPlatformLabel: 'Vinted PL', bestNetProfitPLN: Math.max(0, estProfit), bestRoiPct: Math.max(0, estRoi),
+      antiFakeScore: 100, antiFakeRiskScore: 0, antiFakeVerdict: 'SAFE', antiFakeBlocked: false, antiFakeChecks: [],
       marketMedianPLN: o.originalPricePLN || 0, peerStoresCount: 0, grade: estProfit >= 150 ? 'B' : 'C',
       resellScore: estProfit >= 150 ? 60 : 35, sizeTier: (o.hotSizes && o.hotSizes.length) ? 'HOT' : 'MID',
       isRisky: false, traps: [], isArbitrage: false, lookupLinks: lookupLinksFor(o),
@@ -501,11 +515,17 @@
   }
 
   function profitForPlatform(item) {
+    if (state.platform === 'auto') {
+      const pLabel = item.bestPlatformLabel || item.bestPlatform || 'Vinted PL';
+      const pNet = item.bestNetProfitPLN !== undefined && item.bestNetProfitPLN !== null ? Number(item.bestNetProfitPLN) : Number(item.netProfitPLN ?? 0);
+      const pRoi = item.bestRoiPct !== undefined && item.bestRoiPct !== null ? Number(item.bestRoiPct) : Number(item.roiPct ?? 0);
+      return { profit: pNet, roi: pRoi, label: pLabel, eligible: true };
+    }
     if (item.platformProfits && item.platformProfits[state.platform]) {
       const p = item.platformProfits[state.platform];
-      return { profit: Number(p.net_profit_pln ?? item.netProfitPLN ?? 0), roi: Number(p.roi_pct ?? item.roiPct ?? 0), eligible: p.eligible !== false };
+      return { profit: Number(p.net_profit_pln ?? item.netProfitPLN ?? 0), roi: Number(p.roi_pct ?? item.roiPct ?? 0), label: state.platform, eligible: p.eligible !== false };
     }
-    return { profit: Number(item.netProfitPLN ?? 0), roi: Number(item.roiPct ?? 0), eligible: true };
+    return { profit: Number(item.netProfitPLN ?? 0), roi: Number(item.roiPct ?? 0), label: state.platform, eligible: true };
   }
 
   const has100 = feedItems.some(x => profitForPlatform(x).profit >= 100);
@@ -617,12 +637,14 @@
 
   function renderTopKpis() {
     const h = DATA.health || {};
+    const rs = DATA.resellStats || {};
     const pfStats = computePfStats(portfolioItems);
     document.getElementById('kpiRow').innerHTML = `
       <span class="kpi"><span class="dot green"></span>${h.green || 0} OK</span>
       <span class="kpi"><span class="dot yellow"></span>${h.yellow || 0} Uwaga</span>
       <span class="kpi"><span class="dot red"></span>${h.red || 0} Błąd</span>
       <span class="kpi">⚡ ${(DATA.arbitrage || []).length} Arbitraż</span>
+      <span class="kpi">🛡️ ${rs.antiFakeBlocked || 0} Fake zablok.</span>
       <span class="kpi">💼 ${pfStats.totalProfit >= 0 ? '+' : ''}${Math.round(pfStats.totalProfit)} zł zysku</span>
     `;
     document.getElementById('tabFeedBadge').textContent = `(${feedItems.length})`;
@@ -700,12 +722,13 @@
       if (state.store && item.source !== state.store) return false;
       if (state.brand && item.brand !== state.brand) return false;
       if (state.layer && item.layer !== state.layer) return false;
-      if (state.hideRisky && (item.isRisky || item.sizeTier === 'BRICK')) return false;
+      if (state.hideRisky && (item.isRisky || item.antiFakeBlocked || item.sizeTier === 'BRICK')) return false;
+      if (state.safeOnly && (item.antiFakeVerdict && item.antiFakeVerdict !== 'SAFE')) return false;
       if (state.hotOnly && !(item.sizeTier === 'HOT' || (item.hotSizes && item.hotSizes.length))) return false;
       if (state.arbOnly && !item.isArbitrage) return false;
       if (profitForPlatform(item).profit < state.minProfit) return false;
       if (q) {
-        const hay = `${item.sku || ''} ${item.brand || ''} ${item.model || ''} ${item.colorway || ''} ${item.title || ''} ${item.sourceName || ''}`.toLowerCase();
+        const hay = `${item.sku || ''} ${item.brand || ''} ${item.model || ''} ${item.colorway || ''} ${item.title || ''} ${item.sourceName || ''} ${item.bestPlatformLabel || ''}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
@@ -739,21 +762,29 @@
         : `<div class="thumb-fallback">👟</div>`;
       const scoreBadge = item.resellScore ? `<span class="tag tag-score">🏆 ${Number(item.resellScore)}/100</span>` : '';
       const sizeBadge = item.sizeTier && item.sizeTier !== 'UNKNOWN' ? `<span class="tag tag-size-${esc(item.sizeTier)}">${esc(item.sizeTier)}</span>` : '';
+      const afVerdict = item.antiFakeVerdict || 'SAFE';
+      const afScore = item.antiFakeScore !== undefined ? Number(item.antiFakeScore) : 100;
+      const afBadge = `<span class="tag tag-af-${esc(afVerdict)}" title="${esc(item.antiFakeSummary || 'Anti-Fake Score')}">🛡️ ${esc(afVerdict)} ${afScore}%</span>`;
+      const bestPlatBadge = item.bestPlatformLabel ? `<span class="tag tag-best-plat">🎯 ${esc(item.bestPlatformLabel)}</span>` : '';
+      const benchBadge = (item.benchmarkMatch && item.benchmarkMatch.targetBuyPLN)
+        ? `<span class="tag tag-bench">📊 Target ≤${Math.round(item.benchmarkMatch.targetBuyPLN)} zł • ~${item.benchmarkMatch.estSellDays || '?'}d</span>` : '';
       const arbBadge = item.isArbitrage ? `<span class="tag tag-arb">⚡ ARBITRAŻ (${item.peerStoresCount || 1} • ${fmtPln(item.marketMedianPLN)})</span>` : '';
       const discBadge = item.discountPct > 0 ? `<span class="tag tag-disc">-${Math.round(item.discountPct)}%</span>` : '';
       const trapHtml = (item.traps && item.traps.length)
         ? `<div class="trap-bar">⚠ Anti-Trap: ${esc(item.traps.map(t => t.code || t.reason).join(' • '))}</div>` : '';
+      const lcHtml = (afVerdict !== 'SAFE' && item.antiFakeChecks && item.antiFakeChecks.length)
+        ? `<div class="lc-bar">🔍 LC Checklista: ${esc(item.antiFakeChecks.slice(0, 3).join(' • '))}</div>` : '';
       const shipTxt = item.shippingPLN > 0 ? `+ ${Math.round(item.shippingPLN)} zł wys.` : 'darmowa wys.';
       const skuBtn = sku ? `<button type="button" class="btn btn-sku js-copy-sku" data-sku="${esc(sku)}">📋 ${esc(sku)}</button>` : '';
 
       return `
-        <article class="card grade-${esc(item.grade || 'C')} ${item.isRisky ? 'risky' : ''}">
+        <article class="card grade-${esc(item.grade || 'C')} ${(item.isRisky || item.antiFakeBlocked) ? 'risky' : ''}">
           <div class="card-top">
             ${imgHtml}
             <div class="card-info">
               <div class="card-badges">
                 <span class="tag tag-grade-${esc(item.grade || 'C')}">GRADE ${esc(item.grade || 'C')}</span>
-                ${scoreBadge}${sizeBadge}${arbBadge}${discBadge}
+                ${scoreBadge}${afBadge}${sizeBadge}${bestPlatBadge}${benchBadge}${arbBadge}${discBadge}
               </div>
               <div class="card-title">${esc(item.title || `${item.brand} ${item.model}`)}</div>
               <div class="card-sub">
@@ -763,6 +794,7 @@
             </div>
           </div>
           ${trapHtml}
+          ${lcHtml}
           <div class="card-metrics">
             <div class="metric-box">
               <div class="metric-label">Koszt zakupu</div>
@@ -770,7 +802,7 @@
               <div class="metric-sub">${fmtPln(item.buyPricePLN)} (${shipTxt})</div>
             </div>
             <div class="metric-box">
-              <div class="metric-label">Zysk netto (${esc(state.platform)})</div>
+              <div class="metric-label">Zysk netto (${esc(pf.label)})</div>
               <div class="metric-val ${pf.profit >= 0 ? 'profit' : 'loss'}">${pf.profit >= 0 ? '+' : ''}${fmtPln(pf.profit)}</div>
               <div class="metric-sub">${pf.roi >= 0 ? '+' : ''}${Math.round(pf.roi)}% ROI ${item.marketMedianPLN ? `• rynek ${fmtPln(item.marketMedianPLN)}` : ''}</div>
             </div>
@@ -898,6 +930,7 @@
   document.getElementById('fMinProfit').addEventListener('change', e => { state.minProfit = Number(e.target.value) || 0; renderFeed(); });
   document.getElementById('fSort').addEventListener('change', e => { state.sort = e.target.value; renderFeed(); });
   document.getElementById('btnHideRisky').addEventListener('click', e => { state.hideRisky = !state.hideRisky; e.currentTarget.classList.toggle('active', state.hideRisky); renderFeed(); });
+  document.getElementById('btnSafeOnly').addEventListener('click', e => { state.safeOnly = !state.safeOnly; e.currentTarget.classList.toggle('active', state.safeOnly); renderFeed(); });
   document.getElementById('btnHotOnly').addEventListener('click', e => { state.hotOnly = !state.hotOnly; e.currentTarget.classList.toggle('active', state.hotOnly); renderFeed(); });
   document.getElementById('btnArbOnly').addEventListener('click', e => { state.arbOnly = !state.arbOnly; e.currentTarget.classList.toggle('active', state.arbOnly); renderFeed(); });
   document.querySelectorAll('#quickPills [data-layer]').forEach(btn => {

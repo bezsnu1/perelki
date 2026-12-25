@@ -34,12 +34,15 @@ jobs:
       - name: Run Python test suite (unittest)
         run: python -m unittest discover -s tests -v
       - name: Run Node.js test suite
-        run: node --test tests/test_js_tools.test.js
+        run: node --test tests/test_js_tools.test.js tests/test_antifake_and_pricing.test.js
       - name: Verify JavaScript syntax (scripts & inline dashboard JS)
         run: |
           node --check scripts/sku_extractor.js
           node --check scripts/sniper_alerts.js
           node --check scripts/flip_tracker.js
+          node --check scripts/antifake_detector.js
+          node --check scripts/platform_fees.js
+          node --check scripts/daily_digest.js
           node --check scripts/lens_extractor.js
           node --check scripts/code_extractor.js
           python -c "
@@ -61,9 +64,9 @@ jobs:
           python scripts/merge_data_json.py --verify
           python -c "
           import json, pathlib
-          for p in ('config/stores.json', 'config/v7.json', 'data/sku_price_cache.json'):
+          for p in ('config/stores.json', 'config/v7.json', 'data/sku_price_cache.json', 'data/resell_benchmarks.json'):
               json.loads(pathlib.Path(p).read_text(encoding='utf-8'))
-          print('All JSON config & cache files valid')
+          print('All JSON config, benchmark & cache files valid')
           "
       - name: Public-repo secret leak guard
         run: |

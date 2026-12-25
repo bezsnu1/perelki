@@ -1098,6 +1098,8 @@ def compute_confidence(
             score = 32
     elif proof == "vinted":
         score = 80 if has_sku else 68
+    elif proof == "benchmark":
+        score = 76 if has_sku else 58
     elif proof == "lens":
         if lens_conf == "high":
             score = 76 if has_sku else 66

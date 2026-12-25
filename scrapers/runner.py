@@ -74,15 +74,18 @@ def run_scan(
 
     health_summary = health.summary()
     resell_stats = {
-        "topGems": sum(1 for a in arbitrage if not a.isRisky and a.resellScore >= 65 and a.netProfitPLN >= 80),
+        "topGems": sum(1 for a in arbitrage if not a.isRisky and not a.antiFakeBlocked and a.resellScore >= 65 and a.netProfitPLN >= 80),
         "hotSizes": sum(1 for a in arbitrage if a.sizeTier == "HOT" and not a.isRisky),
         "brickOnly": sum(1 for a in arbitrage if a.sizeTier == "BRICK"),
         "riskyBlocked": sum(1 for a in arbitrage if a.isRisky),
+        "antiFakeBlocked": sum(1 for a in arbitrage if a.antiFakeBlocked),
+        "antiFakeCaution": sum(1 for a in arbitrage if a.antiFakeVerdict == "CAUTION"),
         "skuCacheHits": sum(1 for a in arbitrage if a.skuCacheUsed),
+        "benchmarkHits": sum(1 for a in arbitrage if a.benchmarkMatch is not None),
     }
 
     snapshot = {
-        "version": "3.0.0",
+        "version": "4.0.0",
         "generatedAt": utc_now_iso(),
         "enabledBrands": resolve_enabled_brands(cfg, override_brands=enabled_brands),
         "storesConfigured": len(cfg.get("stores") or []),

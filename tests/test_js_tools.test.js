@@ -151,3 +151,74 @@ test('flip_tracker: exports RFC-4180 CSV and sold_real observations for SkuPrice
   assert.equal(obs[0].sku, 'L41086600');
   assert.equal(obs[0].price, 800);
 });
+
+test('sniper_alerts: blocks deals flagged by Anti-Fake engine (antiFakeBlocked / risk >= 50)', () => {
+  const deals = [
+    { sku: 'L41086600', brand: 'Salomon', netProfitPLN: 240, roiPct: 68, bestPlatformLabel: 'Vinted PL', bestNetProfitPLN: 255, bestRoiPct: 70, sizeTier: 'HOT', hotSizes: ['43'], antiFakeVerdict: 'SAFE', antiFakeScore: 100, antiFakeRiskScore: 0, antiFakeBlocked: false },
+    { sku: 'DH6927-111', brand: 'Jordan', netProfitPLN: 800, roiPct: 250, sizeTier: 'HOT', hotSizes: ['43'], antiFakeVerdict: 'LIKELY_FAKE', antiFakeScore: 10, antiFakeRiskScore: 90, antiFakeBlocked: true },
+  ];
+  const kept = sniper.filterAlertableDeals(deals, { minProfitPLN: 100, minRoiPct: 25, requireHotSize: true, allowRisky: false });
+  assert.equal(kept.length, 1);
+  assert.equal(kept[0].sku, 'L41086600');
+  const msg = sniper.formatTelegramMessage(kept[0]);
+  assert.match(msg, /Anti-Fake.*SAFE \(100\/100\)/);
+  assert.match(msg, /Vinted PL/);
+});
+
+test('daily_digest: generates Markdown, Telegram HTML, and Discord Embed with Top 10, drops, health & portfolio', () => {
+  const dd = require('../scripts/daily_digest.js');
+  const digest = dd.buildDigestData({
+    dealsSnapshot: {
+      arbitrage: [
+        {
+          sku: 'M2002RDA', brand: 'New Balance', model: '2002R', title: 'NB 2002R Rain Cloud',
+          source: 'bstn_eu', sourceName: 'BSTN', layer: 'eu_retail', url: 'https://bstn.com/p/1',
+          totalCostPLN: 320, marketMedianPLN: 680, bestPlatformLabel: 'Vinted PL', bestNetProfitPLN: 245, bestRoiPct: 76.6,
+          resellScore: 89, sizeTier: 'HOT', hotSizes: ['43'], antiFakeVerdict: 'SAFE', antiFakeScore: 100, antiFakeBlocked: false,
+          fetchedAt: '2026-12-25T01:00:00Z',
+        },
+        {
+          sku: 'DH6927-111', brand: 'Jordan', model: 'AJ4', title: 'AJ4 Fake',
+          source: 'vinted_pl', sourceName: 'Vinted', layer: 'pl_resale',
+          totalCostPLN: 240, bestNetProfitPLN: 950, antiFakeVerdict: 'LIKELY_FAKE', antiFakeRiskScore: 92, antiFakeBlocked: true,
+          fetchedAt: '2026-12-25T01:00:00Z',
+        },
+      ],
+      offers: [],
+    },
+    previousSnapshot: { arbitrage: [{ sku: 'M2002RDA', totalCostPLN: 510 }] },
+    healthData: {
+      totalStores: 23, green: 21, yellow: 1, red: 1, totalOffers: 350,
+      stores: [
+        { storeId: 'bstn_eu', storeName: 'BSTN', layer: 'eu_retail', status: 'green', httpStatus: 200, offersCount: 40, errorType: 'none' },
+        { storeId: 'zalando_pl', storeName: 'Zalando PL', layer: 'pl_retail', status: 'red', httpStatus: 403, offersCount: 0, errorType: 'http_403', consecutiveFailures: 3 },
+      ],
+    },
+    portfolioData: {
+      items: [
+        { purchaseDate: '2026-12-01', sku: 'M2002RDA', brand: 'New Balance', model: '2002R', sizeEU: '43', sourceStore: 'BSTN', buyPricePLN: 320, status: 'sold', platform: 'Vinted', sellPricePLN: 620, sellShippingPLN: 8, soldDate: '2026-12-05' },
+      ],
+    },
+  }, { nowMs: Date.parse('2026-12-25T02:00:00Z') });
+
+  assert.equal(digest.top10Deals.length, 1);
+  assert.equal(digest.antiFakeBlockedCount, 1);
+  assert.equal(digest.biggestPriceDrops[0].sku, 'M2002RDA');
+  assert.equal(digest.biggestPriceDrops[0].dropSource, 'vs_prev_24h');
+  assert.equal(digest.storeHealthReport.needsRepair[0].storeId, 'zalando_pl');
+  assert.equal(digest.portfolioSummary.totalNetProfitPLN, 292);
+
+  const md = dd.formatDigestMarkdown(digest);
+  assert.match(md, /Daily Resell Market Digest/);
+  assert.match(md, /M2002RDA/);
+  assert.match(md, /Zalando PL/);
+
+  const tg = dd.formatDigestTelegram(digest);
+  assert.ok(tg.length <= 4096);
+  assert.match(tg, /PEREŁKI DAILY DIGEST/);
+
+  const dc = dd.formatDigestDiscord(digest);
+  assert.equal(dc.embeds.length, 1);
+  assert.equal(dc.embeds[0].fields.length, 4);
+});
+

@@ -143,7 +143,10 @@ function filterAlertableDeals(deals, config = DEFAULT_CONFIG) {
 
   return (Array.isArray(deals) ? deals : []).filter(deal => {
     if (!deal || typeof deal !== 'object') return false;
-    if (!cfg.allowRisky && (deal.isRisky === true || deal.is_risky === true)) return false;
+    const afRisk = Number(deal.antiFakeRiskScore ?? 0);
+    if (!cfg.allowRisky && (deal.isRisky === true || deal.is_risky === true || deal.antiFakeBlocked === true || afRisk >= 50)) {
+      return false;
+    }
 
     const brand = String(deal.brand || '').toLowerCase();
     if (allowedBrands.size && brand && !allowedBrands.has(brand)) return false;
@@ -263,8 +266,11 @@ function formatTelegramMessage(deal, { priceDropPct = 0 } = {}) {
   const ship = Number(deal.shippingPLN ?? 0).toFixed(0);
   const total = Number(deal.totalCostPLN ?? deal.pricePLN ?? 0).toFixed(0);
   const market = Number(deal.marketMedianPLN ?? deal.resaleReferencePLN ?? 0).toFixed(0);
-  const profit = Number(deal.netProfitPLN ?? 0).toFixed(0);
-  const roi = Number(deal.roiPct ?? 0).toFixed(0);
+  const profit = Number(deal.bestNetProfitPLN ?? deal.netProfitPLN ?? 0).toFixed(0);
+  const roi = Number(deal.bestRoiPct ?? deal.roiPct ?? 0).toFixed(0);
+  const bestPlat = deal.bestPlatformLabel || deal.bestPlatform || '';
+  const afVerdict = deal.antiFakeVerdict || '';
+  const afSafety = deal.antiFakeScore !== undefined ? Number(deal.antiFakeScore) : null;
 
   const lines = [
     headerPrefix,
@@ -274,15 +280,20 @@ function formatTelegramMessage(deal, { priceDropPct = 0 } = {}) {
     `🏪 Sklep: <b>${escapeHtml(deal.sourceName || deal.source || '')}</b>`,
     `💸 Koszt: <b>${total} zł</b> (${buyPrice} zł + ${ship} zł wysyłka)`,
     `📊 Rynek (${deal.peerStoresCount || 1} sklepów): <b>${market} zł</b>`,
-    `💰 Zysk netto: <b>+${profit} zł</b> (<b>+${roi}% ROI</b>)`,
+    `💰 Zysk netto: <b>+${profit} zł</b> (<b>+${roi}% ROI</b>)${bestPlat ? ` • 🎯 <b>${escapeHtml(bestPlat)}</b>` : ''}`,
     `👟 Rozmiary${sizeTier ? ` [${escapeHtml(sizeTier)}]` : ' HOT'}: <b>${escapeHtml(hotSizes.length ? hotSizes.join(', ') : (allSizes.slice(0, 8).join(', ') || 'brak'))}</b>`,
+  ];
+  if (afVerdict) {
+    lines.push(`🛡️ Anti-Fake: <b>${escapeHtml(afVerdict)}${afSafety !== null ? ` (${afSafety}/100)` : ''}</b>`);
+  }
+  lines.push(
     '',
     `🛒 <a href="${escapeHtml(deal.url || '')}">KUP TERAZ</a> | `
       + `<a href="${escapeHtml(links.stockx)}">StockX</a> • `
       + `<a href="${escapeHtml(links.vinted)}">Vinted</a> • `
       + `<a href="${escapeHtml(links.goat)}">GOAT</a> • `
       + `<a href="${escapeHtml(links.klekt)}">Klekt</a>`,
-  ];
+  );
   return lines.join('\n');
 }
 
@@ -298,8 +309,11 @@ function formatDiscordPayload(deal, { priceDropPct = 0 } = {}) {
   const ship = Number(deal.shippingPLN ?? 0).toFixed(0);
   const total = Number(deal.totalCostPLN ?? deal.pricePLN ?? 0).toFixed(0);
   const market = Number(deal.marketMedianPLN ?? deal.resaleReferencePLN ?? 0).toFixed(0);
-  const profit = Number(deal.netProfitPLN ?? 0).toFixed(0);
-  const roi = Number(deal.roiPct ?? 0).toFixed(0);
+  const profit = Number(deal.bestNetProfitPLN ?? deal.netProfitPLN ?? 0).toFixed(0);
+  const roi = Number(deal.bestRoiPct ?? deal.roiPct ?? 0).toFixed(0);
+  const bestPlat = deal.bestPlatformLabel || deal.bestPlatform || 'Vinted PL';
+  const afVerdict = deal.antiFakeVerdict || 'SAFE';
+  const afSafety = deal.antiFakeScore !== undefined ? `${deal.antiFakeScore}/100` : 'OK';
 
   const prefix = priceDropPct > 0 ? `🔥 PRICE DROP -${priceDropPct}% | ` : '🎯 ';
   const scoreTag = scoreVal > 0 ? ` [${scoreVal}/100]` : '';
@@ -313,14 +327,16 @@ function formatDiscordPayload(deal, { priceDropPct = 0 } = {}) {
       { name: '💸 Koszt całkowity', value: `**${total} zł** (${buyPrice} + ${ship} wys.)`, inline: true },
       { name: '📊 Rynek / Arbitraż', value: `**${market} zł** (${deal.peerStoresCount || 1} porównań)`, inline: true },
       { name: '💰 Zysk netto / ROI', value: `**+${profit} zł** (**+${roi}%**)`, inline: true },
+      { name: '🎯 Optymalna platforma', value: String(bestPlat), inline: true },
       { name: `👟 Rozmiary (${sizeTier})`, value: hotSizes.length ? hotSizes.join(', ') : 'brak', inline: true },
+      { name: '🛡️ Anti-Fake', value: `${afVerdict} (${afSafety})`, inline: true },
       {
         name: '🔎 1-Klik Research',
         value: `[StockX](${links.stockx}) • [Vinted PL](${links.vinted}) • [GOAT](${links.goat}) • [Klekt](${links.klekt})`,
         inline: false,
       },
     ],
-    footer: { text: 'Perelki Unified Resell Master Sniper' },
+    footer: { text: 'Perelki Unified Resell Master Sniper v4' },
     timestamp: new Date().toISOString(),
   };
   if (deal.imageUrl) {

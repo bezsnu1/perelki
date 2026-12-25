@@ -15,6 +15,7 @@ on:
       - "data/lens_live.json"
       - "data/store_prices.json"
       - "data/sku_price_cache.json"
+      - "data/resell_benchmarks.json"
       - "data/vinted_live.json"
       - ".github/workflows/deploy-site.yml"
   workflow_dispatch:
@@ -42,7 +43,7 @@ jobs:
       - name: Uruchom pełny pakiet testów i weryfikację danych
         run: |
           python -m unittest discover -s tests
-          node --test tests/test_js_tools.test.js
+          node --test tests/test_js_tools.test.js tests/test_antifake_and_pricing.test.js
           python scripts/merge_data_json.py --verify
       - run: python scripts/build_site.py build7
       - uses: actions/configure-pages@v5
