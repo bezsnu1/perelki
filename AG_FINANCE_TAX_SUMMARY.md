@@ -1,8 +1,8 @@
-# FALA 4 — Polski Reseller Finance & Tax Helper + UK/EU Customs Calculator + Win-Rate Leaderboard (`ag-resell-finance-polish`)
+# FALA 4 + FALA 5 — Polski Reseller Finance & Tax Helper, UK/EU Customs, Win-Rate Leaderboard + Quick-Flip Live Evaluator & Bookmarklet (`ag-resell-finance-polish`)
 
 > **Gałąź:** `ag-resell-finance-polish` (utworzona z `origin/ag-resell-master` / `b37b03e`)  
-> **Status testów:** ✅ **30/30** testów Node.js (`node --test`) + **435/435** testów Python (`unittest`, w tym render dashboardu, `node --check` inline JS i mostek Fali 4) — **100% na zielono**  
-> **Bezpieczeństwo:** Zero sekretów, kluczy API ani tokenów; zero zewnętrznych zależności npm/pip; `config/rules.yaml` i `.github/workflows/` nietknięte.
+> **Status testów:** ✅ **38/38** testów Node.js (`node --test`) + **435/435** testów Python (`unittest`, w tym render dashboardu, deploy `quick_flip.html`, `node --check` inline JS i testy VM sandboxu przeglądarki) — **473 testy PASS (100% na zielono)**  
+> **Bezpieczeństwo:** Zero sekretów, kluczy API ani tokenów; zero zewnętrznych zależności npm/pip; bookmarklet 100% read-only (zero `eval`, `document.cookie`, `localStorage`, `fetch`); `config/rules.yaml` i `.github/workflows/` nietknięte.
 
 ---
 
@@ -72,7 +72,34 @@ Dodano trzecią, w pełni interaktywną zakładkę **`🇵🇱 Finanse PL, Cło 
 
 ---
 
-## 2. Szybkie użycie (CLI)
+## 2. FALA 5 — One-Click Resell Quick-Flip Live Evaluator & Browser Bookmarklet
+
+### A. Silnik karty decyzji KUP / NEGOCJUJ / OMIŃ — `scripts/quick_flip_evaluator.js`
+
+Moduł UMD (`module.exports` + `globalThis.PerelkiQuickFlip` + CLI) łączący w jednym wywołaniu wszystkie silniki projektu:
+- **Import & Cło UK/EU (`scripts/import_cost_calc.js`):** automatyczne rozpoznanie sklepu z URL/nazwy (`Vinted`, `OLX`, `eobuwie`, `BSTN`, `END EU` vs `END UK /gb/`, `Footpatrol UK`, `size? UK`, `SNS`, `SVD`, `Asphaltgold`, `AFEW`, `43einhalb`, `Overkill`, `Naked CPH`, `Kith EU`), przeliczenie `PLN/EUR/GBP/USD`, wysyłka oraz cło EU >150 € + 23% VAT PL + agencja celna kuriera dla UK DDU.
+- **Płynność rozmiaru EU / odzieży:** klasyfikacja **HOT** (męskie `42–45`, damskie `37.5–40.5`, ułamki adidas `38 2/3` / `42 2/3` / `43 1/3`, odzież `M/L/XL`), **MID** oraz **BRICK** z szacowanym czasem obrotu.
+- **Progi Break-Even & Target Buy Price:** automatyczny lookup po SKU/nazwie w `data/resell_benchmarks.json` (Top 50) lub dynamiczne wyliczenie przez `solveBuyThresholds` dla ręcznej ceny sprzedaży.
+- **Pełne porównanie 6 platform (`scripts/platform_fees.js`):** Vinted PL, OLX Polska, Allegro Lokalnie, StockX EU, GOAT/Alias EU, Klekt/Restocks EU z uwzględnieniem stanu (`DS` / `NO_BOX` / `USED`) i wybranego trybu podatkowego PL.
+- **Tarcza Anti-Fake (`scripts/antifake_detector.js`):** twarda blokada podróbek, replik (`1:1`, `LJR`, `PK batch`, `bez pudełka i paragonu`) i niezgodnych SKU — wymusza werdykt **`OMIŃ`** niezależnie od pozornego zysku.
+- **Werdykty decyzyjne:**
+  - 🟢 **`KUP`** (`BUY`): bezpieczny Anti-Fake + spełniony próg zysku i ROI dla klasy rozmiaru (HOT ≥70 zł & ≥25% ROI, MID ≥80 zł & ≥30%, BRICK ≥95 zł & ≥40%).
+  - 🟡 **`NEGOCJUJ`** (`NEGOTIATE`): marża poniżej celu (lub rozmiar BRICK wymagający głębszego rabatu) — silnik automatycznie wylicza konkretną **sugerowaną kontrofertę (`suggestedOfferPln`)** wprowadzającą zakup w strefę `KUP`.
+  - 🔴 **`OMIŃ`** (`SKIP`): blokada Anti-Fake, koszt powyżej Break-Even, albo cło i VAT z UK DDU zabijające marżę (`UK_CUSTOMS_KILLED_MARGIN`).
+
+### B. Bezpieczny Browser Bookmarklet — `scripts/quick_flip_bookmarklet.js`
+
+- **100% read-only na karcie produktu:** zero `eval()`, zero `document.cookie`, zero `localStorage`/`sessionStorage`, zero `fetch`/`XMLHttpRequest`, zero mutacji DOM; otwiera wynik w nowej karcie z `noopener`, odrzuca niebezpieczne schematy URL (`javascript:`, `data:`) i bezpiecznie koduje parametry (`encodeURIComponent`, bez surowego `#`).
+- **Inteligentna ekstrakcja ze stron:** czyta `JSON-LD` (`Product`/`offers`), tagi OpenGraph (`product:price:amount`), widoczne ceny (`PLN`/`zł`/`EUR`/`€`/`GBP`/`£`), 6-markowe SKU, rozmiary EU oraz (na Vinted/OLX/Allegro Lokalnie) opis ogłoszenia pod analizę Anti-Fake.
+
+### C. Samowystarczalna mobilna aplikacja HTML — `scanner/quick_flip.html` (+ generator `scripts/build_quick_flip_html.js`)
+
+- Działa **100% offline** (z dysku `file://` albo z GitHub Pages `quick_flip.html`) z wbudowanymi silnikami UMD i bazą Top 50 (`EMBEDDED_BENCHMARKS`), ścisłą polityką CSP, podpowiedziami SKU Top 50, przyciskami szybkich przykładów oraz **przeciąganym przyciskiem `⚡ Quick-Flip Sniper`** (drag-and-drop na pasek zakładek + `📋 Kopiuj kod` na telefon!).
+- Automatycznie kopiowana przez `scrapers/dashboard.py` obok `index.html` i podpięta 1 klikiem w pasku nawigacji `scanner/flip_dashboard.html` (`🎯 Quick-Flip & Bookmarklet ↗`).
+
+---
+
+## 3. Szybkie użycie (CLI)
 
 ```bash
 # 1. Raport NDG/JDG/DAC7 + eksport ewidencji Excel UTF-8 BOM dla księgowej:
@@ -87,23 +114,37 @@ node scripts/import_cost_calc.js --store bstn_eu --price 155 --category footwear
 
 # 3. Leaderboard Sklepów i Marek (Win-Rate & ROI):
 node scripts/store_leaderboard.js --deals data/multistore_deals.json --portfolio data/flip_portfolio.json
+
+# 4. Quick-Flip Live Evaluator z linii poleceń:
+node scripts/quick_flip_evaluator.js --price 275 --currency PLN --source vinted --sku DD1391-100 --size 43
+node scripts/quick_flip_evaluator.js --price 145 --currency GBP --source footpatrol_uk --sku DH6927-111 --size 43 --resale 1050
+
+# 5. Wygenerowanie URI bookmarkletu dla własnego hosta i przebudowa scanner/quick_flip.html:
+node scripts/quick_flip_bookmarklet.js --url https://bezsnu1.github.io/perelki/quick_flip.html
+node scripts/build_quick_flip_html.js
 ```
 
 ---
 
-## 3. Pliki dodane i zmodyfikowane w Fali 4
+## 4. Pliki dodane i zmodyfikowane (Fala 4 + Fala 5)
 
 - `scripts/resell_tax_pl.js` — Ewidencja Resellera PL, limity NDG (2026 kwartalny / 2025 miesięczny), alerty 70/85/95/100%, DAC7, VAT, porównywarka JDG, eksport CSV UTF-8 BOM
 - `scripts/import_cost_calc.js` — Kalkulator importu i cła UK/EU/PL z automatycznym wyliczaniem Net Profit & ROI
 - `scripts/store_leaderboard.js` — Leaderboard Sklepów, Marek i połączeń Sklep × Marka (Win-Rate & ROI Analytics)
-- `scanner/flip_dashboard.html` — nowa zakładka UI `🇵🇱 Finanse PL, Cło UK/EU & Leaderboard`
-- `tests/test_resell_finance_polish.test.js` — 7 rozbudowanych testów jednostkowych Node.js (limity NDG, CSV BOM + formula injection, cło UK ≤/>150 € vs UE, porównanie ofert, leaderboard)
-- `tests/test_wave4_finance_bridge.py` — test Python weryfikujący render nowej zakładki dashboardu, składnię JS (`node --check`) i uruchamiający testy JS Fali 4
+- `scripts/quick_flip_evaluator.js` — Quick-Flip Live Evaluator (karta decyzji KUP / NEGOCJUJ / OMIŃ, sugerowana kontroferta, 6 platform, cło UK/UE, Anti-Fake)
+- `scripts/quick_flip_bookmarklet.js` — bezpieczny generator Browser Bookmarkletu (read-only) i ekstraktor stron produktowych
+- `scripts/build_quick_flip_html.js` — generator samowystarczalnej aplikacji `scanner/quick_flip.html`
+- `scanner/quick_flip.html` — mobilny Quick-Flip Live Evaluator + drag-and-drop Bookmarklet (100% offline, CSP)
+- `scanner/flip_dashboard.html` — zakładka `🇵🇱 Finanse PL, Cło UK/EU & Leaderboard` + link `🎯 Quick-Flip & Bookmarklet ↗`
+- `scrapers/dashboard.py` — automatyczne wdrażanie `quick_flip.html` obok `index.html`
+- `tests/test_resell_finance_polish.test.js` — 7 testów jednostkowych Fali 4 (limity NDG, CSV BOM, cło UK vs UE, leaderboard)
+- `tests/test_quick_flip_evaluator.test.js` — 8 testów Fali 5 (decyzje KUP/NEGOCJUJ/OMIŃ, kontroferty, UK DDU vs DDP, Anti-Fake, bookmarklet z 6 sklepów, audyt bezpieczeństwa, test VM sandboxu przeglądarki)
+- `tests/test_wave4_finance_bridge.py` — testy Python dla dashboardu, wdrożenia `quick_flip.html`, składni JS i mostka testów Node Fali 4/5
 - `AG_FINANCE_TAX_SUMMARY.md` — niniejszy raport
 
 ---
 
-## 4. Instrukcja merge'a
+## 5. Instrukcja merge'a
 
 Gałąź `ag-resell-finance-polish` jest wypchnięta niezależnie (bez zmian na `main` ani `wip-sync`):
 
@@ -112,5 +153,5 @@ git fetch origin
 git checkout ag-resell-master
 git merge --no-ff origin/ag-resell-finance-polish
 python3 -B -m unittest discover -s tests
-node --test tests/test_resell_finance_polish.test.js
+node --test tests/test_resell_finance_polish.test.js tests/test_quick_flip_evaluator.test.js
 ```

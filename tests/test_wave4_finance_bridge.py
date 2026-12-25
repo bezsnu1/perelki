@@ -43,6 +43,14 @@ class Wave4FinanceDashboardAndBridgeTest(unittest.TestCase):
             ):
                 self.assertIn(marker, html, f"Missing UI marker {marker} in rendered dashboard")
 
+            # Verify quick_flip.html is deployed alongside index.html and linked from dashboard
+            self.assertIn("linkQuickFlip", html)
+            qf_path = pathlib.Path(tmp) / "quick_flip.html"
+            self.assertTrue(qf_path.exists(), "render_dashboard should deploy quick_flip.html alongside index.html")
+            qf_html = qf_path.read_text(encoding="utf-8")
+            self.assertIn("bookmarkletLink", qf_html)
+            self.assertIn("EMBEDDED_BENCHMARKS", qf_html)
+
             # Verify inline JS syntax with Node.js --check
             node_bin = shutil.which("node")
             if node_bin:
@@ -53,12 +61,13 @@ class Wave4FinanceDashboardAndBridgeTest(unittest.TestCase):
                 chk = subprocess.run([node_bin, "--check", str(js_tmp)], capture_output=True, text=True, check=False)
                 self.assertEqual(chk.returncode, 0, f"Dashboard JS syntax error:\n{chk.stderr}")
 
-    def test_node_wave4_finance_customs_leaderboard_tests_pass(self):
+    def test_node_wave4_and_wave5_tests_pass(self):
         node_bin = shutil.which("node")
         if not node_bin:
             self.skipTest("Node.js not available")
+        qf_test = BASE / "tests" / "test_quick_flip_evaluator.test.js"
         proc = subprocess.run(
-            [node_bin, "--test", str(JS_TEST_FILE)],
+            [node_bin, "--test", str(JS_TEST_FILE), str(qf_test)],
             cwd=str(BASE),
             capture_output=True,
             text=True,
@@ -67,7 +76,7 @@ class Wave4FinanceDashboardAndBridgeTest(unittest.TestCase):
         self.assertEqual(
             proc.returncode,
             0,
-            msg=f"Node Wave 4 tests failed:\nSTDOUT:\n{proc.stdout}\nSTDERR:\n{proc.stderr}",
+            msg=f"Node Wave 4/5 tests failed:\nSTDOUT:\n{proc.stdout}\nSTDERR:\n{proc.stderr}",
         )
 
 

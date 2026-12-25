@@ -50,4 +50,7 @@ def render_dashboard(
         json.dumps(enriched, ensure_ascii=False, allow_nan=False, indent=2),
         encoding="utf-8",
     )
+    quick_flip_src = TEMPLATE_PATH.parent / "quick_flip.html"
+    if quick_flip_src.exists():
+        (out / "quick_flip.html").write_text(quick_flip_src.read_text(encoding="utf-8"), encoding="utf-8")
     return index_path

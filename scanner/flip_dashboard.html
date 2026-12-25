@@ -277,6 +277,7 @@
     <button type="button" class="main-tab active" id="tabBtnFeed" data-tab="feed">⚡ Fast Flip Feed &amp; Health <span id="tabFeedBadge"></span></button>
     <button type="button" class="main-tab" id="tabBtnPortfolio" data-tab="portfolio">💼 Flip Portfolio &amp; Zyski <span id="tabPortfolioBadge"></span></button>
     <button type="button" class="main-tab" id="tabBtnFinance" data-tab="finance">🇵🇱 Finanse PL, Cło UK/EU &amp; Leaderboard</button>
+    <a class="main-tab" id="linkQuickFlip" href="quick_flip.html" style="flex:0 1 auto;">🎯 Quick-Flip &amp; Bookmarklet ↗</a>
   </nav>
 
   <!-- TAB 1: FAST FLIP FEED & HEALTH -->
@@ -1081,10 +1082,10 @@
   }
 
   // Tab switching
-  document.querySelectorAll('.main-tab').forEach(btn => {
+  document.querySelectorAll('.main-tab[data-tab]').forEach(btn => {
     btn.addEventListener('click', () => {
       state.tab = btn.getAttribute('data-tab');
-      document.querySelectorAll('.main-tab').forEach(x => x.classList.toggle('active', x === btn));
+      document.querySelectorAll('.main-tab[data-tab]').forEach(x => x.classList.toggle('active', x === btn));
       document.getElementById('viewFeed').classList.toggle('active', state.tab === 'feed');
       document.getElementById('viewPortfolio').classList.toggle('active', state.tab === 'portfolio');
       document.getElementById('viewFinance').classList.toggle('active', state.tab === 'finance');
