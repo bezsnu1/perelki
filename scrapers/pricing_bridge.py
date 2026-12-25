@@ -325,3 +325,128 @@ def run_price_diff(
         pass
     return empty_res
 
+
+_CB_CHECK_JS = r"""
+const cb = require('./scripts/circuit_breaker.js');
+
+let raw = '';
+process.stdin.setEncoding('utf8');
+process.stdin.on('data', chunk => { raw += chunk; });
+process.stdin.on('end', () => {
+  const req = JSON.parse(raw || '{}');
+  const store = new cb.CircuitBreakerStore(req.statePath || '', req.config || {});
+  const nowMs = req.nowMs ? Number(req.nowMs) : Date.now();
+  const res = store.partitionStores(req.storeIds || [], { nowMs, recordSkips: false });
+  process.stdout.write(JSON.stringify(res));
+});
+"""
+
+_CB_UPDATE_JS = r"""
+const cb = require('./scripts/circuit_breaker.js');
+
+let raw = '';
+process.stdin.setEncoding('utf8');
+process.stdin.on('data', chunk => { raw += chunk; });
+process.stdin.on('end', () => {
+  const req = JSON.parse(raw || '{}');
+  const store = new cb.CircuitBreakerStore(req.statePath || '', req.config || {});
+  const nowMs = req.nowMs ? Number(req.nowMs) : Date.now();
+  const res = store.recordBatch(req.outcomes || [], { nowMs });
+  if (req.saveState && req.statePath) {
+    store.save(nowMs);
+  }
+  const summary = store.summary({ nowMs, totalConfigured: Number(req.totalConfigured || 0) });
+  process.stdout.write(JSON.stringify({ updated: res.updated, summary }));
+});
+"""
+
+
+def check_circuit_breaker(
+    store_ids: list[str],
+    *,
+    state_path: str | Path | None = None,
+    config: dict[str, Any] | None = None,
+    now_ms: int | None = None,
+) -> dict[str, Any]:
+    """Partition stores into active, half-open probes, and open-cooldown skips via canonical circuit_breaker.js."""
+    fallback = {
+        "decisions": {sid: {"storeId": sid, "allow": True, "isProbe": False, "state": "closed"} for sid in store_ids},
+        "active": list(store_ids),
+        "probes": [],
+        "skipped": [],
+        "summary": {"trackedStores": 0, "closed": len(store_ids), "open": 0, "halfOpen": 0, "openStores": [], "halfOpenStores": [], "massOutageDetected": False},
+    }
+    if not store_ids:
+        return fallback
+
+    req_payload: dict[str, Any] = {
+        "storeIds": list(store_ids),
+        "statePath": str(state_path) if state_path else "",
+        "config": config or {},
+    }
+    if now_ms is not None:
+        req_payload["nowMs"] = int(now_ms)
+
+    try:
+        proc = subprocess.run(
+            ["node", "-e", _CB_CHECK_JS],
+            input=json.dumps(req_payload, ensure_ascii=False),
+            cwd=str(ROOT),
+            capture_output=True,
+            text=True,
+            timeout=15,
+            check=True,
+        )
+        parsed = json.loads(proc.stdout)
+        if isinstance(parsed, dict) and isinstance(parsed.get("decisions"), dict):
+            return parsed
+    except Exception:
+        pass
+    return fallback
+
+
+def update_circuit_breaker(
+    outcomes: list[dict[str, Any]],
+    *,
+    state_path: str | Path | None = None,
+    save_state: bool = False,
+    total_configured: int = 0,
+    config: dict[str, Any] | None = None,
+    now_ms: int | None = None,
+) -> dict[str, Any]:
+    """Record per-store scan outcomes into canonical circuit_breaker.js and optionally persist atomically."""
+    fallback = {
+        "updated": {},
+        "summary": {"trackedStores": 0, "closed": 0, "open": 0, "halfOpen": 0, "totalSkippedScans": 0, "openStores": [], "halfOpenStores": [], "massOutageDetected": False},
+    }
+    if not outcomes:
+        return fallback
+
+    req_payload: dict[str, Any] = {
+        "outcomes": outcomes,
+        "statePath": str(state_path) if state_path else "",
+        "saveState": bool(save_state),
+        "totalConfigured": int(total_configured),
+        "config": config or {},
+    }
+    if now_ms is not None:
+        req_payload["nowMs"] = int(now_ms)
+
+    try:
+        proc = subprocess.run(
+            ["node", "-e", _CB_UPDATE_JS],
+            input=json.dumps(req_payload, ensure_ascii=False),
+            cwd=str(ROOT),
+            capture_output=True,
+            text=True,
+            timeout=15,
+            check=True,
+        )
+        parsed = json.loads(proc.stdout)
+        if isinstance(parsed, dict) and isinstance(parsed.get("summary"), dict):
+            return parsed
+    except Exception:
+        pass
+    return fallback
+
+

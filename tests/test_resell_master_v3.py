@@ -604,7 +604,7 @@ class ExtendedEdgeCaseCoverageTest(unittest.TestCase):
             client=client,
             use_sku_cache=False,
         )
-        self.assertTrue(snap["version"].startswith(("3.", "4.", "5.")))
+        self.assertTrue(snap["version"].startswith(("3.", "4.", "5.", "6.")))
         self.assertEqual(snap["arbitrageCount"], 1)
         self.assertEqual(snap["resellStats"]["topGems"], 1)
         self.assertEqual(snap["resellStats"]["hotSizes"], 1)

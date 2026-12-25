@@ -29,6 +29,7 @@ const ERROR_HINTS_PL = {
   parse_error: 'Błąd parsowania odpowiedzi — zaktualizuj adapter sklepu',
   http_5xx: 'Błąd serwera sklepu (5xx) — tymczasowa awaria po stronie sklepu',
   network_error: 'Błąd sieci/DNS — zweryfikuj domenę i łączność',
+  circuit_open: 'Sklep w tymczasowym cooldownie Circuit Breaker (0 ms skip — nie blokuje pozostałych 32 sklepów, automatyczny probe po wygaśnięciu)',
 };
 
 function round2(n) {
@@ -336,12 +337,14 @@ function buildDigestData(
     .slice(0, 8);
 
   const needsRepair = storesList
-    .filter(s => s.status === 'red' || s.status === 'yellow')
+    .filter(s => s.status === 'red' || s.status === 'yellow' || s.circuitState === 'open')
     .map(s => ({
       storeId: s.storeId,
       storeName: s.storeName || s.storeId,
       layer: s.layer || '',
       status: s.status,
+      circuitState: s.circuitState || 'closed',
+      cooldownRemainingMin: Number(s.cooldownRemainingMin || 0),
       httpStatus: Number(s.httpStatus || 0),
       errorType: s.errorType || 'unknown',
       offersCount: Number(s.offersCount || 0),
@@ -355,6 +358,7 @@ function buildDigestData(
     green: Number(health.green || storesList.filter(s => s.status === 'green').length),
     yellow: Number(health.yellow || storesList.filter(s => s.status === 'yellow').length),
     red: Number(health.red || storesList.filter(s => s.status === 'red').length),
+    circuitOpen: Number(health.circuitOpen || storesList.filter(s => s.circuitState === 'open' || s.skippedByCircuit).length),
     totalOffers: Number(health.totalOffers || offers.length),
     topDealStores,
     needsRepair,
@@ -394,7 +398,7 @@ function formatDigestMarkdown(digest) {
   const lines = [
     `# 📊 Perełki Daily Resell Market Digest — ${digest.date}`,
     '',
-    `> Zakres: ostatnie **${digest.windowHours}h** | Przeanalizowane okazje arbitrażowe: **${digest.totalScannedDeals}** | Zablokowane fake'i: **${digest.antiFakeBlockedCount}** | Price-Drop/Restock: 🚨 **${pds.priceErrors}** błędów / ⚡ **${pds.sharpDrops24h}** spadków ≥25% / 🔥 **${pds.hotSizeRestocks}** restocków HOT | Zdrowie sklepów: 🟢 **${h.green}** / 🟡 **${h.yellow}** / 🔴 **${h.red}** (łącznie **${h.totalStores}** sklepów, **${h.totalOffers}** ofert)`,
+    `> Zakres: ostatnie **${digest.windowHours}h** | Przeanalizowane okazje arbitrażowe: **${digest.totalScannedDeals}** | Zablokowane fake'i: **${digest.antiFakeBlockedCount}** | Price-Drop/Restock: 🚨 **${pds.priceErrors}** błędów / ⚡ **${pds.sharpDrops24h}** spadków ≥25% / 🔥 **${pds.hotSizeRestocks}** restocków HOT | Zdrowie sklepów: 🟢 **${h.green}** / 🟡 **${h.yellow}** / 🔴 **${h.red}**${h.circuitOpen ? ` / ⏸ **${h.circuitOpen}** cooldown` : ''} (łącznie **${h.totalStores}** sklepów, **${h.totalOffers}** ofert)`,
     '',
     '## 🏆 Top 10 Najbardziej Zyskownych Perełek (24h)',
     '',
@@ -449,7 +453,7 @@ function formatDigestMarkdown(digest) {
   }
 
   lines.push('', `## 🩺 Raport Zdrowia Sklepów (${h.totalStores} źródeł)`, '');
-  lines.push(`- 🟢 **OK:** ${h.green} | 🟡 **Uwaga (0 ofert / partial):** ${h.yellow} | 🔴 **Błąd (403 / timeout):** ${h.red}`);
+  lines.push(`- 🟢 **OK:** ${h.green} | 🟡 **Uwaga (0 ofert / partial):** ${h.yellow} | 🔴 **Błąd (403 / timeout):** ${h.red} | ⏸ **Circuit Breaker Cooldown:** ${h.circuitOpen || 0}`);
   if (h.topDealStores.length) {
     lines.push('', '### Najlepsze sklepy (najwięcej perełek):');
     for (const s of h.topDealStores) {
@@ -459,8 +463,9 @@ function formatDigestMarkdown(digest) {
   if (h.needsRepair.length) {
     lines.push('', '### ⚠️ Sklepy wymagające naprawy / uwagi:');
     for (const r of h.needsRepair) {
-      const icon = r.status === 'red' ? '🔴' : '🟡';
-      lines.push(`- ${icon} **${r.storeName}** (\`${r.storeId}\`) — \`${r.errorType}\` (HTTP ${r.httpStatus}, awarie z rzędu: ${r.consecutiveFailures}) → ${r.actionHintPl}`);
+      const icon = r.circuitState === 'open' ? '⏸' : (r.status === 'red' ? '🔴' : '🟡');
+      const cbExtra = r.circuitState === 'open' ? `, cooldown ${r.cooldownRemainingMin} min` : '';
+      lines.push(`- ${icon} **${r.storeName}** (\`${r.storeId}\`) — \`${r.errorType}\` (HTTP ${r.httpStatus}, awarie z rzędu: ${r.consecutiveFailures}${cbExtra}) → ${r.actionHintPl}`);
     }
   } else {
     lines.push('', '✅ Wszystkie monitorowane sklepy działają na zielono.');

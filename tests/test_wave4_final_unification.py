@@ -295,7 +295,7 @@ class AntiFakeAndBestPlatformIntegrationTest(unittest.TestCase):
             }
             out = render_dashboard(snap, Path(tmp) / "site")
             txt = out.read_text(encoding="utf-8")
-            self.assertTrue("UNIFIED v4" in txt or "UNIFIED v5" in txt)
+            self.assertTrue("UNIFIED v4" in txt or "UNIFIED v5" in txt or "UNIFIED v6" in txt)
             self.assertIn("Optymalna (Auto)", txt)
             self.assertIn("btnSafeOnly", txt)
             self.assertIn("tag-af-SAFE", txt)
@@ -325,7 +325,7 @@ class AntiFakeAndBestPlatformIntegrationTest(unittest.TestCase):
             client=client,
             use_sku_cache=False,
         )
-        self.assertTrue(snap["version"].startswith(("4.", "5.")))
+        self.assertTrue(snap["version"].startswith(("4.", "5.", "6.")))
         self.assertEqual(snap["arbitrageCount"], 1)  # Rescued by Top 50 benchmark!
         self.assertEqual(snap["resellStats"]["benchmarkHits"], 1)
         self.assertEqual(snap["resellStats"]["antiFakeBlocked"], 0)

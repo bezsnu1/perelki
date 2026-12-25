@@ -2,7 +2,7 @@
 'use strict';
 
 /**
- * Perelki Unified Resell Master v5 — 1-Command CLI Runner (`scripts/perelki_cli.js`).
+ * Perelki Unified Resell Master v6 — 1-Command CLI Runner (`scripts/perelki_cli.js`).
  *
  * Powers `npm run scan:all`, `npm run scan:health`, `npm run digest:daily`,
  * `npm run alerts:dry-run`, `npm run lint:js`, and `npm run test:all`.
@@ -26,6 +26,10 @@ const JS_SCRIPTS = [
   'scripts/platform_fees.js',
   'scripts/daily_digest.js',
   'scripts/price_diff_tracker.js',
+  'scripts/resell_tax_pl.js',
+  'scripts/import_cost_calc.js',
+  'scripts/store_leaderboard.js',
+  'scripts/circuit_breaker.js',
   'scripts/perelki_cli.js',
 ];
 
@@ -33,6 +37,8 @@ const NODE_TEST_FILES = [
   'tests/test_js_tools.test.js',
   'tests/test_antifake_and_pricing.test.js',
   'tests/test_price_diff_tracker.test.js',
+  'tests/test_resell_finance_polish.test.js',
+  'tests/test_circuit_breaker.test.js',
 ];
 
 function runOrExit(cmd, args, { label = '', cwd = ROOT } = {}) {
@@ -71,16 +77,19 @@ function cmdScanAll(extraArgs) {
     '--snapshots', 'data/price_snapshots.json',
     '--save-snapshots',
     '--mark-missing-oos',
+    '--circuit-breaker', 'data/circuit_breaker.json',
+    '--save-circuit-breaker',
     '--portfolio', process.env.FLIP_PORTFOLIO_FILE || 'data/flip_portfolio.json',
     '--html', 'build_master',
     ...extraArgs,
   ];
-  runOrExit('python3', pyArgs, { label: 'Running Unified 33-Store Scan + Price-Drop/Restock + Dashboard' });
+  runOrExit('python3', pyArgs, { label: 'Running Unified 33-Store Scan + Circuit Breaker + Price-Drop/Restock + Dashboard' });
 }
 
 function cmdScanHealth(extraArgs) {
   const healthPath = path.resolve(ROOT, getArg(extraArgs, '--health', 'data/store_health.json'));
   const configPath = path.resolve(ROOT, getArg(extraArgs, '--config', 'config/stores.json'));
+  const cbPath = path.resolve(ROOT, getArg(extraArgs, '--circuit-breaker', 'data/circuit_breaker.json'));
   const asJson = extraArgs.includes('--json');
 
   const cfg = fs.existsSync(configPath) ? JSON.parse(fs.readFileSync(configPath, 'utf8')) : { stores: [] };
@@ -99,23 +108,34 @@ function cmdScanHealth(extraArgs) {
     }
   }
 
+  const cb = require('./circuit_breaker.js');
+  const cbSummary = fs.existsSync(cbPath)
+    ? new cb.CircuitBreakerStore(cbPath).summary({ totalConfigured: configured.length })
+    : { open: 0, halfOpen: 0, closed: configured.length, openStores: [], massOutageDetected: false };
+
   const storesHealth = (health && Array.isArray(health.stores)) ? health.stores : [];
+  const circuitOpenCount = Number((health && health.circuitOpen) || cbSummary.open || 0);
   const report = {
     configuredStores: configured.length,
     enabledStores: configured.filter(s => s.enabled !== false).length,
     layers: byLayer,
     healthFileExists: Boolean(health),
-    updatedAt: (health && health.updatedAt) || null,
+    updatedAt: (health && (health.generatedAt || health.updatedAt)) || null,
     green: Number((health && health.green) || 0),
     yellow: Number((health && health.yellow) || 0),
     red: Number((health && health.red) || 0),
+    circuitOpen: circuitOpenCount,
+    circuitHalfOpen: Number((health && health.circuitHalfOpen) || cbSummary.halfOpen || 0),
+    massOutageDetected: Boolean(cbSummary.massOutageDetected),
     totalOffers: Number((health && health.totalOffers) || 0),
     storesNeedingAttention: storesHealth
-      .filter(s => s.status === 'red' || s.status === 'yellow')
+      .filter(s => s.status === 'red' || s.status === 'yellow' || s.circuitState === 'open')
       .map(s => ({
         storeId: s.storeId,
         storeName: s.storeName || s.storeId,
         status: s.status,
+        circuitState: s.circuitState || 'closed',
+        cooldownRemainingMin: Number(s.cooldownRemainingMin || 0),
         httpStatus: s.httpStatus || 0,
         errorType: s.errorType || 'unknown',
       })),
@@ -132,12 +152,16 @@ function cmdScanHealth(extraArgs) {
     process.stdout.write(`   Brak pliku zdrowia (${path.relative(ROOT, healthPath)}) — uruchom najpierw \`npm run scan:all\`.\n`);
     return;
   }
-  process.stdout.write(`   Status:  🟢 ${report.green} OK | 🟡 ${report.yellow} Uwaga | 🔴 ${report.red} Błąd | Łącznie ofert: ${report.totalOffers}\n`);
+  process.stdout.write(`   Status:  🟢 ${report.green} OK | 🟡 ${report.yellow} Uwaga | 🔴 ${report.red} Błąd | ⏸ ${report.circuitOpen} Cooldown | Łącznie ofert: ${report.totalOffers}\n`);
+  if (report.massOutageDetected) {
+    process.stdout.write('   🚨 UWAGA: Wykryto masową awarię (>=65% sklepów w cooldownie) — sprawdź sieć runnera!\n');
+  }
   if (report.storesNeedingAttention.length) {
     process.stdout.write('   Wymagają uwagi:\n');
     for (const st of report.storesNeedingAttention) {
-      const icon = st.status === 'red' ? '🔴' : '🟡';
-      process.stdout.write(`     ${icon} ${st.storeName} (${st.storeId}) — ${st.errorType} (HTTP ${st.httpStatus})\n`);
+      const icon = st.circuitState === 'open' ? '⏸' : (st.status === 'red' ? '🔴' : '🟡');
+      const extra = st.circuitState === 'open' ? ` [COOLDOWN ${st.cooldownRemainingMin} min]` : '';
+      process.stdout.write(`     ${icon} ${st.storeName} (${st.storeId}) — ${st.errorType} (HTTP ${st.httpStatus})${extra}\n`);
     }
   } else {
     process.stdout.write('   ✅ Wszystkie przeskanowane sklepy działają na zielono.\n');
@@ -203,7 +227,7 @@ stores = json.loads(pathlib.Path("config/stores.json").read_text(encoding="utf-8
 assert len(stores) == 33, f"Expected 33 stores, got {len(stores)}"
 bench = json.loads(pathlib.Path("data/resell_benchmarks.json").read_text(encoding="utf-8"))["models"]
 assert len(bench) == 50, f"Expected 50 benchmarks, got {len(bench)}"
-print(f"OK lint-js: {len(stores)} stores, {len(bench)} benchmarks, all JS & inline HTML valid.")
+print(f"OK lint-js: {len(stores)} stores, {len(bench)} benchmarks, all 14 JS scripts & inline HTML valid.")
 `;
   runOrExit('python3', ['-c', inlineCheck], { label: 'Checking inline HTML JS, 33 stores & 50 benchmarks' });
 }
@@ -217,14 +241,14 @@ function cmdTestAll() {
 
 function printHelp() {
   process.stdout.write(
-    'Perelki Unified Resell Master v5 CLI\n'
+    'Perelki Unified Resell Master v6 CLI\n'
     + 'Usage: node scripts/perelki_cli.js <command> [options]\n\n'
     + 'Commands:\n'
-    + '  scan-all        Run full 33-store scan + Price-Drop/Restock diff + Fast Flip Dashboard\n'
-    + '  scan-health     Print 33-store Health Monitor status summary (--json supported)\n'
+    + '  scan-all        Run full 33-store scan + Circuit Breaker + Price-Drop/Restock + Fast Flip Dashboard\n'
+    + '  scan-health     Print 33-store Health Monitor & Circuit Breaker status summary (--json supported)\n'
     + '  digest-daily    Generate Daily Resell Market Digest (Markdown/Telegram/Discord/JSON)\n'
     + '  alerts-dry-run  Run Sniper Alerts in safe dry-run mode (never sends messages)\n'
-    + '  lint-js         Run node --check on all JS scripts & inline HTML + config validation\n'
+    + '  lint-js         Run node --check on all 14 JS scripts & inline HTML + config validation\n'
     + '  test-all        Run full Python + Node.js test suite + data integrity checks\n',
   );
 }

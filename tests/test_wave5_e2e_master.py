@@ -409,7 +409,7 @@ class Wave5UnifiedMasterE2ETest(unittest.TestCase):
         self.assertEqual(json.loads(r.stdout), [], f"Retail stores not whitelisted in antifake_detector.js: {r.stdout}")
 
     def test_03_e2e_scan1_runs_all_33_stores_with_health_green_yellow_red(self):
-        self.assertEqual(self.scan1["version"], "5.0.0")
+        self.assertTrue(self.scan1["version"].startswith(("5.", "6.")))
         self.assertEqual(self.scan1["storesConfigured"], 33)
         self.assertEqual(self.scan1["storesScanned"], 33)
         h = self.scan1["health"]
@@ -610,7 +610,7 @@ class Wave5UnifiedMasterE2ETest(unittest.TestCase):
         self.assertTrue(idx_path.exists())
         self.assertTrue((out_dir / "data.json").exists())
         html = idx_path.read_text(encoding="utf-8")
-        self.assertIn("UNIFIED v5 · 33 SKLEPY", html)
+        self.assertTrue("UNIFIED v5 · 33 SKLEPY" in html or "UNIFIED v6 · 33 SKLEPY" in html)
         self.assertIn("btnDiffOnly", html)
         self.assertIn("PRICE_ERROR", html)
         self.assertIn("restockedHotSizes", html)

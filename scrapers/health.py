@@ -31,6 +31,11 @@ class StoreHealthRecord:
     checkedAt: str
     lastSuccessAt: str = ""
     consecutiveFailures: int = 0
+    circuitState: str = "closed"  # closed | half_open | open
+    cooldownUntilAt: str = ""
+    cooldownRemainingMin: int = 0
+    tripCount: int = 0
+    skippedByCircuit: bool = False
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -125,6 +130,65 @@ class HealthMonitor:
         self._records[store_id] = rec
         return rec
 
+    def record_circuit_skipped(
+        self,
+        *,
+        store_id: str,
+        store_name: str,
+        layer: str,
+        decision: dict[str, Any],
+        checked_at: str | None = None,
+    ) -> StoreHealthRecord:
+        """Record a store gracefully skipped in 0 ms because its Per-Store Circuit Breaker is OPEN."""
+        now = checked_at or utc_now_iso()
+        prev = self._prev.get(store_id, {})
+        last_ok = str(prev.get("lastSuccessAt") or "")
+        last_err = str(decision.get("lastErrorType") or prev.get("errorType") or "http_403")
+        rem_min = int(decision.get("remainingMin") or 0)
+        until_at = str(decision.get("cooldownUntilAt") or "")
+        trip_cnt = int(decision.get("tripCount") or 1)
+        consec = int(decision.get("consecutiveFailures") or prev.get("consecutiveFailures") or 0)
+        http_st = int(decision.get("lastHttpStatus") or prev.get("httpStatus") or 0)
+        msg = (
+            f"⏸ Circuit Breaker OPEN — cooldown {rem_min} min (przyczyna: {last_err}, "
+            f"trip #{trip_cnt}, auto-probe po {until_at or 'wygaśnięciu'})"
+        )
+        rec = StoreHealthRecord(
+            storeId=store_id,
+            storeName=store_name,
+            layer=layer,
+            status="yellow",
+            httpStatus=http_st,
+            offersCount=0,
+            rawCount=0,
+            latencyMs=0,
+            errorType="circuit_open",
+            errorMessage=msg[:240],
+            urlsChecked=0,
+            urlsOk=0,
+            retries=0,
+            checkedAt=now,
+            lastSuccessAt=last_ok,
+            consecutiveFailures=consec,
+            circuitState="open",
+            cooldownUntilAt=until_at,
+            cooldownRemainingMin=rem_min,
+            tripCount=trip_cnt,
+            skippedByCircuit=True,
+        )
+        self._records[store_id] = rec
+        return rec
+
+    def attach_circuit_info(self, store_id: str, decision: dict[str, Any]) -> None:
+        """Attach updated post-scan Circuit Breaker state onto an existing StoreHealthRecord."""
+        rec = self._records.get(store_id)
+        if not rec or not isinstance(decision, dict):
+            return
+        rec.circuitState = str(decision.get("state") or "closed")
+        rec.cooldownUntilAt = str(decision.get("cooldownUntilAt") or "")
+        rec.cooldownRemainingMin = int(decision.get("remainingMin") or 0)
+        rec.tripCount = int(decision.get("tripCount") or 0)
+
     @property
     def records(self) -> dict[str, StoreHealthRecord]:
         return dict(self._records)
@@ -142,6 +206,9 @@ class HealthMonitor:
             "green": sum(1 for r in items if r.status == "green"),
             "yellow": sum(1 for r in items if r.status == "yellow"),
             "red": sum(1 for r in items if r.status == "red"),
+            "circuitOpen": sum(1 for r in items if r.circuitState == "open"),
+            "circuitHalfOpen": sum(1 for r in items if r.circuitState == "half_open"),
+            "skippedByCircuit": sum(1 for r in items if r.skippedByCircuit),
             "totalOffers": sum(r.offersCount for r in items),
             "byLayer": by_layer,
             "stores": [r.to_dict() for r in sorted(items, key=lambda r: ({"red": 0, "yellow": 1, "green": 2}[r.status], r.layer, r.storeName))],

@@ -34,7 +34,7 @@ jobs:
       - name: Run Python test suite (unittest)
         run: python -m unittest discover -s tests -v
       - name: Run Node.js test suite
-        run: node --test tests/test_js_tools.test.js tests/test_antifake_and_pricing.test.js tests/test_price_diff_tracker.test.js
+        run: node --test tests/test_js_tools.test.js tests/test_antifake_and_pricing.test.js tests/test_price_diff_tracker.test.js tests/test_resell_finance_polish.test.js tests/test_circuit_breaker.test.js
       - name: Verify JavaScript syntax (scripts & inline dashboard JS)
         run: |
           node --check scripts/sku_extractor.js
@@ -44,6 +44,10 @@ jobs:
           node --check scripts/platform_fees.js
           node --check scripts/daily_digest.js
           node --check scripts/price_diff_tracker.js
+          node --check scripts/resell_tax_pl.js
+          node --check scripts/import_cost_calc.js
+          node --check scripts/store_leaderboard.js
+          node --check scripts/circuit_breaker.js
           node --check scripts/perelki_cli.js
           node --check scripts/lens_extractor.js
           node --check scripts/code_extractor.js

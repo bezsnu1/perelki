@@ -1,7 +1,7 @@
-# Pull Request: Unified Resell Master v5 (`ag-resell-master`) — 33 Sklepy + Price-Drop/Restock + Anti-Fake + 6 Platform + Daily Digest + 1-Command CLI
+# Pull Request: Unified Resell Master v6 (`ag-resell-master`) — 33 Sklepy + Finanse PL & Cło UK/EU + Circuit Breaker + Price-Drop/Restock + Anti-Fake + Daily Digest
 
 > **Release Branch:** `ag-resell-master` → docelowo `main`  
-> **Połączone gałęzie (Fale 1–5):** `ag-merge-and-hardening` (Fala 1) + `ag-multistore-resell-v2` (Fala 2) + `origin/ag-resell-engine` (`2ee6405`, Fala 3) + `origin/ag-antifake-and-pricing` (`8006e76`, Fala 4) + `origin/ag-extra-stores-and-restock` (`403ac68`, Fala 5) + Pełna Unifikacja & 1-Command CLI  
+> **Połączone gałęzie (Fale 1–6):** `ag-merge-and-hardening` (Fala 1) + `ag-multistore-resell-v2` (Fala 2) + `origin/ag-resell-engine` (`2ee6405`, Fala 3) + `origin/ag-antifake-and-pricing` (`8006e76`, Fala 4) + `origin/ag-extra-stores-and-restock` (`403ac68`, Fala 5) + `origin/ag-resell-finance-polish` (`7f2334b`, Fala 6) + Per-Store Circuit Breaker & Graceful Degradation  
 > **Bezpieczeństwo publicznego repo:** **ZERO** sekretów, tokenów, kluczy API ani webhooków w kodzie i historii git. Wszystkie poświadczenia działają wyłącznie przez lokalny `.env` (gitignored) + szablon `.env.example`, chronione automatycznym skanerem sekretów w CI.  
 > **Zależności:** Bez zmian w `requirements.txt` (czysty Python 3.12 stdlib + `PyYAML`) oraz **0 zewnętrznych paczek npm** (`package.json` z pustym `dependencies` / `devDependencies`, czysty Node.js 22).
 
@@ -10,56 +10,59 @@
 ## 1. Opis Pull Requesta (gotowy do wklejenia na GitHub)
 
 ### Co zmienia ten PR?
-Ten PR scala wszystkie gałęzie rozwojowe w **jedną spójną, w pełni zintegrowaną i produkcyjnie przetestowaną platformę resellera Perełki v5 (512 testów PASS)**:
+Ten PR scala wszystkie 6 fal rozwojowych w **jedną, kompletną i produkcyjnie przetestowaną platformę resellera Perełki v6 (558 testów + 111 subtestów PASS)**:
 
 1. **Modularna architektura 33 sklepów w 3 warstwach (`scrapers/` + `config/stores.json`):**
-   - **Warstwa 1 — PL sklepy i outlety (14):** `eobuwie.pl`, `MODIVO`, `Sizeer`, `JD Sports PL`, `Distance.pl`, `PRM.com`, `Warsaw Sneaker Store (ws2.pl)`, `Worldbox`, `Zalando PL / Zalando Lounge`, `Nike.com PL (Sale)`, `adidas.pl (Outlet)`, `Sportano.pl`, **`Intersport PL`**, **`HalfPrice.eu (PL Off-Price)`**.
-   - **Warstwa 2 — EU / UK z wysyłką do PL (16):** `BSTN`, `END. Clothing (Sale — Algolia/__NEXT_DATA__)`, `SNS (Sneakersnstuff)`, `Asphaltgold`, `SVD (Sivasdescalzo)`, `Solebox`, `Foot Locker EU`, `ASOS`, **`Footpatrol (UK→PL, GBP)`**, **`size? (UK→PL, GBP)`**, **`Courir (FR/EU)`**, **`AFEW Store (DE)`**, **`43einhalb (DE)`**, **`Overkill Shop (DE)`**, **`Naked Copenhagen (DK/EU — damskie HOT 37.5–40)`**, **`Kith Europe (EU)`** — z automatycznym przelicznikiem `EUR/GBP/USD → PLN`, kalkulacją wysyłki i progu darmowej dostawy.
+   - **Warstwa 1 — PL sklepy i outlety (14):** `eobuwie.pl`, `MODIVO`, `Sizeer`, `JD Sports PL`, `Distance.pl`, `PRM.com`, `Warsaw Sneaker Store (ws2.pl)`, `Worldbox`, `Zalando PL / Zalando Lounge`, `Nike.com PL (Sale)`, `adidas.pl (Outlet)`, `Sportano.pl`, `Intersport PL`, `HalfPrice.eu (PL Off-Price)`.
+   - **Warstwa 2 — EU / UK z wysyłką do PL (16):** `BSTN`, `END. Clothing (Sale)`, `SNS (Sneakersnstuff)`, `Asphaltgold`, `SVD (Sivasdescalzo)`, `Solebox`, `Foot Locker EU`, `ASOS`, `Footpatrol (UK→PL, GBP)`, `size? (UK→PL, GBP)`, `Courir (FR/EU)`, `AFEW Store (DE)`, `43einhalb (DE)`, `Overkill Shop (DE)`, `Naked Copenhagen (DK/EU — damskie HOT 37.5–40)`, `Kith Europe (EU)` — z przelicznikiem `EUR/GBP/USD → PLN`, kalkulacją wysyłki i progu darmowej dostawy.
    - **Warstwa 3 — Rynek wtórny PL (3):** `Vinted.pl`, `OLX.pl`, `Allegro Lokalnie` — z deduplikacją ofert promowanych oraz dwuwarstwową ochroną przed podróbkami, rzeczami używanymi i rozmiarówką dziecięcą `GS/TD/PS`.
-   - Wspólny interfejs `StoreAdapter`, `NormalizedOffer`, `RateLimitedHttpClient`, globalna normalizacja rozmiarów `US/UK/CM/JP → EU` (w tym ułamków adidas `EU 38 2/3`, `EUR 42 2/3`, `FR 43 1/3`) oraz **Health Monitor** (`green` / `yellow` / `red`).
+   - Wspólny interfejs `StoreAdapter`, `NormalizedOffer`, `RateLimitedHttpClient`, globalna normalizacja rozmiarów `US/UK/CM/JP → EU` (w tym ułamki adidas `EU 38 2/3`, `EUR 42 2/3`, `FR 43 1/3`) oraz **Health Monitor** (`green` / `yellow` / `red` / `cooldown`).
 
-2. **6-markowy ekstraktor kodów SKU (`scripts/sku_extractor.js` + `scrapers/sku.py`):**
-   - Konfigurowalne wsparcie dla **Nike**, **Jordan**, **adidas**, **New Balance** (`2002R`, `9060`, `1906R`, `550`, `990v6`), **Asics** (`Gel-Kayano 14`, `Gel-NYC`, `GT-2160`) i **Salomon** (`XT-6`, `ACS Pro`).
-   - 100% parytet między Node.js a Pythonem + twarda ochrona przed false-positives (`SS2025`, `FW2026`, `EU2025`, `PL1234`, `GT2160`, EAN-y, UUID-y, `?srsltid=`, `antyelektrostatyczne`).
+2. **NOWOŚĆ FALI 6 — Per-Store Circuit Breaker & Graceful Degradation (`scripts/circuit_breaker.js` + integracja end-to-end):**
+   - **3-stanowa maszyna stanów per sklep (`CLOSED` → `OPEN` → `HALF_OPEN` → `CLOSED`):**
+     - `http_403` / `blocked` (WAF/Cloudflare): **2** błędy → **60 min** cooldown,
+     - `http_429` (rate limit): **2** błędy → **45 min** cooldown,
+     - `timeout` / `network_error` / `http_5xx`: **3** błędy → **30 min** cooldown,
+     - `zero_offers` / `parse_error`: **4** błędy → **90 min** cooldown,
+     - **Exponential backoff (`×2`)** przy nieudanej sondzie `HALF_OPEN`, z limitem maks. **360 min (6h)**.
+   - **Zero blokowania pozostałych 32 sklepów:** sklepy w stanie `OPEN` są pomijane w **0 ms i przy 0 żądaniach HTTP** (`skippedByCircuit: true`), sklepy `HALF_OPEN` wykonują lekką sondę **1 URL bez retry**, a nieprzewidziane wyjątki adaptera są izolowane w `try/except` per sklep w `scrapers/runner.py`.
+   - **Mass Outage Guard:** jeśli ≥ 65% sklepów przechodzi w `OPEN` jednocześnie, oznacza awarię sieci/IP (`massOutageDetected: true`), ostrzegając operatora.
+   - **Trwały stan w GitHub Actions (`data/circuit_breaker.json`, gitignored):** cachowany między cyklicznymi uruchomieniami w `.github/workflows/scan.yml` (`actions/cache`), widoczny w **Health Dashboardzie** (`⏸ X Cooldown`, chipy `⏸ COOLDOWN Xm`, `🔄 PROBE`), w **`Daily Digest`** oraz przez CLI (`npm run circuit:status`, `npm run circuit:reset`).
 
-3. **5-filarowy Silnik Wykrywania Fake'ów i Replik (`scripts/antifake_detector.js`) + Mostek Python (`scrapers/pricing_bridge.py`):**
-   - Ocenia każde ogłoszenie w skali ryzyka `0–100` (`Safety Score = 100 - risk`) z werdyktami **`SAFE` (`0–24`)**, **`CAUTION` (`25–49`)**, **`HIGH_RISK` (`50–74`)**, **`LIKELY_FAKE` (`75–100`)**.
-   - Wszystkie **30 autoryzowanych domen retail PL/EU/UK** zsynchronizowane na białych listach zarówno w `scripts/antifake_detector.js` (`AUTHORIZED_RETAIL_DOMAINS`), jak i w `scanner/resell_engine.py` (`_is_trusted_retail_domain`, z obsługą subdomen `en.afew-store.com`, `eu.kith.com`).
-   - Oferty `HIGH_RISK` / `LIKELY_FAKE` otrzymują automatycznie `isRisky = true`, `resellScore <= 20`, `grade = "C"` i **nigdy** nie przechodzą do Sniper Alerts, Daily Digest ani nie są w stanie przykryć (zablokować) legalnej okazji z innego sklepu dla tego samego SKU.
+3. **NOWOŚĆ FALI 6 — Finanse Resellera PL, Cło/Import UK vs UE & Win-Rate Leaderboard (`origin/ag-resell-finance-polish`):**
+   - **Ewidencja Resellera PL (`scripts/resell_tax_pl.js`):**
+     - Śledzenie przychodu należnego względem ustawowego **limitu NDG** — domyślnie **kwartalny 2026+ (`225% × 4 806 zł = 10 813,50 zł / kwartał`)** oraz tryb historyczny **miesięczny 2025 (`75% × 4 666 zł = 3 499,50 zł / mies.`)**,
+     - 5-progowy system alertów (`OK`, `WARNING_70`, `CRITICAL_85`, `DANGER_95`, `LIMIT_EXCEEDED` → `mustRegisterJdg: true` i automatyczne wykluczenie NDG z rekomendacji),
+     - Monitoring dyrektywy **DAC7** (`≥ 30` transakcji lub `> 2 000 EUR` per platforma) oraz progu zwolnienia z **VAT** (`240 000 zł` w 2026 / `200 000 zł` w 2025),
+     - Porównywarka 4 polskich form opodatkowania (`NDG PIT-36`, `JDG Ryczałt 3%`, `JDG Skala`, `JDG Liniowy`),
+     - Eksport ewidencji do **Excel-ready CSV z UTF-8 BOM (`EF BB BF`)**, polskim separatorem `;`, wierszem `SUMA` i ochroną przed **CSV Formula Injection**.
+   - **Kalkulator Importu i Cła UK vs UE (`scripts/import_cost_calc.js`):**
+     - Precyzyjny **Landed Cost PLN** wpięty w `scripts/platform_fees.js`: strefa **EUR (Jednolity Rynek UE)** = `0%` cła, `0 zł` VAT importowego i agencji; **UK DDP** (`END. EU`, `ASOS EU`) = `0 zł` dopłat; **UK DDU** (`Footpatrol UK`, `size? UK`) = `0%` cła `≤ 150 EUR` vs `16,9%` (obuwie syntetyczne) / `8%` (skórzane) / `12%` (odzież) `> 150 EUR` + **23% VAT PL** (z opcją odliczenia dla czynnego podatnika VAT JDG) + opłata agencji kuriera (`DHL 75 zł` / `UPS & FedEx 65 zł` / `Poczta 18,50 zł`),
+     - `compareImportOffers(...)` automatycznie porównuje oferty UK vs EU i wskazuje najwyższy realny zysk netto po cłach.
+   - **Win-Rate Leaderboard Sklepów i Marek (`scripts/store_leaderboard.js`):**
+     - Łączy historię skanów ze zrealizowanym Flip Portfolio i wylicza `Scan Win-Rate %`, `Trap Rate %` (kara za pułapki/fake'i), `Realized Win-Rate %`, średni czas obrotu (`avgHoldDays`), `efficiencyScore` (0–100, oceny `S/A/B/C`) oraz `bestCombos` (`Sklep × Marka`).
 
-4. **Kalkulator Prowizji 6 Platform PL/EU + 6 Trybów Podatkowych (`scripts/platform_fees.js`) + Top 50 Resell Benchmarks (`data/resell_benchmarks.json`):**
-   - Realny zysk netto PLN i ROI % na **6 platformach**: `Vinted PL`, `OLX PL`, `Allegro Lokalnie` (cap 50 zł), `StockX` (poziomy 1–5 + min. 22 zł), `GOAT` (wg seller rating), `Klekt / Restocks` + **6 trybów podatkowych PL** (`none`, `private_6m`, `ryczalt_3`, `ndg_pit12`, `jdg_skala`, `jdg_liniowy`) oraz solver `solveBuyThresholds()`.
-   - Baza **Top 50 modeli resellu** (6 marek, rozmiary `HOT / MID / BRICK`, `market_resale_pln`, `break_even_buy_pln`, `target_buy_pln`, `est_sell_days`) + automatyczny **Optimal Platform Ranker** i wycena `proof="benchmark"` dla ofert z pojedynczego sklepu.
+4. **6-markowy ekstraktor kodów SKU (`scripts/sku_extractor.js` + `scrapers/sku.py`):**
+   - Pełny parytet JS ↔ Python dla **Nike**, **Jordan**, **adidas**, **New Balance** (`2002R`, `9060`, `1906R`, `550`, `990v6`), **Asics** (`Gel-Kayano 14`, `Gel-NYC`, `GT-2160`) i **Salomon** (`XT-6`, `ACS Pro`) + ochrona przed false-positives (`SS2025`, `FW2026`, `EU2025`, `PL1234`, `GT2160`, EAN-y, UUID-y, `?srsltid=`, `antyelektrostatyczne`).
 
-5. **NOWOŚĆ FALI 5 — Silnik Price-Drop (≥25% / Błędy Cenowe) & Restock Rozmiarów HOT (`scripts/price_diff_tracker.js` wpięty end-to-end):**
-   - Bezpośrednio podpięty pod `scrapers/runner.py` (`--snapshots data/price_snapshots.json --save-snapshots --mark-missing-oos`), `scripts/sniper_alerts.js`, `scripts/daily_digest.js` oraz `scanner/flip_dashboard.html`.
-   - Automatycznie wykrywa:
-     - **`🚨 PRICE_ERROR` (`P0_CRITICAL`)**: nagły spadek ceny ≥ 45% w 24h (min. 50 zł) lub ≥ 25% poniżej `0,65 × target_buy_pln`,
-     - **`⚡ SHARP_DROP_24H` (`P1_HIGH`)**: gwałtowny spadek ≥ 25% w oknie 24h (min. 20 zł),
-     - **`🔥 HOT_SIZE_RESTOCK` (`P0/P1/P2`)**: pojawienie się wyprzedanych rozmiarów HOT (męskie EU `42–45`, damskie EU `37.5–40` z ułamkami adidas `38 2/3`, `39 1/3`, `42 2/3`, odzież `M/L/XL`) dla modeli z `resell_benchmarks.json`,
-     - **`🆕 NEW_DROP_DEAL`**: pierwsze wejście produktu na wyprzedaż bez dublowania.
-   - Propagacja blokad Anti-Fake do `priceDiff.sniperQueue` gwarantuje, że nawet 50% spadek ceny podróbki na Vinted pozostaje zablokowany!
+5. **5-filarowy Anti-Fake (`scripts/antifake_detector.js`) + Kalkulator 6 Platform (`scripts/platform_fees.js`) + Top 50 Benchmarks (`data/resell_benchmarks.json`):**
+   - `SAFE / CAUTION / HIGH_RISK / LIKELY_FAKE` z synchronizacją **30/30** autoryzowanych domen retail PL/EU/UK (z obsługą subdomen), blokadą fake'ów w Arbitrażu / Sniper Alerts / Price-Diff / Daily Digest oraz kalkulatorem realnego zysku netto dla `Vinted PL`, `OLX PL`, `Allegro Lokalnie`, `StockX`, `GOAT`, `Klekt`.
 
-6. **Real-Time Sniper Alerts (`scripts/sniper_alerts.js`) + Daily Resell Market Digest (`scripts/daily_digest.js`):**
-   - **Sniper Alerts:** automatyczne łączenie okazji arbitrażowych z kolejką `priceDiff.sniperQueue` (`mergeDealsWithPriceDiff` + flaga `--diff`), natychmiastowy re-alert na nowy **`HOT_SIZE_RESTOCK`** i **`PRICE_ERROR`** (omijający cooldown), odznaki `⚡ Spadek 24h`, `🔥 Restock HOT`, `🛡️ Anti-Fake`, `🎯 Optymalna platforma` + 1-klikowe linki SKU (StockX, Vinted, GOAT, Klekt).
-   - **Daily Digest:** raport Markdown / Telegram HTML (≤ 4096 zn.) / Discord Embed (5 pól ≤ 1024 zn.) / JSON: Top 10 perełek 24h (bez fake'ów i BRICK-ów), **Błędy Cenowe & Restocki Rozmiarów HOT**, Największe Spadki Cen SKU, Raport Zdrowia wszystkich **33 sklepów** oraz statystyki **Flip Portfolio Trackera**.
+6. **Silnik Price-Drop (≥25% / Błędy Cenowe) & Restock Rozmiarów HOT (`scripts/price_diff_tracker.js`) + Sniper Alerts (`scripts/sniper_alerts.js`) + Daily Digest (`scripts/daily_digest.js`):**
+   - Automatyczne wykrywanie `🚨 PRICE_ERROR`, `⚡ SHARP_DROP_24H`, `🔥 HOT_SIZE_RESTOCK` (męskie EU `42–45`, damskie EU `37.5–40` w tym ułamki adidas) i `🆕 NEW_DROP_DEAL` z natychmiastowym re-alertem Telegram/Discord oraz codziennym raportem rynku (Top 10 24h, Price-Errors, Restocki, zdrowie 33 sklepów z Circuit Breakerem i statystyki Flip Portfolio).
 
-7. **Unified v5 Fast Flip Feed, Health & Flip Portfolio Dashboard (`scanner/flip_dashboard.html` + `scripts/flip_tracker.js`):**
-   - Nagłówek **`UNIFIED v5 · 33 SKLEPY`**, kafel KPI **`🚨 Drop/Restock`**, filtr **`🚨 Tylko Price-Drop / Restock`**, sortowanie **`Sort: Price-Drop / Restock ↓`**, odznaki **`🚨 PRICE ERROR`**, **`⚡ DROP 24h`**, **`🔥 RESTOCK`** z podświetleniem zrestockowanych rozmiarów, pełny tryb **`Wycena: Optymalna (Auto)`**, filtr **`✅ Tylko Anti-Fake SAFE`** oraz zintegrowany **Flip Portfolio & Profit Tracker** (`localStorage` ↔ CLI JSON/CSV ↔ `SkuPriceCache`).
+7. **Unified v6 Dashboard (`scanner/flip_dashboard.html`) — 3 pełne zakładki w jednym pliku:**
+   - **Zakładka 1 — Fast Flip Feed & Health Dashboard:** nagłówek `UNIFIED v6 · 33 SKLEPY`, kafel KPI **`⏸ X Cooldown`**, kafel **`🚨 Drop/Restock`**, chipy **`⏸ COOLDOWN Xm`** / **`🔄 PROBE`**, filtry Price-Drop/Restock, Anti-Fake SAFE, rozmiarów HOT i tryb `Wycena: Optymalna (Auto)`.
+   - **Zakładka 2 — Flip Portfolio & Profit Tracker:** śledzenie zakupów, sprzedaży, prowizji, realnego ROI % i czasu obrotu (`scripts/flip_tracker.js` ↔ `localStorage`).
+   - **Zakładka 3 — `🇵🇱 Finanse PL, Cło UK/EU & Leaderboard`:** pasek wykorzystania limitu NDG (2026 kwartalny / 2025 miesięczny), alerty 70/85/95/100%, DAC7, porównywarka podatków, 1-klikowy eksport **CSV UTF-8 BOM**, kalkulator cła UK/EU i live Leaderboard Sklepów & Marek.
 
-8. **NOWOŚĆ FALI 5 — 1-komendowe skrypty CLI / npm (`package.json` + `scripts/perelki_cli.js`) & Utwardzone CI/CD:**
-   - `npm run scan:all` — pełny skan 33 sklepów + kopia poprzedniego snapshotu + Price-Drop/Restock diff + budowa dashboardu `build_master/`,
-   - `npm run scan:health` — czytelny raport zdrowia wszystkich 33 sklepów (obsługuje `-- --json`),
-   - `npm run digest:daily` — generowanie dziennego raportu rynku (`-- --format telegram|discord|json`, `-- --send`),
-   - `npm run alerts:dry-run` — bezpieczny podgląd alertów Sniper bez wysyłki,
-   - `npm run test:all` — pełny lint JS/HTML + 33 sklepy + 50 benchmarków + wszystkie 36 testów Node.js + wszystkie 476 testów Python + weryfikacja JSON!
-   - Wszystkie 3 workflowy GitHub Actions ([`ci.yml`](.github/workflows/ci.yml), [`scan.yml`](.github/workflows/scan.yml), [`deploy-site.yml`](.github/workflows/deploy-site.yml)) uruchamiają pełny pakiet Python + wszystkie 3 pliki testów Node.js, sprawdzają składnię 10 skryptów JS + inline HTML, weryfikują integralność 33 sklepów / 50 benchmarków i pilnują braku wycieku sekretów.
+8. **1-komendowe skrypty CLI / npm (`package.json` v6.0.0 + `scripts/perelki_cli.js`) & Utwardzone CI/CD:**
+   - 1-komendowy zestaw: `scan:all` (z automatycznym Circuit Breakerem!), `scan:health`, `circuit:status`, `circuit:reset`, `digest:daily`, `alerts:dry-run`, `alerts:send`, `finance:tax`, `finance:import`, `finance:leaderboard`, `portfolio:stats`, `lint:js`, `test:all`.
+   - Wszystkie 3 workflowy GitHub Actions ([`ci.yml`](.github/workflows/ci.yml), [`scan.yml`](.github/workflows/scan.yml), [`deploy-site.yml`](.github/workflows/deploy-site.yml)) weryfikują wszystkie **14 skryptów JS**, wszystkie **5 pakietów testów Node.js**, cały pakiet **503 testów Python**, walidację 33 sklepów / 50 benchmarków, integralność `data/*.json`, brak wycieku sekretów oraz cache `data/circuit_breaker.json` w `scan.yml`.
 
 ---
 
-## 2. Wyniki surowego Staff Engineer Code Review (Fale 3–5 — 16 naprawionych usterek)
-
-Podczas kompleksowego przeglądu scalonego kodu wykryto i naprawiono **16 realnych błędów produkcyjnych**:
+## 2. Wyniki surowego Staff Engineer Code Review (Fale 3–6 — 18 naprawionych / utwardzonych obszarów)
 
 | # | Fala | Lokalizacja | Problem wykryty w Code Review | Wdrożona poprawka |
 |---|---|---|---|---|
@@ -74,25 +77,27 @@ Podczas kompleksowego przeglądu scalonego kodu wykryto i naprawiono **16 realny
 | 9 | Fala 4 | `scanner/resell_engine.py` + `scrapers/arbitrage.py` | Pojedyncze oferty z Top 50 Benchmarks trafiały jako `proof="sku_cache"` z zaniżonym confidence `18/100`. | Przekazano `proof="benchmark"` (`score = 76` z SKU). |
 | 10 | Fala 4 | `scripts/daily_digest.js` (`formatDigestMarkdown`, `formatDigestDiscord`) | Brak escapowania `|` w tabelach Markdown i brak limitu 1020 znaków na polu Portfolio w Discord Embed. | Dodano helper `mdCell()` oraz `.slice(0, 1020)` na wszystkich polach Embed. |
 | 11 | Fala 4 | `scripts/daily_digest.js` (CLI) | `loadEnvFile()` wywoływało się po odczycie `process.env.FLIP_PORTFOLIO_FILE`; brak `--help`. | Przeniesiono `loadEnvFile()` na początek i dodano `--help`. |
-| 12 | Fala 5 | `scripts/antifake_detector.js` + `scanner/resell_engine.py` | Brakowało 8 nowych domen retail Fali 5 (`footpatrol.com`, `size.co.uk`, `afew-store.com`, `43einhalb.com`, `overkillshop.com`, `nakedcph.com`, `kith.com`, `halfprice.eu`), a `resell_engine.py` nie rozpoznawał subdomen (`en.afew-store.com`, `eu.kith.com`). | Zsynchronizowano **30/30** autoryzowanych domen retail w obu silnikach i dodano helper `_is_trusted_retail_domain()` obsługujący subdomeny. |
-| 13 | Fala 5 | `scrapers/arbitrage.py` (P2P fake / BRICK eclipse bug!) | **Krytyczny bug wykryty przez test E2E 33 sklepów:** gdy oszust wrzucał fejka na Vinted za 207 zł (albo ktoś wrzucał BRICK EU 48.5 za 302 zł), arbitraż wybierał wyłącznie `ranked[0]` dla danego SKU, całkowicie ukrywając legalną okazję retail (`AFEW` / `Footpatrol`) dla tego samego SKU i zaniżając medianę peerów! | Wprowadzono ocenę alternatywnego najlepszego sklepu retail/HOT gdy `ranked[0]` pochodzi z `pl_resale` lub nie ma rozmiarów HOT, oraz wykluczono tańsze P2P outliery z mediany retail (zachowując wyższe kompy P2P w `peerStoresCount`). |
-| 14 | Fala 5 | `scripts/daily_digest.js` (`previousPricePLN` + filtr `BRICK`) | Odczytywał `e.previousPeak24hPLN` zamiast `e.previousPricePLN` emitowanego przez `price_diff_tracker.js` (dając `0 zł` ceny ref.), a do sekcji Top 10 wpadały pary `BRICK`-only (np. EU 48.5). | Naprawiono odczyt na `e.previousPricePLN ?? e.previousPeak24hPLN` oraz odfiltrowano `sizeTier === 'BRICK'` z Top 10 perełek. |
-| 15 | Fala 5 | `scrapers/runner.py` + `scripts/sniper_alerts.js` | Kolejka `priceDiff.sniperQueue` po spadku ceny fejka o 50% mogła nie posiadać flagi `antiFakeBlocked`. | Dodano propagację `antiFakeBlocked` / `antiFakeRiskScore` / `isRisky` w `runner.py` oraz twardą ochronę w `mergeDealsWithPriceDiff()` (diff nigdy nie zdejmuje blokady Anti-Fake). |
-| 16 | Fala 5 | `.github/workflows/{ci,scan,deploy-site}.yml` | Workflowy nie uruchamiały jeszcze `test_price_diff_tracker.test.js`, `node --check` dla `price_diff_tracker.js` / `perelki_cli.js` ani walidacji 33 sklepów i `package.json`. | Zaktualizowano wszystkie 3 workflowy CI/CD. |
+| 12 | Fala 5 | `scripts/antifake_detector.js` + `scanner/resell_engine.py` | Brakowało 8 nowych domen retail Fali 5 i obsługi subdomen (`en.afew-store.com`, `eu.kith.com`). | Zsynchronizowano **30/30** autoryzowanych domen retail w obu silnikach i dodano `_is_trusted_retail_domain()`. |
+| 13 | Fala 5 | `scrapers/arbitrage.py` (P2P fake / BRICK eclipse bug) | Tani fejk na Vinted lub BRICK EU 48.5 jako `ranked[0]` przykrywał legalną okazję retail dla tego samego SKU. | Dodano fallback do najlepszej oferty retail/HOT oraz wykluczenie zaniżonych P2P outlierów z mediany peerów. |
+| 14 | Fala 5 | `scripts/daily_digest.js` (`previousPricePLN` + filtr `BRICK`) | Odczytywał `e.previousPeak24hPLN` zamiast `e.previousPricePLN`, a pary `BRICK`-only mogły trafić do Top 10. | Naprawiono odczyt na `e.previousPricePLN ?? e.previousPeak24hPLN` i odfiltrowano `sizeTier === 'BRICK'` z Top 10. |
+| 15 | Fala 5 | `scrapers/runner.py` + `scripts/sniper_alerts.js` | Kolejka `priceDiff.sniperQueue` po spadku ceny fejka mogła nie nieść flagi `antiFakeBlocked`. | Dodano propagację `antiFakeBlocked` w `runner.py` i twardą ochronę w `mergeDealsWithPriceDiff()`. |
+| 16 | Fala 5 | `.github/workflows/{ci,scan,deploy-site}.yml` | Workflowy wymagały pokrycia dla 33 sklepów i `price_diff_tracker.js`. | Zaktualizowano wszystkie 3 workflowy. |
+| 17 | Fala 6 | `scrapers/runner.py` + `scrapers/health.py` + `scripts/circuit_breaker.js` | Powtarzające się błędy 403/429/timeout pojedynczego sklepu mogły marnować budżet czasowy cyklicznych skanów w GitHub Actions, a nieprzechwycony wyjątek adaptera mógł przerwać cały skan. | Dodano pełny Per-Store Circuit Breaker (`CLOSED`/`OPEN`/`HALF_OPEN`), 0 ms pomijanie `OPEN`, 1-URL 0-retry sondy `HALF_OPEN`, izolację wyjątków `try/except` per sklep oraz cache stanu w `scan.yml`. |
+| 18 | Fala 6 | `scripts/perelki_cli.js` + `.github/workflows/{ci,scan,deploy-site}.yml` | Po scaleniu Fali 6 trzeba było objąć testami i lintem wszystkie 14 skryptów JS i wszystkie 5 plików `*.test.js` (w tym Finance PL + Circuit Breaker). | Rozszerzono `perelki_cli.js`, `package.json` i wszystkie 3 workflowy CI/CD do 100% pokrycia 14 skryptów i 558 testów. |
 
 ---
 
-## 3. Wyniki testów w chmurowym sandboxie (512 testów — 100% ZIELONE)
+## 3. Wyniki testów w chmurowym sandboxie (558 testów — 100% ZIELONE)
 
 - **`npm run test:all`** → **PASS (exit code 0)**:
-  - **`npm run lint:js`** → `node --check` na wszystkich **10 skryptach JS** + inline `<script>` w `scanner/board7.html` i `scanner/flip_dashboard.html` + walidacja **33 sklepów** (`config/stores.json`) i **50 modeli** (`data/resell_benchmarks.json`) → **OK**.
-  - **`node --test tests/test_js_tools.test.js tests/test_antifake_and_pricing.test.js tests/test_price_diff_tracker.test.js`** → **36/36 PASS** (`sku_extractor.js`, `sniper_alerts.js`, `flip_tracker.js`, `daily_digest.js`, `antifake_detector.js`, `platform_fees.js`, `price_diff_tracker.js`, `perelki_cli.js`, Top 50 benchmarks).
-  - **`python3 -m unittest discover -s tests`** → **476/476 OK** (w tym 13 testów Fali 5 extra-stores + 30 nowych testów E2E w `tests/test_wave5_e2e_master.py` testujących pełny 9-etapowy łańcuch 33 sklepów).
+  - **`npm run lint:js`** → `node --check` na wszystkich **14 skryptach JS** + inline `<script>` w `scanner/board7.html` i `scanner/flip_dashboard.html` + walidacja **33 sklepów** (`config/stores.json`) i **50 modeli** (`data/resell_benchmarks.json`) → **OK**.
+  - **`node --test`** (wszystkie 5 plików: `test_js_tools`, `test_antifake_and_pricing`, `test_price_diff_tracker`, `test_resell_finance_polish`, `test_circuit_breaker`) → **55/55 PASS**.
+  - **`python3 -m unittest discover -s tests`** → **503/503 OK** (w tym 25 nowych testów E2E Fali 6 w `tests/test_wave6_finance_and_circuit_breaker.py` weryfikujących 4-skanowy cykl 33 sklepów, pomijanie 0 HTTP / 0 ms, sondy `HALF_OPEN`, izolację crashy, NDG/JDG + CSV BOM, cło UK DDU vs UE, Leaderboard oraz CI/CD).
   - **`python3 scripts/merge_data_json.py --verify`** → **`"ok": true`** dla wszystkich 6 plików JSON w `data/`.
-- **`python3 -m pytest -q`** → **476 passed, 111 subtests passed**.
-- **Łącznie:** **512 testów (+ 111 subtestów) — 0 błędów, 0 pominiętych**.
+- **`python3 -m pytest -q`** → **503 passed, 111 subtests passed**.
+- **Łącznie:** **558 testów (+ 111 subtestów) — 0 błędów, 0 pominiętych**.
 - **`python3 -B scripts/build_site.py <tmp>`** → **OK**.
-- **Public-repo secret leak audit** → **0 wycieków** we wszystkich 162 plikach repozytorium.
+- **Public-repo secret leak audit** → **0 wycieków, 0 markerów konfliktu** na wszystkich 171 plikach repozytorium.
 
 ---
 
@@ -131,33 +136,40 @@ W GitHub → **Settings → Secrets and variables → Actions** dodaj (opcjonaln
 
 ### Krok 3 — 1-komendowa obsługa na co dzień (`npm run ...`)
 ```bash
-# 1. Pełny skan wszystkich 33 sklepów + Anti-Fake + 6 Platform + Price-Drop/Restock + Dashboard HTML:
+# 1. Pełny skan 33 sklepów z Circuit Breakerem + Anti-Fake + 6 Platform + Price-Drop/Restock + Dashboard HTML:
 npm run scan:all
 
 #    (Opcjonalnie: szybki skan tylko wybranych sklepów lub warstwy EU):
 npm run scan:all -- --layers eu_retail
 npm run scan:all -- --stores halfprice_pl,footpatrol_uk,afew_eu,naked_cph_eu
 
-# 2. Podgląd zdrowia wszystkich 33 sklepów (zielony / żółty / czerwony):
+# 2. Podgląd zdrowia wszystkich 33 sklepów + statusu Circuit Breakera:
 npm run scan:health
-npm run scan:health -- --json
+npm run circuit:status
+npm run circuit:reset -- --store sportano_pl    # lub --all
 
 # 3. Alerty Sniper (najpierw bezpieczny dry-run, potem realna wysyłka Telegram + Discord):
 npm run alerts:dry-run
 npm run alerts:send
 
-# 4. Daily Resell Market Digest (Top 10 24h + Price-Errors + Restocki HOT + 33 sklepy + Portfolio):
+# 4. Daily Resell Market Digest (Top 10 24h + Price-Errors + Restocki HOT + 33 sklepy + Circuit Breaker + Portfolio):
 npm run digest:daily
 npm run digest:daily -- --format telegram
 npm run digest:daily -- --format discord
 npm run digest:daily -- --out data/daily_digest.md --send
 
-# 5. Flip Portfolio & Profit Tracker (CLI — 100% zgodność z zakładką w UI):
+# 5. Finanse Resellera PL, Cło UK vs EU & Win-Rate Leaderboard:
+npm run finance:tax -- --input data/flip_portfolio.json --year 2026 --export-csv ewidencja_2026.csv
+npm run finance:import -- --store footpatrol_uk --price 135 --category footwear --sale 1050
+npm run finance:import -- --store bstn_eu --price 155 --category footwear --sale 1050
+npm run finance:leaderboard -- --deals data/multistore_deals.json --portfolio data/flip_portfolio.json
+
+# 6. Flip Portfolio & Profit Tracker (CLI — 100% zgodność z zakładkami UI):
 node scripts/flip_tracker.js add --date 2026-12-25 --sku M2002RDA --brand "New Balance" --model 2002R --size 43 --store HalfPrice --buy 260
 node scripts/flip_tracker.js sell --id <ID> --platform Vinted --sell 650 --shipping 8 --date 2026-12-29
 npm run portfolio:stats
 
-# 6. Pełna weryfikacja wszystkich 512 testów, składni JS/HTML i integralności danych:
+# 7. Pełna weryfikacja wszystkich 558 testów, składni JS/HTML i integralności danych:
 npm run test:all
 ```
 
@@ -165,7 +177,7 @@ npm run test:all
 ```bash
 sudo su - perelki -c "cd ~/perelki && git pull --ff-only origin main && npm run test:all"
 ```
-Przykładowy `crontab` (cykliczny skan 33 sklepów + alerty co godzinę oraz codzienny Daily Digest o 08:30):
+Przykładowy `crontab` (cykliczny skan 33 sklepów z automatycznym Circuit Breakerem + alerty co godzinę oraz codzienny Daily Digest o 08:30):
 ```cron
 15 * * * * cd /home/perelki/perelki && npm run scan:all >> logs/scan_master.log 2>&1 && npm run alerts:send >> logs/sniper.log 2>&1
 30 8 * * * cd /home/perelki/perelki && npm run digest:daily -- --out data/daily_digest.md --send >> logs/daily_digest.log 2>&1

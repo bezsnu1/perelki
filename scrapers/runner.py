@@ -20,7 +20,7 @@ from .arbitrage import find_cross_store_arbitrage
 from .base import NormalizedOffer
 from .health import HealthMonitor, utc_now_iso
 from .http_client import RateLimitedHttpClient
-from .pricing_bridge import run_price_diff
+from .pricing_bridge import check_circuit_breaker, run_price_diff, update_circuit_breaker
 
 
 def _diff_lookup_key(source: str, sku: str, url: str = "") -> str:
@@ -49,6 +49,10 @@ def run_scan(
     mark_missing_oos: bool = False,
     run_diff: bool = False,
     diff_now_ms: int | None = None,
+    circuit_breaker_path: str | Path | None = None,
+    save_circuit_breaker: bool = False,
+    circuit_now_ms: int | None = None,
+    circuit_config: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     cfg = load_stores_config(config_path)
     adapters = build_adapters(
@@ -70,9 +74,97 @@ def run_scan(
         cache_p = Path(sku_cache_path) if sku_cache_path else default_cache_path(Path(__file__).resolve().parents[1])
         sku_cache = SkuPriceCache(cache_p) if cache_p.exists() else SkuPriceCache()
 
+    # Per-Store Circuit Breaker check: OPEN stores skip in 0 ms without blocking the other 32 stores
+    cb_enabled = circuit_breaker_path is not None
+    cb_plan = (
+        check_circuit_breaker(
+            [a.store_id for a in adapters],
+            state_path=circuit_breaker_path,
+            config=circuit_config,
+            now_ms=circuit_now_ms,
+        )
+        if cb_enabled
+        else {"decisions": {}, "active": [a.store_id for a in adapters], "probes": [], "skipped": []}
+    )
+    cb_decisions = cb_plan.get("decisions") or {}
+
     all_offers: list[NormalizedOffer] = []
     for adapter in adapters:
-        all_offers.extend(adapter.fetch_offers(http_client, health_monitor=health))
+        dec = cb_decisions.get(adapter.store_id)
+        if cb_enabled and dec and not dec.get("allow", True):
+            health.record_circuit_skipped(
+                store_id=adapter.store_id,
+                store_name=adapter.store_name,
+                layer=adapter.layer,
+                decision=dec,
+            )
+            continue
+
+        # Graceful degradation: HALF_OPEN probes use 1 URL & 0 retries; every store is crash-isolated
+        orig_urls = adapter.urls
+        probe_client = http_client
+        is_probe = bool(cb_enabled and dec and dec.get("isProbe"))
+        if is_probe:
+            max_urls = max(1, int(dec.get("probeMaxUrls") or 1))
+            adapter.urls = orig_urls[:max_urls]
+            probe_client = RateLimitedHttpClient(
+                default_rate_limit_ms=http_client.default_rate_limit_ms,
+                timeout_sec=min(http_client.timeout_sec, 10.0),
+                max_retries=int(dec.get("probeMaxRetries") or 0),
+                transport=http_client._transport,
+                sleep_fn=http_client._sleep,
+                clock_fn=http_client._clock,
+            )
+
+        try:
+            fetched = adapter.fetch_offers(probe_client, health_monitor=health)
+            all_offers.extend(fetched)
+        except Exception as exc:
+            # Never allow 1 broken store to crash or stall the remaining 32 stores
+            health.record(
+                store_id=adapter.store_id,
+                store_name=adapter.store_name,
+                layer=adapter.layer,
+                http_status=0,
+                offers_count=0,
+                error_type="parse_error",
+                error_message=f"Adapter isolated exception: {type(exc).__name__}: {exc}",
+                urls_checked=len(adapter.urls),
+                urls_ok=0,
+            )
+        finally:
+            adapter.urls = orig_urls
+
+    # Persist & attach updated Per-Store Circuit Breaker state
+    circuit_summary: dict[str, Any] = {
+        "enabled": cb_enabled,
+        "trackedStores": 0,
+        "closed": len(adapters),
+        "open": 0,
+        "halfOpen": 0,
+        "skippedThisRun": 0,
+        "totalSkippedScans": 0,
+        "massOutageDetected": False,
+        "openStores": [],
+        "halfOpenStores": [],
+    }
+    if cb_enabled:
+        outcomes = [rec.to_dict() for rec in health.records.values()]
+        cb_res = update_circuit_breaker(
+            outcomes,
+            state_path=circuit_breaker_path,
+            save_state=save_circuit_breaker,
+            total_configured=len(cfg.get("stores") or []),
+            config=circuit_config,
+            now_ms=circuit_now_ms,
+        )
+        for sid, upd_dec in (cb_res.get("updated") or {}).items():
+            health.attach_circuit_info(sid, upd_dec)
+        circuit_summary = {
+            "enabled": True,
+            "skippedThisRun": len(cb_plan.get("skipped") or []),
+            **(cb_res.get("summary") or {}),
+        }
 
     arb_cfg = cfg.get("arbitrage") or {}
     arbitrage = find_cross_store_arbitrage(
@@ -199,10 +291,12 @@ def run_scan(
         "hotSizeRestocks": int(diff_sum.get("hotSizeRestocks", 0)),
         "newDropDeals": int(diff_sum.get("newDropDeals", 0)),
         "p0CriticalDiffs": int(diff_sum.get("p0CriticalCount", 0)),
+        "circuitOpenStores": int(circuit_summary.get("open", 0)),
+        "circuitSkippedThisRun": int(circuit_summary.get("skippedThisRun", 0)),
     }
 
     snapshot = {
-        "version": "5.0.0",
+        "version": "6.0.0",
         "generatedAt": utc_now_iso(),
         "enabledBrands": resolve_enabled_brands(cfg, override_brands=enabled_brands),
         "storesConfigured": len(cfg.get("stores") or []),
@@ -213,6 +307,7 @@ def run_scan(
         "arbitrage": arbitrage_dicts,
         "offers": offer_dicts,
         "priceDiff": price_diff,
+        "circuitBreaker": circuit_summary,
         "health": health_summary,
     }
 
@@ -229,7 +324,7 @@ def run_scan(
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Perelki Unified Resell Master Scanner (33 Stores)")
+    parser = argparse.ArgumentParser(description="Perelki Unified Resell Master Scanner (33 Stores + Circuit Breaker)")
     parser.add_argument("--config", default="config/stores.json", help="Path to stores.json config")
     parser.add_argument("--stores", default="", help="Comma-separated store IDs to run")
     parser.add_argument("--layers", default="", help="Comma-separated layers (pl_retail,eu_retail,pl_resale)")
@@ -240,6 +335,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--snapshots", default="data/price_snapshots.json", help="Path to price_snapshots.json for Price-Drop & Restock diff")
     parser.add_argument("--save-snapshots", action="store_true", help="Persist updated price_snapshots.json after diff")
     parser.add_argument("--mark-missing-oos", action="store_true", help="Mark missing offers in scanned stores as OOS for restock detection")
+    parser.add_argument("--circuit-breaker", default="data/circuit_breaker.json", help="Path to circuit_breaker.json state file")
+    parser.add_argument("--save-circuit-breaker", action="store_true", help="Persist updated circuit_breaker.json state after scan")
+    parser.add_argument("--no-circuit-breaker", action="store_true", help="Disable Per-Store Circuit Breaker checks for this run")
     parser.add_argument("--exclude-risky", action="store_true", help="Exclude risky/anti-trap flagged arbitrage deals")
     parser.add_argument("--html", default="", help="Optional output dir for Mobile-First Fast Flip & Portfolio Dashboard")
     parser.add_argument("--portfolio", default="", help="Optional flip_portfolio.json path to embed in Dashboard")
@@ -249,6 +347,7 @@ def main(argv: list[str] | None = None) -> int:
     layers = [l.strip() for l in args.layers.split(",") if l.strip()] or None
     brands = [b.strip() for b in args.brands.split(",") if b.strip()] or None
 
+    cb_path = None if args.no_circuit_breaker else (args.circuit_breaker or None)
     snapshot = run_scan(
         config_path=args.config,
         store_ids=store_ids,
@@ -262,6 +361,8 @@ def main(argv: list[str] | None = None) -> int:
         save_snapshots=args.save_snapshots,
         mark_missing_oos=args.mark_missing_oos,
         run_diff=bool(args.snapshots),
+        circuit_breaker_path=cb_path,
+        save_circuit_breaker=args.save_circuit_breaker,
     )
     if args.html:
         from .dashboard import render_dashboard
@@ -273,6 +374,7 @@ def main(argv: list[str] | None = None) -> int:
         f"{snapshot['offersCount']} offers | "
         f"{snapshot['arbitrageCount']} arbitrage deals (TopGems:{rs['topGems']}, Risky:{rs['riskyBlocked']}, FakeBlk:{rs['antiFakeBlocked']}) | "
         f"diff Err:{rs['priceErrors']} Drop24h:{rs['sharpDrops24h']} Restock:{rs['hotSizeRestocks']} | "
+        f"circuit Open:{rs['circuitOpenStores']} Skipped:{rs['circuitSkippedThisRun']} | "
         f"health G:{snapshot['health']['green']} Y:{snapshot['health']['yellow']} R:{snapshot['health']['red']}"
     )
     return 0

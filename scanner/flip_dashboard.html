@@ -53,6 +53,7 @@
   .dot.green { background: var(--green); box-shadow: 0 0 8px rgba(16,185,129,.6); }
   .dot.yellow { background: var(--yellow); box-shadow: 0 0 8px rgba(245,158,11,.5); }
   .dot.red { background: var(--red); box-shadow: 0 0 8px rgba(239,68,68,.55); }
+  .dot.cooldown { background: var(--purple); box-shadow: 0 0 8px rgba(167,139,250,.65); }
 
   .main-tabs { display: flex; gap: 8px; margin-bottom: 14px; flex-wrap: wrap; }
   .main-tab {
@@ -90,6 +91,7 @@
   }
   .store-chip:hover { border-color: var(--blue); transform: translateY(-1px); }
   .store-chip.active { border-color: var(--green); background: rgba(16,185,129,.1); }
+  .store-chip.circuit-open { border-color: rgba(167,139,250,.55); background: rgba(167,139,250,.09); }
   .store-chip-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 12px; font-weight: 700; }
   .store-chip-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .store-chip-meta { display: flex; align-items: center; justify-content: space-between; font-size: 11px; color: var(--muted); }
@@ -97,6 +99,7 @@
   .err-tag.red { background: var(--red-soft); color: #fca5a5; }
   .err-tag.yellow { background: var(--yellow-soft); color: #fcd34d; }
   .err-tag.green { background: var(--green-soft); color: #6ee7b7; }
+  .err-tag.cooldown { background: rgba(167,139,250,.22); color: #ddd6fe; border: 1px solid rgba(167,139,250,.45); }
 
   /* Sticky Mobile-First Filter Bar */
   .filters {
@@ -265,7 +268,7 @@
   <header class="topbar">
     <div class="brand-title">
       <span>🎯 Perełki Resell Master</span>
-      <span class="badge-v3">UNIFIED v5 · 33 SKLEPY</span>
+      <span class="badge-v3">UNIFIED v6 · 33 SKLEPY</span>
     </div>
     <div class="kpi-row" id="kpiRow"></div>
   </header>
@@ -772,15 +775,18 @@
   function renderTopKpis() {
     const h = DATA.health || {};
     const rs = DATA.resellStats || {};
+    const cb = DATA.circuitBreaker || {};
     const ds = (DATA.priceDiff && DATA.priceDiff.summary) || {};
     const diffAlertsCount = Number(ds.priceErrors || rs.priceErrors || 0)
       + Number(ds.sharpDrops24h || rs.sharpDrops24h || 0)
       + Number(ds.hotSizeRestocks || rs.hotSizeRestocks || 0);
+    const cbOpen = Number(h.circuitOpen || cb.open || rs.circuitOpenStores || 0);
     const pfStats = computePfStats(portfolioItems);
     document.getElementById('kpiRow').innerHTML = `
       <span class="kpi"><span class="dot green"></span>${h.green || 0} OK</span>
       <span class="kpi"><span class="dot yellow"></span>${h.yellow || 0} Uwaga</span>
       <span class="kpi"><span class="dot red"></span>${h.red || 0} Błąd</span>
+      <span class="kpi" title="Sklepy w automatycznym cooldownie Circuit Breaker (0 ms skip)"><span class="dot cooldown"></span>${cbOpen} Cooldown</span>
       <span class="kpi">⚡ ${(DATA.arbitrage || []).length} Arbitraż</span>
       <span class="kpi">🚨 ${diffAlertsCount} Drop/Restock</span>
       <span class="kpi">🛡️ ${rs.antiFakeBlocked || 0} Fake zablok.</span>
@@ -788,7 +794,7 @@
     `;
     document.getElementById('tabFeedBadge').textContent = `(${feedItems.length})`;
     document.getElementById('tabPortfolioBadge').textContent = `(${portfolioItems.length})`;
-    document.getElementById('healthBadgeSummary').textContent = `(${h.totalStores || (h.stores || []).length} sklepów)`;
+    document.getElementById('healthBadgeSummary').textContent = `(${h.totalStores || (h.stores || []).length} sklepów${cbOpen ? ` • ⏸ ${cbOpen} w cooldownie` : ''})`;
     document.getElementById('generatedAt').textContent = DATA.generatedAt ? `Aktualizacja: ${DATA.generatedAt}` : '';
   }
 
@@ -803,12 +809,21 @@
       if (!list.length) continue;
       html += `<div><div class="layer-title">${esc(LAYER_LABELS[layerKey] || layerKey)} (${list.length})</div><div class="health-grid">`;
       for (const s of list) {
-        const st = s.status || 'yellow';
-        const errLabel = s.errorType && s.errorType !== 'none'
-          ? s.errorType.replace('http_', 'HTTP ').replace('zero_offers', '0 ofert').toUpperCase()
-          : `${s.latencyMs || 0} ms`;
+        const isCbOpen = s.circuitState === 'open' || s.skippedByCircuit || s.errorType === 'circuit_open';
+        const isCbProbe = s.circuitState === 'half_open';
+        const st = isCbOpen ? 'cooldown' : (s.status || 'yellow');
+        const errLabel = isCbOpen
+          ? `⏸ COOLDOWN ${Number(s.cooldownRemainingMin || 0) ? `${Number(s.cooldownRemainingMin)}m` : ''}`.trim()
+          : (isCbProbe
+            ? '🔄 PROBE'
+            : (s.errorType && s.errorType !== 'none'
+              ? s.errorType.replace('http_', 'HTTP ').replace('zero_offers', '0 ofert').toUpperCase()
+              : `${s.latencyMs || 0} ms`));
+        const metaRight = isCbOpen
+          ? (s.tripCount ? `trip #${Number(s.tripCount)} • 0 ms` : 'skip 0 ms')
+          : `HTTP ${Number(s.httpStatus || 0)}`;
         html += `
-          <button type="button" class="store-chip ${state.store === s.storeId ? 'active' : ''}" data-store-id="${esc(s.storeId)}" title="${esc(s.errorMessage || s.storeName)}">
+          <button type="button" class="store-chip ${isCbOpen ? 'circuit-open' : ''} ${state.store === s.storeId ? 'active' : ''}" data-store-id="${esc(s.storeId)}" title="${esc(s.errorMessage || s.storeName)}">
             <div class="store-chip-top">
               <span style="display:flex;align-items:center;gap:6px;min-width:0;">
                 <span class="dot ${esc(st)}"></span>
@@ -816,7 +831,7 @@
               </span>
               <span class="err-tag ${esc(st)}">${esc(errLabel)}</span>
             </div>
-            <div class="store-chip-meta"><span>${Number(s.offersCount || 0)} ofert</span><span>HTTP ${Number(s.httpStatus || 0)}</span></div>
+            <div class="store-chip-meta"><span>${Number(s.offersCount || 0)} ofert</span><span>${esc(metaRight)}</span></div>
           </button>`;
       }
       html += '</div></div>';

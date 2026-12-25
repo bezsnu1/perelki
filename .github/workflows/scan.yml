@@ -30,16 +30,20 @@ jobs:
       - name: Weryfikacja testów (Python + Node.js)
         run: |
           python -m unittest discover -s tests
-          node --test tests/test_js_tools.test.js tests/test_antifake_and_pricing.test.js tests/test_price_diff_tracker.test.js
+          node --test tests/test_js_tools.test.js tests/test_antifake_and_pricing.test.js tests/test_price_diff_tracker.test.js tests/test_resell_finance_polish.test.js tests/test_circuit_breaker.test.js
       - uses: actions/cache/restore@v5
         with:
-          path: data/history7.db
+          path: |
+            data/history7.db
+            data/circuit_breaker.json
           key: prices-v7-${{ github.run_id }}
           restore-keys: prices-v7-
       - run: python -m scanner --mode cloud --out data --site build7
       - uses: actions/cache/save@v5
         with:
-          path: data/history7.db
+          path: |
+            data/history7.db
+            data/circuit_breaker.json
           key: prices-v7-${{ github.run_id }}
       - name: Zapisz tylko oferty z GitHuba (bezkonfliktowy plumbing push z retry)
         run: |
