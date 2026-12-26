@@ -147,6 +147,7 @@ def _record_for(it: dict, existing: dict, by_code: dict) -> dict | None:
 def coverage_status(max_age_s: int = 86400) -> dict:
     now = int(time.time())
     existing = _load_lens(ROOT / "data" / "lens_live.json", now)
+    engine7.merge_previews(existing, _load_lens(ROOT / "data/runtime7/auto_prices.json", now), now)
     items = _load_combined_items(now)
     by_code = _share_code_tries(items, existing)
     worth = [it for it in items if _is_worth_candidate(it)]
@@ -188,6 +189,7 @@ def pick_candidates(top_n: int = 24, max_age_s: int = 86400, upgrade_noisy: bool
     Parametry upgrade_noisy i need_live_stores zostaly dla zgodnosci ze starszymi instrukcjami rutyny."""
     now = int(time.time())
     existing = _load_lens(ROOT / "data" / "lens_live.json", now)
+    engine7.merge_previews(existing, _load_lens(ROOT / "data/runtime7/auto_prices.json", now), now)
     items = _load_combined_items(now)
     by_code = _share_code_tries(items, existing)
     queue = []

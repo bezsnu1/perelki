@@ -25,10 +25,10 @@ THIN_FROM = 20
 FORUM_SHIPPING = 15         # promocja z forum nie podaje dostawy, więc wymagamy większego zapasu
 FORUMS_ABROAD = frozenset({'mydealz.de', 'dealabs.com'})
 SHIPS_HERE = re.compile(r'picksport|11\s?teamsports|amazon|sportspar|otrium|outlet46|mandm', re.I)
-POLISH_COM = frozenset({'answear.com', 'r-gol.com', 'boozt.com', 'sizeer.com', 'futbolemotion.com'})
+POLISH_COM = frozenset({'warsawsneakerstore.com', 'answear.com', 'r-gol.com', 'boozt.com', 'sizeer.com', 'futbolemotion.com'})
 COMPARE_RE = re.compile(r'^(?:ceneo|skapiec|shopsy|allani|domodi|modago|glami|sklep\.antyradio)\.pl$')     # porównywarki powtarzają cudze ceny
 # Ta sama firma pod dwoma szyldami. Jej druga cena nie jest niezależnym porównaniem.
-SAME_SELLER = {'sportrabat.pl': 'sportspar.de', 'booztlet.com': 'boozt.com', '50style.pl': 'sizeer.com', 'sklep.sizeer.com': 'sizeer.com'}
+SAME_SELLER = {'skstore.eu': 'warsawsneakerstore.com', 'queens.pl': 'footshop.pl', 'sportrabat.pl': 'sportspar.de', 'booztlet.com': 'boozt.com', '50style.pl': 'sizeer.com', 'sklep.sizeer.com': 'sizeer.com'}
 
 
 def _num(raw) -> float:

@@ -990,7 +990,86 @@ def parse_modivo(body: str, store: dict, fx: dict, base_url: str) -> list[Offer]
     return offers
 
 
+def parse_sx(body, store, fx, base_url):
+    """WSS and SK Store. Cross-check the visible unit price against the PLN event."""
+    offers = []
+    for raw in body.split('<li class="product-listing__item">')[1:]:
+        card = raw[:24000]
+        anchor = re.search(r'<a\b[^>]*class="listing-product__link"[^>]*>', card)
+        if not anchor:
+            continue
+        tag = anchor[0]
+        try:
+            row = json.loads(attr(tag, 'data-ga'))
+        except ValueError:
+            continue
+        if not isinstance(row, dict) or row.get('currency') != 'PLN':
+            continue
+        price = num(_first(re.compile(r'class="listing-product__price(?: [^"]*)?">([^<]+)'), card))
+        if not price or price != num(row.get('price')):
+            continue
+        old = num(_first(re.compile(r'Cena (?:pierwsza|regularna):\s*([\d ,.]+)\s*zł'), text(card)))
+        sizes = [text(s) for s in re.findall(r'class="listing-product__size">(.*?)</li>', card, re.S)]
+        if not sizes:
+            group = _first(re.compile(r'class="listing-product__sizes">(.*?)</div>', re.S), card)
+            sizes = text(group).split('·') if group else []
+        image = _first(re.compile(r'data-src="(https://blob\.sxv\.pl/shops/media/[^"]+)"'), card)
+        offer = make_offer(store, fx, base_url, title=str(row.get('item_name') or ''),
+                           vendor=str(row.get('item_brand') or ''), ptype=str(row.get('item_category2') or ''),
+                           href=attr(tag, 'href'), price=price, orig=old, sku=str(row.get('item_id') or ''),
+                           sizes=[re.sub(r'\.0$', '', s.strip()) for s in sizes], image=image)
+        if offer:
+            # An equal 30-day low is also relevant to the advertised discount.
+            offer.omnibus_pln = omnibus_from_text(card) or None
+            offers.append(offer)
+    return offers
+
+
+def parse_eu_sale(body, store, fx, base_url):
+    from urllib.parse import urlsplit
+    host = urlsplit(base_url).hostname
+    if host == "www.43einhalb.com":
+        from scrapers.adapters.extra_stores import FourtyThreeEinhalbAdapter
+        adapter = FourtyThreeEinhalbAdapter(store, fx_rates=fx)
+        offers = []
+        for x in adapter.parse(body, base_url):
+            if x.currency != "EUR" or not x.rawPrice:
+                continue
+            o = make_offer(store, fx, base_url, title=x.title, vendor=x.brand, href=x.url, price=x.rawPrice,
+                           orig=x.originalPricePLN / fx["EUR"] if x.originalPricePLN else None,
+                           sizes=x.sizesEU, image=x.imageUrl, sku=x.sku)
+            if o:
+                offers.append(o)
+        return offers
+    offers = []
+    if host == "www.queens.global":
+        for chunk in body.split('itemProp="itemListElement"')[1:]:
+            meta = dict(re.findall(r'<meta itemProp="(\w+)" content="([^"]*)"', chunk[:9000]))
+            if meta.get("priceCurrency") != "EUR" or 'href="https://schema.org/InStock"' not in chunk:
+                continue
+            old = _first(re.compile(r'ProductPrice_oldPrice_[^"]+">€([^<]+)'), chunk)
+            o = make_offer(store, fx, base_url, title=meta.get("name"), vendor=meta.get("brand"),
+                           price=num(meta.get("price")), orig=num(old), href=meta.get("url"),
+                           sku=meta.get("sku"), image=meta.get("image"))
+            if o:
+                offers.append(o)
+    elif host == "www.shinzo.paris":
+        for chunk in body.split('class="eo_test product-item ')[1:]:
+            if '>In Stock<' not in chunk or 'data-price-ttc=' not in chunk:
+                continue
+            prices = re.findall(r'data-price-ttc="([\d,. ]+) €"', chunk[:4800])
+            if not prices:
+                continue
+            o = make_offer(store, fx, base_url, title=attr(chunk, 'title'), href=attr(chunk, 'href'),
+                           price=num(prices[0]), orig=num(prices[1]) if len(prices) > 1 else None,
+                           image=attr(chunk, 'src'))
+            if o:
+                offers.append(o)
+    return offers
+
+
 PARSERS = [
+    (parse_sx, re.compile(r'class="product-listing__item"')),
     (parse_intersport, re.compile(r"data-row='\{\"product_id\":", re.I)),
     (parse_modivo, re.compile(r'data-product-card="0"', re.I)),
     (parse_footlocker, re.compile(r'data-testid="ProductPrice"', re.I)),

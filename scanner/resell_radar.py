@@ -7,7 +7,7 @@ from urllib.parse import urlsplit
 from . import match7, valuation7
 from .flip_margin import margin
 
-MIN_NET = 100
+MIN_NET = 50
 MIN_ROI = 30
 MAX_STOCK_AGE = 6 * 3600
 MAX_REFERENCE_AGE = 24 * 3600
@@ -47,6 +47,43 @@ def _exact(d, now):
     return sorted(found.values(), key=lambda x: x["price"])
 
 
+def price_evidence(d, now):
+    """Report movement against prior lows separately from competing retail asks."""
+    price = valuation7._num(d.get("price"))
+    if not price or not math.isfinite(price) or d.get("source_type") != "store":
+        return {}
+    history = d.get("history") or {}
+    lows = {}
+    size = str(history.get("drop_size") or "")
+    compatible = not size or size in (d.get("sizes") or [])
+    # A first observation copied into low30 is not a prior price.
+    if compatible and history.get("prev") and history.get("low30"):
+        lows["history"] = valuation7._num(history["low30"])
+    lows["omnibus"] = valuation7._num(d.get("omnibus"))
+    lows = {k: v for k, v in lows.items() if 1 <= v < 100000}
+    evidence = dict(lows, status="unknown")
+    if size and "history" in lows:
+        evidence["size"] = size
+    if lows:
+        low = min(lows.values())
+        pct = round((1 - price / low) * 100, 1)
+        evidence.update(low=low, pct=pct, status="drop" if pct >= 10 else "small" if pct > 0 else "ordinary")
+    exact = _exact(d, now)
+    if exact:
+        ref = exact[0]
+        evidence.update(retail=ref["price"], merchant=ref["store"], at=ref["at"])
+        if ref["price"] <= price:
+            evidence["status"] = "cheaper"
+    competitors = [x for x in d.get("comparisons") or [] if not x.get("own")]
+    if competitors:
+        other = min(competitors, key=lambda x: x["price"])
+        if other["price"] < evidence.get("retail", math.inf):
+            evidence.update(retail=other["price"], merchant=other["store"], at=other["at"], match_size=other["size"])
+            if other["price"] <= price:
+                evidence["status"] = "cheaper"
+    return evidence
+
+
 def assess(d, now):
     """Separate price evidence from unpriced SKU leads. Do not rank missing stock or uncertain shipping."""
     if (d.get("source_type") != "store" or d.get("check") != "confirmed" or not d.get("sizes")
@@ -62,6 +99,9 @@ def assess(d, now):
     fee = d.get("base_fee", d["fee"])
     if isinstance(fee, bool) or not isinstance(fee, (float, int)) or not math.isfinite(fee) or fee < 0:
         return None
+    exact = _exact(d, now)
+    if exact and valuation7._num(d.get("resell_gross_pln")) > exact[0]["price"]:
+        d = dict(d, resell_gross_pln=exact[0]["price"])
     values = margin(d, min_net=MIN_NET, min_roi=MIN_ROI)
     if values["cost"] <= 0:
         return None
@@ -74,7 +114,6 @@ def assess(d, now):
     if not meets and not discovery:
         return None
 
-    exact = _exact(d, now)
     src = d.get("resell_source")
     if src in ("guess", "sku_cache_style", "peer_market") and (discovery or (meets and d.get("sku"))):
         level = "research"
@@ -90,6 +129,10 @@ def assess(d, now):
     else:
         return None
     expires = min(stamp, read) + MAX_STOCK_AGE
+    if d.get("retail_ceiling") and values["target_sell"] > d["retail_ceiling"]:
+        return None
+    if exact and values["target_sell"] > exact[0]["price"]:
+        return None
     if level == "exact":
         expires = min(expires, exact[0]["at"] + MAX_REFERENCE_AGE)
     result = dict(values, level=level, reason=reason, expires=expires, checked=read)
@@ -111,6 +154,7 @@ def assess(d, now):
 
 def enrich(items, now):
     for d in items:
+        d["evidence"] = price_evidence(d, now)
         d.pop("flip", None)
         estimate = assess(d, now)
         if estimate:

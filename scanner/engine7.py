@@ -7,7 +7,7 @@ import re
 import tempfile
 import time
 from urllib.parse import unquote, urlsplit
-from . import http, history7, match7, radar7, value7, valuation7, market7
+from . import compare7, drops7, http, history7, match7, radar7, value7, valuation7, market7
 from .connectors import deals_rss
 from .core.matching import domain_of
 from .pipeline import _fetch_all, fetch_rates, load_rules
@@ -138,6 +138,21 @@ def _load_vinted_live():
             except (OSError, ValueError):
                 pass
     return {}
+
+
+def merge_previews(existing, extra, now):
+    """Preserve direct prices. New empty results may only update retry timers."""
+    for key, rec in extra.items():
+        if not isinstance(rec, dict) or not -120 <= now - int(rec.get("stamp") or 0) <= valuation7.MAX_AGE:
+            continue
+        old = existing.get(key) or {}
+        timers = {k: max(old.get(k) or 0, rec.get(k) or 0) for k in ("code_try", "lens_try")}
+        active = -120 <= now - int(old.get("stamp") or 0) <= valuation7.MAX_AGE
+        if active and (old["stamp"] >= rec["stamp"] or old.get("live_stores") or old.get("cheapest_live")
+                       or not (rec.get("count") or rec.get("live_stores"))):
+            existing[key] = dict(old, **timers)
+        else:
+            existing[key] = dict(rec, **timers)
 
 
 def _load_lens_live():
@@ -360,13 +375,15 @@ def add_peers(rows, feeds, now):
 PICKSPORT=re.compile(r'^https://www\.picksport\.de/(pl/)?[^?#]*?([^-/?#]+)/?(?:[?#].*)?$')
 
 
-READER=3   # numer sposobu czytania rozmiarów ze stron; starsze odczyty tych sklepów pokazywały też rozmiary wyprzedane
+READER=4   # A failed product page must not turn listing sizes into confirmed inventory.
 STOCK_SHOPS=frozenset(('sklep.sizeer.com','jdsports.pl','50style.pl','butysportowe.pl','eastend.pl','r-gol.com','outlet46.de'))
 
 
 def fair_sizes(d, feed):
     """Starszy kod czytał na części stron także rozmiary wyprzedane. Lepszy brak rozmiaru niż błędny."""
     reader=int(feed.get('reader') or 0)
+    if reader < 4 and d.get('domain') == 'eastend.pl' and d.get('check') == 'confirmed':
+        return dict(d, check='unknown', read=None)
     m=PICKSPORT.match(d.get('url') or '')
     if (m and not m[1] and reader<2) or (d.get('domain') in STOCK_SHOPS and reader<3 and d.get('sizes') and d.get('check')!='unknown'):
         return dict(d,sizes=[],check='unknown')
@@ -410,7 +427,14 @@ def combine(feeds,now,reserve=.1,sku_cache=None):
     confirmed_sizes={}
     confirmed_at={}
     peer_h=_merge_peer_history(rows,feeds,now=now)
-    live_lens=_load_lens_live()
+    comparisons = {}
+    for feed in feeds:
+        if feed.get("format") == 7 and feed.get("node") == "cloud":
+            comparisons.update(feed.get("comparisons") or {})
+    live_lens=dict(_load_lens_live())
+    for feed in feeds:
+        if feed.get("format") == 7 and feed.get("node") == "laptop":
+            merge_previews(live_lens, feed.get("auto_prices") or {}, now)
     fresh_prices=_load_store_prices()
     price_index = market7.index_prices(fresh_prices, now)
     cache=sku_cache if sku_cache is not None else _load_sku_cache()
@@ -514,6 +538,9 @@ def combine(feeds,now,reserve=.1,sku_cache=None):
             d['currency'] = st.get('currency') or 'PLN'
             if (st.get('shipping_currency') or d['currency']) == 'PLN':
                 d.setdefault('base_fee', d.get('fee') or st.get('shipping_to_pl') or 0)
+        d.pop("comparisons", None)
+        d.pop("retail_ceiling", None)
+        compare7.attach(d, comparisons, now)
         market7.attach_prices(d, price_index)
         d.update(valuation7.value(d,d.get('lens_live'),now,reserve))
         resell_engine.enrich_deal(d,sku_cache=cache,now=now)
@@ -529,7 +556,7 @@ def snapshot(node,fast,items,report,now,prev,rejected=()):
         if d['id'] in active or now-d['stamp']>21600:
             continue
         if d['store_id'] not in ok and d['id'] not in rejected:
-            active[d['id']]=d
+            active[d['id']]=fair_sizes(d,prev)
     for k in rejected:
         removed[k]=now
     for k in active:
@@ -580,7 +607,7 @@ def run(base,out,site,node,fast=False,offline_data=None,limit=None,dry=False,liv
         'asphaltgold.com', 'overkillshop.com', 'slamjam.com', 'afew-store.com', 'kith.com',
         'sneakersnstuff.com', 'nakedcph.com', 'rezetstore.com', 'ubierzsie.com',
         'baskets-store.com', 'selectshop.pl', 'californiaskateshop.pl', 'r-gol.com',
-        'basketzone.pl', 'adrenaline.pl', 'xwearfactory.pl', '11teamsports.pl',
+        '43einhalb.com', 'basketzone.pl', 'adrenaline.pl', 'xwearfactory.pl', '11teamsports.pl',
         'desportivo.pl', 'streetstyle24.pl', 'sklepmartes.pl', 'intersport.pl',
         'butyjana.pl', 'butysportowe.pl', 'allegrolokalnie.pl', 'olx.pl',
     }
@@ -633,6 +660,15 @@ def run(base,out,site,node,fast=False,offline_data=None,limit=None,dry=False,liv
                 and (node == 'laptop' or domain_of(s['url']) in TOP_SHOPIFY)):
             s = dict(s, max_pages=1)
         todo.append(s)
+    if not fast and offline_data is None and limit is None:
+        # Without rotation a shared HTTP 429 budget always favours the first two catalogues.
+        slots = [i for i, s in enumerate(todo) if s.get('connector') == 'shopify'
+                 and domain_of(s['url']) in TOP_SHOPIFY]
+        if slots:
+            shift = stamp // 3600 % len(slots)
+            rotated = [todo[i] for i in slots[shift:] + slots[:shift]]
+            for i, source in zip(slots, rotated):
+                todo[i] = source
     todo = todo[:limit]
     report=[]
     for s in stores.values():
@@ -715,9 +751,22 @@ def run(base,out,site,node,fast=False,offline_data=None,limit=None,dry=False,liv
         prev=json.loads(feedpath.read_bytes()) if feedpath.exists() else {}
         feed=snapshot(node,fast,items,report,now,prev,rejected)
         feed['summary']=summary
+        if not (dry or fast or limit) and live and node=='cloud' and offline_data is None:
+            feed['gaps'] = drops7.collect(now)
+            now = int(time.time())
+            feed['comparisons'] = compare7.refresh(items, prev.get('comparisons') or {}, now)
+            summary['size_quotes'] = sum(len(v['rows']) for v in feed['comparisons'].values())
+        summary['seconds'] = round(time.time()-started, 1)
         if not dry and not limit:
             write_json(out/(name+'-report.json'),dict(summary=summary,stores=report))
             write_json(feedpath,feed)
+            if live and not fast and node == 'laptop' and offline_data is None and base.resolve() == Path(__file__).resolve().parents[1]:
+                from scripts import auto_prices
+                summary['google_auto'] = auto_prices.run()
+                feed['auto_prices'] = auto_prices.helper._load_lens(auto_prices.CACHE, int(time.time()))
+                write_json(feedpath, feed)
+                write_json(out/(name+'-report.json'),dict(summary=summary,stores=report))
+                now = int(time.time())
         from .page7 import render
         other=[json.loads(path.read_bytes()) for path in (out/'feeds7').glob('*.json') if path!=feedpath]
         render([feed]+other,cfg,site,now)

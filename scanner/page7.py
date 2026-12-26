@@ -13,12 +13,13 @@ FIELDS = ('id', 'domain', 'brand', 'title', 'url', 'price', 'original', 'discoun
           'resell_score', 'net_profit_pln', 'roi_pct', 'margin_pct', 'resell_gross_pln', 'resell_base_pln', 'total_buy_cost_pln',
           'selling_costs_pln', 'platform_fee_pln', 'negotiation_buffer_pln', 'packaging_pln', 'return_risk_pln', 'return_risk_tier',
           'return_risk_label', 'resell_platform', 'resell_source', 'platform_profits', 'size_tier', 'size_score', 'hot_sizes',
-          'mid_sizes', 'brick_sizes', 'size_note', 'condition_grade', 'flip', 'traps', 'trap_codes', 'risk_level', 'is_risky',
+          'mid_sizes', 'brick_sizes', 'size_note', 'condition_grade', 'flip', 'evidence', 'comparisons', 'traps', 'trap_codes', 'risk_level', 'is_risky',
           'confidence_score', 'confidence_label', 'resell_label', 'sku_cache_used')
 
 
 def _slim(d, now=None):
     out = {k: d[k] for k in FIELDS if d.get(k) is not None and d[k] is not False and d[k] not in ('', [], {})}
+    out['stock_verified'] = d.get('check') == 'confirmed'
     out['history'] = {k: v for k, v in (d.get('history') or {}).items() if k in ('drop', 'prev', 'low30') and v}
     if now is not None:
         previews = market7.visual_prices(d, now)
@@ -78,7 +79,15 @@ def render(feeds,cfg,site,now):
     path.mkdir(parents=True,exist_ok=True)
     items=combine(feeds,now,cfg['buffer'])
     resell_radar.enrich(items, now)
-    data={'items':[_slim(d, now) for d in items],'stamp':now,'links':cfg['manual'],'reserve':cfg['buffer'],
+    # A newer cloud scan, including a successful empty result, replaces the initial sample.
+    snapshot = Path(__file__).resolve().parents[1] / 'data/price_drops7.json'
+    gaps = json.loads(snapshot.read_bytes()) if snapshot.exists() else []
+    latest = max((x.get('at', 0) for x in gaps), default=0)
+    for feed in feeds:
+        if feed.get('node') == 'cloud' and 'gaps' in feed and feed['stamp'] >= latest:
+            latest, gaps = feed['stamp'], feed['gaps']
+    gaps = [x for x in gaps if -120 <= now-x['at'] < 21600]
+    data={'gaps':gaps, 'items':[_slim(d, now) for d in items],'stamp':now,'links':cfg['manual'],'reserve':cfg['buffer'],
           'nodes':{f['node']+('-fast' if f['fast'] else '-full'):f['stamp'] for f in feeds},
           'rules':{'trap':valuation7.TRAP_BELOW,'hero':valuation7.SURE_FROM[True],'shoe':60,'other':valuation7.SURE_FROM[False],'thin':valuation7.THIN_FROM},
           'checks':_checks(items),'resell_stats':_resell_stats(items),'health':_health(feeds,items)}

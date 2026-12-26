@@ -1275,6 +1275,10 @@ def evaluate_offer(
             market_ref_pln = _safe_float(deal.get("original") or gross_resale)
         resale_source = "guess"
 
+    ceiling = _safe_float(deal.get("retail_ceiling"))
+    if ceiling > 0:
+        gross_resale = min(gross_resale, ceiling)
+
     # Bezpiecznik RRP: zwykły produkt GR nie sprzeda się na Vinted powyżej własnej ceny katalogowej.
     orig_pln = _safe_float(deal.get("original") or deal.get("original_price_pln"))
     is_limited_hype = bool(re.search(r"\b(?:retro\s*high\s*og|travis|off\s*white|sb\s*dunk|jordan\s*4|yeezy|nuptse|protection\s*pack|kayano\s*14|xt\s*6|990v6|9060|gel\s*nyc)\b", M.norm(title)))

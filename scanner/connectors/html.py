@@ -202,6 +202,8 @@ def parse_page(body: str, store: dict, fx: dict, page_url: str | None = None) ->
     nie dal - JSON-LD, potem bloki Shopware."""
     body = body or ""
     base = page_url or store.get("url") or ""
+    if store.get("id") in ("v7_queens", "v7_shinzo", "v7_einhalb43"):
+        return cards.parse_eu_sale(body, store, fx, base)
     best: list[Offer] = []
     for parser, detect in cards.PARSERS:
         if not detect.search(body):
@@ -385,6 +387,13 @@ def _json_after(body: str, pattern: str):
 
 def _stock_rows(body: str, url: str) -> list[tuple[str, bool]]:
     """Pary (rozmiar, czy jest w magazynie) z danych, ktore sklep podaje wprost dla tego produktu."""
+    if urlsplit(url).hostname in ("skstore.eu", "warsawsneakerstore.com"):
+        group = re.search(r'<ul class="size__list">(.*?)</ul>', body, re.S)
+        if group:
+            inputs = [t for t in re.findall(r'<input\b[^>]+>', group[1]) if cards.attr(t, "name") == "size"]
+            if inputs and all(cards.attr(t, "data-disabled") or cards.attr(t, "data-availability") for t in inputs):
+                return [(cards.attr(t, "value"), cards.attr(t, "data-disabled") != "true"
+                         and _num(cards.attr(t, "data-availability")) > 0) for t in inputs]
     # Eastend (PrestaShop): kombinacje z inStock, nazwy rozmiarow w <select>
     if "eastendProductPage" in body:
         data = _json_after(body, r"eastendProductPage\s*=\s*(?=\{)") or {}
@@ -673,15 +682,37 @@ def enrich_product_page(offer: Offer, timeout: float = 12.0) -> bool:
     if not offer.url:
         return False
     status, body = fetch(offer.url, timeout=timeout, fresh_ttl=1800.0)
+    offer.detail_status = str(status) if status in (401, 403, 429) else "unknown"
     if status != 200 or not body:
         return False
     sizes, sku, omni = parse_product_page_details(body, offer.title, offer.url, category=offer.category)
     changed = False
     stock = page_stock(body, offer.url, offer.category)
+    if stock or sizes:
+        offer.detail_status = "confirmed"
+    if urlsplit(offer.url).hostname in ("skstore.eu", "warsawsneakerstore.com"):
+        offer.detail_status = "unknown"
+        for raw in re.findall(r'<script[^>]+ld\+json[^>]*>(.*?)</script>', body, re.S):
+            try:
+                product = json.loads(raw)
+            except ValueError:
+                continue
+            if not isinstance(product, dict) or product.get("@type") != "Product":
+                continue
+            price = product.get("offers") or {}
+            if not isinstance(price, dict) or price.get("priceCurrency") != "PLN":
+                continue
+            if str(price.get("availability")).endswith("/OutOfStock"):
+                offer.out_of_stock = True
+            elif product.get("mpn") != offer.sku or _num(price.get("price")) != offer.price_pln:
+                offer.detail_status = "changed"
+            elif stock and str(price.get("availability")).endswith("/InStock"):
+                offer.detail_status = "confirmed"
+            break
     if stock is not None:      # strona produktu jest dokladniejsza niz lista sklepu
         changed = stock != offer.sizes
         offer.sizes, offer.out_of_stock = stock, not stock
-    elif sizes and not offer.sizes:
+    elif sizes:
         offer.sizes = sizes
         changed = True
     elif not sizes and not offer.sizes and is_out_of_stock(body, category=offer.category):

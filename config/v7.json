@@ -3,7 +3,7 @@
   "buffer": 0.1,
   "apparel_max": 100,
   "shoe_min_discount": 75,
-  "shoe_min_profit": 80,
+  "shoe_min_profit": 50,
   "priority": [
     "Nike",
     "Jordan",
@@ -31,6 +31,90 @@
     "Lyle & Scott"
   ],
   "stores": [
+    {
+      "id": "v7_einhalb43",
+      "name": "43einhalb (DE -> PL)",
+      "url": "https://www.43einhalb.com/sale-sneaker",
+      "connector": "html",
+      "currency": "EUR",
+      "shipping_to_pl": 9.95,
+      "free_from": 150.0,
+      "enabled": true,
+      "max_pages": 1,
+      "fast": false
+    },
+    {
+      "id": "v7_queens",
+      "name": "Queens (CZ/EU -> PL)",
+      "url": "https://www.queens.global/en/4-shoes/sale-all_sales",
+      "connector": "html",
+      "currency": "EUR",
+      "shipping_to_pl": 9.0,
+      "free_from": 140.0,
+      "enabled": true,
+      "max_pages": 1,
+      "fast": false
+    },
+    {
+      "id": "v7_shinzo",
+      "name": "Shinzo Paris (FR/EU -> PL)",
+      "url": "https://www.shinzo.paris/en/68-sportswear-sales",
+      "connector": "html",
+      "currency": "EUR",
+      "shipping_to_pl": 15.0,
+      "free_from": 200.0,
+      "enabled": true,
+      "max_pages": 1,
+      "fast": false
+    },
+    {
+      "id": "v7_wcloth",
+      "name": "Warsaw Sneaker Store",
+      "url": "https://warsawsneakerstore.com/menu/odziez/meskie/wyprzedaz/page=41",
+      "connector": "html",
+      "currency": "PLN",
+      "shipping_to_pl": 9.99,
+      "free_from": 600.01,
+      "enabled": true,
+      "max_pages": 1,
+      "fast": false
+    },
+    {
+      "id": "v7_wsale",
+      "name": "Warsaw Sneaker Store",
+      "url": "https://warsawsneakerstore.com/menu/obuwie/meskie/wyprzedaz/c/nike/page=4",
+      "connector": "html",
+      "currency": "PLN",
+      "shipping_to_pl": 9.99,
+      "free_from": 600.01,
+      "enabled": true,
+      "max_pages": 1,
+      "fast": false
+    },
+    {
+      "id": "v7_skcloth",
+      "name": "SK Store",
+      "url": "https://skstore.eu/menu/meskie/sale/odziez/page=41",
+      "connector": "html",
+      "currency": "PLN",
+      "shipping_to_pl": 9.99,
+      "free_from": 500.01,
+      "enabled": true,
+      "max_pages": 1,
+      "fast": false
+    },
+    {
+      "id": "v7_sksale",
+      "name": "SK Store",
+      "url": "https://skstore.eu/menu/meskie/sale/nike/page=29",
+      "connector": "html",
+      "currency": "PLN",
+      "shipping_to_pl": 9.99,
+      "free_from": 500.01,
+      "enabled": true,
+      "max_pages": 1,
+      "fast": false
+    },
     {
       "id": "v7_mm_0",
       "name": "MandM",

@@ -39,6 +39,8 @@ class Offer:
     promo_min_cart_pln: float = 0.0  # prog koszyka dla kodu (0 = dziala od 1 szt. bez progu)
     out_of_stock: bool = False  # potwierdzony brak dostepnych rozmiarow na podstronie produktu
 
+    detail_status: str = "unknown"
+
     @property
     def discount_pct(self) -> float:
         if not self.original_price_pln or self.original_price_pln <= self.price_pln:

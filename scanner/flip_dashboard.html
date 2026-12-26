@@ -375,9 +375,10 @@
         </select>
         <label>Budżet <input id="radarBudget" type="number" min="0" step="1" inputmode="numeric" placeholder="bez limitu"> zł</label>
       </div>
-      <p>Vinted · 1 szt. z dostawą, bez kodu. Po obniżeniu wyceny o 15% szukamy min. 100 zł zysku i 30% ROI. Wpisz własną cenę wystawienia, by sprawdzić wynik po negocjacjach. Szacunki przed podatkiem.</p>
+      <p>Vinted · 1 szt. z dostawą, bez kodu. Po obniżeniu wyceny o 15% szukamy min. 50 zł zysku i 30% ROI. Wpisz własną cenę wystawienia, by sprawdzić wynik po negocjacjach. Szacunki przed podatkiem.</p>
       <div id="radarSummary" role="status"></div>
       <div id="radarCards"></div>
+      <a href="/board.html#gaps" style="color:var(--blue);margin-right:16px">Różnice cen według rozmiaru →</a>
       <a href="/board.html#market" style="color:var(--blue);margin-right:16px">Porównaj ceny sklepów →</a>
       <a id="radarAll" href="/board.html#radar">Pełna lista i filtry →</a>
     </section>
@@ -405,8 +406,8 @@
         </select>
         <select id="fMinProfit" class="select" aria-label="Min. zysk netto">
           <option value="0">Zysk: każdy</option>
-          <option value="50">Zysk: 50+ zł</option>
-          <option value="100" selected>Zysk: 100+ zł</option>
+          <option value="50" selected>Zysk: 50+ zł</option>
+          <option value="100">Zysk: 100+ zł</option>
           <option value="150">Zysk: 150+ zł</option>
           <option value="200">Zysk: 200+ zł</option>
           <option value="300">Zysk: 300+ zł</option>
@@ -942,8 +943,7 @@ var EMBEDDED_BENCHMARKS = globalThis.EMBEDDED_BENCHMARKS = /*BENCHMARKS_DATA*/nu
     return { profit: Number(item.netProfitPLN ?? 0), roi: Number(item.roiPct ?? 0), label: state.platform, eligible: true };
   }
 
-  const has100 = feedItems.some(x => profitForPlatform(x).profit >= 100);
-  state.minProfit = has100 ? 100 : 0;
+  state.minProfit = 50;
   document.getElementById('fMinProfit').value = String(state.minProfit);
 
   // ---------------- FLIP PORTFOLIO ENGINE (mirrors scripts/flip_tracker.js) ----------------

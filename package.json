@@ -8,6 +8,7 @@
   },
   "scripts": {
     "start": "node scripts/command_center_server.js",
+    "prices:auto": "python scripts/auto_prices.py",
     "command-center:build": "node scripts/command_center_server.js --build-only",
     "check:live-ready": "node scripts/live_readiness_check.js",
     "smoke:matrix": "node scripts/store_smoke_matrix.js --dry-run",

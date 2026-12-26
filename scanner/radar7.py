@@ -114,7 +114,7 @@ def classify(o, hist, market, variant, cfg):
         signals.append('Taniej niż w innych sklepach')
     if size_drop>=55:
         signals.append('Różnica rozmiarów')
-    if low is not None and low>=50:
+    if low is not None and low>=45:
         signals.append('Poniżej minimum sklepu')
     if (hist.get('low_drop') or 0)>=35 and drop>0:
         signals.append('Nowe minimum')
@@ -140,7 +140,10 @@ def classify(o, hist, market, variant, cfg):
         elif is_local:
             return None
         else:
-            if max(disc,drop,market_drop,size_drop) < cfg['shoe_min_discount'] or price > shoe_cap:
+            # A prior low or a market comparison can qualify footwear for verification.
+            supported = (max(drop, market_drop, low or 0) >= 45 and value7.code(o)
+                         and max(market or 0, o.omnibus_pln or 0, hist.get('prev') or 0) * .65 >= price + 60)
+            if (max(disc,drop,market_drop,size_drop) < cfg['shoe_min_discount'] and not supported) or price > shoe_cap:
                 return None
             if low is not None and low<40 and max(drop,market_drop,size_drop)<60:
                 return None
@@ -261,7 +264,7 @@ def verify(pairs, stores, fx, fast, memory=None, now=None):
             try:
                 if kind=='html':
                     html.enrich_product_page(o,timeout=8)
-                    state='sold' if o.out_of_stock else ('confirmed' if o.sizes else 'unknown')
+                    state='sold' if o.out_of_stock else getattr(o, 'detail_status', 'unknown')
                 elif kind=='deals_rss':
                     state=deals_rss.verify(o)
                 else:
@@ -271,7 +274,8 @@ def verify(pairs, stores, fx, fast, memory=None, now=None):
                     break
             except (ValueError,TypeError,KeyError,IndexError):
                 d['check']='unknown'
-            d['read']=now
+            if d['check'] != 'unknown':
+                d['read']=now
     with ThreadPoolExecutor(max_workers=12) as pool:
         list(pool.map(visit,[page_queue(g,PAGES[bool(fast)],memory,now) for g in list(buckets.values())[:40]]))
 
@@ -290,15 +294,16 @@ def evaluate(offers, histories, stores, cfg, rules, db, fx, now, budget, fast=Fa
         if c:
             key=(o.brand,c,o.category)
             if dom not in market[key] or o.price_pln<market[key][dom][0]:
-                market[key][dom]=(o.price_pln,o.url)
+                market[key][dom]=(o.price_pln,o.url,sizes(o))
         if sizes(o):
             variants[url_key(o.url)].append(o)
         keep.append((o,dom,c))
     multiplicity=Counter(url_key(o.url) for o,_,_ in keep)
     pairs=[]
     for o,dom,c in keep:
-        rivals=sorted((p,u,k) for k,(p,u) in market.get((o.brand,c,o.category),{}).items() if k!=dom) if c else []
-        other=[p for p,_,_ in rivals]
+        rivals=sorted((p,u,k,sz) for k,(p,u,sz) in market.get((o.brand,c,o.category),{}).items()
+                      if k!=dom and not (sz and sizes(o) and set(sz).isdisjoint(sizes(o)))) if c else []
+        other=[p for p,_,_,_ in rivals]
         median=round(statistics.median(other),2) if len(other)>=2 else None
         others=[p.price_pln for p in variants[url_key(o.url)] if p is not o and
                 set(sizes(p)).isdisjoint(sizes(o)) and c and c==value7.code(p)]
@@ -313,7 +318,7 @@ def evaluate(offers, histories, stores, cfg, rules, db, fx, now, budget, fast=Fa
         pairs.append((o,dict(cand,id=uid(key),domain=dom,store_id=o.store_id,brand=o.brand,
               title=o.title,url=o.url,price=o.price_pln,original=o.original_price_pln,
               previous=getattr(o,'list_previous',None),history=hist,market=median,competitors=len(other),
-              variant=variant,peers=[dict(store=k,price=round(p),url=u) for p,u,k in rivals[:4]],
+              variant=variant,peers=[dict(store=k,price=round(p,2),url=u,sizes=sz,at=now) for p,u,k,sz in rivals[:4]],
               shoe=o.category=='footwear',quotes={},check='unknown',stamp=now,
               source_type=getattr(o,'source_type','store'),merchant=getattr(o,'merchant',''),
               hot_temp=getattr(o,'hot_temp',None),
