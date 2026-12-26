@@ -452,10 +452,13 @@ def combine(feeds,now,reserve=.1,sku_cache=None):
     confirmed_sizes={}
     confirmed_at={}
     peer_h=_merge_peer_history(rows,feeds,now=now)
-    comparisons = {}
+    variants = compare7.snapshot()
+    comparisons = dict(variants.get('comparisons') or {})
     for feed in feeds:
         if feed.get("format") == 7 and feed.get("node") == "cloud":
-            comparisons.update(feed.get("comparisons") or {})
+            for key, entry in (feed.get("comparisons") or {}).items():
+                if entry["at"] >= comparisons.get(key, {}).get("at", 0):
+                    comparisons[key] = entry
     live_lens=dict(_load_lens_live())
     for feed in feeds:
         if feed.get("format") == 7 and feed.get("node") == "laptop":
@@ -503,6 +506,8 @@ def combine(feeds,now,reserve=.1,sku_cache=None):
                 rows[key]=d
     merged=[]
     rows=drop_twins(rows)
+    rows = {k:dict(d) for k,d in rows.items()}
+    compare7.recover_codes(rows.values(), feeds, now, variants.get('codes', []))
     by_code=share_by_code(live_lens,rows.values())
     for k,d in rows.items():
         gone=removed.get(k,0)
@@ -787,7 +792,12 @@ def run(base,out,site,node,fast=False,offline_data=None,limit=None,dry=False,liv
         if not (dry or fast or limit) and live and node=='cloud' and offline_data is None:
             feed['gaps'] = drops7.collect(now)
             now = int(time.time())
-            feed['comparisons'] = compare7.refresh(items, prev.get('comparisons') or {}, now)
+            # Rotate codes and sizes across all active machines, including laptop-only offers.
+            peers = [json.loads(p.read_bytes()) for p in (out/'feeds7').glob('*.json') if p != feedpath]
+            candidates = combine([feed]+peers, now, cfg['buffer'])
+            from . import resell_radar
+            resell_radar.enrich(candidates, now)
+            feed['comparisons'] = compare7.refresh(candidates, prev.get('comparisons') or {}, now)
             summary['size_quotes'] = sum(len(v['rows']) for v in feed['comparisons'].values())
         summary['seconds'] = round(time.time()-started, 1)
         if not dry and not limit:

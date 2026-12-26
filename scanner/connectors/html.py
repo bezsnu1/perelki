@@ -661,6 +661,19 @@ def page_code(body: str, brand: str) -> str:
     Nike bez koloru, bierzemy pełny kod tylko wtedy, gdy na stronie jest dokładnie jeden taki.
     """
     from ..value7 import codes
+    if brand == 'Carhartt WIP':
+        variants = set()
+        for raw in re.findall(r'<script[^>]+ld\+json[^>]*>(.*?)</script>', body or '', re.I | re.S):
+            try:
+                obj = json.loads(raw)
+            except ValueError:
+                continue
+            if isinstance(obj, dict) and obj.get('@type') == 'Product' and 'carhartt' in str(obj.get('name')).lower():
+                sku = str(obj.get('sku') or '').upper()
+                if re.fullmatch(r'I0\d{5}-[A-Z0-9]{4}', sku):
+                    variants.add(sku.replace('-', ''))
+        if variants:
+            return next(iter(variants)) if len(variants) == 1 else ''
     spots = []
     for m in _CODE_SPOT_RE.finditer(body or ""):
         spots.append(re.sub(r"\s+", " ", htmlmod.unescape(re.sub(r"<[^>]+>", " ", next(g for g in m.groups() if g)))))
@@ -718,8 +731,11 @@ def enrich_product_page(offer: Offer, timeout: float = 12.0) -> bool:
     elif not sizes and not offer.sizes and is_out_of_stock(body, category=offer.category):
         offer.out_of_stock = True
         changed = True
-    sku = page_code(body, offer.brand) or sku
-    if sku and not offer.sku:
+    variant = page_code(body, offer.brand)
+    sku = variant or sku
+    if sku and (not offer.sku or (variant and offer.brand in ('Puma', 'Carhartt WIP'))):
+        if variant and offer.brand == 'Puma' and len(sku) == 8 and sku.isdigit():
+            sku = sku[:6] + '-' + sku[6:]
         offer.sku = sku
         changed = True
     if omni and not offer.omnibus_pln:

@@ -4,7 +4,7 @@ import re
 import time
 from urllib.parse import urlsplit, unquote_plus
 
-from . import http
+from . import http, valuation7
 from .connectors.cards import attr, num, text
 from .flip_margin import margin
 from .resell_radar import MIN_NET, MIN_ROI
@@ -47,7 +47,7 @@ def parse_product(body, info, now):
                 or not re.fullmatch(r'[\w.-]{5,32}', code)
                 or (p.get('size') or {}).get('name') != info['size']):
             continue
-        shops = {}
+        shops, domains = {}, {}
         for x in (p.get('offers') or {}).get('offers') or []:
             if (x.get('priceCurrency') != 'PLN' or x.get('availability') != 'https://schema.org/InStock'
                     or x.get('itemCondition') != 'https://schema.org/NewCondition'):
@@ -62,6 +62,8 @@ def parse_product(body, info, now):
             alias = re.search(r'\(([^)]+)\)', label)
             merchant = (alias[1] if alias else label).lower().replace('-sma', '')
             merchant = {'queens': 'footshop'}.get(merchant, merchant)
+            company = valuation7.seller(domain)
+            merchant = domains.setdefault(company, merchant)
             price = num(x.get('price'))
             if not 15 <= price <= 3000 or price >= shops.get(merchant, {}).get('price', 3001):
                 continue

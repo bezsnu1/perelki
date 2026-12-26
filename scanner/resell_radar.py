@@ -74,7 +74,7 @@ def price_evidence(d, now):
         evidence.update(retail=ref["price"], merchant=ref["store"], at=ref["at"])
         if ref["price"] <= price:
             evidence["status"] = "cheaper"
-    competitors = [x for x in d.get("comparisons") or [] if not x.get("own")]
+    competitors = [x for x in d.get("comparisons") or [] if not x.get("own") or x.get('alternate')]
     if competitors:
         other = min(competitors, key=lambda x: x["price"])
         if other["price"] < evidence.get("retail", math.inf):
@@ -152,9 +152,40 @@ def assess(d, now):
     return result
 
 
+def market_basis(d, now):
+    """Single-unit costs and price ceilings for private resale history on this browser."""
+    from .compare7 import valid_code
+    if (d.get("source_type") != "store" or d.get("check") != "confirmed"
+            or not d.get("sizes") or d.get("condition_grade") != "DS"
+            or d.get("is_risky") or d.get("kit") or d.get("shipping_unknown")
+            or d.get("risk_level") in ("high", "critical") or not _safe_link(d.get('url'))
+            or not valid_code(d.get('brand'), d.get('sku'))):
+        return None
+    stamp = d.get("stamp") or 0
+    read = d.get("read") or stamp
+    if not all(-120 <= now - t < MAX_STOCK_AGE for t in (stamp, read)):
+        return None
+    fee = d.get("base_fee", d.get("fee"))
+    if type(fee) not in (int, float) or not math.isfinite(fee) or fee < 0:
+        return None
+    values = margin(d, min_net=MIN_NET, min_roi=MIN_ROI)
+    if not values["cost"]:
+        return None
+    refs = _exact(d, now)
+    caps = [dict(x, size="") for x in refs[:1]]
+    for x in d.get("comparisons") or []:
+        if ((not x.get("own") or x.get("alternate")) and x["size"] in d["sizes"]
+                and -120 <= now-x["at"] < MAX_REFERENCE_AGE):
+            caps.append(x)
+    return dict(cost=values["cost"], fixed=values["fixed_cost"], target=values["target_sell"],
+                neg=values["negotiation_pct"], expires=min(stamp, read)+MAX_STOCK_AGE,
+                caps=[{k:x[k] for k in ("store","at","size","price")} for x in caps])
+
+
 def enrich(items, now):
     for d in items:
         d["evidence"] = price_evidence(d, now)
+        d["basis"] = market_basis(d, now)
         d.pop("flip", None)
         estimate = assess(d, now)
         if estimate:

@@ -3,6 +3,7 @@ import json
 import math
 import re
 import time
+from pathlib import Path
 from urllib.parse import quote_plus, urlsplit
 
 from . import http, match7, valuation7, value7
@@ -10,14 +11,54 @@ from . import http, match7, valuation7, value7
 TTL = 86400
 
 
+def snapshot():
+    source = Path(__file__).resolve().parents[1] / 'data/variants7.json'
+    return json.loads(source.read_bytes()) if source.exists() else {}
+
+
+def valid_code(brand, raw):
+    """Check normalized codes without accepting partial colour variants."""
+    code = match7.norm_code(raw)
+    style, colour = match7.split_code(brand, code)
+    if brand in ('Nike', 'Jordan', 'Puma', 'Under Armour', 'Champion') and not colour:
+        return False
+    if brand == 'Carhartt WIP':
+        return bool(re.fullmatch(r'I0\d{5}[A-Z0-9]{4}', code))
+    formatted = style + '-' + colour if colour else code
+    return code in value7.codes(brand, formatted)
+
+
+def recover_codes(items, feeds, now, observations=()):
+    """Reuse only an unambiguous product identity. Stock, dates and prices are never copied."""
+    codes = {}
+    for batch in [observations] + [f.get('items', []) for f in feeds if f.get('format') == 7]:
+        for x in batch:
+            if x.get('check') != 'confirmed' or not x.get('sku') or x.get('source_type') != 'store':
+                continue
+            at = x.get('sku_at') or x.get('read') or x.get('stamp') or 0
+            if not -120 <= now - at < 7 * TTL or not valid_code(x.get('brand'), x['sku']):
+                continue
+            key = tuple(x.get(k) for k in ('id', 'brand', 'url', 'title'))
+            if all(key):
+                code = match7.norm_code(x['sku'])
+                group = codes.setdefault(key, {})
+                group[code] = max(at, group.get(code, 0))
+    for d in items:
+        if d.get('sku') or d.get('source_type') != 'store':
+            continue
+        key = tuple(d.get(k) for k in ('id', 'brand', 'url', 'title'))
+        found = codes.get(key, {})
+        if len(found) == 1:
+            sku, at = next(iter(found.items()))
+            d.update(sku=sku, sku_at=at)
+
+
 def query(d):
     host = 'butoteka.pl' if d.get('shoe') else 'modao.pl'
     sku = str(d.get('sku') or '').upper()
     if not re.fullmatch(r'[A-Z0-9][A-Z0-9.-]{4,24}', sku) or not re.search(r'\d', sku):
         return None
-    if match7.norm_code(sku) not in value7.codes(d['brand'], sku):
-        return None
-    if d['brand'] in ('Nike', 'Jordan', 'Puma', 'Under Armour') and not match7.split_code(d['brand'], sku)[1]:
+    if not valid_code(d['brand'], sku):
         return None
     return 'https://' + host + '/szukaj?q=' + quote_plus(sku)
 
@@ -73,16 +114,35 @@ def refresh(items, previous, now, limit=6, fetch=http.fetch):
         search = query(d)
         if not search:
             continue
-        size = str(d['sizes'][0])
-        key = search + '|' + size
-        if key in cache:
-            continue
-        # Prefer liquid items with a real markdown over cheap accessories.
-        priority = (-(d.get('liquidity') or 0), -(d.get('discount') or 0), d['price'])
-        pending.append((priority, key, search, size, d))
+        hot = d.get('hot_sizes') or []
+        sizes = list(dict.fromkeys(str(s) for s in d['sizes']))
+        hot = {str(s).removeprefix('EU ') for s in hot}
+        sizes.sort(key=lambda s: (s not in hot, s not in ('M','L','XL','38','39','42','43','44')))
+        for i, size in enumerate(sizes):
+            key = search + '|' + size
+            if key in cache or not re.fullmatch(r'[A-Za-z0-9., /]{1,12}', size):
+                continue
+            # One preferred size per product first, then rotate through the rest.
+            priority = (bool(i), not bool(d.get('flip')), -(d.get('liquidity') or 0),
+                        -(d.get('discount') or 0), i, d['price'])
+            pending.append((priority, key, search, size, d))
     until = time.monotonic() + 30
-    blocked, used = set(), 0
-    for _, key, search, size, d in sorted(pending, key=lambda x: x[:2]):
+    blocked, used, searches = set(), 0, {}
+    # A busy catalogue must not starve second sizes forever. Prefer a model already
+    # found in the comparison catalogue. Deduplicate cross-store candidates first.
+    ordered = {}
+    for entry in sorted(pending, key=lambda x: x[:2]):
+        ordered.setdefault(entry[1], entry)
+    queue = list(ordered.values())
+    if limit > 1 and len(queue) > limit and not any(x[0][0] for x in queue[:limit]):
+        known = {k.split('|')[0] for k, v in cache.items() if v.get('rows')}
+        extra = next((x for x in queue[limit:] if x[0][0] and x[2] in known), None)
+        if extra is None:
+            extra = next((x for x in queue[limit:] if x[0][0] and x[2] == queue[0][2]), None)
+        if extra is not None:
+            queue.remove(extra)
+            queue.insert(limit-1, extra)
+    for _, key, search, size, d in queue:
         if used >= limit or time.monotonic() > until:
             break
         host = urlsplit(search).hostname
@@ -90,13 +150,15 @@ def refresh(items, previous, now, limit=6, fetch=http.fetch):
             continue
         used += 1
         try:
-            if fetch is http.fetch:
-                time.sleep(1)
-            status, body = fetch(search, retries=0, timeout=5)
-            if status != 200:
-                blocked.add(host)
-                continue
-            url = product_url(search, body, size)
+            if search not in searches:
+                if fetch is http.fetch:
+                    time.sleep(1)
+                status, body = fetch(search, retries=0, timeout=5)
+                if status != 200:
+                    blocked.add(host)
+                    continue
+                searches[search] = body
+            url = product_url(search, searches[search], size)
             rows = []
             if url:
                 if fetch is http.fetch:
@@ -116,16 +178,21 @@ def attach(d, cache, now):
     search = query(d)
     if not search:
         return
+    all_rows = []
     for size in d.get('sizes') or []:
         entry = cache.get(search + '|' + str(size))
         if not entry or not -120 <= now-entry['at'] < TTL:
             continue
         rows = [dict(x, own=valuation7.seller(x['store']) == valuation7.seller(d['url']))
                 for x in entry['rows'] if x['brand'] == d['brand'] and x['sku'] == d['sku'] and x['size'] == size]
-        if rows:
-            d['comparisons'] = rows
-            # A lower, size-specific asking price can only reduce an estimate.
-            rivals = [r['price'] for r in rows if not r['own']]
-            if rivals:
-                d['retail_ceiling'] = min(rivals)
-            return
+        for x in rows:
+            if x['own'] and x['store'] != (urlsplit(d['url']).hostname or '').removeprefix('www.'):
+                # Same group: cannot corroborate value, but its cheaper storefront can undercut us.
+                x['alternate'] = True
+            if -120 <= now-x['at'] < TTL:
+                all_rows.append(x)
+    if all_rows:
+        d['comparisons'] = sorted(all_rows, key=lambda x: (x['price'], x['size']))
+        rivals = [r['price'] for r in all_rows if not r['own'] or r.get('alternate')]
+        if rivals:
+            d['retail_ceiling'] = min(rivals)

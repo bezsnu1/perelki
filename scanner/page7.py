@@ -13,7 +13,7 @@ FIELDS = ('id', 'domain', 'brand', 'title', 'url', 'price', 'original', 'discoun
           'resell_score', 'net_profit_pln', 'roi_pct', 'margin_pct', 'resell_gross_pln', 'resell_base_pln', 'total_buy_cost_pln',
           'selling_costs_pln', 'platform_fee_pln', 'negotiation_buffer_pln', 'packaging_pln', 'return_risk_pln', 'return_risk_tier',
           'return_risk_label', 'resell_platform', 'resell_source', 'platform_profits', 'size_tier', 'size_score', 'hot_sizes',
-          'mid_sizes', 'brick_sizes', 'size_note', 'condition_grade', 'flip', 'evidence', 'comparisons', 'traps', 'trap_codes', 'risk_level', 'is_risky',
+          'mid_sizes', 'brick_sizes', 'size_note', 'condition_grade', 'basis', 'sku_at', 'flip', 'evidence', 'comparisons', 'traps', 'trap_codes', 'risk_level', 'is_risky',
           'confidence_score', 'confidence_label', 'resell_label', 'sku_cache_used')
 
 
@@ -78,6 +78,18 @@ def _health(feeds, items):
     return dict(top_domains=top, nodes=nodes, coverage=coverage)
 
 
+def gap_scenario(row):
+    # Test the discount from an independent retail ask, then stress the resale estimate.
+    from .flip_margin import margin
+    first, second = row['shops'][:2]
+    sell = round(second['price'] * .85, 2)
+    result = margin(dict(price=first['price'], fee=first['fee'], domain=first['store'],
+                         shoe=row['url'].startswith('https://butoteka.pl/'), resell_gross_pln=sell),
+                    min_net=resell_radar.MIN_NET, min_roi=resell_radar.MIN_ROI)
+    return dict(row, scenario=dict(listing=sell, reduced=result['stress_sell'], net=result['stress_net'],
+                                  roi=result['stress_roi'], meets=result['stress_sell'] >= result['target_sell']))
+
+
 def render(feeds,cfg,site,now):
     path=Path(site)
     path.mkdir(parents=True,exist_ok=True)
@@ -90,7 +102,8 @@ def render(feeds,cfg,site,now):
     for feed in feeds:
         if feed.get('node') == 'cloud' and 'gaps' in feed and feed['stamp'] >= latest:
             latest, gaps = feed['stamp'], feed['gaps']
-    gaps = [x for x in gaps if -120 <= now-x['at'] < 21600]
+    gaps = [gap_scenario(x) for x in gaps if -120 <= now-x['at'] < 21600 and len(x.get('shops') or []) >= 2]
+    gaps.sort(key=lambda x: (not x['scenario']['meets'], -x['scenario']['net']))
     # Browser health comes only from the last laptop run. A page rebuild cannot refresh Lens.
     last = max((f for f in feeds if f.get('node') == 'laptop' and not f.get('fast')),
                key=lambda f: f.get('stamp') or 0, default={})
