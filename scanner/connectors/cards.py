@@ -935,7 +935,7 @@ def parse_intersport(body: str, store: dict, fx: dict, base_url: str) -> list[Of
             price, orig = reg, None
         if price <= 0:
             continue
-        raw_sz = str(row.get("sizes_str") or "")
+        raw_sz = re.sub(r"\b(\d{2})\s+1/2\b", r"\1.5", str(row.get("sizes_str") or ""))
         sz = [s.strip() for s in raw_sz.split() if s.strip() and s.strip().lower() != "uni"]
         img = str(row.get("obrazekURLOrig") or "")
         if not img and row.get("picture"):

@@ -7,7 +7,7 @@ import re
 import tempfile
 import time
 from urllib.parse import unquote, urlsplit
-from . import http, history7, match7, radar7, value7, valuation7
+from . import http, history7, match7, radar7, value7, valuation7, market7
 from .connectors import deals_rss
 from .core.matching import domain_of
 from .pipeline import _fetch_all, fetch_rates, load_rules
@@ -211,7 +211,8 @@ def overlay(rec, item_id, prices):
         kinds=p.get('m') or {}
         kind=kinds.get(item_id) or (next(iter(kinds.values()),None) if rec.get('source')=='code' else None)
         if p.get('ok') and kind in ('exact','similar'):
-            links.append(dict(x,price=p['price'],match=kind,code=p.get('code') or '',name=p.get('name') or '',in_stock=True,live=True,at=p['at']))
+            links.append(dict(x,price=p['price'],match=kind,code=p.get('code') or '',name=p.get('name') or '',in_stock=True,live=True,at=p['at'],
+                              previous_price=p.get('previous_price'), previous_at=p.get('previous_at')))
         elif p.get('ok') and item_id not in kinds and rec.get('source')!='code':
             # URL byl odswiezony dla innej oferty (deduplikacja po URL w price_recheck) - nie kasuj poprawnego wpisu.
             links.append(x)
@@ -411,6 +412,7 @@ def combine(feeds,now,reserve=.1,sku_cache=None):
     peer_h=_merge_peer_history(rows,feeds,now=now)
     live_lens=_load_lens_live()
     fresh_prices=_load_store_prices()
+    price_index = market7.index_prices(fresh_prices, now)
     cache=sku_cache if sku_cache is not None else _load_sku_cache()
     if fresh_prices:
         live_lens={k:overlay(v,k,fresh_prices) if isinstance(v,dict) else v for k,v in live_lens.items()}
@@ -512,6 +514,7 @@ def combine(feeds,now,reserve=.1,sku_cache=None):
             d['currency'] = st.get('currency') or 'PLN'
             if (st.get('shipping_currency') or d['currency']) == 'PLN':
                 d.setdefault('base_fee', d.get('fee') or st.get('shipping_to_pl') or 0)
+        market7.attach_prices(d, price_index)
         d.update(valuation7.value(d,d.get('lens_live'),now,reserve))
         resell_engine.enrich_deal(d,sku_cache=cache,now=now)
     return sorted(merged,key=lambda d:(bool(d.get('is_risky')),-int(d.get('resell_score') or 0),-float(d.get('net_profit_pln') or 0.0),radar7.rank(d)))
@@ -535,6 +538,22 @@ def snapshot(node,fast,items,report,now,prev,rejected=()):
                 items=sorted(active.values(),key=radar7.rank),removed=removed)
 
 
+def store_coverage(report, stores, now):
+    coverage = {}
+    priority = {'ok': 6, 'blocked': 5, 'cooldown': 4, 'empty': 3, 'error': 2, 'shopify_rotate': 1}
+    for r in report:
+        if r['status'] not in priority:
+            continue
+        host = domain_of(stores[r['id']]['url'])
+        row = coverage.setdefault(host, dict(status=r['status'], offers=0, at=now))
+        row['offers'] += r['offers']
+        if priority[r['status']] >= priority[row['status']]:
+            row['status'] = r['status']
+            if r.get('http'):
+                row.update(http=r['http'], retry_at=r['retry_at'])
+    return coverage
+
+
 def run(base,out,site,node,fast=False,offline_data=None,limit=None,dry=False,live=True):
     started=time.time()
     base=Path(base)
@@ -546,10 +565,10 @@ def run(base,out,site,node,fast=False,offline_data=None,limit=None,dry=False,liv
     db=history7.connect(':memory:' if dry else out/'history7.db')
     stamp=int(started)
     fx=rules['fallback_rates'].copy()
-    # Krótszy cooldown sklepów (2h) zamiast 12h i natychmiastowy commit przed siecią (brak blokady SQLite!).
+    # Nie skracaj Retry-After zapisanego w poprzednim przebiegu.
     with db:
         db.execute('CREATE TABLE IF NOT EXISTS store_roi(store_id TEXT PRIMARY KEY,last_hits INTEGER,last_run INTEGER,zero_streak INTEGER)')
-        db.execute("DELETE FROM limits WHERE domain!='vinted.pl' AND until>?",(stamp+7200,))
+        db.execute("DELETE FROM limits WHERE domain!='vinted.pl' AND until<=?",(stamp,))
     blocked={d for d, in db.execute('SELECT domain FROM limits WHERE until>?',(stamp,))}
     # 3-poziomowy harmonogram (self-healing ROI):
     # - Tier 1 (fast): wyselekcjonowane szybkie outlety + RSS co 10-15 min
@@ -558,7 +577,7 @@ def run(base,out,site,node,fast=False,offline_data=None,limit=None,dry=False,liv
     PROTECTED_DOMAINS = {
         'sklep.sizeer.com', '50style.pl', 'jdsports.pl', 'nike.com', 'eastend.pl',
         'sportano.pl', 'picksport.de', 'outlet46.de', 'pepegi.eu', 'limango.pl',
-        'asphaltgold.com', 'overkillshop.com', 'slamjam.com', 'en.afew-store.com',
+        'asphaltgold.com', 'overkillshop.com', 'slamjam.com', 'afew-store.com', 'kith.com',
         'sneakersnstuff.com', 'nakedcph.com', 'rezetstore.com', 'ubierzsie.com',
         'baskets-store.com', 'selectshop.pl', 'californiaskateshop.pl', 'r-gol.com',
         'basketzone.pl', 'adrenaline.pl', 'xwearfactory.pl', '11teamsports.pl',
@@ -575,17 +594,18 @@ def run(base,out,site,node,fast=False,offline_data=None,limit=None,dry=False,liv
     # Rotacja sklepow Shopify (max 18 na lokalny skan, priorytet dla top 15 outletow EU i najstarszych):
     # chroni globalny limit IP Shopify przed masowym 429 i daje staly doplyw swiezych ofert.
     TOP_SHOPIFY = {
-        'asphaltgold.com', 'overkillshop.com', 'slamjam.com', 'en.afew-store.com',
+        'asphaltgold.com', 'overkillshop.com', 'slamjam.com', 'afew-store.com', 'kith.com',
         'ubierzsie.com', 'sneakersnstuff.com', 'nakedcph.com', 'rezetstore.com',
         'baskets-store.com', 'oneblockdown.it', 'patta.nl', 'freshcotton.com',
         'caliroots.com', 'footdistrict.com', 'urbanexcess.com',
     }
     shopify_skip = set()
-    if offline_data is None and limit is None and node == 'laptop':
+    if offline_data is None and limit is None:
         last_runs = dict(db.execute('SELECT store_id, last_run FROM store_roi').fetchall())
         sh_cands = [
-            s for s in stores.values()
-            if s.get('connector') == 'shopify' and domain_of(s['url']) not in blocked and s['id'] not in tier3_skip
+            s for s in stores.values() if s.get('connector') == 'shopify'
+            and (node == 'laptop' or domain_of(s['url']) in TOP_SHOPIFY)
+            and domain_of(s['url']) not in blocked and s['id'] not in tier3_skip
         ]
         # Po max 1 sklepie na domene Shopify w jednym przebiegu (najwazniejsze domeny najpierw, potem najdawniej skanowane).
         sh_cands.sort(key=lambda s: (
@@ -595,7 +615,7 @@ def run(base,out,site,node,fast=False,offline_data=None,limit=None,dry=False,liv
         ))
         chosen_doms = set()
         kept_sh = set()
-        sh_cap = 6 if fast else 18
+        sh_cap = 6 if fast else (18 if node == 'laptop' else len(sh_cands))
         for s in sh_cands:
             d = domain_of(s['url'])
             if d in chosen_doms:
@@ -609,7 +629,8 @@ def run(base,out,site,node,fast=False,offline_data=None,limit=None,dry=False,liv
     for s in stores.values():
         if domain_of(s['url']) in blocked or s['id'] in tier3_skip or s['id'] in shopify_skip:
             continue
-        if node == 'laptop' and s.get('connector') == 'shopify':
+        if (s.get('connector') == 'shopify' and offline_data is None
+                and (node == 'laptop' or domain_of(s['url']) in TOP_SHOPIFY)):
             s = dict(s, max_pages=1)
         todo.append(s)
     todo = todo[:limit]
@@ -640,13 +661,16 @@ def run(base,out,site,node,fast=False,offline_data=None,limit=None,dry=False,liv
                 state='shopify_rotate'
             elif str(error) in ('401','403','429'):
                 state='blocked'
-                db.execute("INSERT OR REPLACE INTO limits VALUES(?,?)",(domain_of(s['url']),stamp+cooldown_s))
+                until = max(int(time.time()) + cooldown_s, http.refusal(s['url'])[1])
+                db.execute("INSERT OR REPLACE INTO limits VALUES(?,?)",(domain_of(s['url']),until))
             elif oo:
                 state='ok'
                 all_offers.extend(oo)
             else:
                 state='error' if error else 'empty'
             report.append(dict(id=s['id'],status=state,offers=len(oo),seconds=secs))
+            if state == 'blocked':
+                report[-1].update(http=int(error), retry_at=until)
         db.commit()
         offers=unique(all_offers,stores)
         now=int(time.time())
@@ -684,6 +708,8 @@ def run(base,out,site,node,fast=False,offline_data=None,limit=None,dry=False,liv
                 prices=db.execute('SELECT count(*) FROM prices').fetchone()[0],vinted=stats,
                 fx='NBP' if rates else 'test' if offline_data else 'zapasowy',
                 seconds=round(time.time()-started,1),stamp=now)
+        # Keep aggregated diagnostics, never raw page contents or response headers.
+        summary['coverage'] = store_coverage(report, stores, now)
         name=node+('-fast' if fast else '-full')
         feedpath=out/'feeds7'/(name+'.json')
         prev=json.loads(feedpath.read_bytes()) if feedpath.exists() else {}

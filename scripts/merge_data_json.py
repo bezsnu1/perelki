@@ -103,6 +103,13 @@ def merge_lens_record(ours: dict, theirs: dict, now: int) -> dict:
         winner, loser = (theirs, ours) if t_s >= w_s else (ours, theirs)
 
     merged = dict(winner)
+    if merged.get("source") == "code":
+        for candidate in (loser.get("visual"), loser):
+            if not isinstance(candidate, dict) or not candidate.get("stores") or candidate.get("source") == "code":
+                continue
+            at = _int(candidate.get("stamp"))
+            if at > _int((merged.get("visual") or {}).get("stamp")) and -120 <= now - at < 259200:
+                merged["visual"] = dict(stamp=at, stores=candidate["stores"][:12])
     for try_field in ("code_try", "lens_try"):
         best_try = max(_int(ours.get(try_field)), _int(theirs.get(try_field)))
         if best_try:
@@ -202,7 +209,7 @@ def merge_store_record(ours: dict, theirs: dict) -> dict:
 
     merged = dict(winner)
     # Zachowaj mapowanie item_id -> match z obu maszyn, jesli oba odczyty byly ok=True.
-    if winner.get("ok") and loser.get("ok"):
+    if winner.get("ok") and loser.get("ok") and winner.get("code") == loser.get("code"):
         m_merged = {}
         if isinstance(loser.get("m"), dict):
             m_merged.update(loser["m"])

@@ -1,7 +1,7 @@
 from collections import Counter
 import json
 from pathlib import Path
-from . import valuation7, resell_radar
+from . import valuation7, resell_radar, market7
 from .engine7 import combine, write_json
 
 # Tylko tyle danych trafia na strone. Reszta zostaje w deals.json.
@@ -17,9 +17,13 @@ FIELDS = ('id', 'domain', 'brand', 'title', 'url', 'price', 'original', 'discoun
           'confidence_score', 'confidence_label', 'resell_label', 'sku_cache_used')
 
 
-def _slim(d):
+def _slim(d, now=None):
     out = {k: d[k] for k in FIELDS if d.get(k) is not None and d[k] is not False and d[k] not in ('', [], {})}
     out['history'] = {k: v for k, v in (d.get('history') or {}).items() if k in ('drop', 'prev', 'low30') and v}
+    if now is not None:
+        previews = market7.visual_prices(d, now)
+        if previews:
+            out['previews'] = previews
     rec = d.get('lens_live') or {}
     if rec:
         out['check'] = {k: v for k, v in dict(at=rec.get('stamp'), n=rec.get('count'), src=rec.get('source') or 'lens',
@@ -61,7 +65,12 @@ def _health(feeds, items):
         )
     top = [dict(domain=dom, active=cnt, grade_a=grade_a.get(dom, 0))
            for dom, cnt in by_dom.most_common(25)]
-    return dict(top_domains=top, nodes=nodes)
+    coverage = {}
+    for feed in feeds:
+        for host, row in ((feed.get('summary') or {}).get('coverage') or {}).items():
+            if row.get('at', 0) > coverage.get(host, {}).get('at', 0):
+                coverage[host] = row
+    return dict(top_domains=top, nodes=nodes, coverage=coverage)
 
 
 def render(feeds,cfg,site,now):
@@ -69,7 +78,7 @@ def render(feeds,cfg,site,now):
     path.mkdir(parents=True,exist_ok=True)
     items=combine(feeds,now,cfg['buffer'])
     resell_radar.enrich(items, now)
-    data={'items':[_slim(d) for d in items],'stamp':now,'links':cfg['manual'],'reserve':cfg['buffer'],
+    data={'items':[_slim(d, now) for d in items],'stamp':now,'links':cfg['manual'],'reserve':cfg['buffer'],
           'nodes':{f['node']+('-fast' if f['fast'] else '-full'):f['stamp'] for f in feeds},
           'rules':{'trap':valuation7.TRAP_BELOW,'hero':valuation7.SURE_FROM[True],'shoe':60,'other':valuation7.SURE_FROM[False],'thin':valuation7.THIN_FROM},
           'checks':_checks(items),'resell_stats':_resell_stats(items),'health':_health(feeds,items)}

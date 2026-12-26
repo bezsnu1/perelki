@@ -12,8 +12,8 @@ def deal(**fields):
     d = dict(price=100, fee=20, free=200, url="https://outlet.pl/item", source_type="store",
              brand="Nike", sku="DD1391-100", proof="code", exact_n=1, resell_source="code",
              sizes=["42"], check="confirmed", size_tier="HOT", liquidity=55, condition_grade="DS",
-             stamp=NOW, read=NOW, lens_live=dict(stamp=NOW), resell_gross_pln=200, sure=True, confidence_score=80,
-             shops=[dict(kind="exact", live=True, url="https://inny.pl/item", price=250, at=NOW)])
+             stamp=NOW, read=NOW, lens_live=dict(stamp=NOW), resell_gross_pln=310, sure=True, confidence_score=80,
+             shops=[dict(kind="exact", live=True, url="https://inny.pl/item", price=400, at=NOW)])
     return dict(d, **fields)
 
 
@@ -24,10 +24,10 @@ def assess(**fields):
 class RadarTest(unittest.TestCase):
     def test_exact_is_a_comparison_not_a_sale(self):
         f = assess()
-        self.assertEqual((f["level"], f["cost"], f["stress_net"]), ("exact", 120, 32.8))
+        self.assertEqual((f["level"], f["cost"], f["stress_net"]), ("exact", 120, 120.69))
         self.assertEqual(f["reference"]["store"], "inny.pl")
         self.assertEqual(f["expires"], NOW + 21600)
-        self.assertEqual(assess(shops=[], peers=[dict(url="https://inny.pl/x", price=230, direct=True,
+        self.assertEqual(assess(shops=[], peers=[dict(url="https://inny.pl/x", price=400, direct=True,
                                                      at=NOW)])["level"], "exact")
 
     def test_no_inflated_confidence(self):
@@ -63,8 +63,8 @@ class RadarTest(unittest.TestCase):
 
     def test_required_listing_meets_both_targets_to_one_cent(self):
         for price in (100, 300):
-            f = margin(deal(price=price), min_net=25, min_roi=20)
-            target = max(25, f["cost"] * .20)
+            f = margin(deal(price=price), min_net=100, min_roi=30)
+            target = max(100, f["cost"] * .30)
             def profit(sale):
                 return calculate_profit(price, sale, inbound_shipping_pln=f["cost"]-price,
                                         domain="outlet.pl")["net_profit_pln"]
@@ -81,6 +81,20 @@ class RadarTest(unittest.TestCase):
                      dict(url="javascript:void(0)"), dict(kit=True), dict(confidence_score=49)):
             with self.subTest(diff=diff):
                 self.assertIsNone(assess(**diff))
+
+    def test_reject_old_threshold_and_small_roi(self):
+        self.assertIsNone(assess(resell_gross_pln=200))
+        self.assertIsNone(assess(price=500, resell_gross_pln=780))
+        self.assertIsNotNone(assess(price=500, resell_gross_pln=860, shops=[]))
+
+    def test_discovery_does_not_claim_profit(self):
+        d = dict(price=50, original=350, resell_gross_pln=180, sku="", resell_source="guess",
+                 image="https://example.pl/a.jpg")
+        found = assess(**d)
+        self.assertEqual(found["level"], "research")
+        self.assertNotIn("stress_net", found)
+        self.assertIsNone(assess(**dict(d, original=150)))
+        self.assertIsNone(assess(**dict(d, image="")))
 
     def test_expired_data_is_cleared_on_refresh(self):
         item = deal()

@@ -271,3 +271,22 @@ test('StoreSmokeMatrix: raport Markdown zawiera wszystkie 3 sekcje tierów, 43 s
     assert.ok(guideText.includes(`\`${s.id}\``), `AG_ANTIBOT_PROXY_GUIDE.md musi dokumentować sklep ${s.id}`);
   }
 });
+
+test('Shopify 429 pauses other catalog probes without suppressing independent stores', async () => {
+  const config = JSON.parse(fs.readFileSync(LOCAL_STORES_JSON, 'utf8'));
+  config.stores = config.stores.filter(x => ['sns_eu','asphaltgold_eu','intersport_pl'].includes(x.id));
+  const calls = [];
+  const report = await matrix.runSmokeDiagnostics({
+    source: 'config', configObj: config, dryRun: false, concurrency: 3,
+    fetchFn: async url => {
+      calls.push(url);
+      return url.includes('products.json') ?
+        { status: 429, headers:{'retry-after':'90'}, text:async()=>'' } :
+        { status: 200, headers:{'content-type':'text/html'}, text:async()=>'<html>Sale</html>' };
+    },
+  });
+  assert.equal(calls.length, 2);
+  assert.equal(report.probeStats.skipped, 1);
+  assert.equal(report.results.find(x=>x.probe?.httpStatus===429).probe.retryAfter,'90');
+  assert.ok(calls.some(url=>url.includes('intersport.pl')));
+});

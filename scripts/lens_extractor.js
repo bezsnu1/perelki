@@ -243,7 +243,15 @@ function extractPerelkiMarket(brandWord, srcDom, isShop, garment, ownSku) {
   }
   const [sku, sku_votes] = Object.entries(votes).sort((a, b) => (b[1] - a[1]) || a[0].localeCompare(b[0]))[0] || ['', 0];
 
-  const pool = isShop ? (brandHits.length >= 2 ? brandHits : allHits) : (brandHits.length >= 2 ? brandHits : []);
+  const candidates = isShop ? (brandHits.length >= 2 ? brandHits : allHits) : (brandHits.length >= 2 ? brandHits : []);
+  // The same merchant may have several sponsored results. One vote per seller.
+  const merchants = new Map();
+  for (const x of candidates) {
+    const key = sellerOf(x.store.toLowerCase().replace(/\s+/g,'')).replace(/\.(?:pl|com|de|eu)$/,'').replace(/[^a-z0-9]/g,'');
+    if (!key || key === 'sklep') continue;
+    if (!merchants.has(key) || merchants.get(key).price > x.price) merchants.set(key, x);
+  }
+  const pool = [...merchants.values()];
   if (!pool.length) {
     return {
       count: 0, low: 0, p25: 0, median: 0,
@@ -279,7 +287,7 @@ function extractPerelkiMarket(brandWord, srcDom, isShop, garment, ownSku) {
   const spread = anchorP25 > 0 ? Math.round((anchorMed / anchorP25) * 100) / 100 : 9.9;
 
   let confidence = 'low';
-  if ((isShop && st.n >= 3 && spread <= 1.85) || (brandHits.length >= 4 && tst.n >= 2 && spread <= 1.75)) {
+  if ((isShop && st.n >= 3 && spread <= 1.85) || (st.n >= 4 && tst.n >= 2 && spread <= 1.75)) {
     confidence = 'high';
   } else if (st.n >= 3 && (tst.n >= 1 || isShop) && spread <= 2.25) {
     confidence = 'medium';
@@ -298,7 +306,7 @@ function extractPerelkiMarket(brandWord, srcDom, isShop, garment, ownSku) {
     sku,
     sku_votes,
     source: isShop ? 'shopping_sku' : 'lens',
-    stores: clean.slice(0, 4).map(({ store, price, trusted: tr }) => ({ store, price, trusted: tr })),
+    stores: clean.slice(0, 12).map(({ store, price, trusted: tr }) => ({ store, price, trusted: tr })),
     matched_urls: topUrls,
   };
 }

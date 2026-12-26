@@ -234,6 +234,16 @@ class LensExtractorJsRegressionTests(unittest.TestCase):
         )
         self.assertEqual(res_j["matched_urls"][0]["lens_price"], 399)
 
+    def test_lens_merchants_get_one_vote_each(self):
+        body = "Dopasowania wizualne\n" + "".join(
+            f"adidas Bluza IN8145\n{price} zł\n{store}\n"
+            for price, store in [(195,"Sizeer"),(199,"Sizeer"),(230,"Sportano"),(240,"Zalando")])
+        r = _run_js_extractor("lens_extractor.js", "extractPerelkiMarket('adidas','outlet.pl',false,'hoodie','IN8145')",
+                              body, [])
+        self.assertEqual(r["count"], 3)
+        self.assertEqual([x["price"] for x in r["stores"] if x["store"] == "Sizeer"], [195])
+        self.assertNotEqual(r["confidence"], "high")
+
     def test_trusted_and_brand_sku_voting_in_lens_extractor(self):
         # Prawdziwe adidas IN8145 musi przejsc; SS2025/EU2025/221226 odrzucone; shop8abc.pl nie jest trusted
         body = "Dopasowania wizualne\nSS2025 SS2025 SS2025 EU2025 221226 221226\nadidas Koszulka IN8145\nadidas Koszulka IN8145\n"

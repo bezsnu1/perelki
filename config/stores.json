@@ -294,8 +294,8 @@
       "rateLimitMs": 1100,
       "extraction": "catalog_json+json_ld+gtm_html",
       "urls": [
-        "https://www.intersport.pl/wyprzedaz/obuwie.html",
-        "https://www.intersport.pl/wyprzedaz/odziez.html"
+        "https://www.intersport.pl/obuwie/_nike/wyprzedaz/",
+        "https://www.intersport.pl/odziez/bluzy/wyprzedaz/"
       ],
       "notes": "Czeste wyprzedaze sezonowe Salomon XT-6/Speedcross, Asics Gel, Nike Air Max i adidas."
     },
@@ -618,7 +618,7 @@
       "rateLimitMs": 1100,
       "extraction": "shopify_json+json_ld+html",
       "urls": [
-        "https://en.afew-store.com/collections/sale/products.json?limit=100"
+        "https://en.afew-store.com/collections/mens-sale/products.json?limit=100"
       ],
       "notes": "Niemiecki top boutique (Dusseldorf) — Shopify JSON, silne markdowny na Asics, NB, Salomon i Nike."
     },
@@ -635,8 +635,8 @@
       "rateLimitMs": 1200,
       "extraction": "catalog_json+json_ld+html",
       "urls": [
-        "https://www.43einhalb.com/en/sale/sneakers",
-        "https://www.43einhalb.com/en/sale/apparel"
+        "https://www.43einhalb.com/sale-sneaker",
+        "https://www.43einhalb.com/sale"
       ],
       "notes": "Kultowy sklep niemiecki — bardzo dobre ceny na NB 2002R/9060/1906R, Asics Gel-Kayano 14 i adidas."
     },
@@ -670,7 +670,7 @@
       "rateLimitMs": 1200,
       "extraction": "shopify_json+json_ld+html",
       "urls": [
-        "https://www.nakedcph.com/collections/sale/products.json?limit=100"
+        "https://www.nakedcph.com/collections/sale-apparel/products.json?limit=100"
       ],
       "notes": "Skandynawski boutique (topowe rozmiary damskie EU 37.5-40 i unisex: Samba, Gazelle, NB 530/9060, Salomon)."
     },
@@ -687,7 +687,7 @@
       "rateLimitMs": 1300,
       "extraction": "shopify_json+json_ld+html",
       "urls": [
-        "https://eu.kith.com/collections/sale/products.json?limit=100"
+        "https://eu.kith.com/collections/footwear-sale/products.json?limit=100"
       ],
       "notes": "Europejski oddzial Kith — Shopify JSON, limitowane pary Asics, New Balance, Salomon, Nike i Jordan."
     },
@@ -775,7 +775,7 @@
       "rateLimitMs": 1200,
       "extraction": "shopify_json+json_ld+html",
       "urls": [
-        "https://www.slamjam.com/collections/sale-footwear/products.json?limit=100"
+        "https://slamjam.com/collections/for-promos-only-sale-items-with-drop-exclusions/products.json?limit=100"
       ],
       "notes": "Mediolanski Tier-0 boutique UE (0% cla) — topowe przeceny na Salomon XT-6, Asics Gel-Kayano 14, NB i Nike."
     },

@@ -84,6 +84,9 @@ def shop_links(d: dict, rec: dict | None, now: int) -> list[dict]:
         if kind == 'similar' and match7.misfit(str(e.get('name') or ''), url, d.get('title', ''), d.get('garment', ''), d.get('gender', '')):
             continue
         row = dict(store=str(e.get('store') or host), price=round(price), url=url, kind=kind, live=bool(e.get('live')), at=at)
+        previous, previous_at = _num(e.get('previous_price')), _num(e.get('previous_at'))
+        if 0 < previous <= 2500 and previous != row['price'] and 0 < previous_at < at:
+            row.update(previous_price=previous, previous_at=int(previous_at))
         if kind == 'exact' and not sells_in_poland(url):
             row['note'] = 'zagranica'
         rank = (kind != 'exact', not row['live'], row['price'])
@@ -199,7 +202,7 @@ def value(d: dict, rec: dict | None, now: int, reserve: float = 0.1) -> dict:
         floor = min(anchor, NEAR_LOW * (_num((rec or {}).get('low')) or anchor))
         if not d.get('sku') and not d.get('hype_line'):      # "Champion Bluza" bez kodu i modelu: kupujący wybierze najtańszą podobną
             floor = min(floor, similar_low(links) or floor)
-    out = dict(shops=links[:5], exact_n=len(exact), seen_n=len(set(seen) - set(exact)), proof=proof, lens_confidence=conf,
+    out = dict(shops=links[:12], exact_n=len(exact), seen_n=len(set(seen) - set(exact)), proof=proof, lens_confidence=conf,
                lens_anchor=round(anchor), lens_med=round(med), lens_resale=None, lens_resale_max=None, lens_profit=None, lens_profit_max=None, sure=False,
                clash=other_code(d, rec) if proof == 'lens' else '')
     hero = d.get('brand') in HERO

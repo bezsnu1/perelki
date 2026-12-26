@@ -13,7 +13,7 @@ from urllib.parse import quote, quote_plus
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from scanner import engine7, match7, value7
+from scanner import engine7, match7, value7, resell_radar
 
 _HERO_BRANDS = {"Nike", "Jordan", "adidas"}
 _CDN_BLOCKED_DOMAINS = {"50style.pl", "sklep.sizeer.com", "jdsports.pl", "butysportowe.pl"}
@@ -192,14 +192,18 @@ def pick_candidates(top_n: int = 24, max_age_s: int = 86400, upgrade_noisy: bool
     by_code = _share_code_tries(items, existing)
     queue = []
     for it in items:
-        if not _is_worth_candidate(it):
+        flip = resell_radar.assess(it, now)
+        if it.get("is_risky") or not (flip or _is_worth_candidate(it)):
             continue
         rec = _record_for(it, existing, by_code)
         mode = _next_mode(it, rec, now, max_age_s)
         if not mode:
             continue
         hero = it.get("brand") in _HERO_BRANDS
+        # Find unpriced bargains across all brands before refreshing generic hits.
         queue.append(((
+            0 if flip and flip["level"] == "research" else 1 if flip else 2,
+            -(flip or {}).get("priority", 0),
             0 if hero and it.get("source_type") != "local" else (1 if hero else 2),
             1 if _has_price(rec) else 0,
             -((it.get("est_mid") or 0) + (20 if it.get("est_grade") in ("A", "B") else 0) + (10 if mode == "code" else 0)),
@@ -210,8 +214,8 @@ def pick_candidates(top_n: int = 24, max_age_s: int = 86400, upgrade_noisy: bool
         brand, dom, sku = it.get("brand", ""), (it.get("domain") or "").lower(), _code_of(it)
         img = (it.get("image") or "").strip()
         sku_q = _fmt_sku_query(brand, sku) if sku else ""
-        # Jeden kolor danego modelu na przebieg, reszta w nastepnych.
-        token = mode + "|" + (brand + match7.split_code(brand, sku)[0] if mode == "code" else img)
+        # Jeden wariant kolorystyczny tylko raz. Różne kolory miewają różne ceny.
+        token = mode + "|" + (brand + match7.norm_code(sku) if mode == "code" else img)
         if token in seen:
             continue
         seen.add(token)
@@ -236,6 +240,12 @@ def merge_record(old: dict | None, new: dict, now: int) -> dict:
         tries["lens_try"] = int(old.get("stamp") or 0)
     tries[field] = now
     by_code = old.get("source") == "code" and _has_price(old)
+    # A fresh SKU result supersedes a visual estimate but its merchant list remains useful.
+    visual = old.get("visual") if by_code else old
+    if by_code and field == "lens_try" and new.get("stores"):
+        return dict(old, visual=dict(stamp=now, stores=new["stores"][:12]), **tries)
+    if field == "code_try" and visual and visual.get("stores") and _has_price(new):
+        new = dict(new, visual=dict(stamp=visual.get("stamp"), stores=visual["stores"][:12]))
     if _has_price(old) and (not _has_price(new) or (by_code and field == "lens_try")):
         return dict(old, **tries)
     return dict(new, stamp=now, **tries)

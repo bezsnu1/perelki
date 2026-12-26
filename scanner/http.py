@@ -13,6 +13,8 @@ Optymalizacje pod duza skale (200+ zrodel):
 from __future__ import annotations
 
 import gzip
+import math
+from email.utils import parsedate_to_datetime
 import http.client
 import os
 import sqlite3
@@ -195,6 +197,32 @@ _SHARED_SERVER = {"sportspar.de": "sportspar", "sportrabat.pl": "sportspar"}
 PER_MINUTE = 60
 _TURNS: dict[str, deque] = {}
 _TURNS_LOCK = threading.Lock()
+_REFUSALS: dict[str, tuple[int, int]] = {}
+
+
+def _record_refusal(url, status, retry_after=None):
+    if status not in (401, 403, 429):
+        return
+    host = (urllib.parse.urlsplit(url).hostname or "").removeprefix("www.")
+    now = time.time()
+    until = math.ceil(now + (60 if status == 429 else 3600))
+    if retry_after:
+        raw = str(retry_after).strip()
+        try:
+            requested = now + int(raw) if raw.isdecimal() else parsedate_to_datetime(raw).timestamp()
+            until = max(until, math.ceil(requested))
+        except (ValueError, TypeError, OverflowError, OSError):
+            pass
+    with _TURNS_LOCK:
+        if until > _REFUSALS.get(host, (0, 0))[1]:
+            _REFUSALS[host] = (status, until)
+
+
+def refusal(url):
+    host = (urllib.parse.urlsplit(url).hostname or "").removeprefix("www.")
+    with _TURNS_LOCK:
+        status, until = _REFUSALS.get(host, (0, 0))
+        return (status, until) if until > time.time() else (0, 0)
 
 
 def _wait_turn(url: str) -> None:
@@ -287,6 +315,7 @@ def _fetch_keepalive(
         if "charset=" in ct.lower():
             cs = ct.lower().split("charset=", 1)[1].split(";", 1)[0].strip().strip('"')
         resp_hdrs = {
+            "retry-after": resp.getheader("Retry-After") or "",
             "etag": resp.getheader("ETag") or "",
             "last-modified": resp.getheader("Last-Modified") or "",
         }
@@ -328,7 +357,7 @@ def _fetch_once(
             body = ""
         finally:
             e.close()
-        return e.code, body, {}
+        return e.code, body, {"retry-after": e.headers.get("Retry-After", "") if e.headers else ""}
     except Exception as e:
         return f"ERR: {type(e).__name__}: {e}"[:200], "", {}
 
@@ -387,6 +416,9 @@ def fetch(
         _CACHE_STATS["requests"] += 1
 
     _wait_turn(url)
+    blocked, _ = refusal(url)
+    if blocked:
+        return blocked, ""
     sess = _get_curl_session()
     if sess is not None:
         try:
@@ -394,6 +426,9 @@ def fetch(
             if cond_headers:
                 hdrs.update(cond_headers)
             r = sess.get(url, headers=hdrs, timeout=timeout)
+            if r.status_code in (401, 403, 429):
+                _record_refusal(url, r.status_code, r.headers.get("Retry-After"))
+                return r.status_code, ""
             if r.status_code == 304 and c_body:
                 with _CACHE_LOCK:
                     _CACHE_STATS["revalidated_304"] += 1
@@ -418,6 +453,8 @@ def fetch(
         time.sleep(RETRY_DELAY)
         status, body, resp_hdrs = _fetch_once(url, timeout, accept_json, cond_headers or None)
 
+    if status in (401, 403, 429):
+        _record_refusal(url, status, resp_hdrs.get("retry-after"))
     if status == 304 and c_body:
         with _CACHE_LOCK:
             _CACHE_STATS["revalidated_304"] += 1

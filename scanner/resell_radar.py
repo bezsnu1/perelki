@@ -7,8 +7,8 @@ from urllib.parse import urlsplit
 from . import match7, valuation7
 from .flip_margin import margin
 
-MIN_NET = 25
-MIN_ROI = 20
+MIN_NET = 100
+MIN_ROI = 30
 MAX_STOCK_AGE = 6 * 3600
 MAX_REFERENCE_AGE = 24 * 3600
 
@@ -63,19 +63,30 @@ def assess(d, now):
     if isinstance(fee, bool) or not isinstance(fee, (float, int)) or not math.isfinite(fee) or fee < 0:
         return None
     values = margin(d, min_net=MIN_NET, min_roi=MIN_ROI)
-    if values["cost"] <= 0 or values["stress_net"] < MIN_NET or values["stress_sell"] < values["target_sell"]:
+    if values["cost"] <= 0:
+        return None
+    meets = values["stress_net"] >= MIN_NET and values["stress_sell"] >= values["target_sell"]
+    # A deep discount only earns a place in the research queue. A list price is not a resale quote.
+    original = valuation7._num(d.get("original"))
+    discovery = (math.isfinite(original) and 0 < valuation7._num(d.get("price")) <= .35 * original
+                 and values["target_sell"] <= .62 * original and values["stress_net"] > 0
+                 and (d.get("sku") or _safe_link(d.get("image"))))
+    if not meets and not discovery:
         return None
 
     exact = _exact(d, now)
     src = d.get("resell_source")
-    if src == "code" and exact and d.get("sure") and (d.get("confidence_score") or 0) >= 60:
+    if src in ("guess", "sku_cache_style", "peer_market") and (discovery or (meets and d.get("sku"))):
+        level = "research"
+        reason = "Sprawdź kod i cenę" if d.get("sku") else "Sprawdź zdjęcie w Google Lens"
+    elif not meets:
+        return None
+    elif src == "code" and exact and d.get("sure") and (d.get("confidence_score") or 0) >= 60:
         level, reason = "exact", "Ten sam kod w innym sklepie"
     elif src in ("lens", "lens+sku_cache", "code", "sku_cache") and (d.get("confidence_score") or 0) >= 50:
         level = "verify"
         reason = {"lens": "Zdjęcie • sprawdź wariant", "lens+sku_cache": "Zdjęcie i historia ceny",
                   "code": "Kod • zweryfikuj cenę i wariant", "sku_cache": "Historyczna cena SKU"}[src]
-    elif d.get("sku") and src in ("guess", "sku_cache_style", "peer_market"):
-        level, reason = "research", "Brak porównania • sprawdź kod"
     else:
         return None
     expires = min(stamp, read) + MAX_STOCK_AGE
@@ -91,6 +102,8 @@ def assess(d, now):
         result.update(priced_at=at, expires=min(expires, at + valuation7.MAX_AGE))
     # No projected profit in the unpriced queue. Show the listing price needed for the target instead.
     if level == "research":
+        result["priority"] = round((d.get("liquidity") or 0) + min(60, values["stress_net"] / 2)
+                                   + (12 if d.get("sku") else 0) + min(15, (d.get("history") or {}).get("drop") or 0))
         for key in ("net", "stress_net", "stress_roi", "stress_sell"):
             result.pop(key)
     return result

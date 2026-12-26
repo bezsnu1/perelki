@@ -124,7 +124,7 @@
       currency: 'EUR',
       extraction: 'shopify_json+json_ld+html',
       defaultRateLimitMs: 1100,
-      sampleUrl: 'https://en.afew-store.com/collections/sale/products.json?limit=100',
+      sampleUrl: 'https://en.afew-store.com/collections/mens-sale/products.json?limit=100',
       tier: 1,
       protectionProfile: 'Shopify CDN (public products.json)',
       requiredTuning: ['Standardowy GET JSON', 'Limit ≥1100 ms'],
@@ -154,7 +154,7 @@
       currency: 'EUR',
       extraction: 'shopify_json+json_ld+html',
       defaultRateLimitMs: 1200,
-      sampleUrl: 'https://www.nakedcph.com/collections/sale/products.json?limit=100',
+      sampleUrl: 'https://www.nakedcph.com/collections/sale-apparel/products.json?limit=100',
       tier: 1,
       protectionProfile: 'Shopify CDN (public products.json)',
       requiredTuning: ['Standardowy GET JSON', 'Limit ≥1200 ms'],
@@ -169,7 +169,7 @@
       currency: 'EUR',
       extraction: 'shopify_json+json_ld+html',
       defaultRateLimitMs: 1300,
-      sampleUrl: 'https://eu.kith.com/collections/sale/products.json?limit=100',
+      sampleUrl: 'https://eu.kith.com/collections/footwear-sale/products.json?limit=100',
       tier: 1,
       protectionProfile: 'Shopify Plus EU (public products.json)',
       requiredTuning: ['Standardowy GET JSON', 'Spokojne tempo ≥1300 ms'],
@@ -199,7 +199,7 @@
       currency: 'EUR',
       extraction: 'shopify_json+json_ld+html',
       defaultRateLimitMs: 1200,
-      sampleUrl: 'https://www.slamjam.com/collections/sale-footwear/products.json?limit=100',
+      sampleUrl: 'https://slamjam.com/collections/for-promos-only-sale-items-with-drop-exclusions/products.json?limit=100',
       tier: 1,
       protectionProfile: 'Shopify Plus IT (public products.json)',
       requiredTuning: ['Standardowy GET JSON', 'Limit ≥1200 ms'],
@@ -216,7 +216,7 @@
       currency: 'EUR',
       extraction: 'catalog_json+json_ld+html',
       defaultRateLimitMs: 1200,
-      sampleUrl: 'https://www.43einhalb.com/en/sale/sneakers',
+      sampleUrl: 'https://www.43einhalb.com/sale-sneaker',
       tier: 1,
       protectionProfile: 'Standard SSR + JSON-LD',
       requiredTuning: ['Accept-Language: en-GB,en;q=0.9', 'Limit ≥1200 ms'],
@@ -308,7 +308,7 @@
       currency: 'PLN',
       extraction: 'catalog_json+json_ld+gtm_html',
       defaultRateLimitMs: 1100,
-      sampleUrl: 'https://www.intersport.pl/wyprzedaz/obuwie.html',
+      sampleUrl: 'https://www.intersport.pl/obuwie/_nike/wyprzedaz/',
       tier: 1,
       protectionProfile: 'Standard SSR + GTM / JSON-LD',
       requiredTuning: ['Standardowy GET HTML', 'Limit ≥1100 ms'],
@@ -1116,6 +1116,7 @@
       return {
         ok: false,
         verdict: 'WARN_RATE_LIMITED',
+        retryAfter: String(lowHeaders['retry-after'] || '').slice(0, 40),
         httpStatus: 429,
         latencyMs: Math.round(latencyMs),
         wafDetected: wafDetected || 'Rate Limit (429)',
@@ -1337,8 +1338,24 @@
         throw new Error('Brak funkcji fetch do wykonania live smoke probe (użyj --dry-run lub Node.js 18+).');
       }
       // Wykonuj w małych paczkach `safeConc`, po 1 grzecznym zapytaniu na sklep (z ochroną anty-SSRF i limitem 64 KiB)
-      for (let i = 0; i < matrix.stores.length; i += safeConc) {
-        const batch = matrix.stores.slice(i, i + safeConc);
+      // Never send Shopify catalog probes concurrently. Stop this group on a rate limit.
+      let shopifyLimited = false, previousCatalog = 0;
+      const catalog = s => /\/products\.json(?:\?|$)/i.test(s.urls?.[0] || '');
+      for (let i = 0; i < matrix.stores.length;) {
+        const batch = [matrix.stores[i++]];
+        if (catalog(batch[0])) {
+          if (shopifyLimited) {
+            results.push({...evaluateStoreDryRun(batch[0], safeEnv), readiness:'SKIPPED_SHOPIFY_429'});
+            continue;
+          }
+          if (previousCatalog) {
+            const gap = Math.max(3000, batch[0].rateLimitMs || 0) - (Date.now() - previousCatalog);
+            if (gap > 0) await new Promise(resolve => setTimeout(resolve, gap));
+          }
+          previousCatalog = Date.now();
+        } else {
+          while (i < matrix.stores.length && batch.length < safeConc && !catalog(matrix.stores[i])) batch.push(matrix.stores[i++]);
+        }
         const batchRes = await Promise.all(batch.map(async (store) => {
           const base = evaluateStoreDryRun(store, safeEnv);
           const safety = isSafePublicProbeUrl(base.primaryUrl);
@@ -1413,6 +1430,7 @@
           }
           return base;
         }));
+        if (catalog(batch[0]) && batchRes[0].probe?.httpStatus === 429) shopifyLimited = true;
         results.push(...batchRes);
       }
     }
@@ -1428,6 +1446,7 @@
     const probeStats = dryRun
       ? null
       : {
+          skipped: results.filter(r => r.readiness === 'SKIPPED_SHOPIFY_429').length,
           passed: results.filter((r) => r.probe && r.probe.ok).length,
           blockedWaf: results.filter((r) => r.probe && r.probe.verdict === 'BLOCKED_WAF_CHALLENGE').length,
           rateLimited: results.filter((r) => r.probe && r.probe.verdict === 'WARN_RATE_LIMITED').length,

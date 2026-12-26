@@ -49,6 +49,22 @@ def targets(lens: dict, items: list[dict], known: dict, now: int, min_age: int) 
     return [(url, it) for url, (_, it) in sorted(out.items(), key=lambda kv: kv[1][0])]
 
 
+def update_quote(old, result, item_id, now):
+    """Previous distinct asking price for an unchanged variant, in PLN."""
+    old = old or {}
+    code = match7.norm_code(result.get("code") or "")
+    same = old.get("ok") and code and code == match7.norm_code(old.get("code") or "")
+    mappings = dict(old.get("m") or {}) if same else {}
+    mappings[item_id] = result["match"]
+    record = dict({k: result.get(k) for k in FIELDS}, at=now, ok=True, m=mappings)
+    if same and old.get("currency") == result.get("currency") == "PLN" and old.get("at", 0) < now:
+        if old.get("price") and result["price"] != old["price"]:
+            record.update(previous_price=old["price"], previous_at=old["at"])
+        elif old.get("previous_price") and old.get("previous_at"):
+            record.update(previous_price=old["previous_price"], previous_at=old["previous_at"])
+    return record
+
+
 def visit(url: str, it: dict, fx: dict, pacer, old: dict, deadline: float) -> dict | None:
     if time.monotonic() > deadline:
         return None
@@ -64,7 +80,7 @@ def visit(url: str, it: dict, fx: dict, pacer, old: dict, deadline: float) -> di
                                               title=own["title"], garment=own["garment"], gender=own["gender"])
     now = int(time.time())
     if res.get("ok"):
-        return dict({k: res.get(k) for k in FIELDS}, at=now, ok=True, m={**(old.get("m") or {}), it["id"]: res["match"]})
+        return update_quote(old, res, it["id"], now)
     if str(res.get("reason") or "").startswith(match7.SOFT_FAIL):
         return None
     return dict(at=now, ok=False, reason=res.get("reason"), m={it["id"]: ""})

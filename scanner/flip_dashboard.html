@@ -332,6 +332,9 @@
   #radarSummary { margin:6px 0 10px; }
   #radarCards { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,275px),1fr)); gap:10px; }
   .radar-item { display:flex; flex-direction:column; padding:14px; background:var(--bg); border:1px solid var(--border); border-radius:10px; overflow-wrap:anywhere; }
+  .radar-item details { margin-top:8px; padding:8px 0; border-top:1px solid var(--border); }
+  .radar-item summary { cursor:pointer; font-weight:650; }
+  .radar-item details a { color:var(--blue); }
   .radar-item h3 { font-size:14px; line-height:1.35; margin:6px 0; flex:1; }
   .radar-item strong { font-size:18px; font-variant-numeric:tabular-nums; }
   .radar-flag { font-size:12px; font-weight:650; color:var(--yellow); }
@@ -368,13 +371,14 @@
       <div class="radar-head">
         <h2>Radar zysku <span class="badge-v3">v17</span></h2>
         <select id="radarMode" aria-label="Wiarygodność wyceny">
-          <option value="priced">Z wyceną</option><option value="exact">Tylko ten sam kod</option><option value="research">Wyceń po SKU</option>
+          <option value="priced">Z wyceną</option><option value="exact">Tylko ten sam kod</option><option value="research">Do wyceny</option>
         </select>
         <label>Budżet <input id="radarBudget" type="number" min="0" step="1" inputmode="numeric" placeholder="bez limitu"> zł</label>
       </div>
-      <p>Vinted · 1 szt. z dostawą, bez kodu. Po obniżeniu wyceny o 15% szukamy min. 25 zł zysku i 20% ROI. Wpisz własną cenę wystawienia, by sprawdzić wynik po negocjacjach. Szacunki przed podatkiem.</p>
+      <p>Vinted · 1 szt. z dostawą, bez kodu. Po obniżeniu wyceny o 15% szukamy min. 100 zł zysku i 30% ROI. Wpisz własną cenę wystawienia, by sprawdzić wynik po negocjacjach. Szacunki przed podatkiem.</p>
       <div id="radarSummary" role="status"></div>
       <div id="radarCards"></div>
+      <a href="/board.html#market" style="color:var(--blue);margin-right:16px">Porównaj ceny sklepów →</a>
       <a id="radarAll" href="/board.html#radar">Pełna lista i filtry →</a>
     </section>
     <section class="health-section" aria-label="Health Dashboard sklepów">
@@ -1073,6 +1077,13 @@ var EMBEDDED_BENCHMARKS = globalThis.EMBEDDED_BENCHMARKS = /*BENCHMARKS_DATA*/nu
         'https://www.vinted.pl/catalog?search_text='+encodeURIComponent(query);
       const stamp = f.priced_at ? ' · wycena '+new Date(f.priced_at*1000).toLocaleString('pl-PL',
         {day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit',timeZone:'Europe/Warsaw'}) : '';
+      const visual = /^https:\/\//i.test(d.image||'') ? link('https://lens.google.com/uploadbyurl?hl=pl&url='+encodeURIComponent(d.image),'Google Lens') : '';
+      const prices = [...(d.shops||[]), ...(d.peers||[]), ...(d.previews||[])]
+        .filter(x=>x.at && Date.now()/1000-x.at<259200 && x.price>0).sort((a,b)=>a.price-b.price);
+      const table = prices.length ? '<details open><summary>Ceny ofertowe ('+prices.length+')</summary>'+
+        prices.map(x=>'<div>'+(x.url?link(x.url,x.store):esc(x.store))+' · '+money(x.price)+
+        ' <small>'+(x.live||x.direct?'odczyt sklepu':'podgląd Google')+' · '+(x.kind==='exact'||x.direct?'kod':'podobne')+
+        ' · '+new Date(x.at*1000).toLocaleDateString('pl-PL')+'</small></div>').join('')+'</details>' : '';
       const estimate = research ? '<strong>Cel od '+money(f.target_sell)+'</strong><small>Sprawdź cenę wystawienia na Vinted</small>' :
         '<strong>Szac. +'+money(f.stress_net)+' · '+esc(f.stress_roi)+'%</strong><small>Przy wystawieniu za '+money(f.stress_sell)+' (−15%)</small>';
       return '<article class="radar-item"><div class="radar-flag">'+esc(f.reason)+stamp+'</div><h3>'+esc(d.title)+'</h3>'+
@@ -1081,7 +1092,7 @@ var EMBEDDED_BENCHMARKS = globalThis.EMBEDDED_BENCHMARKS = /*BENCHMARKS_DATA*/nu
         (research?'':'<small>Cel od '+money(f.target_sell)+'</small>')+
         '<label class="radar-ask">Twoja cena <input type="number" step="1" min="1" max="999999" inputmode="numeric" placeholder="np. 150"> zł'+
         '<output aria-live="polite"></output></label>'+
-        '<div class="radar-links">'+link(d.url,'Sklep')+link(vinted,'Vinted')+
+        table+'<div class="radar-links">'+link(d.url,'Sklep')+link(vinted,'Vinted')+visual+
         (ref?link(ref.url,ref.store+' · '+money(ref.price)):'')+'</div></article>';
     }
     function render() {
@@ -1092,10 +1103,10 @@ var EMBEDDED_BENCHMARKS = globalThis.EMBEDDED_BENCHMARKS = /*BENCHMARKS_DATA*/nu
       const exact = live.filter(d => d.flip.level === 'exact').length;
       const leads = live.filter(d => d.flip.level === 'research').length;
       const rows = live.filter(d => mode.value === 'priced' ? ['exact','verify'].includes(d.flip.level) : d.flip.level === mode.value);
-      rows.sort((a,b) => research ? a.flip.target_sell-b.flip.target_sell :
+      rows.sort((a,b) => research ? b.flip.priority-a.flip.priority || a.flip.target_sell-b.flip.target_sell :
         (b.flip.level==='exact')-(a.flip.level==='exact') || b.flip.stress_net-a.flip.stress_net);
       byId('radarSummary').textContent = snapshot.items.length+' ofert w zestawieniu · '+exact+' z tym samym kodem · '+
-        (live.length-leads-exact)+' do weryfikacji · '+leads+' do wyceny po SKU · stan z '+new Date(snapshot.stamp*1000).toLocaleString('pl-PL');
+        (live.length-leads-exact)+' do weryfikacji · '+leads+' do wyceny · stan z '+new Date(snapshot.stamp*1000).toLocaleString('pl-PL');
       byId('radarAll').href = research ? '/board.html#research' : '/board.html#radar';
       const shown = rows.slice(0,4);
       if (previousRows && shown.length === previousRows.length && shown.every((d,i)=>d===previousRows[i])) return;

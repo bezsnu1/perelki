@@ -469,6 +469,18 @@ class IntersportPlAdapter(StoreAdapter):
 
     def parse(self, body: str, url: str) -> list[NormalizedOffer]:
         offers: list[NormalizedOffer] = []
+        if "data-row=" in body:
+            from scanner.connectors.cards import parse_intersport
+            store = dict(id="intersport_pl", name="Intersport", currency="PLN")
+            for row in parse_intersport(body, store, {"PLN": 1}, url):
+                item = self.build_offer(title=row.title, url=row.url, price=row.price_pln,
+                                        original_price=row.original_price_pln, currency="PLN",
+                                        brand_hint=row.brand, sizes=row.sizes, image_url=row.image,
+                                        base_url=url)
+                if item:
+                    offers.append(item)
+            if offers:
+                return offers
         raw_json = _try_json(body)
         if isinstance(raw_json, dict):
             items = raw_json.get("products") or raw_json.get("items") or _as_dict(raw_json.get("data")).get("items")

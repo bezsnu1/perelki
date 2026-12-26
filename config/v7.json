@@ -1721,6 +1721,30 @@
       "fast": false
     },
     {
+      "id": "v7_inter_nike_shoes",
+      "name": "Intersport",
+      "url": "https://www.intersport.pl/obuwie/_nike/wyprzedaz/",
+      "connector": "html",
+      "currency": "PLN",
+      "shipping_to_pl": 12.99,
+      "free_from": 349,
+      "enabled": true,
+      "max_pages": 1,
+      "fast": false
+    },
+    {
+      "id": "v7_kith_footwear",
+      "name": "Kith Europe",
+      "url": "https://eu.kith.com/collections/footwear-sale",
+      "connector": "shopify",
+      "currency": "EUR",
+      "shipping_to_pl": 10,
+      "free_from": 250,
+      "enabled": true,
+      "max_pages": 1,
+      "fast": false
+    },
+    {
       "id": "v7_inter_bluzy",
       "name": "Intersport",
       "url": "https://www.intersport.pl/odziez/bluzy/wyprzedaz/",
