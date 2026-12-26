@@ -140,9 +140,9 @@ def assess(d, now):
         result.update(reference=exact[0], matches=len(exact), priced_at=exact[0]["at"])
     if level == "verify" and src in ("lens", "lens+sku_cache"):
         at = (d.get("lens_live") or {}).get("stamp")
-        if not isinstance(at, (int, float)) or not -120 <= now - at < valuation7.MAX_AGE:
+        if not isinstance(at, (int, float)) or not -120 <= now - at < MAX_REFERENCE_AGE:
             return None
-        result.update(priced_at=at, expires=min(expires, at + valuation7.MAX_AGE))
+        result.update(priced_at=at, expires=min(expires, at + MAX_REFERENCE_AGE))
     # No projected profit in the unpriced queue. Show the listing price needed for the target instead.
     if level == "research":
         result["priority"] = round((d.get("liquidity") or 0) + min(60, values["stress_net"] / 2)

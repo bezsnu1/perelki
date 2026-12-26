@@ -31,7 +31,9 @@ function perelkiByCode(code) {
   const hostOf = a => { try { return new URL(a.href).hostname.toLowerCase().replace(/^www\./, ''); } catch { return ''; } };
   const links = [...document.querySelectorAll('a[href^="https://"]')].filter(a => { const h = hostOf(a); return h && !badHost.test(h); });
   const priceIn = raw => {
-    const t = (raw || '').replace(/[^\S\u00a0\u202f]+/g, ' ');
+    const t = (raw || '').replace(/[^\S\u00a0\u202f]+/g, ' ')
+      // Don't read the colour suffix in "FZ3615-570 120 zł" as a thousands group.
+      .replace(/\b(?:[a-z]{2}\d{4}|\d{6})[- ]\d{3}(?=\s+\d)/gi, ' ');
     let best = 0;
     const rxs = [
       /(?<![\d.,])(\d{1,3}(?:[\s\u00a0\u202f]\d{3})+(?:[,.]\d{2})?|\d+(?:[,.]\d{2})?)\s*(?:zł(?![a-z0-9ąćęłńóśźż])|PLN\b)/gi,
@@ -45,7 +47,7 @@ function perelkiByCode(code) {
         if (/^\d{1,2} \d{3}(?:[,.]\d{2})?$/.test(numStr) && modelNumBefore.test(before)) {
           numStr = numStr.split(' ').pop();
         }
-        const p = Math.round(parseFloat(numStr.replace(/[\s\u00a0\u202f]+/g, '').replace(',', '.')));
+        const p = parseFloat(numStr.replace(/[\s\u00a0\u202f]+/g, '').replace(',', '.'));
         if (p >= 25 && p <= 2500 && (!best || p < best)) best = p;
       }
     }

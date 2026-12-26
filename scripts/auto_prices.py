@@ -12,7 +12,7 @@ from urllib.parse import urlsplit, parse_qs
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from scripts import lens_live_helper as helper, price_bridge as bridge
+from scripts import lens_live_helper as helper, price_bridge as bridge, lens_merchants
 from scanner import engine7, match7, valuation7
 
 CACHE = ROOT / "data/runtime7/auto_prices.json"
@@ -40,7 +40,7 @@ def allowed(job):
 
 
 def preview(job, raw, now):
-    """Keep only public fields. Never visit URLs returned by a search result."""
+    """Keep only public fields. Merchant checks run separately on allowed routes."""
     if job["mode"] == "code":
         shops = {}
         for x in raw.get("matched_urls") or []:
@@ -51,17 +51,17 @@ def preview(job, raw, now):
             except (ValueError, KeyError, TypeError):
                 continue
             if (not re.fullmatch(r"[a-z0-9.-]+\.[a-z]{2,}", host) or p.scheme != "https"
-                    or p.username or p.password or not 15 <= price <= 5000 or x.get("gone")
+                    or p.netloc != p.hostname or p.fragment or not 15 <= price <= 5000 or x.get("gone")
                     or not re.fullmatch(r"/[a-zA-Z0-9._%/-]+", p.path)
                     or not match7.has_code(job["brand"], job["sku"], match7.url_text(p.path))
                     or valuation7.seller(host) == valuation7.seller(job["domain"])
                     or match7.second_hand(host)):
                 continue
-            url = "https://" + host + p.path
+            url = "https://" + p.netloc + p.path
             if not valuation7.sells_in_poland(url) and not any(host == h or host.endswith("."+h) for h in BOUTIQUES):
                 continue
             if host not in shops or price < shops[host]["price"]:
-                shops[host] = dict(store=host, url=url, price=price, live=False, at=now, code=job["sku"])
+                shops[host] = dict(store=host, url=url, price=price, live=False, at=now, code=job["sku"], auto=True)
         return dict(source="code", live_stores=list(shops.values())[:8], count=len(shops))
     shops = {}
     for x in raw.get("stores") or []:
@@ -70,12 +70,17 @@ def preview(job, raw, now):
                 or not 15 <= price <= 2500):
             continue
         key = re.sub(r"\W", "", re.sub(r"\.(?:com|pl|eu|de)$", "", label.lower()))
-        if key and (key not in shops or price < shops[key]["price"]):
+        own = re.sub(r"\W", "", valuation7.seller(job["domain"]).split(".")[0])
+        if key and key not in (own, "sklep", "google", "vinted", "olx") and (key not in shops or price < shops[key]["price"]):
             shops[key] = dict(store=label, price=price, trusted=x.get("trusted") is True)
     rows = sorted(shops.values(), key=lambda x: x["price"])[:12]
     n = len(rows)
     rec = dict(source="lens", stores=rows, count=n, confidence="low")
     if n:
+        trusted = [x["price"] for x in rows if x["trusted"]]
+        rec.update(trusted_count=len(trusted))
+        if trusted:
+            rec.update(trusted_p25=trusted[len(trusted)//4], trusted_med=trusted[(len(trusted)-1)//2])
         rec.update(low=rows[0]["price"], p25=rows[n//4]["price"], median=rows[(n-1)//2]["price"])
         if (n >= 3 and sum(x["trusted"] for x in rows) >= 2 and rec["median"] <= rec["low"] * 1.8
                 and raw.get("confidence") in ("high", "medium")):
@@ -93,16 +98,28 @@ def blocked(url, status, body):
                               r"zanim przejdziesz do Google|nie jestem robotem", body, re.I)))
 
 
+def batch(candidates, limit):
+    """Preserve priority, reserving one slot for each available search mode."""
+    eligible = [x for x in candidates if allowed(x)]
+    jobs = eligible[:max(0, min(limit, 5))]
+    if len(jobs) > 1 and len({j["mode"] for j in jobs}) == 1:
+        other = next((x for x in eligible if x["mode"] != jobs[0]["mode"]), None)
+        if other:
+            jobs[-1] = other
+    return jobs
+
+
 def scan(limit=3, dry=False):
     wait = bridge.captcha_until()
     if wait and not dry:
         return dict(status="cooldown", until=wait, checked=0)
-    jobs = [x for x in helper.pick_candidates(36) if allowed(x)][:max(0, min(limit, 5))]
+    jobs = batch(helper.pick_candidates(36), limit)
     if dry or not jobs:
-        return dict(status="dry" if dry else "empty", queued=len(jobs), checked=0)
-    from playwright.sync_api import sync_playwright
+        return dict(status="dry" if dry else "empty", queued=len(jobs), photos=sum(j["mode"] == "lens" for j in jobs), checked=0)
+    from playwright.sync_api import sync_playwright, TimeoutError as PlaywrightTimeout
     records = helper._load_lens(CACHE, int(time.time()))
-    result = dict(status="ok", checked=0, priced=0)
+    visited = set()
+    result = dict(status="ok", checked=0, priced=0, lens_checked=0, direct=0, exact=0)
     with sync_playwright() as pw:
         browser = pw.chromium.launch(headless=True, **({"channel": "chrome"} if sys.platform == "win32" else {}))
         try:
@@ -118,26 +135,40 @@ def scan(limit=3, dry=False):
                     time.sleep(4)
                 task = bridge.Bridge([job], 1).job()
                 response = page.goto(job["url"], wait_until="domcontentloaded")
-                page.wait_for_timeout(1800)
+                try:
+                    page.wait_for_function("""() => /captcha|unusual traffic|nietypowy ruch|Dopasowania wizualne|Visual matches|Dokładne dopasowania|Exact matches|zł|PLN/i.test(document.body?.innerText || '')""", timeout=5500)
+                except PlaywrightTimeout:
+                    pass
+                page.wait_for_timeout(1000)
                 hit = blocked(page.url, response.status if response else 0, page.locator("body").inner_text())
                 if not hit and (response is None or response.status != 200):
                     result.update(status="unavailable")
                     break
                 js = task[job["mode"]+"_js"]
                 raw = {} if hit else page.evaluate("()=>{" + js + ";return " + task["items"][0]["call"] + "}") or {}
+                if not hit and job["mode"] == "lens" and not raw.get("captcha") and not raw.get("count") and not raw.get("matched_urls"):
+                    result.update(status="no_visual_results")
+                    break
                 now = int(time.time())
                 if hit or raw.get("captcha"):
                     engine7.write_json(bridge.CAPTCHA_FILE, {"at": now})
                     result.update(status="cooldown", until=now + bridge.CAPTCHA_BREAK)
                     break
                 key = job["key"]
-                rec = preview(job, raw, now)
-                records[key] = helper.merge_record(records.get(key), rec, now)
+                rec = lens_merchants.enrich(job, raw, preview(job, raw, now), visited)
+                result["lens_checked"] += int(job["mode"] == "lens")
+                live = [x for x in rec.get("live_stores") or [] if x.get("live")]
+                result["direct"] += len(live)
+                result["exact"] += sum(x["match"] == "exact" for x in live)
+                observation = helper.merge_record(None, rec, now)
+                engine7.merge_previews(records, {key: observation}, now)
                 engine7.write_json(CACHE, records)
                 result["checked"] += 1
-                result["priced"] += int(bool(rec["count"]))
+                result["priced"] += int(bool(rec["count"] or live))
         finally:
             browser.close()
+    if result["status"] == "ok" and not result["priced"]:
+        result["status"] = "no_prices"
     return result
 
 

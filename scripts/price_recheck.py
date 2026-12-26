@@ -19,7 +19,7 @@ from scripts import lens_live_helper, lens_store_checker
 
 STORE = ROOT / "data" / "store_prices.json"
 KEEP = 4 * 86400
-FIELDS = ("price", "currency", "name", "code")
+FIELDS = ("price", "currency", "name", "code", "in_stock", "why")
 
 
 def load(path: Path = STORE) -> dict:
@@ -36,6 +36,8 @@ def targets(lens: dict, items: list[dict], known: dict, now: int, min_age: int) 
     for it in items:
         rec = it.get("lens_live") or lens.get(it["id"]) or {}
         for x in rec.get("live_stores") or []:
+            if x.get("auto"):  # Unattended Google results use the restricted merchant reader.
+                continue
             url = str(x.get("url") or "")
             host = match7.urlsplit(url).hostname or ""
             if not url.startswith("https://") or match7.second_hand(host):
@@ -58,7 +60,7 @@ def update_quote(old, result, item_id, now):
     mappings[item_id] = result["match"]
     record = dict({k: result.get(k) for k in FIELDS}, at=now, ok=True, m=mappings)
     if same and old.get("currency") == result.get("currency") == "PLN" and old.get("at", 0) < now:
-        if old.get("price") and result["price"] != old["price"]:
+        if old.get("price") and not (float(old["price"]).is_integer() and round(result["price"]) == old["price"]):
             record.update(previous_price=old["price"], previous_at=old["at"])
         elif old.get("previous_price") and old.get("previous_at"):
             record.update(previous_price=old["previous_price"], previous_at=old["previous_at"])

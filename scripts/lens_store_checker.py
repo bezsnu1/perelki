@@ -198,7 +198,14 @@ def parse_store_page(body: str, url: str, brand: str = "", fx: dict | None = Non
     facts = match7.page_facts(body, url, brand, sku)
     if not facts["product"] and not facts["name"]:
         return no("blocked_page")  # np. ceneo.pl oddaje programom pustą stronę bez nazwy towaru
-    kind, page_code = match7.match_kind(facts, body, brand, sku)
+    # A query parameter or an old URL may mention the requested item even after
+    # a redirect. The product shown on the page has priority over the slug.
+    shown = dict(facts, strong=facts["shown"])
+    kind, page_code = match7.match_kind(shown, body, brand, sku)
+    if kind == "unknown":
+        kind, page_code = match7.match_kind(facts, body, brand, sku)
+        if kind == "exact" and not match7.has_code(brand, sku, match7.url_text(url.split("?")[0])):
+            kind, page_code = "unknown", ""
     exact = kind == "exact"
     if exact and brand and not match7.has_code(brand, sku, facts["shown"]) and not _names_brand(brand, facts["shown"], allow_family=True):
         return no("gone_page", in_stock=False)  # kod został tylko w adresie, a strona pokazuje już co innego
@@ -236,11 +243,14 @@ def parse_store_page(body: str, url: str, brand: str = "", fx: dict | None = Non
         if not (ma and _IN_RE.search(ma.group(1))) and _OOS_TEXT_RE.search(snippet) and not _BUY_TEXT_RE.search(snippet):
             return no("out_of_stock_text", in_stock=False, match="exact" if exact else "similar")
 
+        if ma and _IN_RE.search(ma.group(1)):
+            in_stock = True
+
     # Nieznana waluta oznacza brak ceny. Zgadywanie kursu dawało wyniki kilka razy za wysokie.
     rate = float(fx_map.get(cur) or 0)
     if not cur or rate <= 0:
         return no("currency_unknown")
-    price_pln = round(price_val * rate)
+    price_pln = round(price_val * rate, 2)
     if not 15 <= price_pln <= 2500:
         return no("price_out_of_range")
     return {
@@ -248,8 +258,8 @@ def parse_store_page(body: str, url: str, brand: str = "", fx: dict | None = Non
         "price": price_pln,
         "raw_price": round(price_val, 2),
         "currency": cur,
-        "in_stock": True,
-        "live": True,
+        "in_stock": in_stock,
+        "live": in_stock is True,
         "match": "exact" if exact else "similar",
         "why": kind,
         "code": page_code,
@@ -302,7 +312,7 @@ def check_urls_for_item(item_rec: dict, fx: dict | None = None, max_urls: int = 
         if r["match"] != "exact" and lens_p25 > 0 and not 0.35 <= r["price"] / lens_p25 <= 2.5:
             continue
         live.append({**{k: r[k] for k in ("store", "price", "url", "match", "why", "code", "name")},
-                     "in_stock": True, "live": True, "trusted": bool(r.get("trusted")), "at": now})
+                     "in_stock": r.get("in_stock"), "live": bool(r.get("live")), "trusted": bool(r.get("trusted")), "at": now})
 
     # Sklep zablokował odczyt (np. Zalando): zostaje cena z podglądu Lens, wyraźnie jako niesprawdzona.
     seen = {x["store"] for x in live} | dead_hosts
@@ -316,7 +326,7 @@ def check_urls_for_item(item_rec: dict, fx: dict | None = None, max_urls: int = 
             seen.add(host)
 
     live.sort(key=lambda x: (x["match"] != "exact", x["price"]))
-    exact = [x for x in live if x["match"] == "exact"]
+    exact = [x for x in live if x["match"] == "exact" and x["live"]]
     out = {k: v for k, v in item_rec.items() if k not in ("matched_urls", "cheapest_live", "live_checked_count", "live_stores")}
     if exact:
         out["cheapest_live"] = exact[0]

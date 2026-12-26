@@ -226,7 +226,7 @@ def pick_candidates(top_n: int = 24, max_age_s: int = 86400, upgrade_noisy: bool
         cands.append(dict(
             key=it["id"], mode=mode, url=url, brand=brand, domain=dom, sku=sku,
             garment=it.get("garment") or value7.garment_of(it.get("title", ""), "", "footwear" if it.get("shoe") else "apparel"),
-            price=it.get("price"), source_type=it.get("source_type", "store"), title=it.get("title", "")[:60],
+            price=it.get("price"), source_type=it.get("source_type", "store"), title=it.get("title", "")[:160], gender=it.get("gender", ""),
         ))
         if len(cands) >= top_n:
             break

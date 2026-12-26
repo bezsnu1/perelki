@@ -16,7 +16,7 @@ MAX_AGE = 86400
 def index_prices(prices, now):
     by_code = {}
     for url, q in prices.items():
-        if not isinstance(q, dict) or not q.get("ok") or q.get("in_stock") is False:
+        if not isinstance(q, dict) or not q.get("ok") or q.get("in_stock", True) is not True:
             continue
         at, price = q.get("at"), q.get("price")
         if not isinstance(at, (int, float)) or not -120 <= now - at <= MAX_AGE:

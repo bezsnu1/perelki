@@ -141,18 +141,41 @@ def _load_vinted_live():
 
 
 def merge_previews(existing, extra, now):
-    """Preserve direct prices. New empty results may only update retry timers."""
+    """Merge each URL independently. A new search never renews an old observation."""
     for key, rec in extra.items():
         if not isinstance(rec, dict) or not -120 <= now - int(rec.get("stamp") or 0) <= valuation7.MAX_AGE:
             continue
         old = existing.get(key) or {}
+        if not -120 <= now - int(old.get("stamp") or 0) <= valuation7.MAX_AGE:
+            old = {}
         timers = {k: max(old.get(k) or 0, rec.get(k) or 0) for k in ("code_try", "lens_try")}
-        active = -120 <= now - int(old.get("stamp") or 0) <= valuation7.MAX_AGE
-        if active and (old["stamp"] >= rec["stamp"] or old.get("live_stores") or old.get("cheapest_live")
-                       or not (rec.get("count") or rec.get("live_stores"))):
-            existing[key] = dict(old, **timers)
-        else:
-            existing[key] = dict(rec, **timers)
+        newer = rec["stamp"] >= old.get("stamp", 0)
+        base = rec if not old or (newer and (rec.get("count") or rec.get("live_stores"))) else old
+        merged = dict(base, **timers)
+        links = {}
+        for record in (old, rec):
+            entries = list(record.get("live_stores") or [])
+            if record.get("cheapest_live"):
+                entries.append(record["cheapest_live"])
+            for x in entries:
+                url = x.get("url")
+                at = x.get("at") or record.get("stamp", 0)
+                if not url or not -120 <= now - at <= valuation7.MAX_AGE:
+                    continue
+                rank = (bool(x.get("live") or x.get("why")), at, bool(x.get("live")))
+                if url not in links or rank > links[url][0]:
+                    links[url] = rank, dict(x, at=at)
+        for url in rec.get("removed_urls") or []:
+            if url in links and links[url][1]["at"] <= rec["stamp"]:
+                links.pop(url)
+        if links or rec.get("removed_urls"):
+            merged["live_stores"] = [q for _, q in links.values()]
+            merged.pop("cheapest_live", None)
+        if merged.get("source") == "code":
+            visual = old.get("visual") if old.get("source") == "code" else old
+            if visual and visual.get("stores") and visual.get("stamp", 0) > (merged.get("visual") or {}).get("stamp", 0):
+                merged["visual"] = dict(stamp=visual["stamp"], stores=visual["stores"][:12])
+        existing[key] = merged
 
 
 def _load_lens_live():
@@ -226,7 +249,9 @@ def overlay(rec, item_id, prices):
         kinds=p.get('m') or {}
         kind=kinds.get(item_id) or (next(iter(kinds.values()),None) if rec.get('source')=='code' else None)
         if p.get('ok') and kind in ('exact','similar'):
-            links.append(dict(x,price=p['price'],match=kind,code=p.get('code') or '',name=p.get('name') or '',in_stock=True,live=True,at=p['at'],
+            links.append(dict(x,price=p['price'],match=kind,code=p.get('code') or '',name=p.get('name') or '',
+                              in_stock=p.get('in_stock',True),live=p.get('in_stock',True) is True,at=p['at'],
+                              why=p.get('why') or kind,
                               previous_price=p.get('previous_price'), previous_at=p.get('previous_at')))
         elif p.get('ok') and item_id not in kinds and rec.get('source')!='code':
             # URL byl odswiezony dla innej oferty (deduplikacja po URL w price_recheck) - nie kasuj poprawnego wpisu.
@@ -435,6 +460,14 @@ def combine(feeds,now,reserve=.1,sku_cache=None):
     for feed in feeds:
         if feed.get("format") == 7 and feed.get("node") == "laptop":
             merge_previews(live_lens, feed.get("auto_prices") or {}, now)
+    local = Path(__file__).resolve().parents[1] / 'data/runtime7/auto_prices.json'
+    if local.is_file():
+        try:
+            extra = json.loads(local.read_bytes())
+            if isinstance(extra, dict):
+                merge_previews(live_lens, extra, now)
+        except (OSError, ValueError):
+            pass
     fresh_prices=_load_store_prices()
     price_index = market7.index_prices(fresh_prices, now)
     cache=sku_cache if sku_cache is not None else _load_sku_cache()

@@ -42,11 +42,11 @@ class RadarTest(unittest.TestCase):
         self.assertEqual(assess(shops=[], peers=[ref])["level"], "verify")
 
     def test_lens_expiry_is_independent_of_stock_refresh(self):
-        for stamp in (NOW-259200, NOW+3600, None):
+        for stamp in (NOW-259200, NOW-86400, NOW+3600, None):
             self.assertIsNone(assess(resell_source="lens", lens_live=dict(stamp=stamp)))
-        f = assess(resell_source="lens", lens_live=dict(stamp=NOW-259100))
+        f = assess(resell_source="lens", lens_live=dict(stamp=NOW-86300))
         self.assertEqual(f["expires"], NOW+100)
-        self.assertEqual(f["priced_at"], NOW-259100)
+        self.assertEqual(f["priced_at"], NOW-86300)
 
     def test_own_asking_price_matches_vinted_engine(self):
         f = assess()

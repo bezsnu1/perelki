@@ -234,6 +234,14 @@ class LensExtractorJsRegressionTests(unittest.TestCase):
         )
         self.assertEqual(res_j["matched_urls"][0]["lens_price"], 399)
 
+    def test_never_join_colour_code_and_price(self):
+        links = [{"href": "https://www.intersport.pl/nike-fz3615-570.html",
+                  "text": "Nike Pro FZ3615-570 120,49 zł"}]
+        for script, call in (("lens_extractor.js", "extractPerelkiMarket('Nike','outlet.pl',false,'','FZ3615570')"),
+                             ("code_extractor.js", "perelkiByCode('FZ3615570')")):
+            result = _run_js_extractor(script, call, "Dopasowania wizualne", links)
+            self.assertEqual(result["matched_urls"][0]["lens_price"], 120.49)
+
     def test_lens_merchants_get_one_vote_each(self):
         body = "Dopasowania wizualne\n" + "".join(
             f"adidas Bluza IN8145\n{price} zł\n{store}\n"

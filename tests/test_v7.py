@@ -489,7 +489,7 @@ class FeedsTest(unittest.TestCase):
         html_ok='<html><head><title>Bluza adidas ZNE JW4729</title><script type="application/ld+json">{"@type":"Product","name":"Bluza adidas","offers":{"@type":"Offer","price":"219.99","priceCurrency":"PLN","availability":"https://schema.org/InStock"}}</script></head></html>'
         r_ok=lsc.parse_store_page(html_ok,'https://sportroom.pl/p/1',brand='adidas')
         self.assertTrue(r_ok['ok'])
-        self.assertEqual((r_ok['price'],r_ok['in_stock'],r_ok['store']),(220,True,'sportroom.pl'))
+        self.assertEqual((r_ok['price'],r_ok['in_stock'],r_ok['store']),(219.99,True,'sportroom.pl'))
         # 2. OutOfStock must be rejected so ghost sold-out listings never poison valuation
         html_oos='<html><head><title>Bluza adidas ZNE</title><script type="application/ld+json">{"@type":"Product","offers":{"@type":"Offer","price":"89.00","priceCurrency":"PLN","availability":"https://schema.org/OutOfStock"}}</script></head></html>'
         r_oos=lsc.parse_store_page(html_oos,'https://r-gol.com/p/1',brand='adidas')

@@ -27,6 +27,10 @@ def _slim(d, now=None):
             out['previews'] = previews
     rec = d.get('lens_live') or {}
     if rec:
+        visual = rec if rec.get('source') == 'lens' else rec.get('visual')
+        if visual and visual.get('stamp') and (visual.get('stores') or visual.get('count') or visual.get('live_stores')):
+            out['lens'] = dict(at=visual['stamp'], sku=visual.get('sku') or '',
+                               votes=visual.get('sku_votes') or 0, conflict=valuation7.other_code(d,visual))
         out['check'] = {k: v for k, v in dict(at=rec.get('stamp'), n=rec.get('count'), src=rec.get('source') or 'lens',
                         gone=[dict(store=x.get('store'), price=x.get('price'), url=x.get('url')) for x in (rec.get('sold_out') or [])[:3]]).items() if v}
     return out
@@ -87,7 +91,17 @@ def render(feeds,cfg,site,now):
         if feed.get('node') == 'cloud' and 'gaps' in feed and feed['stamp'] >= latest:
             latest, gaps = feed['stamp'], feed['gaps']
     gaps = [x for x in gaps if -120 <= now-x['at'] < 21600]
-    data={'gaps':gaps, 'items':[_slim(d, now) for d in items],'stamp':now,'links':cfg['manual'],'reserve':cfg['buffer'],
+    # Browser health comes only from the last laptop run. A page rebuild cannot refresh Lens.
+    last = max((f for f in feeds if f.get('node') == 'laptop' and not f.get('fast')),
+               key=lambda f: f.get('stamp') or 0, default={})
+    report = (last.get('summary') or {}).get('google_auto') or {}
+    health = dict(at=last.get('stamp'), **{k:report[k] for k in ('status','until','lens_checked','direct','exact') if k in report})
+    if (Path(__file__).resolve().parents[1] / 'data/runtime7/captcha.json').is_file():
+        from scripts import price_bridge
+        until = price_bridge.captcha_until(now)
+        if until:
+            health = dict(at=until-price_bridge.CAPTCHA_BREAK, status='cooldown', until=until)
+    data={'lensHealth':health, 'gaps':gaps, 'items':[_slim(d, now) for d in items],'stamp':now,'links':cfg['manual'],'reserve':cfg['buffer'],
           'nodes':{f['node']+('-fast' if f['fast'] else '-full'):f['stamp'] for f in feeds},
           'rules':{'trap':valuation7.TRAP_BELOW,'hero':valuation7.SURE_FROM[True],'shoe':60,'other':valuation7.SURE_FROM[False],'thin':valuation7.THIN_FROM},
           'checks':_checks(items),'resell_stats':_resell_stats(items),'health':_health(feeds,items)}

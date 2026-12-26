@@ -83,7 +83,13 @@ def shop_links(d: dict, rec: dict | None, now: int) -> list[dict]:
         kind = 'exact' if _same_code(d, e) else 'similar'
         if kind == 'similar' and match7.misfit(str(e.get('name') or ''), url, d.get('title', ''), d.get('garment', ''), d.get('gender', '')):
             continue
-        row = dict(store=str(e.get('store') or host), price=round(price), url=url, kind=kind, live=bool(e.get('live')), at=at)
+        row = dict(store=str(e.get('store') or host), price=round(price, 2), url=url, kind=kind, live=bool(e.get('live')), at=at)
+        if e.get('why') in ('colour', 'other') and kind != 'exact':
+            row['mismatch'] = e['why']
+        if 'in_stock' in e and e['in_stock'] is None and e.get('why'):
+            row['unavailable'] = True
+        if e.get('via') == 'lens':
+            row['via_lens'] = True
         previous, previous_at = _num(e.get('previous_price')), _num(e.get('previous_at'))
         if 0 < previous <= 2500 and previous != row['price'] and 0 < previous_at < at:
             row.update(previous_price=previous, previous_at=int(previous_at))
@@ -121,7 +127,7 @@ def exact_prices(d: dict, links: list[dict]) -> dict[str, float]:
 def seen_prices(d: dict, links: list[dict]) -> dict[str, float]:
     """Cena przy tym samym kodzie widoczna w Google, ale strona sklepu nie dała się odczytać."""
     return {seller(x['url']): float(x['price']) for x in links
-            if x['kind'] == 'exact' and not x['live'] and sells_in_poland(x['url']) and not COMPARE_RE.search(seller(x['url']))}
+            if x['kind'] == 'exact' and not x['live'] and not x.get('unavailable') and sells_in_poland(x['url']) and not COMPARE_RE.search(seller(x['url']))}
 
 
 def compare_low(links: list[dict]) -> float:
@@ -131,7 +137,7 @@ def compare_low(links: list[dict]) -> float:
 
 def similar_low(links: list[dict]) -> float:
     """Najtańszy podobny nowy towar na odczytanej stronie sklepu w Polsce."""
-    return min((float(x['price']) for x in links if x['kind'] == 'similar' and x['live'] and sells_in_poland(x['url'])), default=0.0)
+    return min((float(x['price']) for x in links if x['kind'] == 'similar' and not x.get('mismatch') and x['live'] and sells_in_poland(x['url'])), default=0.0)
 
 
 def lens_stats(rec: dict | None) -> tuple[float, float, str]:
@@ -164,7 +170,9 @@ def other_code(d: dict, rec: dict | None) -> str:
     if rec.get('source') != 'lens' or not d.get('sku') or not rec.get('sku') or (votes is not None and _num(votes) < 2):
         return ''
     brand = d.get('brand', '')
-    if match7.split_code(brand, d['sku'])[0] == match7.split_code(brand, rec['sku'])[0]:
+    style, colour = match7.split_code(brand, d['sku'])
+    other, shade = match7.split_code(brand, rec['sku'])
+    if style == other and not (colour and shade and colour != shade):
         return ''
     return str(rec['sku'])
 
@@ -181,12 +189,21 @@ def value(d: dict, rec: dict | None, now: int, reserve: float = 0.1) -> dict:
     seen = seen_prices(d, links)
     same = {**seen, **exact}
     lens_a, lens_m, lens_c = lens_stats(rec)
+    conflict = other_code(d, rec)
+    # A different variant cannot corroborate an otherwise weak SKU quote.
+    stale_visual = bool(rec and rec.get('source') == 'lens' and rec.get('stamp')
+                        and now - int(rec['stamp']) >= 86400)
+    # A mixed visual aggregate cannot establish a resale price for this variant.
+    if conflict or any(x.get('mismatch') for x in links):
+        lens_c = 'low'
+    if lens_c == 'low' and (exact or seen):
+        lens_a, lens_m, lens_c = 0.0, 0.0, 'low'
     original = _num(d.get('original'))
     if lens_a and original > _num(d.get('price')) * 1.05 and lens_a > original * 1.25:
         lens_c = 'low'      # Lens pokazał droższy model: rynek nie może być wyraźnie droższy od ceny katalogowej
     elif lens_a and original > _num(d.get('price')) * 1.05:
         lens_a, lens_m = min(lens_a, original), min(lens_m, original)      # nowa rzecz nie jest warta więcej niż w katalogu
-    lens_ok = lens_c in ('high', 'medium')
+    lens_ok = lens_c in ('high', 'medium') and not stale_visual
     anchor = med = floor = 0.0
     conf = proof = ''
     if exact or len(seen) >= 2 or (seen and not lens_ok):
@@ -204,7 +221,7 @@ def value(d: dict, rec: dict | None, now: int, reserve: float = 0.1) -> dict:
             floor = min(floor, similar_low(links) or floor)
     out = dict(shops=links[:12], exact_n=len(exact), seen_n=len(set(seen) - set(exact)), proof=proof, lens_confidence=conf,
                lens_anchor=round(anchor), lens_med=round(med), lens_resale=None, lens_resale_max=None, lens_profit=None, lens_profit_max=None, sure=False,
-               clash=other_code(d, rec) if proof == 'lens' else '')
+               clash=conflict if proof == 'lens' else '')
     hero = d.get('brand') in HERO
     cost = _num(d.get('basket_cost')) or _num(d.get('cost')) or _num(d.get('price'))
     rss = d.get('source_type') == 'rss'
@@ -220,14 +237,16 @@ def value(d: dict, rec: dict | None, now: int, reserve: float = 0.1) -> dict:
             # Ogloszenie prywatne bez kodu: zdjecie nie powie, czy rzecz jest oryginalna i czy to na pewno ten model.
             # Inny kod w Google: to cena podobnej rzeczy, wiec oferta czeka na sprawdzenie po kodzie.
             sure = proof == 'code' or (not out['clash'] and d.get('source_type') != 'local' and (bool(d.get('sku')) or _strong_lens(rec or {}, anchor, med)))
-            sure = sure and not abroad
+            sure = sure and not abroad and not (proof == "lens" and stale_visual)
             out.update(lens_resale=resale, lens_resale_max=top, lens_profit=profit, lens_profit_max=best, sure=sure)
             if best < TRAP_BELOW:
-                tier = 'thin' if out['clash'] else 'trap'      # cena innego modelu nie skresla oferty
+                tier = 'thin' if out['clash'] or (proof == 'lens' and stale_visual) else 'trap'      # cena innego modelu nie skresla oferty
             elif profit >= SURE_FROM[hero] + forum and sure:
                 tier = 'verified'
     out['tier'] = tier
     out['buy_grade'] = grade(d, tier, hero, out['lens_profit'])
+    if out['clash']:
+        out['buy_grade'] = 'C'
     if tier == 'trap':
         out['verdict'] = 'tight'
     elif tier == 'verified':

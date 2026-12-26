@@ -168,7 +168,7 @@ class OtherCodeTest(unittest.TestCase):
 
     def test_other_model_seen_by_google_is_never_verified(self):
         v = self.run_value(sku='FB7921-010', sku_votes=3)
-        self.assertEqual((v['tier'], v['buy_grade'], v['clash']), ('thin', 'B', 'FB7921-010'))
+        self.assertEqual((v['tier'], v['buy_grade'], v['clash']), ('thin', 'C', 'FB7921-010'))
         self.assertFalse(v['sure'])
 
     def test_price_of_other_model_is_not_a_reason_to_reject(self):
@@ -177,8 +177,12 @@ class OtherCodeTest(unittest.TestCase):
         v = self.run_value(sku='FB7921-010', sku_votes=3, **cheap)
         self.assertEqual((v['tier'], v['buy_grade']), ('thin', 'C'))
 
-    def test_same_model_other_colour_or_single_vote_stays_verified(self):
-        for rec in (dict(sku='DD1234-657', sku_votes=4), dict(sku='FB7921-010', sku_votes=1), {}):
+    def test_different_colour_is_not_the_same_variant(self):
+        v = self.run_value(sku='DD1234-657', sku_votes=4)
+        self.assertEqual((v['tier'], v['clash'], v['sure']), ('thin', 'DD1234-657', False))
+
+    def test_single_vote_is_not_enough_for_a_conflict(self):
+        for rec in (dict(sku='FB7921-010', sku_votes=1), {}):
             with self.subTest(rec=rec):
                 v = self.run_value(**rec)
                 self.assertEqual((v['tier'], v['clash']), ('verified', ''))
