@@ -690,14 +690,50 @@ def page_code(body: str, brand: str) -> str:
     return ""
 
 
-def enrich_product_page(offer: Offer, timeout: float = 12.0) -> bool:
+def detail_price(body: str, offer: Offer) -> str:
+    """Check a single product's own price. Never infer it from recommendations or a range."""
+    products = []
+    for raw in JSONLD_RE.findall(body):
+        try:
+            obj = json.loads(raw)
+        except ValueError:
+            continue
+        if isinstance(obj, dict) and obj.get("@type") == "Product":
+            products.append(obj)
+    prices = []
+    if len(products) == 1:
+        row = products[0].get("offers")
+        if isinstance(row, list) and len(row) == 1:
+            row = row[0]
+        if isinstance(row, dict) and row.get("@type", "Offer") == "Offer":
+            if str(row.get("availability")).endswith(OUT_OF_STOCK):
+                return "sold"
+            if row.get("priceCurrency") == offer.currency:
+                prices.append(_num(row.get("price")))
+    meta = {cards.attr(m, "property"):cards.attr(m, "content") for m in re.findall(r'<meta [^>]+>',body,re.I)}
+    if meta.get("product:price:currency") == offer.currency:
+        prices.append(_num(meta.get("product:price:amount")))
+    prices = [p for p in prices if p and p > 0]
+    expected = offer.price_pln if offer.currency == "PLN" else offer.raw_price
+    if not expected or not prices:
+        return "unknown"
+    return "matched" if all(round(p,2) == round(expected,2) for p in prices) else "changed"
+
+
+def enrich_product_page(offer: Offer, timeout: float = 12.0, *, recheck_price: bool = False) -> bool:
     """Dociaga rozmiary, kod SKU i Omnibus z podstrony produktu HTML (tylko dla finalistow)."""
     if not offer.url:
         return False
-    status, body = fetch(offer.url, timeout=timeout, fresh_ttl=1800.0)
+    status, body = fetch(offer.url, timeout=timeout, fresh_ttl=0 if recheck_price else 1800.0)
     offer.detail_status = str(status) if status in (401, 403, 429) else "unknown"
     if status != 200 or not body:
         return False
+    if recheck_price or urlsplit(offer.url).hostname in ("eastend.pl","www.eastend.pl"):
+        price_status = detail_price(body, offer)
+        if price_status in ("changed","sold") or (recheck_price and price_status != "matched"):
+            offer.detail_status = price_status
+            offer.out_of_stock = price_status == "sold"
+            return False
     sizes, sku, omni = parse_product_page_details(body, offer.title, offer.url, category=offer.category)
     changed = False
     stock = page_stock(body, offer.url, offer.category)

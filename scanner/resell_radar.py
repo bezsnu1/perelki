@@ -33,7 +33,7 @@ def _exact(d, now):
     links = [x for x in d.get("shops") or [] if x.get("kind") == "exact" and x.get("live")]
     for x in links + [p for p in d.get("peers") or [] if p.get("direct")]:
         url = x.get("url")
-        if not _safe_link(url) or x.get("note") or not valuation7.sells_in_poland(url):
+        if not _safe_link(url) or x.get("note") or x.get("mismatch") or not valuation7.sells_in_poland(url):
             continue
         seller = valuation7.seller(url)
         if not seller or seller == own or valuation7.COMPARE_RE.search(seller) or match7.second_hand(seller):
@@ -42,7 +42,7 @@ def _exact(d, now):
         if not -120 <= now - at <= MAX_REFERENCE_AGE:
             continue
         price = valuation7._num(x.get("price"))
-        if price and math.isfinite(price) and (seller not in found or price < found[seller]["price"]):
+        if 1 <= price < 100000 and not isinstance(x.get("price"), bool) and (seller not in found or price < found[seller]["price"]):
             found[seller] = dict(store=seller, price=price, url=url, at=at)
     return sorted(found.values(), key=lambda x: x["price"])
 
@@ -84,7 +84,7 @@ def price_evidence(d, now):
     return evidence
 
 
-def assess(d, now):
+def _screen(d, now):
     """Separate price evidence from unpriced SKU leads. Do not rank missing stock or uncertain shipping."""
     if (d.get("source_type") != "store" or d.get("check") != "confirmed" or not d.get("sizes")
             or d.get("size_tier") not in ("HOT", "MID") or (d.get("liquidity") or 0) < 45
@@ -94,17 +94,63 @@ def assess(d, now):
         return None
     stamp = int(d.get("stamp") or 0)
     read = int(d.get("read") or stamp)
-    if not all(-120 <= now - t <= MAX_STOCK_AGE for t in (stamp, read)):
+    if not all(-120 <= now - t < MAX_STOCK_AGE for t in (stamp, read)):
         return None
     fee = d.get("base_fee", d["fee"])
     if isinstance(fee, bool) or not isinstance(fee, (float, int)) or not math.isfinite(fee) or fee < 0:
         return None
     exact = _exact(d, now)
-    if exact and valuation7._num(d.get("resell_gross_pln")) > exact[0]["price"]:
-        d = dict(d, resell_gross_pln=exact[0]["price"])
+    caps = [x["price"] for x in exact]
+    if ceiling := valuation7._num(d.get("retail_ceiling")):
+        caps.append(ceiling)
+    # Apply the retail ceiling BEFORE the 15% stress test and negotiations.
     values = margin(d, min_net=MIN_NET, min_roi=MIN_ROI)
+    if caps and values["stress_sell"] > round(.85 * min(caps), 2):
+        values = margin(dict(d, resell_gross_pln=min(caps)), min_net=MIN_NET, min_roi=MIN_ROI)
     if values["cost"] <= 0:
         return None
+    return values, exact, min(stamp, read) + MAX_STOCK_AGE, read
+
+
+def anomaly(d, now, screen=None):
+    """Prioritize unusual prices for investigation, without inferring a sale."""
+    screen = screen or _screen(d, now)
+    if not screen or not (d.get("sku") or _safe_link(d.get("image"))):
+        return None
+    values, exact, expires, read = screen
+    evidence = price_evidence(d, now)
+    cost = values["cost"]
+    # A previous low and a retail listing are both upper bounds, never a profit forecast.
+    required = math.ceil(values["target_sell"] * 10000 / 85 - 1e-8) / 100
+    refs = [p for p in (evidence.get("retail"), valuation7._num(d.get("retail_ceiling"))) if p]
+    if refs and min(refs) < required:
+        return None
+    size = evidence.get("size")
+    observed = bool(size and size in d["sizes"] and size not in (d.get("brick_sizes") or []))
+    low = evidence.get("low")
+    if low and low < required:
+        return None
+    if len(exact) >= 2 and cost <= .55 * exact[0]["price"]:
+        anchor = exact[0]["price"]
+        kind, reason = "market", "Ten sam kod w co najmniej dwóch sklepach • sprawdź rozmiar"
+        expires = min(expires, min(x["at"] for x in exact[:2]) + MAX_REFERENCE_AGE)
+    elif observed and low and cost <= .55 * low:
+        anchor = low
+        kind, reason = "history", "Spadek względem wcześniejszych skanów • rozmiar " + str(size)
+    elif evidence.get("omnibus") and cost <= .35 * low:
+        anchor = low
+        kind, reason = "store", "Sygnał ze sklepu • sprawdź minimum i cenę przy kasie"
+    else:
+        return None
+    return dict(kind=kind, reason=reason, cost=cost, required=required, expires=expires,
+                anchor=anchor, saving=round(100*(1-cost/anchor), 1), size=size if kind=="history" else "")
+
+
+def assess(d, now, screen=None):
+    screen = screen or _screen(d, now)
+    if not screen:
+        return None
+    values, exact, expires, read = screen
     meets = values["stress_net"] >= MIN_NET and values["stress_sell"] >= values["target_sell"]
     # A deep discount only earns a place in the research queue. A list price is not a resale quote.
     original = valuation7._num(d.get("original"))
@@ -128,7 +174,6 @@ def assess(d, now):
                   "code": "Kod • zweryfikuj cenę i wariant", "sku_cache": "Historyczna cena SKU"}[src]
     else:
         return None
-    expires = min(stamp, read) + MAX_STOCK_AGE
     if d.get("retail_ceiling") and values["target_sell"] > d["retail_ceiling"]:
         return None
     if exact and values["target_sell"] > exact[0]["price"]:
@@ -187,6 +232,12 @@ def enrich(items, now):
         d["evidence"] = price_evidence(d, now)
         d["basis"] = market_basis(d, now)
         d.pop("flip", None)
-        estimate = assess(d, now)
+        d.pop("anomaly", None)
+        screen = _screen(d, now)
+        if not screen:
+            continue
+        if signal := anomaly(d, now, screen):
+            d["anomaly"] = signal
+        estimate = assess(d, now, screen)
         if estimate:
             d["flip"] = estimate

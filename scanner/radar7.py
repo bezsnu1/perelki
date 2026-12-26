@@ -214,6 +214,12 @@ SHOP_SECONDS = 120              # wolny sklep nie może zatrzymać całego skanu
 READ_KEEP = 10800               # tyle wierzymy odczytowi strony: rozmiarom i informacji, że towar zniknął
 
 
+def price_shock(d, previous):
+    """A sudden listing drop needs a fresh detail check, even for a known URL."""
+    price = d.get('price')
+    return bool(price and previous and 0 < price <= .70 * previous)
+
+
 def page_queue(group, limit, memory, now):
     """Najpierw oferty wycenione i dawno nieczytane, potem te, których stron nikt nie czytał, na końcu czytane ostatnio."""
     if len(group) <= limit:
@@ -223,7 +229,14 @@ def page_queue(group, limit, memory, now):
         k = t[1]['id']
         at = max(read.get(k, 0), gone.get(k, 0))
         return (0 if k in first and now-at > 2400 else 1, at)
-    return sorted(group, key=turn)[:limit]
+    # Reserve part of the existing budget for sudden drops, leave the rest in rotation.
+    prices = memory.get('prices', {})
+    urgent = [t for t in group if price_shock(t[1], prices.get(t[1]['id']))
+              and gone.get(t[1]['id'], 0) < read.get(t[1]['id'], 0)]
+    urgent.sort(key=lambda t: t[1]['price']/prices[t[1]['id']])
+    picks = urgent[:max(1, limit//4)] if limit else []
+    ids = {x[1]['id'] for x in picks}
+    return picks + sorted((t for t in group if t[1]['id'] not in ids), key=turn)[:limit-len(picks)]
 
 
 def recall(pairs, memory, now):
@@ -235,7 +248,8 @@ def recall(pairs, memory, now):
         at, known = memory.get('sizes', {}).get(d['id'], (0, []))
         if gone and at <= gone and now-gone <= READ_KEEP:
             d['check'] = 'gone'
-        elif known and not o.sizes and 0 <= now-at <= READ_KEEP:
+        elif (known and not o.sizes and 0 <= now-at <= READ_KEEP
+              and not price_shock(d, memory.get('prices', {}).get(d['id']))):
             o.sizes = list(known)
             d.update(check='confirmed', read=at)
 
@@ -263,7 +277,10 @@ def verify(pairs, stores, fx, fast, memory=None, now=None):
             kind=stores[o.store_id]['connector']
             try:
                 if kind=='html':
-                    html.enrich_product_page(o,timeout=8)
+                    if price_shock(d, memory.get("prices", {}).get(d["id"])):
+                        html.enrich_product_page(o,timeout=8,recheck_price=True)
+                    else:
+                        html.enrich_product_page(o,timeout=8)
                     state='sold' if o.out_of_stock else getattr(o, 'detail_status', 'unknown')
                 elif kind=='deals_rss':
                     state=deals_rss.verify(o)

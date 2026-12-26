@@ -105,7 +105,7 @@ def _ingest_peer_history(db, repo_feeds, local_feeds, own_name, now):
 
 def page_memory(folders, now):
     """Co maszyny wiedzą już ze stron produktów: kiedy były czytane, jakie miały rozmiary i czego już nie ma."""
-    read,sizes,gone={},{},{}
+    read,sizes,gone,prices={},{},{},{}
     for folder in folders:
         for path in Path(folder).glob('*.json'):
             try:
@@ -124,9 +124,13 @@ def page_memory(folders, now):
                 read[d['id']]=max(at,read.get(d['id'],0))
                 if d.get('sizes') and d.get('check')=='confirmed' and at>sizes.get(d['id'],(0,))[0]:
                     sizes[d['id']]=(at,d['sizes'])
+                    prices[d['id']]=d.get('price')
     first={k for k,r in _load_lens_live().items() if isinstance(r,dict) and -300<=now-int(r.get('stamp') or 0)<=valuation7.MAX_AGE
            and (r.get('live_stores') or r.get('p25') or r.get('median'))}
-    return dict(read=read,sizes=sizes,gone=gone,first=first)
+    memory=dict(read=read,sizes=sizes,gone=gone,first=first)
+    if any(prices.values()):
+        memory['prices']={k:v for k,v in prices.items() if v}
+    return memory
 
 
 def _load_vinted_live():
@@ -501,7 +505,7 @@ def combine(feeds,now,reserve=.1,sku_cache=None):
                 c_at=int(d.get('read') or d['stamp'])
                 confirmed_at[key]=max(c_at,confirmed_at.get(key,0))
                 if d.get('sizes') and c_at>confirmed_sizes.get(key,(0,))[0]:
-                    confirmed_sizes[key]=(c_at,d['sizes'])
+                    confirmed_sizes[key]=(c_at,d['sizes'],d.get('price'))
             if key not in rows or _row_rank(d)>_row_rank(rows[key]):
                 rows[key]=d
     merged=[]
@@ -521,8 +525,8 @@ def combine(feeds,now,reserve=.1,sku_cache=None):
             continue
         d=dict(d)
         # Jesli najnowszy wpis pochodzi z szybkiego listingu (check='unknown'), zachowaj swiezo potwierdzone rozmiary z innej maszyny.
-        c_at,c_sz=confirmed_sizes.get(k,(0,None))
-        if d.get('check')=='unknown' and c_sz and c_at>gone and d['stamp']-c_at<=radar7.READ_KEEP:
+        c_at,c_sz,c_price=confirmed_sizes.get(k,(0,None,None))
+        if d.get('check')=='unknown' and c_sz and not radar7.price_shock(d, c_price) and c_at>gone and d['stamp']-c_at<=radar7.READ_KEEP:
             d['sizes']=c_sz
             d['check']='confirmed'
             d['read']=c_at

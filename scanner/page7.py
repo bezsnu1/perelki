@@ -13,7 +13,7 @@ FIELDS = ('id', 'domain', 'brand', 'title', 'url', 'price', 'original', 'discoun
           'resell_score', 'net_profit_pln', 'roi_pct', 'margin_pct', 'resell_gross_pln', 'resell_base_pln', 'total_buy_cost_pln',
           'selling_costs_pln', 'platform_fee_pln', 'negotiation_buffer_pln', 'packaging_pln', 'return_risk_pln', 'return_risk_tier',
           'return_risk_label', 'resell_platform', 'resell_source', 'platform_profits', 'size_tier', 'size_score', 'hot_sizes',
-          'mid_sizes', 'brick_sizes', 'size_note', 'condition_grade', 'basis', 'sku_at', 'flip', 'evidence', 'comparisons', 'traps', 'trap_codes', 'risk_level', 'is_risky',
+          'mid_sizes', 'brick_sizes', 'size_note', 'condition_grade', 'basis', 'sku_at', 'flip', 'anomaly', 'evidence', 'comparisons', 'traps', 'trap_codes', 'risk_level', 'is_risky',
           'confidence_score', 'confidence_label', 'resell_label', 'sku_cache_used')
 
 
@@ -114,10 +114,7 @@ def render(feeds,cfg,site,now):
         until = price_bridge.captcha_until(now)
         if until:
             health = dict(at=until-price_bridge.CAPTCHA_BREAK, status='cooldown', until=until)
-    # Only the reviewed public market sample. Private summaries stay outside the site artifact.
-    samples = Path(__file__).resolve().parents[1] / 'data/sold_examples7.json'
-    public = json.loads(samples.read_bytes()) if samples.is_file() else []
-    data={'soldExamples':[x for x in public if 0 <= now-x['at'] < 7*86400], 'lensHealth':health, 'gaps':gaps, 'items':[_slim(d, now) for d in items],'stamp':now,'links':cfg['manual'],'reserve':cfg['buffer'],
+    data={'lensHealth':health, 'gaps':gaps, 'items':[_slim(d, now) for d in items],'stamp':now,'links':cfg['manual'],'reserve':cfg['buffer'],
           'nodes':{f['node']+('-fast' if f['fast'] else '-full'):f['stamp'] for f in feeds},
           'rules':{'trap':valuation7.TRAP_BELOW,'hero':valuation7.SURE_FROM[True],'shoe':60,'other':valuation7.SURE_FROM[False],'thin':valuation7.THIN_FROM},
           'checks':_checks(items),'resell_stats':_resell_stats(items),'health':_health(feeds,items)}

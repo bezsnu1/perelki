@@ -866,11 +866,11 @@ function createCommandCenterServer(options = {}) {
         const file = path.join(dir, 'sold_summary.json');
         if (!fs.existsSync(file) || fs.lstatSync(dir).isSymbolicLink() || fs.lstatSync(file).isSymbolicLink() ||
             !fs.lstatSync(file).isFile() || fs.statSync(file).size > 2000000) {
-          sendJson(req, res, 200, {at: 0, domestic: [], foreign: []});
+          sendJson(req, res, 200, {at: 0, domestic: []});
           return;
         }
         const report = readJsonSafe(file, {});
-        sendJson(req, res, 200, {at: report.at, status: report.status, domestic: report.domestic, foreign: report.foreign});
+        sendJson(req, res, 200, {at: report.at, status: report.status, domestic: report.domestic});
         return;
       }
       if (pathname === '/board-data.json') {

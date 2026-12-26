@@ -107,12 +107,14 @@ def parse(body, d, size, url, now):
 def refresh(items, previous, now, limit=6, fetch=http.fetch):
     """One bounded batch on full cloud scans only. Rotate even after a miss."""
     cache = {k: v for k, v in previous.items() if -120 <= now-v['at'] < TTL}
+    # A missing model cannot be recovered by asking the same search for another size.
+    misses = {k.split('|')[0] for k, v in cache.items() if v.get('no_product')}
     pending = []
     for d in items:
         if d.get('source_type') != 'store' or not d.get('sizes') or d.get('check') != 'confirmed':
             continue
         search = query(d)
-        if not search:
+        if not search or search in misses:
             continue
         hot = d.get('hot_sizes') or []
         sizes = list(dict.fromkeys(str(s) for s in d['sizes']))
@@ -123,7 +125,7 @@ def refresh(items, previous, now, limit=6, fetch=http.fetch):
             if key in cache or not re.fullmatch(r'[A-Za-z0-9., /]{1,12}', size):
                 continue
             # One preferred size per product first, then rotate through the rest.
-            priority = (bool(i), not bool(d.get('flip')), -(d.get('liquidity') or 0),
+            priority = (bool(i), not bool(d.get('anomaly')), not bool(d.get('flip')), -(d.get('liquidity') or 0),
                         -(d.get('discount') or 0), i, d['price'])
             pending.append((priority, key, search, size, d))
     until = time.monotonic() + 30
@@ -146,7 +148,7 @@ def refresh(items, previous, now, limit=6, fetch=http.fetch):
         if used >= limit or time.monotonic() > until:
             break
         host = urlsplit(search).hostname
-        if key in cache or host in blocked:
+        if key in cache or host in blocked or search in misses:
             continue
         used += 1
         try:
@@ -169,6 +171,9 @@ def refresh(items, previous, now, limit=6, fetch=http.fetch):
                     continue
                 rows = parse(body, d, size, url, now)
             cache[key] = dict(at=now, rows=rows)
+            if not url:
+                cache[key]['no_product'] = True
+                misses.add(search)
         except (ValueError, KeyError, TypeError, AttributeError, OSError):
             blocked.add(host)
     return cache

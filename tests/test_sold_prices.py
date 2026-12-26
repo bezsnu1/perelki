@@ -64,15 +64,6 @@ class Orders(unittest.TestCase):
                      'Converse A12563C A12562C EU 37 DS','Converse A12563C DS EU 36-39']:
             self.assertIsNone(sold7.variant(INDEX,text),text)
 
-    def test_one_listing_is_not_a_sale(self):
-        table=[['ITEM','SOLD FOR','DATE'],['Converse A12563C EU 37','$25.65','2026-11-27'],
-               ['Converse A12563C A12562C EU 37','$99','2026-11-28'],['Converse A12563C EU 37','80 zł','2026-11-28']]
-        s=sold7.public_stats(ITEM,'ebay',table,AT,'Converse A12563C',4)
-        self.assertEqual(len(s['matches']),1)
-        self.assertEqual(s['matches'][0]['usd'],25.65)
-        self.assertNotIn('p25',s)
-        self.assertFalse(sold7.public_stats(ITEM,'ebay',[['ITEM','PRICE']],AT,'q',3))
-
     def test_orders_use_fixed_read_endpoints(self):
         def read(host,path,headers):
             if host=='api.allegro.pl':
@@ -89,7 +80,7 @@ class Orders(unittest.TestCase):
             self.assertEqual(sold_sync.vinted('test,example',read),[vinted()])
             self.assertEqual(sold_sync.allegro('test',read),[allegro()])
 
-    def test_no_network_after_quota_and_no_ids_in_output(self):
+    def test_csv_only_never_calls_network_or_exports_identifiers(self):
         with tempfile.TemporaryDirectory() as td:
             root=Path(td)
             state=root/'budget.json'
@@ -99,20 +90,22 @@ class Orders(unittest.TestCase):
             raw+='vinted;private-value;Converse;A12563C;37;DS;1;'+DATE+';170,25;COMPLETED\n'
             (root/'sold.csv').write_text(raw)
             with patch.multiple(sold_sync,PRIVATE=root,ROOT=root,STATE=state,SNAP=snap), \
-                    patch.object(sold_sync.time,'time',return_value=AT), patch.object(sold_sync,'lookup') as lookup:
+                    patch.object(sold_sync.time,'time',return_value=AT), patch.object(sold_sync.http.client,'HTTPSConnection') as lookup:
                 result=sold_sync.run([ITEM])
                 self.assertEqual(result['groups'],1)
-                self.assertEqual(result['remaining'],0)
+                self.assertEqual(set(json.loads(snap.read_text())),{'at','status','domestic','read'})
+                self.assertEqual(json.loads(state.read_text()),{})
                 self.assertNotIn('private-value',snap.read_text())
                 lookup.assert_not_called()
 
-    def test_daily_bound_and_refusal_pause(self):
+    def test_direct_provider_refusal_pause(self):
         with tempfile.TemporaryDirectory() as td:
             p=Path(td)
             with patch.multiple(sold_sync,PRIVATE=p,ROOT=p,STATE=p/'budget.json',SNAP=p/'summary.json'), \
                     patch.object(sold_sync.time,'time',return_value=AT), \
-                    patch.object(sold_sync,'lookup',side_effect=sold_sync.Refused(429,100000)) as lookup:
+                    patch.object(sold_sync,'settings',return_value={'ALLEGRO_ACCESS_TOKEN':'test'}), \
+                    patch.object(sold_sync,'allegro',side_effect=sold_sync.Refused(429,100000)) as lookup:
                 sold_sync.run([ITEM])
                 sold_sync.run([ITEM])
                 lookup.assert_called_once()
-                self.assertEqual(json.loads((p/'budget.json').read_bytes())['pause'],AT+100000)
+                self.assertEqual(json.loads((p/'budget.json').read_bytes())['allegro'],AT+100000)

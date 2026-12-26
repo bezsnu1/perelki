@@ -163,37 +163,8 @@ def private_stats(records, index, now):
         high = prices[3*n//4]
         last = max(x[1] for x in group)
         out.append(dict(brand=brand,sku=sku,size=label,count=n,p25=low,median=round(median(prices),2),
-                        last=last,expires=min(min(x[1] for x in group)+WINDOW, now+DAY),
+                        last=last,expires=min(min(x[1] for x in group)+WINDOW, now+DAY,
+                                             last+30*DAY if last>now-30*DAY else now+DAY),
                         reliable=n>=3 and last>now-30*DAY and high<=low*1.6 and prices[-1]<=prices[0]*2.5,
                         sources=sorted({x[2] for x in group})))
     return out
-
-
-def public_stats(d, source, table, at, query, total):
-    """Visible lookup rows only. USD research is separate from local settled PLN orders."""
-    if source not in ('vinted','ebay') or not table or table[0][:2]!=['ITEM','SOLD FOR']:
-        return
-    code=match7.norm_code(d['sku'])
-    by_size=defaultdict(list)
-    checked=0
-    for row in table[1:]:
-        if len(row)<3 or not row[1].startswith('$'):
-            continue
-        title=row[0]
-        price=money(row[1][1:].replace(',',''))
-        stamp=when(row[2])
-        if not price or not 0<=at-stamp<WINDOW:
-            continue
-        checked+=1
-        if NOISE.search(title) or value7.codes(d['brand'],title)!={code}:
-            continue
-        labels = re.findall(r'\bEU\s*(\d{2}(?:[.,]\d)?)\b(?![.,/-]\d)',title,re.I) if d.get('shoe') else re.findall(r'\b(?:size|sz)\s+(XX?S|S|M|L|X{1,3}L)\b',title,re.I)
-        if source=='vinted' and not d.get('shoe') and len(row)>3:
-            labels.append(row[3])
-        labels={size(x) for x in labels}
-        if len(labels)!=1 or not labels <= {size(s) for s in d['sizes']}:
-            continue
-        by_size[labels.pop()].append((price,stamp))
-    return dict(brand=d['brand'],sku=code,source=source,at=at,query=query,total=total,reviewed=checked,
-                matches=[dict(size=s,count=len(a),usd=median(x[0] for x in a),last=max(x[1] for x in a))
-                         for s,a in by_size.items()])
