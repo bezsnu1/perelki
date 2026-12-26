@@ -855,6 +855,24 @@ function createCommandCenterServer(options = {}) {
       }
 
       // --- Static UI Routes ---
+      if (pathname === '/api/sold-summary') {
+        // Only same-origin board fetches. Other localhost apps and top-level navigations are excluded.
+        if (fetchSite !== 'same-origin' || req.headers['x-perelki-board'] !== 'sales' ||
+            (origin && origin !== 'http://' + hostHeader)) {
+          sendJson(req, res, 403, { ok: false });
+          return;
+        }
+        const dir = path.join(rootDir, 'data', 'runtime7');
+        const file = path.join(dir, 'sold_summary.json');
+        if (!fs.existsSync(file) || fs.lstatSync(dir).isSymbolicLink() || fs.lstatSync(file).isSymbolicLink() ||
+            !fs.lstatSync(file).isFile() || fs.statSync(file).size > 2000000) {
+          sendJson(req, res, 200, {at: 0, domestic: [], foreign: []});
+          return;
+        }
+        const report = readJsonSafe(file, {});
+        sendJson(req, res, 200, {at: report.at, status: report.status, domestic: report.domestic, foreign: report.foreign});
+        return;
+      }
       if (pathname === '/board-data.json') {
         const boardData = path.join(rootDir, 'build7', 'data.json');
         if (fs.existsSync(boardData) && !fs.lstatSync(boardData).isSymbolicLink()) {

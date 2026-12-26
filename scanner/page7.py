@@ -114,7 +114,10 @@ def render(feeds,cfg,site,now):
         until = price_bridge.captcha_until(now)
         if until:
             health = dict(at=until-price_bridge.CAPTCHA_BREAK, status='cooldown', until=until)
-    data={'lensHealth':health, 'gaps':gaps, 'items':[_slim(d, now) for d in items],'stamp':now,'links':cfg['manual'],'reserve':cfg['buffer'],
+    # Only the reviewed public market sample. Private summaries stay outside the site artifact.
+    samples = Path(__file__).resolve().parents[1] / 'data/sold_examples7.json'
+    public = json.loads(samples.read_bytes()) if samples.is_file() else []
+    data={'soldExamples':[x for x in public if 0 <= now-x['at'] < 7*86400], 'lensHealth':health, 'gaps':gaps, 'items':[_slim(d, now) for d in items],'stamp':now,'links':cfg['manual'],'reserve':cfg['buffer'],
           'nodes':{f['node']+('-fast' if f['fast'] else '-full'):f['stamp'] for f in feeds},
           'rules':{'trap':valuation7.TRAP_BELOW,'hero':valuation7.SURE_FROM[True],'shoe':60,'other':valuation7.SURE_FROM[False],'thin':valuation7.THIN_FROM},
           'checks':_checks(items),'resell_stats':_resell_stats(items),'health':_health(feeds,items)}

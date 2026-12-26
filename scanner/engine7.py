@@ -813,6 +813,13 @@ def run(base,out,site,node,fast=False,offline_data=None,limit=None,dry=False,liv
         from .page7 import render
         other=[json.loads(path.read_bytes()) for path in (out/'feeds7').glob('*.json') if path!=feedpath]
         render([feed]+other,cfg,site,now)
+        if live and not (dry or fast or limit) and node == 'laptop' and offline_data is None and base.resolve() == Path(__file__).resolve().parents[1]:
+            # Run only on a full local scan. No private result or account status enters the feed.
+            try:
+                from scripts import sold_sync
+                sold_sync.run(json.loads((Path(site)/'data.json').read_bytes())['items'])
+            except (OSError, ValueError, KeyError, TypeError):
+                print('Nie udało się odświeżyć lokalnej historii sprzedaży.', file=__import__('sys').stderr)
         return summary
     finally:
         http.configure_cache(None)
