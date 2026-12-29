@@ -562,7 +562,7 @@ def combine(feeds,now,reserve=.1,sku_cache=None):
             if d['shipping_unknown']:
                 d['profit']=None
             d['target_ok']=d['profit'] is not None and d['profit']>=d['goal']
-            if d['shoe'] and d['profit'] is not None and not d['target_ok']:
+            if d['shoe'] and d['profit'] is not None and not d['target_ok'] and not d.get('browse_only'):
                 continue
         rec=live_lens.get(k)
         if d.get('sku') and not (isinstance(rec,dict) and rec.get('source')=='code' and rec.get('live_stores')):
