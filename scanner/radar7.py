@@ -196,6 +196,17 @@ def classify(o, hist, market, variant, cfg):
     return dict(signals=signals,radar=alarm or is_rss or is_local,score=round(score,1))
 
 
+def for_board(o, hist, market, variant, cfg):
+    # Keep regular deals and alerts intact. Low prices alone are for manual review.
+    deal = classify(o, hist, market, variant, cfg)
+    if deal:
+        return deal
+    if (getattr(o, 'source_type', 'store') == 'store' and o.brand in ('Nike', 'adidas')
+            and 1 <= o.price_pln <= cfg.get('browse_max_pln', 0)):
+        return dict(signals=[], radar=False, score=0, browse_only=True)
+    return None
+
+
 def rank(d):
     grade_ord = {'A': 0, 'B': 1, 'C': 2}.get(d.get('buy_grade'), 2)
     hero_ord = 0 if d.get('brand') in ('Nike', 'Jordan', 'adidas') else 1
@@ -326,7 +337,7 @@ def evaluate(offers, histories, stores, cfg, rules, db, fx, now, budget, fast=Fa
                 set(sizes(p)).isdisjoint(sizes(o)) and c and c==value7.code(p)]
         hist=histories.get(id(o),{})
         variant=min(others,default=None)
-        cand=classify(o,hist,median,variant,cfg)
+        cand=for_board(o,hist,median,variant,cfg)
         if not cand:
             continue
         key=url_key(o.url)
@@ -362,7 +373,7 @@ def evaluate(offers, histories, stores, cfg, rules, db, fx, now, budget, fast=Fa
         free_shipping=bool(threshold and o.price_pln>=threshold)
         fee=0 if free_shipping else base_fee
         token=sizes(o)
-        discount=classify(o,d['history'],d['market'],d['variant'],cfg)
+        discount=for_board(o,d['history'],d['market'],d['variant'],cfg)
         if not discount:
             continue
         d.update(discount)
@@ -400,7 +411,7 @@ def evaluate(offers, histories, stores, cfg, rules, db, fx, now, budget, fast=Fa
         if d['shipping_unknown']:
             d['profit']=None
         d['target_ok']=d['profit'] is not None and d['profit']>=goal and bool(d['sizes'])
-        if d['shoe'] and d['profit'] is not None and not d['target_ok']:
+        if d['shoe'] and d['profit'] is not None and not d['target_ok'] and not d.get('browse_only'):
             continue
         sz_set={str(s).upper().split('/')[0] for s in d['sizes'] if s}
         core_set, small_set = value7.size_tiers_for(g_type)
