@@ -30,9 +30,11 @@ def config(base,mode,fast=False):
             'sklepmartes.pl': 12.0, 'adrenaline.pl': 12.99, 'desportivo.pl': 12.0,
             'streetstyle24.pl': 11.99, 'basketzone.pl': 9.9, 'xwearfactory.pl': 14.99,
             'intersport.pl': 12.99, 'modivo.pl': 9.99, 'butyjana.pl': 11.99,
+            'aboutyou.pl': 4.90, 'futbolemotion.com': 7.99, 'tradeinn.com': 13.27,
             'runcolors.pl': 12.99, 'allegrolokalnie.pl': 10.99, 'olx.pl': 11.99,
         }
         KNOWN_FREE = {
+            'aboutyou.pl': 99.90,
             'asphaltgold.com': 140, 'overkillshop.com': 150, 'bergzeit.pl': 299,
             'sportrabat.pl': 500, 'ubierzsie.com': 300, 'sklep.sizeer.com': 250,
             '50style.pl': 180, 'jdsports.pl': 250, 'sportano.pl': 150,

@@ -96,7 +96,9 @@ class FeedsTest(unittest.TestCase):
         self.assertEqual(failed['items'],[item])
         sold=engine7.snapshot('server',True,[],[],1200,fast,['x'])
         self.assertFalse(engine7.combine([sold,full],1210))
-        self.assertFalse(engine7.combine([full],23000))
+        self.assertTrue(engine7.combine([full],23000))       # komputer skanuje raz na dobę
+        self.assertFalse(engine7.combine([full],100000))
+        self.assertFalse(engine7.combine([dict(full,items=[dict(item,daily=False)])],23000))
         new=engine7.snapshot('laptop',False,[dict(item,stamp=1300,cost=100)],[],1300,full)
         self.assertEqual(engine7.combine([new,sold,full],1301)[0]['cost'],100)
     def test_fast_reuses_quote_only_for_matching_variant_and_new_cost(self):

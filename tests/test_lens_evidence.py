@@ -87,3 +87,97 @@ class MerchantEvidence(unittest.TestCase):
                 patch.object(auto_prices.helper, "pick_candidates") as choose:
             self.assertEqual(auto_prices.scan()["status"], "cooldown")
             choose.assert_not_called()
+
+
+class LensHardeningAuditTests(unittest.TestCase):
+    def test_merkandi_b2b_and_ended_listing_rejected(self):
+        from scanner import match7
+        from scripts import lens_store_checker
+        self.assertTrue(match7.second_hand("merkandi.pl"))
+        self.assertTrue(match7.second_hand("www.merkandi.pl"))
+        res = lens_store_checker.parse_store_page(
+            page("Bluza damska Nike CZ8336-063", 50, sku="CZ8336-063"),
+            "https://merkandi.pl/products/bluza-damska-nike-cz8336-063/1",
+            brand="Nike", sku="CZ8336063", title="Nike Sportswear bluza damska CZ8336-063", garment="hoodie",
+        )
+        self.assertFalse(res["ok"])
+        self.assertEqual(res["reason"], "second_hand")
+        ended_html = (
+            "<html><head><title>Bluza Nike CZ8336-063</title></head><body>"
+            "<h1>Bluza Nike CZ8336-063</h1><span itemprop=\"price\">50.00</span>"
+            "<span itemprop=\"priceCurrency\" content=\"PLN\">PLN</span>"
+            "<div>Oferta zakończona</div></body></html>"
+        )
+        ended = lens_store_checker.parse_store_page(
+            ended_html, "https://sklep.pl/bluza-cz8336-063",
+            brand="Nike", sku="CZ8336063", title="Nike bluza CZ8336-063", garment="hoodie",
+        )
+        self.assertFalse(ended["ok"])
+        self.assertEqual(ended["reason"], "out_of_stock_text")
+
+    def test_exact_sku_still_rejects_kids_and_wrong_garment(self):
+        from scripts import lens_store_checker
+        kids_html = page("spodenki adidas Parma 16 junior AJ5882", 33, sku="AJ5882")
+        got_kids = lens_store_checker.parse_store_page(
+            kids_html, "https://footballworld.com.pl/pl/dzieciece-spodenki-pilkarskie/8586-spodenki-adidas-parma-16-aj5882",
+            brand="adidas", sku="AJ5882", title="ADIDAS MĘSKIE SPODENKI PARMA 16 SHO (AJ5882)", garment="shorts",
+        )
+        self.assertFalse(got_kids["ok"])
+        self.assertEqual(got_kids["reason"], "noise_title")
+
+        shoe_html = page("adidas buty do biegania Adistar 5 KS5414", 420, sku="KS5414")
+        got_shoe = lens_store_checker.parse_store_page(
+            shoe_html, "https://answear.com/p/adidas-buty-do-biegania-ks5414",
+            brand="adidas", sku="KS5414", title="ADIDAS DAMSKIE SZORTY W ALL SZN SL SH (KS5414)", garment="shorts",
+        )
+        self.assertFalse(got_shoe["ok"])
+        self.assertEqual(got_shoe["reason"], "misfit_garment")
+
+    def test_unverified_code_preview_rejects_conflicting_url_sku_and_garment(self):
+        from scripts import lens_store_checker
+        rec = {
+            "source": "code",
+            "brand": "adidas",
+            "garment": "shorts",
+            "matched_urls": [
+                {"url": "https://www.adidas.pl/szorty-soft-lux-loose/KS5414.html", "store": "adidas.pl", "lens_price": 120, "trusted": True},
+                {"url": "https://answear.com/p/adidas-performance-buty-do-biegania-meskie-adistar-5-dreamstrike-szare-kk4212-1729892", "store": "answear.com", "lens_price": 420, "trusted": True},
+            ],
+        }
+        own = dict(brand="adidas", sku="KS5414", title="ADIDAS DAMSKIE SZORTY (KS5414)", garment="shorts", gender="w", domain="picksport.de")
+        fake_pacer = Mock()
+        fake_pacer.get.return_value = (403, "")
+        out = lens_store_checker.check_urls_for_item(rec, own=own, pacer=fake_pacer)
+        stores = [x["store"] for x in out.get("live_stores") or []]
+        self.assertEqual(stores, ["adidas.pl"])
+        self.assertEqual(out["live_stores"][0]["match"], "exact")
+        # Valuation also strips legacy corrupted exact link if already in lens_live.json
+        d = deal(brand="adidas", sku="KS5414", title="ADIDAS DAMSKIE SZORTY (KS5414)", garment="shorts", price=31.03, basket_cost=37.68)
+        legacy = dict(source="code", stamp=NOW, live_stores=[
+            dict(store="adidas.pl", price=120, url="https://www.adidas.pl/szorty-soft-lux-loose/KS5414.html", match="exact", live=False, at=NOW),
+            dict(store="answear.com", price=420, url="https://answear.com/p/adidas-performance-buty-do-biegania-meskie-adistar-5-kk4212-1729892", match="exact", live=False, at=NOW),
+        ])
+        v = valuation7.value(d, legacy, NOW)
+        self.assertEqual([s["store"] for s in v["shops"]], ["adidas.pl"])
+        self.assertEqual(v["tier"], "thin")
+
+    def test_cross_tld_same_seller_and_poland_check(self):
+        self.assertEqual(valuation7.seller("https://www.otrium.com/product/x"), valuation7.seller("https://www.otrium.pl/product/x"))
+        self.assertFalse(valuation7.sells_in_poland("https://www.zalando.de/nike"))
+        self.assertTrue(valuation7.sells_in_poland("https://www.zalando.pl/nike"))
+
+    def test_auto_prices_consent_does_not_trigger_captcha_cooldown(self):
+        self.assertTrue(auto_prices.is_consent("https://consent.google.com/m", ""))
+        self.assertTrue(auto_prices.is_consent("https://www.google.com/", "Zanim przejdziesz do Google"))
+        self.assertFalse(auto_prices.is_consent("https://www.google.com/sorry/index", "Unusual traffic"))
+
+    def test_eastend_dickies_jsonld_sku_normalized(self):
+        from scanner.connectors import html as html_conn
+        body = '<script type="application/ld+json">{"@type":"Product","name":"Kurtka zimowa Dickies Alatna","sku":"K0A4XP3BLK"}</script>'
+        self.assertEqual(html_conn.page_code(body, "Dickies"), "DK0A4XP3BLK")
+
+    def test_expanded_merchant_routes_stay_strict(self):
+        self.assertEqual(lens_merchants.merchant("https://www.adidas.pl/szorty-soft-lux-loose/KS5414.html"), "adidas.pl")
+        self.assertEqual(lens_merchants.merchant("https://eastend.pl/kurtki-damskie/899-4979-kurtka-dickies.html"), "eastend.pl")
+        self.assertEqual(lens_merchants.merchant("https://www.r-gol.com/bluza-adidas-tiro,p-12345"), "r-gol.com")
+        self.assertFalse(lens_merchants.merchant("https://www.adidas.pl/szorty/KS5414.html?foo=1"))

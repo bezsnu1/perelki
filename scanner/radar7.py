@@ -150,11 +150,12 @@ def classify(o, hist, market, variant, cfg):
     else:
         prem=o.brand in value7.PREMIUM_BRANDS or bool(hype_label or value7.HYPE_SUBLINE_RE.search(M.norm(o.title)))
         if is_local:
-            cap={'jacket':150,'hoodie':110,'pants':100,'shorts':55,'tee':45}.get(g_type,95)
+            cap={'jacket':200,'hoodie':110,'pants':100,'shorts':55,'tee':45}.get(g_type,95)
             if price > cap:
                 return None
         else:
-            cap={'jacket':185 if is_hero else 175,'hoodie':140 if (prem or is_hero) else 115,
+            # Dobra kurtka kosztuje więcej, ale też sprzedaje się drożej, dlatego jej limit jest wyraźnie wyższy.
+            cap={'jacket':270 if (prem or is_hero) else 210,'hoodie':140 if (prem or is_hero) else 115,
                  'pants':130 if (prem or is_hero) else 105,'shorts':95 if prem else 75,'tee':85 if prem else 65}.get(g_type,cfg['apparel_max'])
             if wl_band:
                 cap = max(cap, round(wl_band[1] * 0.64))
@@ -168,7 +169,7 @@ def classify(o, hist, market, variant, cfg):
         signals.append('Nowe lokalnie (sprawdź metkę)')
     hero_steal_price = is_hero and not shoe and (
         (g_type == 'hoodie' and price <= 105) or (g_type == 'pants' and price <= 95) or
-        (g_type == 'jacket' and price <= 145) or (g_type in ('tee', 'shorts') and price <= 55)
+        (g_type == 'jacket' and price <= 190) or (g_type in ('tee', 'shorts') and price <= 55)
     )
     if is_hero:
         min_disc = 25 if hero_steal_price else 35
@@ -216,7 +217,7 @@ def rank(d):
 _HERO_BRANDS = {'Nike', 'Jordan', 'adidas'}
 _VERIFY_TOP_BRANDS = _HERO_BRANDS | {
     'Carhartt WIP', 'The North Face', 'Dickies', 'Patagonia', 'Ralph Lauren',
-    'Salomon', 'New Balance', "Levi's", 'Champion',
+    'Salomon', 'New Balance', "Levi's", 'Champion', 'Tommy Hilfiger', 'Lacoste',
 }
 
 
@@ -270,7 +271,7 @@ def verify(pairs, stores, fx, fast, memory=None, now=None):
     buckets=defaultdict(list)
     for o,d in pairs:
         conn=stores[o.store_id]['connector']
-        if conn in ('mandm','sportspar','outlet46','limango','deals_rss') or (conn=='html' and (not fast or d['domain'] in ('eastend.pl','picksport.de','snipes.pl','jdsports.pl','sklep.sizeer.com','50style.pl','sportano.pl','pepegi.eu','selectshop.pl','sklepmartes.pl','r-gol.com','butysportowe.pl','butyjana.pl','xwearfactory.pl','basketzone.pl'))):
+        if conn in ('mandm','sportspar','outlet46','limango','deals_rss','aboutyou','futbolemotion','tradeinn','otrium') or (conn=='html' and (not fast or d['domain'] in ('eastend.pl','picksport.de','snipes.pl','jdsports.pl','sklep.sizeer.com','50style.pl','sportano.pl','pepegi.eu','selectshop.pl','sklepmartes.pl','r-gol.com','butysportowe.pl','butyjana.pl','xwearfactory.pl','basketzone.pl'))):
             buckets[d['domain']].append((o,d))
     for dom, grp in buckets.items():
         grp.sort(key=lambda t: (

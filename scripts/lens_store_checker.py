@@ -32,7 +32,9 @@ _OOS_RE = re.compile(r'out[\s_-]*of[\s_-]*stock|sold[\s_-]*out|discontinued|^oos
 _IN_RE = re.compile(r'in[\s_-]*stock|limited[\s_-]*availability|online[\s_-]*only|^available', re.I)
 _OOS_TEXT_RE = re.compile(
     r'(?:produkt\s+(?:chwilowo\s+)?niedostępny|brak\s+w\s+magazynie|wyprzedan[yeao]|'
-    r'towar\s+niedostępny|chwilowo\s+brak|out\s+of\s+stock|sold\s+out|ausverkauft|'
+    r'towar\s+niedostępny|chwilowo\s+brak|chwilowo\s+niedostępny|brak\s+rozmiarów|'
+    r'oferta\s+zakończona|ogłoszenie\s+zakończone|\bzakończon[ae]\b|archiwum|'
+    r'out\s+of\s+stock|sold\s+out|ausverkauft|'
     r'nicht\s+verfügbar|leider\s+vergriffen)',
     re.I,
 )
@@ -211,6 +213,13 @@ def parse_store_page(body: str, url: str, brand: str = "", fx: dict | None = Non
         return no("gone_page", in_stock=False)  # kod został tylko w adresie, a strona pokazuje już co innego
     if exact and match7.dearer_set(facts["name"], title or facts["name"]):
         return no("misfit_set", name=facts["name"][:80])
+    page_label = M.norm(facts["title"] + " " + facts["name"] + " " + match7.url_text(url))
+    if match7.USED_RE.search(page_label):
+        return no("noise_title")
+    if match7.KIDS_RE.search(page_label) and not match7.KIDS_RE.search(M.norm(title)):
+        return no("noise_title")
+    if exact and garment and match7.severe_garment_clash(facts["name"], url, garment):
+        return no("misfit_garment", name=facts["name"][:80])
     if not exact:
         if match7.KIDS_RE.search(M.norm(facts["title"])) or match7.USED_RE.search(M.norm(facts["title"])):
             return no("noise_title")
@@ -319,11 +328,21 @@ def check_urls_for_item(item_rec: dict, fx: dict | None = None, max_urls: int = 
     preview = []
     for u_obj in urls[:max_urls]:
         host, lens_price = u_obj.get("store", ""), int(u_obj.get("lens_price") or 0)
-        if host and host not in seen and lens_price >= 35 and not match7.second_hand(host):
-            same = bool(own.get("sku")) and (by_code or match7.has_code(brand, own["sku"], match7.url_text(u_obj.get("url", ""))))
-            preview.append({"store": host, "price": lens_price, "url": u_obj.get("url", ""), "match": "exact" if same else "similar",
-                            "in_stock": None, "live": False, "trusted": bool(u_obj.get("trusted")), "at": now})
-            seen.add(host)
+        u = u_obj.get("url", "")
+        if not (host and host not in seen and lens_price >= 35 and not match7.second_hand(host)):
+            continue
+        url_norm = M.norm(match7.url_text(u))
+        if match7.USED_RE.search(url_norm) or (match7.KIDS_RE.search(url_norm) and not match7.KIDS_RE.search(M.norm(own.get("title", "")))):
+            continue
+        if own.get("sku") and match7.conflicting_url_code(brand, own["sku"], u):
+            continue
+        if own.get("garment") and match7.severe_garment_clash("", u, own["garment"]):
+            continue
+        path_only = match7.url_text(u.split("?", 1)[0].split("#", 1)[0])
+        same = bool(own.get("sku")) and match7.has_code(brand, own["sku"], path_only)
+        preview.append({"store": host, "price": lens_price, "url": u, "match": "exact" if same else "similar",
+                        "in_stock": None, "live": False, "trusted": bool(u_obj.get("trusted")), "at": now})
+        seen.add(host)
 
     live.sort(key=lambda x: (x["match"] != "exact", x["price"]))
     exact = [x for x in live if x["match"] == "exact" and x["live"]]

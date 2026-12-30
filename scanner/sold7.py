@@ -121,31 +121,34 @@ def order_fields(source, order):
 
 def private_stats(records, index, now):
     """Rebuild from the current snapshot. Never count duplicates, conflicting rows or cancelled orders."""
-    rows, bad = {}, set()
+    rows, bad, account = {}, set(), set()
     for source, order in records:
         try:
             if source not in SOURCES:
                 continue
-            if 'sold_pln' in order:
+            imported = 'sold_pln' in order
+            if imported:
                 ident, date, price = order.get('transaction_id'), order.get('sold_at'), money(order['sold_pln'])
                 key = variant(index,'',brand=order['brand'],sku=order['sku'],label=order['size'],condition=order['condition'])
                 if order.get('status')!='COMPLETED' or order.get('quantity')!='1' or not all(order.get(x) for x in ('brand','sku','size','condition')):
-                    bad.add((source,str(ident)))
+                    bad.add((source,str(ident or '').strip()))
                     continue
             else:
                 res = order_fields(source, order)
                 if not res:
                     if source=='allegro':
-                        bad.update((source,str(x.get('id'))) for x in order.get('lineItems',[]))
+                        bad.update((source,str(x.get('id') or '').strip()) for x in order.get('lineItems',[]))
                     else:
-                        bad.add((source,str(order.get('id'))))
+                        bad.add((source,str(order.get('id') or '').strip()))
                     continue
                 ident, date, price, title, ref = res
                 key = variant(index,title,ref)
-            tag = source,str(ident)
+            tag = source,str(ident or '').strip()
             at = when(date)
-            if not ident or not key or not 0 <= now-at < WINDOW or not price:
+            if not tag[1] or not key or not 0 <= now-at < WINDOW or not price:
                 continue
+            if not imported:
+                account.add(tag)
             record = key,at,price
             if rows.setdefault(tag,record)!=record:
                 bad.add(tag)
@@ -154,16 +157,16 @@ def private_stats(records, index, now):
     groups = defaultdict(list)
     for tag,(key,at,price) in rows.items():
         if tag not in bad:
-            groups[key].append((price,at,tag[0]))
+            groups[key].append((price,at,tag[0],tag in account))
     out=[]
     for (brand,sku,label), group in groups.items():
-        prices = sorted(p for p,_,_ in group)
+        prices = sorted(x[0] for x in group)
         n = len(group)
         low = prices[(n-1)//4]
         high = prices[3*n//4]
         last = max(x[1] for x in group)
         out.append(dict(brand=brand,sku=sku,size=label,count=n,p25=low,median=round(median(prices),2),
-                        last=last,expires=min(min(x[1] for x in group)+WINDOW, now+DAY,
+                        account_count=sum(x[3] for x in group),last=last,expires=min(min(x[1] for x in group)+WINDOW, now+DAY,
                                              last+30*DAY if last>now-30*DAY else now+DAY),
                         reliable=n>=3 and last>now-30*DAY and high<=low*1.6 and prices[-1]<=prices[0]*2.5,
                         sources=sorted({x[2] for x in group})))

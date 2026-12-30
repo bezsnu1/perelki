@@ -25,10 +25,10 @@ THIN_FROM = 20
 FORUM_SHIPPING = 15         # promocja z forum nie podaje dostawy, więc wymagamy większego zapasu
 FORUMS_ABROAD = frozenset({'mydealz.de', 'dealabs.com'})
 SHIPS_HERE = re.compile(r'picksport|11\s?teamsports|amazon|sportspar|otrium|outlet46|mandm', re.I)
-POLISH_COM = frozenset({'warsawsneakerstore.com', 'answear.com', 'r-gol.com', 'boozt.com', 'sizeer.com', 'futbolemotion.com'})
+POLISH_COM = frozenset({'warsawsneakerstore.com', 'answear.com', 'r-gol.com', 'boozt.com', 'booztlet.com', 'sizeer.com', 'sklep.sizeer.com', 'futbolemotion.com'})
 COMPARE_RE = re.compile(r'^(?:ceneo|skapiec|shopsy|allani|domodi|modago|glami|sklep\.antyradio)\.pl$')     # porównywarki powtarzają cudze ceny
 # Ta sama firma pod dwoma szyldami. Jej druga cena nie jest niezależnym porównaniem.
-SAME_SELLER = {'skstore.eu': 'warsawsneakerstore.com', 'queens.pl': 'footshop.pl', 'sportrabat.pl': 'sportspar.de', 'booztlet.com': 'boozt.com', '50style.pl': 'sizeer.com', 'sklep.sizeer.com': 'sizeer.com'}
+SAME_SELLER = {'skstore.eu': 'warsawsneakerstore.com', 'queens.pl': 'footshop.pl', 'sportrabat.pl': 'sportspar.de', 'booztlet.com': 'boozt.com', '50style.pl': 'sizeer.com', 'sklep.sizeer.com': 'sizeer.com', 'otrium.com': 'otrium.pl', 'otrium.de': 'otrium.pl', 'mandmdirect.com': 'mandm.com', 'sportano.de': 'sportano.pl', 'modivo.de': 'modivo.pl', 'zalando.de': 'zalando.pl'}
 
 
 def _num(raw) -> float:
@@ -53,13 +53,20 @@ def _same_code(d: dict, entry: dict) -> bool:
     sku = d.get('sku') or ''
     if not sku:
         return False
+    brand = d.get('brand', '')
+    url = str(entry.get('url') or '')
+    name = str(entry.get('name') or '')
     if entry.get('code') and match7.norm_code(entry['code']) != match7.norm_code(sku):
+        return False
+    if not entry.get('live') and match7.conflicting_url_code(brand, sku, url):
+        return False
+    if match7.severe_garment_clash(name, url, d.get('garment', '')):
         return False
     if entry.get('match'):
         return entry['match'] == 'exact'
     # A tracking parameter may refer to a different colour than the product page.
-    path = str(entry.get('url') or '').split('?', 1)[0].split('#', 1)[0]
-    return match7.has_code(d.get('brand', ''), sku, match7.url_text(path))
+    path = url.split('?', 1)[0].split('#', 1)[0]
+    return match7.has_code(brand, sku, match7.url_text(path))
 
 
 def shop_links(d: dict, rec: dict | None, now: int) -> list[dict]:
@@ -78,10 +85,18 @@ def shop_links(d: dict, rec: dict | None, now: int) -> list[dict]:
             continue
         if e.get('in_stock') is False or not -300 <= now - at <= MAX_AGE:
             continue
-        if match7.dearer_set(str(e.get('name') or ''), d.get('title', '')):
+        name = str(e.get('name') or '')
+        if match7.dearer_set(name, d.get('title', '')):
+            continue
+        label_norm = M.norm(name + ' ' + match7.url_text(url))
+        if match7.USED_RE.search(label_norm) or (match7.KIDS_RE.search(label_norm) and not match7.KIDS_RE.search(M.norm(d.get('title', '')))):
+            continue
+        if match7.severe_garment_clash(name, url, d.get('garment', '')):
+            continue
+        if not e.get('live') and d.get('sku') and match7.conflicting_url_code(d.get('brand', ''), d['sku'], url):
             continue
         kind = 'exact' if _same_code(d, e) else 'similar'
-        if kind == 'similar' and match7.misfit(str(e.get('name') or ''), url, d.get('title', ''), d.get('garment', ''), d.get('gender', '')):
+        if kind == 'similar' and match7.misfit(name, url, d.get('title', ''), d.get('garment', ''), d.get('gender', '')):
             continue
         row = dict(store=str(e.get('store') or host), price=round(price, 2), url=url, kind=kind, live=bool(e.get('live')), at=at)
         if e.get('why') in ('colour', 'other') and kind != 'exact':
@@ -104,8 +119,9 @@ def shop_links(d: dict, rec: dict | None, now: int) -> list[dict]:
 
 def sells_in_poland(url: str) -> bool:
     """Cena z zagranicy nie mówi, za ile ten towar kupi klient w Polsce."""
-    host = seller(url)
-    path = str(url or '').lower().split('?')[0].split(host, 1)[-1]
+    raw = str(url or '').lower()
+    host = M.domain_of(raw if '://' in raw else 'https://' + raw + '/')
+    path = raw.split('?')[0].split(host, 1)[-1]
     return host.endswith('.pl') or host in POLISH_COM or bool(re.search(r'/pl(?:[-_/]|$)', path))
 
 
@@ -178,6 +194,8 @@ def other_code(d: dict, rec: dict | None) -> str:
 
 
 def _strong_lens(rec: dict, anchor: float, med: float) -> bool:
+    if _num(rec.get('same_count')) >= 3 and med / anchor <= AGREE:
+        return True      # trzy sklepy z tą samą nazwą modelu przy tym samym zdjęciu
     return _num(rec.get('trusted_count')) >= 2 and _num(rec.get('count')) >= 4 and med / anchor <= AGREE
 
 

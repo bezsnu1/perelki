@@ -13,7 +13,7 @@ FIELDS = ('id', 'domain', 'brand', 'title', 'url', 'price', 'original', 'discoun
           'resell_score', 'net_profit_pln', 'roi_pct', 'margin_pct', 'resell_gross_pln', 'resell_base_pln', 'total_buy_cost_pln',
           'selling_costs_pln', 'platform_fee_pln', 'negotiation_buffer_pln', 'packaging_pln', 'return_risk_pln', 'return_risk_tier',
           'return_risk_label', 'resell_platform', 'resell_source', 'platform_profits', 'size_tier', 'size_score', 'hot_sizes',
-          'mid_sizes', 'brick_sizes', 'size_note', 'condition_grade', 'basis', 'sku_at', 'flip', 'anomaly', 'evidence', 'comparisons', 'traps', 'trap_codes', 'risk_level', 'is_risky',
+          'mid_sizes', 'brick_sizes', 'size_note', 'condition_grade', 'basis', 'sku_at', 'daily', 'flip', 'anomaly', 'evidence', 'comparisons', 'traps', 'trap_codes', 'risk_level', 'is_risky',
           'confidence_score', 'confidence_label', 'resell_label', 'sku_cache_used')
 
 

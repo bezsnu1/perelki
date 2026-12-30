@@ -661,17 +661,24 @@ def page_code(body: str, brand: str) -> str:
     Nike bez koloru, bierzemy pełny kod tylko wtedy, gdy na stronie jest dokładnie jeden taki.
     """
     from ..value7 import codes
-    if brand == 'Carhartt WIP':
+    if brand in ('Carhartt WIP', 'Dickies'):
         variants = set()
         for raw in re.findall(r'<script[^>]+ld\+json[^>]*>(.*?)</script>', body or '', re.I | re.S):
             try:
                 obj = json.loads(raw)
             except ValueError:
                 continue
-            if isinstance(obj, dict) and obj.get('@type') == 'Product' and 'carhartt' in str(obj.get('name')).lower():
-                sku = str(obj.get('sku') or '').upper()
-                if re.fullmatch(r'I0\d{5}-[A-Z0-9]{4}', sku):
-                    variants.add(sku.replace('-', ''))
+            if not (isinstance(obj, dict) and obj.get('@type') == 'Product'):
+                continue
+            nm_low = str(obj.get('name') or '').lower()
+            sku = str(obj.get('sku') or '').strip().upper()
+            if brand == 'Carhartt WIP' and 'carhartt' in nm_low and re.fullmatch(r'I0\d{5}-[A-Z0-9]{4}', sku):
+                variants.add(sku.replace('-', ''))
+            elif brand == 'Dickies' and 'dickies' in nm_low:
+                if re.fullmatch(r'DK0A[A-Z0-9]{4,8}', sku):
+                    variants.add(sku)
+                elif re.fullmatch(r'K0A[A-Z0-9]{4,8}', sku):
+                    variants.add('D' + sku)
         if variants:
             return next(iter(variants)) if len(variants) == 1 else ''
     spots = []
@@ -688,6 +695,27 @@ def page_code(body: str, brand: str) -> str:
             if len(full) == 1:
                 return full.pop()
     return ""
+
+
+def shop_code(body: str, brand: str, host: str) -> str:
+    """Kod producenta ukryty w wewnętrznym numerze sklepu. Zwraca go tylko wtedy, gdy strona wskazuje dokładnie jeden."""
+    from ..value7 import codes
+    raw = set(re.findall(r'"sku"\s*:\s*"([^"]{5,60})"', body or ''))
+    found = set()
+    if host.endswith('otrium.pl'):          # 2005-AJW4751-1-L: numer dostawcy, litera A, kod, kolor, rozmiar
+        cut = {m[1] for x in raw if (m := re.fullmatch(r'[A-Z0-9]{2,6}-A(.{5,16})-\d{1,3}-[^-]{1,8}', x.strip(), re.I))}
+        for x in cut:
+            found |= codes(brand, x)
+    elif host.endswith('eastend.pl'):       # CW-24947-8902 to u producenta I024947-8902
+        if brand == 'Carhartt WIP':
+            found = {'I'+m[1].zfill(6)+m[2] for x in raw if (m := re.fullmatch(r'CW-(\d{4,6})-([A-Z0-9]{4})', x.strip()))}
+        elif brand == 'Dickies':
+            found = {'D'+x.strip() for x in raw if re.fullmatch(r'K0A[A-Z0-9]{4,8}', x.strip())}
+    elif host.endswith('xwearfactory.pl'):  # „684719 30” zapisane ze spacją zamiast kreski
+        for x in raw:
+            if not re.fullmatch(r'\d{12,14}', x.strip()):
+                found |= codes(brand, re.sub(r'\s+', '-', x.strip()))
+    return found.pop() if len(found) == 1 else ''
 
 
 def detail_price(body: str, offer: Offer) -> str:
@@ -767,7 +795,7 @@ def enrich_product_page(offer: Offer, timeout: float = 12.0, *, recheck_price: b
     elif not sizes and not offer.sizes and is_out_of_stock(body, category=offer.category):
         offer.out_of_stock = True
         changed = True
-    variant = page_code(body, offer.brand)
+    variant = page_code(body, offer.brand) or shop_code(body, offer.brand, (urlsplit(offer.url).hostname or '').lower())
     sku = variant or sku
     if sku and (not offer.sku or (variant and offer.brand in ('Puma', 'Carhartt WIP'))):
         if variant and offer.brand == 'Puma' and len(sku) == 8 and sku.isdigit():

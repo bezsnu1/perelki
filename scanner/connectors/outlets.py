@@ -335,7 +335,70 @@ def allegro_local(body):
                        sizes=_extract_local_size(title), source_type='local', merchant='Allegro Lokalnie · Nowe')
 
 
-PARSERS = dict(limango=limango, mandm=mandm, sportspar=spar, otrium=otrium, teams=teams,
+def aboutyou(body):
+    """Kafelki działu marki. Strona podaje cenę, cenę przed obniżką, najniższą z 30 dni i rozmiary."""
+    money = lambda tag, s: find(r'([\d ,.\xa0]+)\s*zł', text(find(r'data-testid="'+tag+r'"[^>]*>(.*?</span>(?:</div>)?.{0,300})', s)))
+    for chunk in re.split(r'data-testid="productTile-(?=\d)', body)[1:]:
+        chunk = re.split(r'data-testid="productTileTracker-', chunk)[0]
+        link = find(r'href="(/p/[^"?]+)', chunk)
+        brand = text(find(r'data-testid="brandName"[^>]*>(.*?)</p>', chunk))
+        name = text(find(r'data-testid="productName"[^>]*>(.*?)</p>', chunk))
+        price = money('finalPrice', chunk)
+        # „od 99 zł” to cena tylko części rozmiarów, więc nie pokazujemy jej jako ceny oferty.
+        if not (link and brand and name and price) or re.search(r'>\s*od\s', find(r'data-testid="finalPrice"(.{0,200})', chunk)):
+            continue
+        alt = unescape(attr(find(r'(<img[^>]+productImageView[^>]+>)', chunk), 'alt'))
+        # Sklep nazywa bluzy „Bluzka sportowa” i dokleja opis kroju, który nic nie mówi o modelu.
+        name = re.sub(r'^\w+ krój ', '', name.replace('Bluzka sportowa', 'Bluza sportowa'))
+        color = find(r' w kolorze ([^:]+)', alt)
+        low = find(r'data-testid="lowestProductPrice30D"(.*?)</div></div>', chunk)
+        sizes = find(r'data-testid="SizesContainer"[^>]*>\s*Dostępne rozmiary:\s*([^<]+)', chunk)
+        yield dict(title=brand+' '+name+(' '+color if color else ''), vendor=brand, url=link, price=price,
+                   orig=money('originalPrice', chunk), low=find(r'([\d ,.\xa0]+)\s*zł', text(low)),
+                   img=find(r'src="(https://cdn\.aboutstatic\.com/[^"?]+)', chunk),
+                   sizes=[plain_size(s) for s in sizes.split(',') if s.strip()])
+
+
+def plain_size(s):
+    return re.sub(r'\s+(?:ROZMIARY NORMALNE|(?:X )?REGULAR)$', '', str(s).strip().upper())
+
+
+def json_ld(body):
+    for raw in re.findall(r'<script[^>]+ld\+json[^>]*>(.*?)</script>', body or '', re.I | re.S):
+        try:
+            yield from walk(json.loads(raw))
+        except ValueError:
+            continue
+
+
+def futbolemotion(body):
+    for p in json_ld(body):
+        offer = p.get('offers')
+        if p.get('@type') != 'Product' or 'productId' not in p or not isinstance(offer, dict):
+            continue
+        if offer.get('priceCurrency') != 'PLN' or offer.get('availability') != 'InStock':
+            continue
+        # Marka jest tylko w adresie: /pl/kup/koszulka/adidas/tiro-19...
+        parts = urlsplit(p.get('url') or '').path.strip('/').split('/')
+        if len(parts) < 5 or parts[1] != 'kup':
+            continue
+        brand = parts[3].replace('-', ' ')
+        extra = {x.get('name'): x.get('value') for x in offer.get('extraPriceData') or [] if isinstance(x, dict)}
+        yield dict(title=(brand.title() if brand != 'adidas' else brand)+' '+p['name'], vendor=brand, url=p['url'],
+                   price=offer['price'], orig=find(r'([\d ,.\xa0]+)\s*zł', str(extra.get('OriginalPrice') or '')),
+                   img=p.get('image'), ptype=parts[2].replace('-', ' '))
+
+
+def tradeinn(body):
+    """Lista marki. Sklep nie podaje tu ceny przed obniżką, dlatego okazję pokaże dopiero nasza historia cen."""
+    for link, inner in re.findall(r'<a href="((?:https://www\.tradeinn\.com)?/[^"]+/p)" title="[^"]*">(.*?)</a>', body, re.S):
+        title = text(find(r'js-nombre_producto_listado">(.*?)</', inner))
+        price = find(r'js-precio_producto[^>]*>\s*zł\s*([\d.,]+)', inner)
+        if title and price and 'odnowiony' not in title.lower():
+            yield dict(title=title, url=link, price=price, img=attr(find(r'(<img[^>]+js-image_list_product[^>]+>)', inner), 'data-src'))
+
+
+PARSERS = dict(aboutyou=aboutyou, futbolemotion=futbolemotion, tradeinn=tradeinn, limango=limango, mandm=mandm, sportspar=spar, otrium=otrium, teams=teams,
                converse=converse, puma=puma, booztlet=booztlet, outlet46=outlet46,
                bergzeit=bergzeit, teamsport=teamsport, olx=olx, allegro_local=allegro_local)
 
@@ -389,6 +452,9 @@ def fetch_store(store, fx, max_pages=1):
         if pg > 1:
             time.sleep(0.4)
         status, body = fetch(url)
+        if status == 200 and conn == 'aboutyou' and 'productTile-' not in body:
+            time.sleep(4)             # sklep czasem oddaje stronę bez listy, jedno ponowienie wystarcza
+            status, body = fetch(url)
         if status != 200:
             return (all_offers, None) if all_offers else ([], str(status))
         batch = [o for o in parse(body, store, fx) if o.url not in seen]
@@ -449,6 +515,46 @@ def verify(offer, kind, rate):
             return 'confirmed'
         if 'sizeOptionOutOfStock' in body and not sizes:
             return 'sold'
+        return 'unknown'
+    elif kind == 'aboutyou':
+        variants = [v for g in json_ld(body) for v in (g.get('hasVariant') or []) if isinstance(v, dict)]
+        live = [v for v in variants if str((v.get('offers') or {}).get('availability')).endswith('/InStock')
+                and (v.get('offers') or {}).get('priceCurrency') == 'PLN']
+        if not variants:
+            return 'unknown'
+        if not live:
+            return 'sold'
+        raw = min(number(v['offers']['price']) for v in live)
+        sizes = [plain_size(v['size']) for v in live if number(v['offers']['price']) == raw and v.get('size')]
+        if not sizes:
+            return 'unknown'
+    elif kind in ('futbolemotion', 'tradeinn'):
+        product = next((p for p in json_ld(body) if p.get('@type') == 'Product' and p.get('offers')), None)
+        if not product:
+            return 'unknown'
+        rows = product['offers'] if isinstance(product['offers'], list) else [product['offers']]
+        rows = [r for r in rows if isinstance(r, dict) and r.get('priceCurrency') == 'PLN']
+        live = [r for r in rows if str(r.get('availability')).endswith('/InStock')]
+        if not rows:
+            return 'unknown'
+        if not live:
+            return 'sold'
+        code = str(product.get('mpn') if kind == 'tradeinn' else product.get('sku') or '')
+        from ..value7 import codes
+        found = codes(offer.brand, code)
+        if len(found) == 1 and not offer.sku:
+            offer.sku = code if codes(offer.brand, code) and re.fullmatch(r'[A-Za-z0-9 ./-]{5,20}', code) else found.pop()
+        if kind == 'futbolemotion':
+            # Rozmiary na tej stronie doczytują się osobno, więc potwierdzamy cenę i kod, ale nie rozmiar.
+            return 'changed' if abs(number(live[0]['price'])*rate-offer.price_pln) > .02 else 'unknown'
+        raw = min(number(r['price']) for r in live)
+        sizes = [str(r.get('size') or '').upper() for r in live if number(r['price']) == raw and r.get('size')]
+        if not sizes:
+            return 'unknown'
+    elif kind == 'otrium':
+        from .html import shop_code
+        if not offer.sku:
+            offer.sku = shop_code(body, offer.brand, 'otrium.pl')
         return 'unknown'
     else:
         return 'unknown'

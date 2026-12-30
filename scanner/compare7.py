@@ -3,6 +3,7 @@ import json
 import math
 import re
 import time
+from html import unescape
 from pathlib import Path
 from urllib.parse import quote_plus, urlsplit
 
@@ -63,12 +64,26 @@ def query(d):
     return 'https://' + host + '/szukaj?q=' + quote_plus(sku)
 
 
-def product_url(search, body, size):
+def product_urls(search, body, size, title='', limit=3):
+    """Wyniki wyszukiwania od najbardziej podobnego do naszej nazwy. Kod sprawdza dopiero strona produktu."""
     # A search can return a near miss. Never follow arbitrary result URLs.
-    match = re.search(r'href="/(\d{4,10})(?:\?rozmiar=[^"]*)?"', body)
-    if not match or not re.fullmatch(r'[A-Za-z0-9., /]{1,12}', size):
-        return None
-    return 'https://' + urlsplit(search).hostname + '/' + match[1] + '?rozmiar=' + quote_plus(size)
+    if not re.fullmatch(r'[A-Za-z0-9., /]{1,12}', size):
+        return []
+    words = lambda s: {w for w in re.findall(r'[^\W_]{3,}', unescape(re.sub(r'<[^>]+>', ' ', s)).lower())}
+    wanted, found = words(title), {}
+    links = list(re.finditer(r'href="/(\d{4,10})(?:\?rozmiar=[^"]*)?"', body))
+    for i, m in enumerate(links):
+        card = body[m.end():links[i+1].start() if i+1 < len(links) else m.end()+1800]
+        name = re.search(r'class="card-name">(.*?)</h3>', card, re.S)
+        meta = re.search(r'class="card-meta">(.*?)</p>', card, re.S)
+        have = words((name[1] if name else '')+' '+(meta[1] if meta else ''))
+        found.setdefault(m[1], (-len(wanted & have), i))
+    host = 'https://' + urlsplit(search).hostname + '/'
+    return [host + k + '?rozmiar=' + quote_plus(size) for k in sorted(found, key=found.get)[:limit]]
+
+
+def product_url(search, body, size, title=''):
+    return next(iter(product_urls(search, body, size, title, 1)), None)
 
 
 def parse(body, d, size, url, now):
@@ -104,8 +119,8 @@ def parse(body, d, size, url, now):
     return list(sorted(rows.values(), key=lambda x: x['price']))[:8]
 
 
-def refresh(items, previous, now, limit=6, fetch=http.fetch):
-    """One bounded batch on full cloud scans only. Rotate even after a miss."""
+def refresh(items, previous, now, limit=24, fetch=http.fetch, seconds=90):
+    """One bounded batch on full cloud and PC scans. Rotate even after a miss."""
     cache = {k: v for k, v in previous.items() if -120 <= now-v['at'] < TTL}
     # A missing model cannot be recovered by asking the same search for another size.
     misses = {k.split('|')[0] for k, v in cache.items() if v.get('no_product')}
@@ -128,7 +143,7 @@ def refresh(items, previous, now, limit=6, fetch=http.fetch):
             priority = (bool(i), not bool(d.get('anomaly')), not bool(d.get('flip')), -(d.get('liquidity') or 0),
                         -(d.get('discount') or 0), i, d['price'])
             pending.append((priority, key, search, size, d))
-    until = time.monotonic() + 30
+    until = time.monotonic() + seconds
     blocked, used, searches = set(), 0, {}
     # A busy catalogue must not starve second sizes forever. Prefer a model already
     # found in the comparison catalogue. Deduplicate cross-store candidates first.
@@ -160,16 +175,20 @@ def refresh(items, previous, now, limit=6, fetch=http.fetch):
                     blocked.add(host)
                     continue
                 searches[search] = body
-            url = product_url(search, searches[search], size)
-            rows = []
-            if url:
+            urls = product_urls(search, searches[search], size, d.get('title') or '')
+            url, rows = next(iter(urls), None), []
+            for url in urls:
                 if fetch is http.fetch:
                     time.sleep(1)
                 status, body = fetch(url, retries=0, timeout=5)
                 if status != 200:
                     blocked.add(host)
-                    continue
+                    break
                 rows = parse(body, d, size, url, now)
+                if rows:
+                    break
+            if host in blocked:
+                continue
             cache[key] = dict(at=now, rows=rows)
             if not url:
                 cache[key]['no_product'] = True

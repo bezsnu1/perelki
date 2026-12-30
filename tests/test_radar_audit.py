@@ -62,20 +62,19 @@ class Audit(unittest.TestCase):
     def test_radar_prefers_consistent_fresh_history(self):
         html=(Path(__file__).resolve().parents[1]/'scanner/board7.html').read_text('utf8')
         rules=html[html.index('const skuKey='):html.index('function limitHtml')]
-        rules+=html[html.index('const salePass='):html.index('const signalNow=')]
         program="""
         const assert=require('node:assert/strict'),now=()=>1798244500,isRiskyDeal=()=>false,
-            $=()=>({value:''}),r2=x=>Math.round(x*100)/100,currentFlip=d=>!!d.flip;
+            $=()=>({value:''}),r2=x=>Math.round(x*100)/100,pays=d=>{const x=limitFor(d);return x?.q!=null&&x.net>=50&&x.gap>=0};
         const d={id:'a',sku:'HN4496',brand:'adidas',sizes:['M','XL'],liquidity:56,size_tier:'HOT',
             basis:{expires:now()+120,neg:.06,cost:100,fixed:110,caps:[]}};
         const buys=[200,220,210].map((sold,id)=>({sku:d.sku,brand:d.brand,size:'M',condition:'DS',soldAt:now(),at:now(),id,sold}));
         """+rules+"""
-        indexSales();assert.equal(radarPass(d),true);assert.equal(radarNet(d),60);
-        buys[2].sold=600;indexSales();assert.equal(radarPass(d),false);
+        indexSales();assert.equal(pays(d),true);assert.equal(limitFor(d).net,60);
+        buys[2].sold=600;indexSales();assert.equal(pays(d),false);
         buys[2].sold=210;buys.forEach(b=>b.soldAt-=31*86400);
-        indexSales();assert.equal(radarPass(d),false);
-        buys[0].soldAt=now();buys[0].sold=150;d.flip={level:'exact',stress_net:90};
-        indexSales();assert.equal(radarPass(d),false);
+        indexSales();assert.equal(pays(d),false);
+        buys[0].soldAt=now();buys[0].sold=150;
+        indexSales();assert.equal(pays(d),false);
         """
         subprocess.run(['node','-e',program],check=True)
 

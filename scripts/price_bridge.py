@@ -37,8 +37,14 @@ for (const it of job.items) {
   let r = null;
   try {
     await navigate(it.url);
-    if (it.mode === 'lens') { try { await waitFor('Dopasowania wizualne', { timeoutMs: 7000 }); } catch {} }
-    await sleep(it.mode === 'lens' ? 1500 : 1100);
+    if (it.mode === 'lens') {
+      for (let w = 0; w < 14; w++) {
+        const ready = await evaluate(() => /PLN\\s*\\d|\\d\\s*zł|W magazynie|captcha|nie jestem robotem/i.test(document.body?.innerText || ''));
+        if (ready) break;
+        await sleep(500);
+      }
+    }
+    await sleep(it.mode === 'lens' ? 1400 : 1100);
     r = await evaluate('(() => {' + (it.mode === 'code' ? job.code_js : job.lens_js) + '; return ' + it.call + '; })()');
   } catch (e) { log(it.key, String(e).slice(0, 120)); }
   state = await ask('save', r && r.captcha ? { stop: 'captcha' } : r ? { out: { [it.key]: r } } : { skip: it.key });
@@ -94,7 +100,7 @@ class Bridge:
             items = []
             for key in self.open:
                 it = self.known[key]
-                args = ([it["sku"]] if it["mode"] == "code" else [it["brand"], it["domain"], False, it["garment"], it["sku"]])
+                args = ([it["sku"]] if it["mode"] == "code" else [it["brand"], it["domain"], False, it["garment"], it["sku"], it.get("title", "")])
                 fn = "perelkiByCode" if it["mode"] == "code" else "extractPerelkiMarket"
                 items.append(dict(key=key, mode=it["mode"], url=it["url"], call=fn + "(" + ",".join(json.dumps(a) for a in args) + ")"))
             state = self._state()

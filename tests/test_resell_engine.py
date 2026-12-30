@@ -577,10 +577,10 @@ class ResellUiIntegrationTest(unittest.TestCase):
         for marker in (
             'id="sellPlatform"',
             'id="minProfit"',
-            'Tylko HOT rozmiary',
-            'Ukryj ryzykowne / GS / używane',
-            'Top Resell',
-            'Composite Resell Score',
+            'Najszybsze rozmiary',
+            'Ukryj ryzykowne',
+            'Sprawdzone okazje',
+            'W innych sklepach',
             'Content-Security-Policy',
         ):
             self.assertIn(marker, html_out, marker)

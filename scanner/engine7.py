@@ -39,6 +39,13 @@ def unique(offers, stores):
     return list(found.values())
 
 
+DAILY_AGE = 93600               # komputer skanuje raz na dobę, więc jego odczyt żyje dobę i dwie godziny zapasu
+
+
+def max_age(d):
+    return DAILY_AGE if d.get('daily') else 21600
+
+
 def _merge_peer_history(rows, feeds, now=None):
     """Zachowaj najsilniejszy znany spadek (dla aktualnej ceny), najnizsze minimum 30 dni i najwczesniejsze first_seen ze wszystkich maszyn."""
     best_h={}
@@ -459,7 +466,7 @@ def combine(feeds,now,reserve=.1,sku_cache=None):
     variants = compare7.snapshot()
     comparisons = dict(variants.get('comparisons') or {})
     for feed in feeds:
-        if feed.get("format") == 7 and feed.get("node") == "cloud":
+        if feed.get("format") == 7 and feed.get("node") in ("cloud", "laptop"):
             for key, entry in (feed.get("comparisons") or {}).items():
                 if entry["at"] >= comparisons.get(key, {}).get("at", 0):
                     comparisons[key] = entry
@@ -484,10 +491,10 @@ def combine(feeds,now,reserve=.1,sku_cache=None):
         if feed.get('format')!=7:
             continue
         for key,stamp in feed.get('removed',{}).items():
-            if -120<=now-stamp<=21600:
+            if -120<=now-stamp<=DAILY_AGE:
                 removed[key]=max(stamp,removed.get(key,0))
         for d in feed.get('items',[]):
-            if not -120<=now-d['stamp']<=21600:
+            if not -120<=now-d['stamp']<=max_age(d):
                 continue
             if d.get('source_type')=='rss' and deals_rss.conditional(d.get('title')):
                 continue
@@ -593,12 +600,15 @@ def snapshot(node,fast,items,report,now,prev,rejected=()):
     # Brak towaru na jednej stronie listy nie unieważnia danych innej maszyny.
     ok={r['id'] for r in report if r['status']=='ok'}
     active={x['id']:x for x in items}
-    removed={k:t for k,t in prev.get('removed',{}).items() if now-t<21600}
+    removed={k:t for k,t in prev.get('removed',{}).items() if now-t<DAILY_AGE}
     for d in prev.get('items',[]):
-        if d['id'] in active or now-d['stamp']>21600:
+        if d['id'] in active or now-d['stamp']>max_age(d):
             continue
         if d['store_id'] not in ok and d['id'] not in rejected:
             active[d['id']]=fair_sizes(d,prev)
+    if node=='laptop' and not fast:
+        for d in active.values():
+            d['daily']=True
     for k in rejected:
         removed[k]=now
     for k in active:
@@ -793,8 +803,9 @@ def run(base,out,site,node,fast=False,offline_data=None,limit=None,dry=False,liv
         prev=json.loads(feedpath.read_bytes()) if feedpath.exists() else {}
         feed=snapshot(node,fast,items,report,now,prev,rejected)
         feed['summary']=summary
-        if not (dry or fast or limit) and live and node=='cloud' and offline_data is None:
-            feed['gaps'] = drops7.collect(now)
+        if not (dry or fast or limit) and live and node in ('cloud','laptop') and offline_data is None:
+            if node=='cloud':
+                feed['gaps'] = drops7.collect(now)
             now = int(time.time())
             # Rotate codes and sizes across all active machines, including laptop-only offers.
             peers = [json.loads(p.read_bytes()) for p in (out/'feeds7').glob('*.json') if p != feedpath]

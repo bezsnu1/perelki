@@ -4,13 +4,15 @@
 //    so lens_store_checker.py can visit the actual store pages and verify the real live cheapest in-stock price!
 // 3. Optional 5th argument: the offer's own producer code. Links that show this code go first (only they can prove a price).
 // Offers with a producer code are checked first with code_extractor.js, which is shorter and more certain.
-function extractPerelkiMarket(brandWord, srcDom, isShop, garment, ownSku) {
+// Optional 6th argument: the offer's own title. A visual match that repeats its distinctive words is marked `same`,
+// so a shop with the very same product counts more than a lookalike.
+function extractPerelkiMarket(brandWord, srcDom, isShop, garment, ownSku, ownTitle) {
   const txt = document.body ? document.body.innerText : '';
   if (/nie jestem robotem|unusual traffic|nietypowy ruch|captcha/i.test(txt)) return { captcha: true };
   let idx = 0;
   if (!isShop) {
     idx = -1;
-    for (const marker of ['Dopasowania wizualne', 'Dokładne dopasowania', 'Visual matches', 'Exact matches']) {
+    for (const marker of ['Dopasowania wizualne', 'Dopasowania ścisłe', 'Dokładne dopasowania', 'Visual matches', 'Exact matches']) {
       const pos = txt.indexOf(marker);
       if (pos >= 0 && (idx < 0 || pos < idx)) idx = pos;
     }
@@ -96,16 +98,24 @@ function extractPerelkiMarket(brandWord, srcDom, isShop, garment, ownSku) {
     'booztlet.com': 'boozt.com',
     '50style.pl': 'sizeer.com',
     'sklep.sizeer.com': 'sizeer.com',
+    'otrium.com': 'otrium.pl',
+    'otrium.de': 'otrium.pl',
+    'mandmdirect.com': 'mandm.com',
+    'sportano.de': 'sportano.pl',
+    'modivo.de': 'modivo.pl',
+    'zalando.de': 'zalando.pl',
   };
   const cleanHost = h => (h || '').toLowerCase().replace(/^(?:www|en|eu|shop|sklep|m)\./, '').replace(/\s+/g, '');
   const sellerOf = h => {
     const c = cleanHost(h);
     return sameSellerMap[c] || c;
   };
+  const stemOf = h => (sellerOf(h).split('.')[0] || '').replace(/[^a-z0-9]/g, '');
   const srcClean = cleanHost(srcDom);
   const srcSeller = sellerOf(srcDom);
   const srcLabel = srcSeller.split('.')[0] || '';
-  const isSameStoreHost = host => Boolean(srcSeller && sellerOf(host) === srcSeller);
+  const srcStem = stemOf(srcDom);
+  const isSameStoreHost = host => Boolean(srcSeller && (sellerOf(host) === srcSeller || (srcStem.length >= 4 && stemOf(host) === srcStem)));
   const isSameStoreName = store => {
     if (!srcLabel || srcLabel.length < 3) return false;
     const normStore = (store || '').toLowerCase().replace(/[^a-z0-9]+/g, '');
@@ -147,10 +157,32 @@ function extractPerelkiMarket(brandWord, srcDom, isShop, garment, ownSku) {
     return found;
   };
 
+  // Distinctive words of the offer: without the brand, garment type, gender, colours and filler.
+  const plain = t => (t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ł/g, 'l');
+  const genericRx = /^(?:adidas|nike|jordan|air|puma|originals?|sportswear|performance|men|mens|man|women|womens|damsk\w*|mesk\w*|mezczyzn\w*|kobiet\w*|unisex|dla|niego|niej|the|and|with|und|mit|herren|damen|kolor\w*|colou?r|size|rozmiar\w*|now\w*|new|sport\w*|treningow\w*|training|bluz\w*|kurtk\w*|koszulk\w*|spodni\w*|spodenk\w*|szort\w*|dres\w*|kaptur\w*|zamek|zamkiem|rozpinan\w*|hood\w*|sweatshirt|jacket|jacke|hose|shorts?|pants?|joggers?|jogger\w*|shirt|tee|tshirt|top|track|full|zip|regular|slim|loose|fit|cotton|bawelnian\w*|logo|buty|shoes?|sneakers?|black|white|blue|navy|red|green|grey|gray|beige|brown|pink|yellow|orange|purple|czarn\w*|bial\w*|niebiesk\w*|granatow\w*|czerwon\w*|zielon\w*|szar\w*|bezow\w*|brazow\w*|rozow\w*|zolt\w*|pomaranczow\w*|fioletow\w*|kup|sklep|cena|pack|zimow\w*|letni\w*|wiosenn\w*|jesienn\w*|przejsciow\w*|pikowan\w*|puchow\w*|puffer|winter|jeans\w*|dzins\w*|denim|prost\w*|straight|szerok\w*|wide|oversize\w*|over|polar\w*|softshell|wiatrowk\w*|parka|kamizelk\w*|vest|long|sleeve|rekaw\w*|krotki\w*|dlugi\w*|print\w*|nadruk\w*|okragl\w*|dekolt\w*|kieszen\w*|material\w*|wygodn\w*|modn\w*|casual\w*|sportow\w*|miejsk\w*|codzienn\w*|crew|crewneck|neck|small|big|large|medium|duz\w*|mal\w*|xxs|xxl|2xl|3xl|cm|nsw|semi|dark|light|jasn\w*|ciemn\w*|cream|krem\w*|olive|khaki|ogrodnicz\w*|cargo|bojow\w*|carpenter)$/;
+  const brandWords = plain(brandWord).split(/[^a-z0-9]+/).filter(Boolean);
+  const wordsOf = t => [...new Set(plain(t).split(/[^a-z0-9]+/).filter(w => (/^\d{2,3}$/.test(w) || w.length >= 3) && !genericRx.test(w) && !brandWords.includes(w)))];
+  const ownWords = wordsOf(ownTitle), ownNums = ownWords.filter(w => /^\d{2,3}$/.test(w));
+  const isSameTitle = text => {
+    if (hasOwnCode(text)) return true;
+    if (!ownWords.length) return false;
+    const other = new Set(wordsOf(text)), nums = [...other].filter(w => /^\d{2,3}$/.test(w));
+    if (ownNums.length && nums.length && !ownNums.some(n => other.has(n))) return false;
+    const hits = ownWords.filter(w => other.has(w)).length;
+    // A single word is enough only when it is the model name itself, e.g. "Pierce Pant".
+    if (ownWords.length === 1) return hits === 1 && /^[a-z]{5,}$/.test(ownWords[0]);
+    return hits >= 3 || (hits >= 2 && hits / ownWords.length >= 0.5);
+  };
+  const minPrice = g === 'tee' || g === 'shorts' ? 20 : 35;
+  const cards = [];
+  const goneRx = /out of stock|sold out|ausverkauft|wyprzedan|brak w magazynie|niedostępn|chwilowo brak|zako[nń]czon|archiwum/i;
+
   // --- Part A: Extract direct external product URLs from <a> elements ---
   const matchedUrls = [];
   const seenUrl = new Set();
-  const badHostRx = /(?:^|\.)(?:google\.|gstatic\.|googleusercontent\.|youtube\.|youtu\.be|facebook\.|instagram\.|pinterest\.|tiktok\.|reddit\.|twitter\.|x\.com|vinted\.|olx\.|allegrolokalnie\.|pepper\.|mydealz\.|dealabs\.|ebay\.|depop\.|grailed\.|poshmark\.|vestiairecollective\.|retromarche\.|wallapop\.|sprzedajemy\.|gumtree\.|kleinanzeigen\.|marktplaats\.|leboncoin\.|subito\.|willhaben\.|footy\.com|stockx\.|secondhand|vintage|temu\.|aliexpress\.|shein\.|sinsay\.|zara\.|hm\.com|reserved\.|cropp\.|housebrand\.|bershka\.|pullandbear\.|stradivarius\.|mango\.|lidl\.|wikipedia\.)/i;
+  const badHostRx = /(?:^|\.)(?:google\.|gstatic\.|googleusercontent\.|youtube\.|youtu\.be|facebook\.|instagram\.|pinterest\.|tiktok\.|reddit\.|twitter\.|x\.com|vinted\.|olx\.|allegrolokalnie\.|pepper\.|mydealz\.|dealabs\.|ebay\.|depop\.|grailed\.|poshmark\.|vestiairecollective\.|retromarche\.|wallapop\.|sprzedajemy\.|gumtree\.|kleinanzeigen\.|marktplaats\.|leboncoin\.|subito\.|willhaben\.|footy\.com|stockx\.|secondhand|vintage|temu\.|aliexpress\.|shein\.|sinsay\.|zara\.|hm\.com|reserved\.|cropp\.|housebrand\.|bershka\.|pullandbear\.|stradivarius\.|mango\.|lidl\.|wikipedia\.|merkandi\.|zentrada\.|stocklots|skapiec\.|allani\.|domodi\.|glami\.|modago\.|shopsy\.)/i;
+  const listingRx = /\/(?:listing|kategoria|kategorie|brands?|mark[ai]|search|szukaj|catalogsearch|collections)(?:\/?$|\/(?!.*\d{3}))|[?&](?:string|q|query|szukaj)=/i;
+  const hostOfLink = el => { try { return new URL(el.href).hostname.toLowerCase().replace(/^www\./, ''); } catch { return ''; } };
   for (const a of document.querySelectorAll('a[href]')) {
     let href = a.href || '';
     if (!href.startsWith('https://')) continue;
@@ -170,8 +202,20 @@ function extractPerelkiMarket(brandWord, srcDom, isShop, garment, ownSku) {
     } catch { continue; }
     if (!host || badHostRx.test(host)) continue;
     if (isSameStoreHost(host)) continue;
-    if (path === '/' || path.length < 4) continue;
-    const rawCardText = (a.innerText || a.getAttribute('aria-label') || a.closest('div')?.innerText || '').trim();
+    if (path === '/' || path.length < 4 || listingRx.test(path)) continue;
+    if (/^\/[a-z]{2,9}\/?$/i.test(path)) continue;
+    let box = a;
+    for (let upStep = 0; upStep < 6 && box.parentElement; upStep++) {
+      const up = box.parentElement;
+      if ((up.innerText || '').length > 700) break;
+      const otherHost = [...up.querySelectorAll('a[href^="https://"]')].some(x => {
+        const h = hostOfLink(x);
+        return h && !badHostRx.test(h) && h !== host;
+      });
+      if (otherHost) break;
+      box = up;
+    }
+    const rawCardText = (box.innerText || a.innerText || a.getAttribute('aria-label') || '').trim();
     const cardText = rawCardText.replace(/\s+/g, ' ').trim();
     if (!cardText || cardText.length < 5) continue;
     let urlSubject = host + path;
@@ -183,9 +227,11 @@ function extractPerelkiMarket(brandWord, srcDom, isShop, garment, ownSku) {
     const normU = cleanUrl.split('?')[0].replace(/\/+$/, '');
     if (seenUrl.has(normU)) continue;
     seenUrl.add(normU);
-    const prices = parsePrices(rawCardText, 35, 2200);
+    const prices = parsePrices(rawCardText, minPrice, 2200);
     const lensPrice = prices.length ? Math.min(...prices) : 0;
-    if (/out of stock|wyprzedan|brak w magazynie|niedostępn/i.test(cardText)) continue;
+    const gone = goneRx.test(cardText), same = isSameTitle(cardText + ' ' + urlSubject);
+    if (prices.length) cards.push({ url: cleanUrl, host, prices, same, gone, text: cardText.toLowerCase() });
+    if (gone) continue;
     const isPlOrEu = /\.(?:pl|de|eu|com|nl|cz|sk|fr|at)$/i.test(host);
     if (!isPlOrEu) continue;
     matchedUrls.push({
@@ -194,23 +240,25 @@ function extractPerelkiMarket(brandWord, srcDom, isShop, garment, ownSku) {
       lens_price: lensPrice,
       trusted: trustedRx.test(host),
       code_hit: hasOwnCode(urlSubject) || hasOwnCode(cardText),
+      same,
       is_pl: host.endsWith('.pl') || /\/pl(?:[-_\/]|$)/i.test(path) || /^(?:answear|r-gol|boozt|booztlet|(?:sklep\.)?sizeer|futbolemotion)\.com$/.test(host),
     });
   }
-  matchedUrls.sort((a, b) => (b.code_hit - a.code_hit) || (b.is_pl - a.is_pl) || (b.trusted - a.trusted) || ((a.lens_price || 9999) - (b.lens_price || 9999)));
+  matchedUrls.sort((a, b) => (b.code_hit - a.code_hit) || (b.same - a.same) || (b.is_pl - a.is_pl) || (b.trusted - a.trusted) || ((a.lens_price || 9999) - (b.lens_price || 9999)));
   const topUrls = matchedUrls.slice(0, 5).map(({ url, store, lens_price, trusted, code_hit }) => ({ url, store, lens_price, trusted, code_hit }));
 
   // --- Part B: Extract price stats from Lens/Shopping text ---
   const brandHits = [], allHits = [];
   const seen = new Set();
-  const metaLineRx = /^(?:\(?\d[\d\s\u00a0\u202f,.]*(?:zł|pln|eur|€|usd|\$|gbp|£)\)?|zwykle\s+\d|najtaniej|najniższa|cena|dostawa|bezpłatna|darmowa|obniżka|promocja|w magazynie|nowość|\d+[.,]\d+\s*\()/i;
+  const metaLineRx = /^(?:\(?\d[\d\s\u00a0\u202f,.]*(?:zł|pln|eur|€|usd|\$|gbp|£)\)?|zwykle\s+\d|najtaniej|najniższa|cena|dostawa|bezpłatna|darmowa|obniżka|promocja|stara cena|w magazynie|nowość|\d+[.,]\d+\s*\()/i;
 
   for (let i = 0; i < lines.length; i++) {
-    const m = lines[i].match(/^(\d{1,3}(?:[\s\u00a0\u202f]\d{3})+(?:[,.]\d{2})?|\d+(?:[,.]\d{2})?)\s*(?:zł\*?|PLN)$/i)
-      || lines[i].match(/^PLN[\s\u00a0\u202f]*(\d{1,3}(?:[\s\u00a0\u202f]\d{3})+(?:[,.]\d{2})?|\d+(?:[,.]\d{2})?)$/i);
+    if (oldPriceRx.test(lines[i])) continue;
+    const m = lines[i].match(/^(\d{1,3}(?:[\s\u00a0\u202f]\d{3})+(?:[,.]\d{2})?|\d+(?:[,.]\d{2})?)\s*(?:zł\*?|PLN)(?:\s*[·•|].*)?$/i)
+      || lines[i].match(/^PLN[\s\u00a0\u202f]*(\d{1,3}(?:[\s\u00a0\u202f]\d{3})+(?:[,.]\d{2})?|\d+(?:[,.]\d{2})?)(?:\s*[·•|].*)?$/i);
     if (!m) continue;
     const p = parseFloat(m[1].replace(/[\s\u00a0\u202f]+/g, '').replace(',', '.'));
-    if (p < 35 || p > 2200) continue;
+    if (p < minPrice || p > 2200) continue;
     const ctx = [lines[i - 2] || '', lines[i - 1] || '', lines[i + 1] || '', lines[i + 2] || ''].join(' ');
     if (noiseRx.test(ctx)) continue;
     if (garmentRejectRx && garmentRejectRx.test(ctx)) continue;
@@ -222,10 +270,13 @@ function extractPerelkiMarket(brandWord, srcDom, isShop, garment, ownSku) {
     const store = storeCand.replace(/\s*·.*$/, '').replace(/\s*Dostawa.*$/i, '').slice(0, 32).trim() || 'Sklep';
     if (noiseRx.test(store) || storeNoiseRx.test(store)) continue;
     if (isSameStoreName(store)) continue;
+    // The card gives the link, the full title and the stock note that a single line of text does not show.
+    const card = cards.find(c => c.prices.includes(p) && c.text.includes(store.toLowerCase()));
+    if (card && card.gone) continue;
     const key = store.toLowerCase() + '|' + p;
     if (seen.has(key)) continue;
     seen.add(key);
-    const entry = { store, price: p, trusted: trustedRx.test(store) };
+    const entry = { store, price: p, trusted: trustedRx.test(store), url: card ? card.url : '', same: card ? card.same : isSameTitle(ctx) };
     allHits.push(entry);
     if (!brandRx || brandRx.test(ctx) || brandRx.test(store)) brandHits.push(entry);
   }
@@ -252,15 +303,18 @@ function extractPerelkiMarket(brandWord, srcDom, isShop, garment, ownSku) {
   const orderedVotes = Object.entries(votes).sort((a,b)=>b[1]-a[1]);
   const [sku, sku_votes] = orderedVotes.length && orderedVotes[0][1] > (orderedVotes[1]?.[1] || 0) ? orderedVotes[0] : ['',0];
 
-  const candidates = isShop ? (brandHits.length >= 2 ? brandHits : allHits) : (brandHits.length >= 2 ? brandHits : []);
+  const candidates = isShop ? (brandHits.length >= 2 ? brandHits : allHits) : brandHits;
   // The same merchant may have several sponsored results. One vote per seller.
   const merchants = new Map();
   for (const x of candidates) {
     const key = sellerOf(x.store.toLowerCase().replace(/\s+/g,'')).replace(/\.(?:pl|com|de|eu)$/,'').replace(/[^a-z0-9]/g,'');
     if (!key || key === 'sklep') continue;
-    if (!merchants.has(key) || merchants.get(key).price > x.price) merchants.set(key, x);
+    const old = merchants.get(key);
+    if (!old || (x.same && !old.same) || (x.same === old.same && old.price > x.price)) merchants.set(key, x);
   }
-  const pool = [...merchants.values()];
+  // Two shops with the very same product say more than ten lookalikes.
+  const everyone = [...merchants.values()], twins = everyone.filter(x => x.same);
+  const pool = twins.length >= 2 ? twins : everyone;
   if (!pool.length) {
     return {
       count: 0, low: 0, p25: 0, median: 0,
@@ -290,7 +344,8 @@ function extractPerelkiMarket(brandWord, srcDom, isShop, garment, ownSku) {
   const trusted = clean.filter(x => x.trusted);
   const tst = stat(trusted);
 
-  clean.sort((a, b) => (b.trusted - a.trusted) || (a.price - b.price));
+  const shown = [...clean, ...everyone.filter(x => !clean.includes(x))];
+  shown.sort((a, b) => (b.same - a.same) || (b.trusted - a.trusted) || (a.price - b.price));
   const anchorP25 = tst.n >= 2 ? tst.p25 : st.p25;
   const anchorMed = tst.n >= 2 ? tst.med : st.med;
   const spread = anchorP25 > 0 ? Math.round((anchorMed / anchorP25) * 100) / 100 : 9.9;
@@ -299,6 +354,8 @@ function extractPerelkiMarket(brandWord, srcDom, isShop, garment, ownSku) {
   if ((isShop && st.n >= 3 && spread <= 1.85) || (st.n >= 4 && tst.n >= 2 && spread <= 1.75)) {
     confidence = 'high';
   } else if (st.n >= 3 && (tst.n >= 1 || isShop) && spread <= 2.25) {
+    confidence = 'medium';
+  } else if (twins.length >= 2 && spread <= 1.6) {
     confidence = 'medium';
   }
 
@@ -315,7 +372,8 @@ function extractPerelkiMarket(brandWord, srcDom, isShop, garment, ownSku) {
     sku,
     sku_votes,
     source: isShop ? 'shopping_sku' : 'lens',
-    stores: clean.slice(0, 12).map(({ store, price, trusted: tr }) => ({ store, price, trusted: tr })),
+    same_count: twins.length,
+    stores: shown.slice(0, 12).map(({ store, price, trusted: tr, url, same }) => ({ store, price, trusted: tr, ...(url ? { url } : {}), ...(same ? { same } : {}) })),
     matched_urls: topUrls,
   };
 }

@@ -30,7 +30,8 @@ KIDS_RE = re.compile(
 # Ogłoszenia i rzeczy używane nie są ceną nowego towaru w sklepie.
 SECOND_HAND_RE = re.compile(
     r'(?:^|\.)(?:wallapop|vinted|olx|allegrolokalnie|sprzedajemy|gumtree|retromarche|footy|ebay|depop|grailed|'
-    r'vestiairecollective|poshmark|kleinanzeigen|marktplaats|leboncoin|subito|willhaben|stockx|pinterest|lens\.google)\.')
+    r'vestiairecollective|poshmark|kleinanzeigen|marktplaats|leboncoin|subito|willhaben|stockx|pinterest|lens\.google|'
+    r'merkandi|zentrada|stocklots|b2b-trade)\.')
 # Te powody nic nie mówią o towarze (blokada, sieć), więc nie kasują wcześniejszej ceny.
 SOFT_FAIL = ('http_', 'net_err', 'blocked_page')
 # Strona działa, tylko ceny nie da się odczytać programem. Cena z Google zostaje, ale jako niepotwierdzona.
@@ -80,6 +81,33 @@ def url_text(url: str) -> str:
 
 def second_hand(host: str) -> bool:
     return bool(SECOND_HAND_RE.search(str(host or '').lower()))
+
+
+def conflicting_url_code(brand: str, sku: str, url: str) -> bool:
+    """True, gdy ścieżka URL nie ma naszego kodu, ale zawiera inny kod producenta tej marki."""
+    if not brand or not sku or not url:
+        return False
+    path = url_text(str(url).split('?', 1)[0].split('#', 1)[0])
+    if has_code(brand, sku, path):
+        return False
+    want = norm_code(sku)
+    found = {norm_code(c) for c in value7.codes(brand, path) if re.search(r'[A-Z]', c) or len(norm_code(c)) >= 8}
+    return bool(found) and want not in found
+
+
+def severe_garment_clash(name: str, url: str, garment: str) -> bool:
+    """Odrzuca rażący konflikt kategorii (np. buty vs szorty, jeansy vs koszulka), zostawia bliskie pary (bluza/kurtka, bluza/top)."""
+    if not garment or garment == 'other':
+        return False
+    probe = (str(name or '') + ' ' + url_text(str(url or ''))).strip()
+    if not probe:
+        return False
+    theirs = value7.garment_of(probe, '', M.category_of(probe))
+    if theirs in ('other', garment):
+        return False
+    if {theirs, garment} in ({'hoodie', 'jacket'}, {'hoodie', 'tee'}):
+        return False
+    return True
 
 
 def _text(raw: str) -> str:

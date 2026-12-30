@@ -90,12 +90,18 @@ def preview(job, raw, now):
     return rec
 
 
+def is_consent(url, body):
+    p = urlsplit(url)
+    return (p.hostname == "consent.google.com"
+            or bool(re.search(r"before you continue to Google|zanim przejdziesz do Google", body or "", re.I)))
+
+
 def blocked(url, status, body):
     p = urlsplit(url)
     return (p.hostname not in ("www.google.com", "lens.google.com", "www.google.pl", "google.com")
             or p.path.startswith("/sorry") or status in (401, 403, 429)
-            or bool(re.search(r"captcha|nietypowy ruch|unusual traffic|before you continue to Google|"
-                              r"zanim przejdziesz do Google|nie jestem robotem", body, re.I)))
+            or is_consent(url, body)
+            or bool(re.search(r"captcha|nietypowy ruch|unusual traffic|nie jestem robotem", body, re.I)))
 
 
 def batch(candidates, limit):
@@ -140,7 +146,8 @@ def scan(limit=3, dry=False):
                 except PlaywrightTimeout:
                     pass
                 page.wait_for_timeout(1000)
-                hit = blocked(page.url, response.status if response else 0, page.locator("body").inner_text())
+                body_text = page.locator("body").inner_text()
+                hit = blocked(page.url, response.status if response else 0, body_text)
                 if not hit and (response is None or response.status != 200):
                     result.update(status="unavailable")
                     break
@@ -151,8 +158,11 @@ def scan(limit=3, dry=False):
                     break
                 now = int(time.time())
                 if hit or raw.get("captcha"):
-                    engine7.write_json(bridge.CAPTCHA_FILE, {"at": now})
-                    result.update(status="cooldown", until=now + bridge.CAPTCHA_BREAK)
+                    if hit and not raw.get("captcha") and is_consent(page.url, body_text) and (not response or response.status not in (401, 403, 429)):
+                        result.update(status="consent")
+                    else:
+                        engine7.write_json(bridge.CAPTCHA_FILE, {"at": now})
+                        result.update(status="cooldown", until=now + bridge.CAPTCHA_BREAK)
                     break
                 key = job["key"]
                 rec = lens_merchants.enrich(job, raw, preview(job, raw, now), visited)

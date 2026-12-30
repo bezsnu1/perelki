@@ -98,7 +98,7 @@ def _is_worth_candidate(it: dict) -> bool:
         return good or (wearable and (est >= 0 or off >= 45))
     if it.get("source_type") in ("rss", "local") and est >= 30:
         return True
-    return good and est >= 45 and (it.get("liquidity") or 0) >= 56
+    return good and est >= 35 and (it.get("liquidity") or 0) >= 50
 
 
 def _has_price(rec: dict | None) -> bool:
@@ -106,20 +106,24 @@ def _has_price(rec: dict | None) -> bool:
     return bool((rec.get("low") or 0) > 0 or (rec.get("median") or 0) > 0 or rec.get("cheapest_live") or rec.get("live_stores"))
 
 
+def _code_proof(it: dict, rec: dict) -> bool:
+    """Lens zaprowadzil juz do sklepu z tym samym kodem i dostepnym towarem: drugie szukanie nic nie wniesie."""
+    return any(x.get("match") == "exact" and x.get("live") for x in rec.get("live_stores") or [] if isinstance(x, dict))
+
+
 def _next_mode(it: dict, rec: dict | None, now: int, max_age_s: int) -> str:
-    """'code' = Google po kodzie producenta (najpewniejsze), 'lens' = po zdjeciu, '' = nic do zrobienia."""
+    """'lens' = Google Lens po zdjeciu, 'code' = Google po kodzie producenta, '' = nic do zrobienia."""
     rec = rec or {}
     img, dom = (it.get("image") or "").strip(), (it.get("domain") or "").lower()
     can_lens = img.startswith("https://") and dom not in _CDN_BLOCKED_DOMAINS
     code_at, lens_at = int(rec.get("code_try") or 0), int(rec.get("lens_try") or 0)
     if not code_at and not lens_at and rec and rec.get("source") != "code":
         lens_at = int(rec.get("stamp") or 0)     # rekordy sprzed v17
-    if _code_of(it) and now - code_at >= max_age_s:
-        return "code"
-    if rec.get("source") == "code" and _has_price(rec) and now - code_at < max_age_s:
-        return ""
+    # Zdjecie pokazuje ten sam ciuch w innych sklepach razem z cena, wiec idzie pierwsze. Kod potwierdza potem wynik.
     if can_lens and now - lens_at >= max_age_s:
         return "lens"
+    if _code_of(it) and now - code_at >= max_age_s and not _code_proof(it, rec):
+        return "code"
     return ""
 
 
@@ -185,7 +189,7 @@ def coverage_status(max_age_s: int = 86400) -> dict:
 
 def pick_candidates(top_n: int = 24, max_age_s: int = 86400, upgrade_noisy: bool = False, need_live_stores: bool = False) -> list[dict]:
     """Kolejka do sprawdzenia: najpierw Nike/Jordan/adidas ze sklepow, od najwiekszej szansy na zysk.
-    Oferta z kodem producenta idzie do Google po kodzie, dopiero gdy to nic nie da, po zdjeciu.
+    Kazda oferta idzie najpierw do Google Lens po zdjeciu, a oferta z kodem producenta potem takze po kodzie.
     Parametry upgrade_noisy i need_live_stores zostaly dla zgodnosci ze starszymi instrukcjami rutyny."""
     now = int(time.time())
     existing = _load_lens(ROOT / "data" / "lens_live.json", now)
@@ -208,7 +212,7 @@ def pick_candidates(top_n: int = 24, max_age_s: int = 86400, upgrade_noisy: bool
             -(flip or {}).get("priority", 0),
             0 if hero and it.get("source_type") != "local" else (1 if hero else 2),
             1 if _has_price(rec) else 0,
-            -((it.get("est_mid") or 0) + (20 if it.get("est_grade") in ("A", "B") else 0) + (10 if mode == "code" else 0)),
+            -((it.get("est_mid") or 0) + (20 if it.get("est_grade") in ("A", "B") else 0) ),
         ), mode, it))
     queue.sort(key=lambda x: x[0])
     cands, seen = [], set()

@@ -71,8 +71,20 @@ def _key(name):
     return re.sub(r"[^a-z0-9]", "", name)
 
 
+def _link(raw):
+    """A shop link from a Lens card, or nothing. Never a Google, marketplace or odd address."""
+    try:
+        u = urlsplit(str(raw or ""))
+        if (u.scheme != "https" or not u.hostname or u.username is not None or u.port or len(raw) > 600
+                or re.search(r"[<>\"'\s]", raw) or "google." in u.hostname or match7.second_hand(u.hostname)):
+            return ""
+    except ValueError:
+        return ""
+    return raw
+
+
 def visual_prices(d, now):
-    """Keep the cheapest preview per merchant. No guessed product links or availability."""
+    """Keep one preview per merchant: the same product first, then the cheapest. No guessed links or availability."""
     rec = d.get("lens_live") or {}
     visual = rec.get("visual") if rec.get("source") == "code" else rec
     if not isinstance(visual, dict):
@@ -92,6 +104,11 @@ def visual_prices(d, now):
             continue
         if not isinstance(price, (int, float)) or not math.isfinite(price) or not 15 <= price <= 2500:
             continue
-        if key not in best or price < best[key]["price"]:
+        same = x.get("same") is True
+        if key not in best or (not same, price) < (not best[key].get("same"), best[key]["price"]):
             best[key] = dict(store=store, price=round(price, 2), at=at)
-    return sorted(best.values(), key=lambda x: x["price"])[:12]
+            if link := _link(x.get("url")):
+                best[key]["url"] = link
+            if same:
+                best[key]["same"] = True
+    return sorted(best.values(), key=lambda x: (not x.get("same"), x["price"]))[:12]

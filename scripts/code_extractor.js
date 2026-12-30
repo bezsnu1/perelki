@@ -22,10 +22,19 @@ function perelkiByCode(code) {
   };
   const ownRx = buildCodeRx(own);
   const hasOwnCode = s => Boolean(ownRx && s && ownRx.test(s));
-  const badHost = /(?:^|\.)(?:google\.|gstatic\.|googleusercontent\.|youtube\.|youtu\.be|facebook\.|instagram\.|pinterest\.|tiktok\.|reddit\.|twitter\.|x\.com|vinted\.|olx\.|allegrolokalnie\.|pepper\.|mydealz\.|dealabs\.|ebay\.|depop\.|grailed\.|poshmark\.|vestiairecollective\.|retromarche\.|wallapop\.|sprzedajemy\.|gumtree\.|kleinanzeigen\.|marktplaats\.|leboncoin\.|subito\.|willhaben\.|footy\.com|stockx\.|temu\.|aliexpress\.|shein\.|wikipedia\.)|^about\.google$/i;
+  const badHost = /(?:^|\.)(?:google\.|gstatic\.|googleusercontent\.|youtube\.|youtu\.be|facebook\.|instagram\.|pinterest\.|tiktok\.|reddit\.|twitter\.|x\.com|vinted\.|olx\.|allegrolokalnie\.|pepper\.|mydealz\.|dealabs\.|ebay\.|depop\.|grailed\.|poshmark\.|vestiairecollective\.|retromarche\.|wallapop\.|sprzedajemy\.|gumtree\.|kleinanzeigen\.|marktplaats\.|leboncoin\.|subito\.|willhaben\.|footy\.com|stockx\.|temu\.|aliexpress\.|shein\.|wikipedia\.|merkandi\.|zentrada\.|stocklots|skapiec\.|allani\.|domodi\.|glami\.|modago\.|shopsy\.)|^about\.google$/i;
   const used = /u[zż]ywan|pre-?owned|second\s*hand|vintage/i;
-  const gone = /brak w magazynie|wyprzedan|niedostępn|chwilowo brak|powiadom o dostępności|sold out|out of stock|ausverkauft|no disponible/i;
-  const listing = /\/(?:listing|kategoria|kategorie|brands?|marka|search|szukaj|catalogsearch|collections)(?:\/?$|\/(?!.*\d{3}))|[?&](?:string|q|query|szukaj)=/i;
+  const kids = /(?:^|[^a-z0-9ąćęłńóśźż])(?:dzieci[a-z0-9ąćęłńóśźż]*|dzieck[a-z0-9ąćęłńóśźż]*|junior[a-z0-9ąćęłńóśźż]*|kids?|kinder[a-z0-9äöüß]*|jugend[a-z0-9äöüß]*|youth|boys?|girls?|ch[lł]opi[eę]c[a-z0-9ąćęłńóśźż]*|dziewcz[eę]c[a-z0-9ąćęłńóśźż]*|jr|gs|ps|td)(?=$|[^a-z0-9ąćęłńóśźż])|\b(?:122|128|137|140|147|152|158|164|170)\s*cm\b/i;
+  const gone = /brak w magazynie|wyprzedan|niedostępn|chwilowo brak|powiadom o dostępności|oferta\s+zako[nń]czona|zako[nń]czon[ae]|archiwum|sold out|out of stock|ausverkauft|no disponible/i;
+  const otherUrlCode = path => {
+    if (!own || hasOwnCode(path)) return false;
+    const m = path.toUpperCase().match(/(?<![A-Z0-9])(?:[A-Z]{2}\d{4}(?:[-_ ]?\d{3})?|DK0A[A-Z0-9]{4,8}|I0\d{5}[-_ ]?[A-Z0-9]{4})(?![A-Z0-9])/g) || [];
+    return m.some(tok => {
+      const norm = tok.replace(/[^A-Z0-9]/g, '');
+      return norm.length >= 6 && norm !== own && !/^(?:SS|FW|AW|SP|FA|HO|SU|EU|PL|UK|US|DE|XL|XS|XX)20\d{2}$/.test(norm);
+    });
+  };
+  const listing = /\/(?:listing|kategoria|kategorie|brands?|mark[ai]|search|szukaj|catalogsearch|collections)(?:\/?$|\/(?!.*\d{3}))|[?&](?:string|q|query|szukaj)=/i;
   const oldPrice = /regularn|katalogow|oryginaln|sugerowan|detaliczn|przed\s+obni|30\s+dni|najniższ|zwykle|było|poprzedni|dostaw|wysyłk|przesyłk|kurier|paczkomat|zamówieni|rabat|oszcz|kupon|powyżej|taniej\s+o|\brat[aąy]?\b|ratach|miesięcz/i;
   const modelNumBefore = /(?:air[\s-]*force|jordan|air[\s-]*max|vomero|pegasus|dunk|tiro|entrada|condivo|squadra|campus|sl|xt|gel)\s*$/i;
   const hostOf = a => { try { return new URL(a.href).hostname.toLowerCase().replace(/^www\./, ''); } catch { return ''; } };
@@ -67,19 +76,23 @@ function perelkiByCode(code) {
     const u = new URL(a.href);
     for (const k of [...u.searchParams.keys()]) if (/^(?:srsltid|gclid|gad_|utm_|fbclid)/i.test(k)) u.searchParams.delete(k);
     u.hash = '';
+    let urlPath = u.pathname;
     let urlSubject = u.pathname + ' ' + u.search;
-    try { urlSubject = decodeURIComponent(u.pathname) + ' ' + u.search; } catch {}
-    if (!(hasOwnCode(urlSubject) || hasOwnCode(text)) || used.test(text)) continue;
+    try { urlPath = decodeURIComponent(u.pathname); urlSubject = urlPath + ' ' + u.search; } catch {}
+    const urlCode = hasOwnCode(urlPath);
+    if (!(urlCode || hasOwnCode(urlSubject) || hasOwnCode(text)) || used.test(text) || kids.test(urlPath) || kids.test(text)) continue;
+    if (otherUrlCode(urlPath)) continue;
     if (u.pathname.length < 4 || listing.test(u.pathname + u.search)) continue;
     // Allegro mixes prices of other offers into its description, so only the link is kept.
     const host = hostOf(a), price = /^allegro\./.test(host) ? 0 : priceIn(rawText), had = shops.get(host);
-    if (!had) shops.set(host, { url: u.href, store: host, lens_price: price, trusted: true, code_hit: true, gone: gone.test(text), is_pl: host.endsWith('.pl') || /\/pl(?:[-_\/]|$)/i.test(u.pathname) || /^(?:answear|r-gol|boozt|booztlet|(?:sklep\.)?sizeer|futbolemotion)\.com$/.test(host) });
+    if (!had) shops.set(host, { url: u.href, store: host, lens_price: price, trusted: true, code_hit: true, url_code: urlCode, gone: gone.test(text), is_pl: host.endsWith('.pl') || /\/pl(?:[-_\/]|$)/i.test(u.pathname) || /^(?:answear|r-gol|boozt|booztlet|(?:sklep\.)?sizeer|futbolemotion)\.com$/.test(host) });
     else {
+      if (urlCode && !had.url_code) { had.url = u.href; had.url_code = true; }
       if (price && (!had.lens_price || price < had.lens_price)) had.lens_price = price;
       if (gone.test(text)) had.gone = true;
     }
   }
-  const all = [...shops.values()].sort((a, b) => (b.is_pl - a.is_pl) || ((a.lens_price || 9999) - (b.lens_price || 9999)));
+  const all = [...shops.values()].sort((a, b) => (b.url_code - a.url_code) || (b.is_pl - a.is_pl) || ((a.lens_price || 9999) - (b.lens_price || 9999)));
   const open = all.filter(x => !x.gone), polish = open.filter(x => x.is_pl);
   // Foreign shops only help when Poland shows almost nothing.
   const found = polish.concat(polish.length < 2 ? open.filter(x => !x.is_pl).slice(0, 3) : []).slice(0, 8);
@@ -89,6 +102,6 @@ function perelkiByCode(code) {
     median: ps[Math.floor((ps.length - 1) / 2)] || 0, confidence: ps.length >= 2 ? 'high' : (ps.length ? 'medium' : 'low'),
     code_hits: found.length,
     sold_out: all.filter(x => x.gone && x.is_pl).slice(0, 3).map(x => ({ store: x.store, price: x.lens_price, url: x.url })),
-    matched_urls: found.map(({ is_pl, gone: g, ...x }) => x),
+    matched_urls: found.map(({ is_pl, gone: g, url_code, ...x }) => x),
   };
 }

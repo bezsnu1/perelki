@@ -215,14 +215,18 @@ class ScannerRulesTest(unittest.TestCase):
 
 
 class QueueTest(unittest.TestCase):
-    def test_code_first_then_photo_then_rest(self):
+    def test_photo_first_then_code_then_rest(self):
         it = deal(image='https://img.pl/a.jpg')
-        self.assertEqual(lens_live_helper._next_mode(it, None, NOW, 86400), 'code')
-        empty = lens_live_helper.merge_record(None, dict(source='code', count=0), NOW)
-        self.assertEqual(lens_live_helper._next_mode(it, empty, NOW, 86400), 'lens')
-        full = lens_live_helper.merge_record(empty, dict(LENS), NOW)
-        self.assertEqual(lens_live_helper._next_mode(it, full, NOW, 86400), '')
-        self.assertEqual(lens_live_helper._next_mode(it, full, NOW + 86401, 86400), 'code')
+        nxt = lens_live_helper._next_mode
+        self.assertEqual(nxt(it, None, NOW, 86400), 'lens')
+        photo = lens_live_helper.merge_record(None, dict(LENS), NOW)
+        self.assertEqual(nxt(it, photo, NOW, 86400), 'code')
+        proven = dict(photo, live_stores=[dict(shop('a.pl', 220), match='exact', live=True)])
+        self.assertEqual(nxt(it, proven, NOW, 86400), '')           # sklep z tym samym kodem juz jest
+        full = lens_live_helper.merge_record(photo, dict(source='code', count=0), NOW)
+        self.assertEqual(nxt(it, full, NOW, 86400), '')
+        self.assertEqual(nxt(it, full, NOW + 86401, 86400), 'lens')
+        self.assertEqual(nxt(deal(image=''), None, NOW, 86400), 'code')
 
     def test_empty_search_keeps_the_old_price_and_photo_never_beats_code(self):
         code = dict(source='code', low=130, stamp=NOW - 90000, code_try=NOW - 90000, live_stores=[shop('a.pl', 130)])
