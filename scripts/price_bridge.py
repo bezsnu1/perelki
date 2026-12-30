@@ -27,7 +27,9 @@ CAPTCHA_FILE = ROOT / "data" / "runtime7" / "captcha.json"
 CAPTCHA_BREAK = 3 * 3600        # Google poprosil o potwierdzenie: nie obchodzimy tego, tylko robimy przerwe
 RUNNER = """const BASE = '%s';
 const ask = async (path, body) => {
-  await navigate(BASE + '/');
+  for (let n = 1; ; n++) {            // Google potrafi jeszcze sam przeladowac strone i przerwac przejscie
+    try { await navigate(BASE + '/'); break; } catch (e) { if (n === 4) throw e; await sleep(1500); }
+  }
   const post = body ? ", { method: 'POST', body: " + JSON.stringify(JSON.stringify(body)) + " }" : '';
   return await evaluate("fetch('" + path + "'" + post + ").then(r => r.json())");
 };
@@ -38,8 +40,8 @@ for (const it of job.items) {
   try {
     await navigate(it.url);
     if (it.mode === 'lens') {
-      for (let w = 0; w < 14; w++) {
-        const ready = await evaluate(() => /PLN\\s*\\d|\\d\\s*zł|W magazynie|captcha|nie jestem robotem/i.test(document.body?.innerText || ''));
+      for (let w = 0; w < 24; w++) {
+        const ready = await evaluate(() => /\\/search|\\/sorry/.test(location.pathname) && document.readyState === 'complete' && /PLN\\s*\\d|\\d\\s*zł|W magazynie|captcha|nie jestem robotem/i.test(document.body?.innerText || ''));
         if (ready) break;
         await sleep(500);
       }

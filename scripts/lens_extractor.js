@@ -210,7 +210,8 @@ function extractPerelkiMarket(brandWord, srcDom, isShop, garment, ownSku, ownTit
       if ((up.innerText || '').length > 700) break;
       const otherHost = [...up.querySelectorAll('a[href^="https://"]')].some(x => {
         const h = hostOfLink(x);
-        return h && !badHostRx.test(h) && h !== host;
+        // Another product of the same shop is another card too: its price and name must not mix with this one.
+        return h && !badHostRx.test(h) && (h !== host || x.href.split(/[?#]/)[0] !== href.split(/[?#]/)[0]);
       });
       if (otherHost) break;
       box = up;
@@ -252,6 +253,8 @@ function extractPerelkiMarket(brandWord, srcDom, isShop, garment, ownSku, ownTit
   const seen = new Set();
   const metaLineRx = /^(?:\(?\d[\d\s\u00a0\u202f,.]*(?:zł|pln|eur|€|usd|\$|gbp|£)\)?|zwykle\s+\d|najtaniej|najniższa|cena|dostawa|bezpłatna|darmowa|obniżka|promocja|stara cena|w magazynie|nowość|\d+[.,]\d+\s*\()/i;
 
+  // Below the pictures Google lists ordinary web results: there the line next to a price is a description, not a shop.
+  const webAt = lines.findIndex(l => /^(?:Wyniki wyszukiwania w sieci|Web results)$/i.test(l));
   for (let i = 0; i < lines.length; i++) {
     if (oldPriceRx.test(lines[i])) continue;
     const m = lines[i].match(/^(\d{1,3}(?:[\s\u00a0\u202f]\d{3})+(?:[,.]\d{2})?|\d+(?:[,.]\d{2})?)\s*(?:zł\*?|PLN)(?:\s*[·•|].*)?$/i)
@@ -267,11 +270,15 @@ function extractPerelkiMarket(brandWord, srcDom, isShop, garment, ownSku, ownTit
       const cand = (lines[i + off] || '').trim();
       if (cand && cand.length >= 2 && !metaLineRx.test(cand)) { storeCand = cand; break; }
     }
+    const webCard = webAt >= 0 && i > webAt
+      ? cards.find(c => c.prices.includes(p) && [1, 2, 3].some(n => (lines[i - n] || '').length >= 8 && c.text.includes(lines[i - n].toLowerCase().replace(/\s+/g, ' ')))) : null;
+    if (webAt >= 0 && i > webAt && !webCard) continue;
+    if (webCard) storeCand = webCard.host;
     const store = storeCand.replace(/\s*·.*$/, '').replace(/\s*Dostawa.*$/i, '').slice(0, 32).trim() || 'Sklep';
     if (noiseRx.test(store) || storeNoiseRx.test(store)) continue;
     if (isSameStoreName(store)) continue;
     // The card gives the link, the full title and the stock note that a single line of text does not show.
-    const card = cards.find(c => c.prices.includes(p) && c.text.includes(store.toLowerCase()));
+    const card = webCard || cards.find(c => c.prices.includes(p) && c.text.includes(store.toLowerCase()));
     if (card && card.gone) continue;
     const key = store.toLowerCase() + '|' + p;
     if (seen.has(key)) continue;

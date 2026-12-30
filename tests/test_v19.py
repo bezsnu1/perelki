@@ -2,6 +2,7 @@
 import json
 import re
 import subprocess
+import time
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -9,7 +10,10 @@ from unittest.mock import patch
 from scanner import compare7, engine7, market7, radar7, sources7, valuation7
 from scanner.connectors import html, outlets
 from scanner.models import Offer
+from scripts import daily_report, lens_live_helper
 from tests.test_hardening_regressions import _run_js_extractor
+
+NOW = int(time.time())
 
 ROOT = Path(__file__).resolve().parents[1]
 CFG, STORES = sources7.config(ROOT, 'local')
@@ -149,6 +153,25 @@ class LensPhoto(unittest.TestCase):
         self.assertTrue(all(x['url'].startswith('https://') for x in r['stores'] if x.get('same')))
         self.assertNotIn(90, [x['price'] for x in r['stores']])
 
+    def test_web_results_name_the_shop_not_the_title(self):
+        title = 'Carhartt WIP Pierce Pant Double Knee'
+        body = f'Dopasowania wizualne\n420 zł\nZalando\n{title}\nWyniki wyszukiwania w sieci\n{title} | Answear\n399 zł\nOpis bez linku\n111 zł\n'
+        links = [dict(href='https://www.zalando.pl/carhartt-pierce-1.html', text=f'420 zł Zalando {title}'),
+                 dict(href='https://answear.com/p/carhartt-pierce-2', text=f'{title} | Answear 399 zł')]
+        r = _run_js_extractor('lens_extractor.js',
+                              f"extractPerelkiMarket('Carhartt WIP','outlet.pl',false,'pants','',{json.dumps(title)})", body, links)
+        self.assertEqual({x['store']: x['price'] for x in r['stores']}, {'Zalando': 420, 'answear.com': 399})
+
+    def test_two_products_of_one_shop_do_not_mix(self):
+        text = '728 zł Zalando Carhartt WIP Simple Pant'
+        links = [dict(href='https://www.zalando.pl/carhartt-simple-1.html', text=text,
+                      boxText=text + ' Carhartt WIP Pierce Pant Double Knee',
+                      siblingHrefs=['https://www.zalando.pl/carhartt-pierce-2.html'])]
+        r = _run_js_extractor('lens_extractor.js',
+                              "extractPerelkiMarket('Carhartt WIP','outlet.pl',false,'pants','','Carhartt WIP Pierce Pant Double Knee')",
+                              'Dopasowania wizualne\n728 zł\nZalando\nCarhartt WIP Simple Pant\n', links)
+        self.assertFalse(any(x.get('same') for x in r['stores']))
+
     def test_card_keeps_only_safe_links(self):
         now = 1_800_000_000
         rows = [dict(store='A sklep', price=200, url='https://a.pl/p/1', same=True), dict(store='B sklep', price=100, url='javascript:alert(1)'),
@@ -161,6 +184,32 @@ class LensPhoto(unittest.TestCase):
         self.assertTrue(valuation7._strong_lens(dict(same_count=3), 200, 220))
         self.assertFalse(valuation7._strong_lens(dict(same_count=3), 200, 200 * valuation7.AGREE + 50))
         self.assertFalse(valuation7._strong_lens(dict(same_count=2), 200, 220))
+
+
+class DailyReport(unittest.TestCase):
+    def item(self, **kw):
+        return dict(dict(id='1', title='Bluza [Tech]', url='https://a.pl/x', domain='a.pl', brand='Nike', price=60, cost=73, sizes=['M'], tier='verified',
+                         sure=True, proof='code', lens_profit=52.4, discount=70, est_mid=50, shops=[]), **kw)
+
+    def test_only_confirmed_prices_are_called_deals(self):
+        items = [self.item(shops=[dict(store='b.pl', price=180, url='https://b.pl/x', kind='exact')]),
+                 self.item(id='2', title='Niepewna', sure=False), self.item(id='3', title='Zagadka', tier='guess', lens_profit=None)]
+        text = daily_report.report(items, dict(ok=True, at=NOW, seconds=420, pushed=True), dict(worth_checked=4, worth_total=9), now=NOW)
+        deals, maybe = text.split('**Sprawdzone okazje**')[1].split('**Duże przeceny')
+        self.assertIn('[Bluza (Tech)](https://a.pl/x)', deals)
+        self.assertIn('ten sam kod', deals)
+        self.assertNotIn('Niepewna', text)
+        self.assertNotIn('zysk', maybe)
+        self.assertIn('7 min', text)
+
+    def test_old_scan_is_reported_as_failed(self):
+        text = daily_report.report([], dict(ok=True, at=NOW - 86400), {}, now=NOW)
+        self.assertIn('nie udał się dziś', text)
+        self.assertIn('żadna oferta', text)
+
+    def test_nike_and_adidas_lead_the_price_queue(self):
+        q = [(0, 'lens', dict(brand=b)) for b in ('Fila', 'Fila', 'Puma', 'Nike', 'adidas', 'Nike')]
+        self.assertEqual([x[2]['brand'] for x in lens_live_helper._mix(q)], ['Nike', 'adidas', 'Puma', 'Nike', 'Fila', 'Fila'])
 
 
 class Board(unittest.TestCase):

@@ -16,6 +16,8 @@ sys.path.insert(0, str(ROOT))
 from scanner import engine7, match7, value7, resell_radar
 
 _HERO_BRANDS = {"Nike", "Jordan", "adidas"}
+_STRONG_BRANDS = {"Carhartt WIP", "The North Face", "Levi's", "Tommy Hilfiger", "Lacoste", "Dickies"}
+_SLOW_BRANDS = {"Fila", "Ellesse", "Kappa", "Umbro"}      # duzo ofert, slaby popyt: nie moga zapchac kolejki
 _CDN_BLOCKED_DOMAINS = {"50style.pl", "sklep.sizeer.com", "jdsports.pl", "butysportowe.pl"}
 
 
@@ -92,7 +94,7 @@ def _is_worth_candidate(it: dict) -> bool:
     good = it.get("est_grade") in ("A", "B")
     if it.get("shoe"):
         return hero and good and est >= 80       # buty tylko przy naprawde duzej okazji
-    if hero:
+    if hero or it.get("brand") in _STRONG_BRANDS:
         off = 100 * (1 - (it.get("price") or 0) / it["original"]) if it.get("original") else 0
         wearable = not it.get("sizes") or any(str(x).upper() in ("S", "M", "L", "XL") for x in it["sizes"])
         return good or (wearable and (est >= 0 or off >= 45))
@@ -187,6 +189,18 @@ def coverage_status(max_age_s: int = 86400) -> dict:
     )
 
 
+def _mix(queue: list) -> list:
+    """Na kazde dwie oferty Nike/Jordan/adidas jedna innej marki. Marki o slabym popycie na koncu."""
+    hero = [x for x in queue if x[2].get("brand") in _HERO_BRANDS]
+    slow = [x for x in queue if x[2].get("brand") in _SLOW_BRANDS]
+    rest = [x for x in queue if x[2].get("brand") not in _HERO_BRANDS | _SLOW_BRANDS]
+    out = []
+    while hero and rest:
+        out += hero[:2] + rest[:1]
+        hero, rest = hero[2:], rest[1:]
+    return out + hero + rest + slow
+
+
 def pick_candidates(top_n: int = 24, max_age_s: int = 86400, upgrade_noisy: bool = False, need_live_stores: bool = False) -> list[dict]:
     """Kolejka do sprawdzenia: najpierw Nike/Jordan/adidas ze sklepow, od najwiekszej szansy na zysk.
     Kazda oferta idzie najpierw do Google Lens po zdjeciu, a oferta z kodem producenta potem takze po kodzie.
@@ -216,7 +230,7 @@ def pick_candidates(top_n: int = 24, max_age_s: int = 86400, upgrade_noisy: bool
         ), mode, it))
     queue.sort(key=lambda x: x[0])
     cands, seen = [], set()
-    for _, mode, it in queue:
+    for _, mode, it in _mix(queue):
         brand, dom, sku = it.get("brand", ""), (it.get("domain") or "").lower(), _code_of(it)
         img = (it.get("image") or "").strip()
         sku_q = _fmt_sku_query(brand, sku) if sku else ""
