@@ -156,6 +156,12 @@ def similar_low(links: list[dict]) -> float:
     return min((float(x['price']) for x in links if x['kind'] == 'similar' and not x.get('mismatch') and x['live'] and sells_in_poland(x['url'])), default=0.0)
 
 
+def same_low(rec: dict | None) -> float:
+    """Najniższa cena tej samej rzeczy ze zdjęcia w znanym sklepie. Kupujący też ją znajdzie, więc ogranicza ostrożny zysk."""
+    return min((_num(x.get('price')) for x in (rec or {}).get('stores') or []
+                if x.get('same') and x.get('trusted') and _num(x.get('price')) > 0), default=0.0)
+
+
 def lens_stats(rec: dict | None) -> tuple[float, float, str]:
     """(dolna cena, typowa cena, pewność) z podglądu Google Lens."""
     rec = rec or {}
@@ -234,7 +240,7 @@ def value(d: dict, rec: dict | None, now: int, reserve: float = 0.1) -> dict:
         floor, proof = anchor, 'code'
     elif lens_a:
         anchor, med, conf, proof = lens_a, lens_m, lens_c, 'lens'
-        floor = min(anchor, NEAR_LOW * (_num((rec or {}).get('low')) or anchor))
+        floor = min(anchor, NEAR_LOW * (_num((rec or {}).get('low')) or anchor), same_low(rec) or anchor)
         if not d.get('sku') and not d.get('hype_line'):      # "Champion Bluza" bez kodu i modelu: kupujący wybierze najtańszą podobną
             floor = min(floor, similar_low(links) or floor)
     out = dict(shops=links[:12], exact_n=len(exact), seen_n=len(set(seen) - set(exact)), proof=proof, lens_confidence=conf,

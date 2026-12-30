@@ -29,9 +29,10 @@ def name(d: dict) -> str:
 def line(d: dict) -> str:
     """Jedna oferta: ile kosztuje z dostawa, ile w innym sklepie (z linkiem) i rozmiary."""
     out = f"- [{name(d)}]({d['url']}), {d['domain']}: **{zl(d['price'])}** ({zl(d.get('cost') or d['price'])} z dostawą)"
-    shops = [s for s in d.get("shops") or [] if s.get("price") and str(s.get("url") or "").startswith("https://")]
+    shops = [s for s in d.get("shops") or [] if s.get("price") and str(s.get("url") or "").startswith("https://")
+             and not s.get("unavailable") and not s.get("mismatch")]
     if shops:
-        low = min(shops, key=lambda s: (s.get("kind") != "exact", s["price"]))
+        low = min(shops, key=lambda s: (s.get("kind") != "exact", not s.get("live"), s["price"]))
         what = "ten sam kod" if low.get("kind") == "exact" else "podobna rzecz, porównaj zdjęcie"
         out += f", w innym sklepie [{zl(low['price'])}]({low['url']}) ({low.get('store')}, {what})"
     elif d.get("lens_anchor"):

@@ -202,6 +202,23 @@ class DailyReport(unittest.TestCase):
         self.assertNotIn('zysk', maybe)
         self.assertIn('7 min', text)
 
+    def test_report_links_a_shop_that_still_sells_it(self):
+        gone = dict(store='c.pl', price=90, url='https://c.pl/x', kind='similar', unavailable=True)
+        text = daily_report.line(self.item(shops=[gone, dict(store='d.pl', price=120, url='https://d.pl/x', kind='similar'),
+                                                  dict(store='b.pl', price=180, url='https://b.pl/x', kind='similar', live=True)]))
+        self.assertIn('https://b.pl/x', text)
+
+    def test_careful_profit_respects_the_cheapest_same_item(self):
+        shop = lambda price, **kw: dict(dict(store=str(price), price=price, trusted=True, same=True), **kw)
+        offer = dict(brand='Nike', price=60, basket_cost=60, url='https://a.pl/x', domain='a.pl', source_type='store', sku='', hype_line='Tech', sizes=['M'])
+        rec = dict(source='lens', confidence='high', count=6, same_count=4, trusted_count=4, trusted_p25=230, trusted_med=250, p25=230, median=250,
+                   low=165, stamp=NOW, stores=[shop(165), shop(230), shop(250)])
+        out = valuation7.value(offer, rec, NOW)
+        self.assertLess(out['lens_resale'], 165)
+        self.assertGreater(out['lens_resale_max'], out['lens_resale'])
+        rec['stores'][0]['same'] = False
+        self.assertGreater(valuation7.value(offer, rec, NOW)['lens_resale'], out['lens_resale'])
+
     def test_old_scan_is_reported_as_failed(self):
         text = daily_report.report([], dict(ok=True, at=NOW - 86400), {}, now=NOW)
         self.assertIn('nie udał się dziś', text)
