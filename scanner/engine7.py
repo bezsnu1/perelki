@@ -112,7 +112,7 @@ def _ingest_peer_history(db, repo_feeds, local_feeds, own_name, now):
 
 def page_memory(folders, now):
     """Co maszyny wiedzą już ze stron produktów: kiedy były czytane, jakie miały rozmiary i czego już nie ma."""
-    read,sizes,gone,prices={},{},{},{}
+    read,sizes,gone,prices,attempts={},{},{},{},{}
     for folder in folders:
         for path in Path(folder).glob('*.json'):
             try:
@@ -125,6 +125,9 @@ def page_memory(folders, now):
                 gone[k]=max(int(at),gone.get(k,0))
             for d in feed.get('items',[]):
                 d=fair_sizes(d,feed)
+                tried=d.get('detail_attempt')
+                if isinstance(tried,int) and 0 < tried <= now+120:
+                    attempts[d['id']]=max(attempts.get(d['id'],0),tried)
                 at=int(d.get('read') or (d.get('stamp') if d.get('check')=='confirmed' else 0) or 0)
                 if not at or at>now+120:
                     continue
@@ -135,6 +138,8 @@ def page_memory(folders, now):
     first={k for k,r in _load_lens_live().items() if isinstance(r,dict) and -300<=now-int(r.get('stamp') or 0)<=valuation7.MAX_AGE
            and (r.get('live_stores') or r.get('p25') or r.get('median'))}
     memory=dict(read=read,sizes=sizes,gone=gone,first=first)
+    if attempts:
+        memory['attempts']=attempts
     if any(prices.values()):
         memory['prices']={k:v for k,v in prices.items() if v}
     return memory
@@ -540,6 +545,10 @@ def combine(feeds,now,reserve=.1,sku_cache=None):
         for field,age in (('image',21600),('sku',21600),('sizes',radar7.READ_KEEP)):
             seen,value=known.get((k,field),(0,None))
             if value and not d.get(field) and seen>gone and d['stamp']-seen<=age:
+                if field=='sizes':
+                    # A different listing cannot confirm variants for a newly reduced price.
+                    if radar7.price_shock(d, c_price) or d.get('check')=='confirmed':
+                        continue
                 d[field]=value
         if k in peer_h:
             dh=dict(d.get('history') or {})

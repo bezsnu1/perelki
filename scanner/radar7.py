@@ -232,14 +232,26 @@ def price_shock(d, previous):
     return bool(price and previous and 0 < price <= .70 * previous)
 
 
+def shop_queue(buckets, memory, limit=40):
+    # Include unsuccessful attempts. A shop returning no sizes should also yield its slot.
+    groups=list(buckets.values())
+    if len(groups) <= limit:
+        return groups
+    attempts=memory.get('attempts', {})
+    def last_visit(group):
+        return max((attempts.get(d['id'],0) for _,d in group),default=0)
+    return sorted(groups,key=last_visit)[:limit]
+
+
 def page_queue(group, limit, memory, now):
     """Najpierw oferty wycenione i dawno nieczytane, potem te, których stron nikt nie czytał, na końcu czytane ostatnio."""
     if len(group) <= limit:
         return group
     read, gone, first = memory.get('read', {}), memory.get('gone', {}), memory.get('first', ())
+    attempts=memory.get('attempts', {})
     def turn(t):
         k = t[1]['id']
-        at = max(read.get(k, 0), gone.get(k, 0))
+        at = max(read.get(k, 0), gone.get(k, 0), attempts.get(k, 0))
         return (0 if k in first and now-at > 2400 else 1, at)
     # Reserve part of the existing budget for sudden drops, leave the rest in rotation.
     prices = memory.get('prices', {})
@@ -247,6 +259,18 @@ def page_queue(group, limit, memory, now):
               and gone.get(t[1]['id'], 0) < read.get(t[1]['id'], 0)]
     urgent.sort(key=lambda t: t[1]['price']/prices[t[1]['id']])
     picks = urgent[:max(1, limit//4)] if limit else []
+    # Give the least expensive unchecked tops a share, never the entire queue.
+    if limit >= 4:
+        tops=[]
+        for pair in group:
+            o,d=pair
+            if (not o or d.get('brand') not in ('Nike','adidas') or d.get('shoe')
+                    or not d.get('price') or d['price']>150 or turn(pair)[1]
+                    or d.get('source_type')!='store'):
+                continue
+            if value7.garment_of(o.title,o.ptype,o.category) in ('tee','hoodie'):
+                tops.append(pair)
+        picks.extend(sorted(tops,key=lambda t:t[1]['price'])[:limit//4])
     ids = {x[1]['id'] for x in picks}
     return picks + sorted((t for t in group if t[1]['id'] not in ids), key=turn)[:limit-len(picks)]
 
@@ -270,6 +294,9 @@ def verify(pairs, stores, fx, fast, memory=None, now=None):
     memory, now = memory or {}, now or int(time.time())
     buckets=defaultdict(list)
     for o,d in pairs:
+        last=memory.get('attempts',{}).get(d['id'])
+        if last:
+            d['detail_attempt']=last
         conn=stores[o.store_id]['connector']
         if conn in ('mandm','sportspar','outlet46','limango','deals_rss','aboutyou','futbolemotion','tradeinn','otrium') or (conn=='html' and (not fast or d['domain'] in ('eastend.pl','picksport.de','snipes.pl','jdsports.pl','sklep.sizeer.com','50style.pl','sportano.pl','pepegi.eu','selectshop.pl','sklepmartes.pl','r-gol.com','butysportowe.pl','butyjana.pl','xwearfactory.pl','basketzone.pl'))):
             buckets[d['domain']].append((o,d))
@@ -286,6 +313,7 @@ def verify(pairs, stores, fx, fast, memory=None, now=None):
                 break
             if i:
                 time.sleep(0.35)
+            d['detail_attempt']=now
             kind=stores[o.store_id]['connector']
             try:
                 if kind=='html':
@@ -306,7 +334,7 @@ def verify(pairs, stores, fx, fast, memory=None, now=None):
             if d['check'] != 'unknown':
                 d['read']=now
     with ThreadPoolExecutor(max_workers=12) as pool:
-        list(pool.map(visit,[page_queue(g,PAGES[bool(fast)],memory,now) for g in list(buckets.values())[:40]]))
+        list(pool.map(visit,[page_queue(g,PAGES[bool(fast)],memory,now) for g in shop_queue(buckets,memory)]))
 
 
 def evaluate(offers, histories, stores, cfg, rules, db, fx, now, budget, fast=False, online=True, memory=None):
