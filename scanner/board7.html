@@ -138,6 +138,9 @@ button,.btn{min-height:40px}.pin{width:38px;height:38px;min-height:38px}.name{mi
 .quote.far{opacity:.75}.earn{border-radius:10px;background:#123d34;color:#e8f8ee;padding:9px 11px;font-size:13px;line-height:1.45}.earn b{color:#c6fa92}
 .state-pill{position:absolute;bottom:8px;right:10px;z-index:2;padding:3px 8px;border-radius:7px;font-size:12px;font-weight:750;background:#fef3c7;color:#92400e;border:1px solid #f59e0b}
 .state-pill.ok{background:#123d34;color:#c6fa92;border-color:#123d34}.actions.second{margin-top:0;padding-top:0}
+#review:not([hidden]){display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:10px 0 14px;padding:12px;background:#eef7f3;border:1px solid #cae4d8;border-radius:12px}
+#review select{min-width:0;max-width:100%}#reviewLog{flex-basis:100%;font-size:13px;color:#36594e}
+.change{color:#075846;font-weight:700;font-size:13px;margin:6px 0}
 </style></head>
 <body>
 <header><div class="logo"><i>◆</i> Perełki<small>Resell Engine</small></div><div class="header-right"><a class="btn quickflip-link" id="linkQuickFlip" href="quick_flip.html" title="Live Kalkulator Quick-Flip 1-Click &amp; Bookmarklet">🎯 Quick-Flip &amp; Bookmarklet ↗</a><div id="clock" class="pulse"></div></div></header>
@@ -154,6 +157,20 @@ button,.btn{min-height:40px}.pin{width:38px;height:38px;min-height:38px}.name{mi
 <p class="small" id="help" hidden></p>
 <div class="pills" id="subtabs" hidden></div>
 <div class="pills" id="quick"></div>
+<section id="review" hidden aria-label="Przegląd ofert Nike i adidas">
+ <select id="focus" aria-label="Kategorie Nike i adidas"><option value="">Wszystkie kategorie</option><option value="tops">Bluzy i koszulki</option></select>
+ <select id="stock" aria-label="Dostępność rozmiarów">
+  <option value="">Wszystkie rozmiary</option><option value="fresh">Sprawdzone do 3 godz. temu</option>
+  <option value="one">M, L lub XL</option><option value="many">Min. 2 z M, L, XL</option>
+  <option value="verified">Min. 2 z M, L, XL · sprawdzone</option><option value="missing">Brak rozmiarów</option>
+ </select>
+ <select id="changes" aria-label="Zmiany od zapisu" disabled>
+  <option value="">Wszystkie oferty</option><option value="any">Wszystkie zmiany</option>
+  <option value="new">Nowe na liście</option><option value="drop">Spadek ceny</option><option value="added">Dodatkowe rozmiary</option>
+ </select>
+ <button id="markReview" type="button" title="Zapisuje wszystkie oferty Nike i adidas niezależnie od filtrów">Zapisz listę do porównania</button>
+ <div id="reviewLog" role="status"></div>
+</section>
 <div class="row">
   <div class="find"><input type="search" id="search" aria-label="Szukaj" placeholder="Marka, model, kod SKU lub sklep"><button id="filterBtn" aria-expanded="false" aria-controls="filters">Filtry</button><button id="reset">Wyczyść</button></div>
   <div class="filters" id="filters">
@@ -476,6 +493,59 @@ function opts(id,label,values){
  for(let val of all.sort((a,b)=>a.localeCompare(b,'pl',{numeric:true})))$(id).add(new Option(val,val));
  if(all.includes(old))$(id).value=old;
 }
+const reviewKey='perelki_review_v1';
+let baseline=loadObj(reviewKey),saveFailed=false;
+function sizeFresh(d){
+ const t=d.size_checked_at;
+ return !!(d.stock_verified&&d.sizes?.length&&currentOffer(d)&&t&&t<=now()+120&&now()-t<10800);
+}
+function available(d){
+ return [...new Set((d.sizes||[]).map(x=>String(x).trim().toUpperCase().replace(/^EU /,'')))];
+}
+function stockFits(d,key){
+ if(!key)return true;
+ if(key==='missing')return !d.sizes?.length;
+ if(key==='fresh')return sizeFresh(d);
+ const n=available(d).filter(x=>['M','L','XL'].includes(x)).length;
+ return n>=(key==='one'?1:2)&&(key!=='verified'||sizeFresh(d));
+}
+function compareReview(d){
+ const old=baseline.items?.[d.id],changes={};
+ if(!baseline.at||!currentOffer(d))return changes;
+ if(!old)return {new:'Nowa na liście'};
+ if(d.price<old.price)changes.drop='Taniej o '+cash(r2(old.price-d.price));
+ if(old.sizes?.length&&sizeFresh(d)&&d.size_checked_at>old.read){
+  const added=available(d).filter(x=>!old.sizes.includes(x));
+  if(added.length)changes.added='Dodatkowe rozmiary: '+added.join(', ');
+ }
+ return changes;
+}
+function reviewLabels(d){
+ if(view!=='cheap')return '';
+ const labels=Object.values(compareReview(d));
+ return labels.length?'<div class="change">'+esc(labels.join(' · '))+'</div>':'';
+}
+function recordReview(){
+ const items={};
+ for(const d of rows.filter(RULE.cheap)){
+  if(!currentOffer(d))continue;
+  items[d.id]={price:d.price,...(sizeFresh(d)?{sizes:available(d),read:d.size_checked_at}:{})};
+ }
+ if(!Object.keys(items).length)return;
+ const next={at:now(),items};
+ try{localStorage.setItem(reviewKey,JSON.stringify(next));baseline=next;saveFailed=false;$('changes').value=''}
+ catch{saveFailed=true}
+ draw();
+}
+function reviewPass(d){
+ if(view!=='cheap'||!RULE.cheap(d))return true;
+ if($('focus').value==='tops'&&!['tee','hoodie'].includes(garment(d)))return false;
+ if(!stockFits(d,$('stock').value))return false;
+ const mode=$('changes').value;
+ if(!mode)return true;
+ const delta=compareReview(d);
+ return mode==='any'?Object.keys(delta).length>0:!!delta[mode];
+}
 function sizePills(d,g){
  const hot=new Set((d.hot_sizes||[]).map(x=>x.replace(/^EU /i,'')));
  const mid=new Set((d.mid_sizes||[]).map(x=>x.replace(/^EU /i,'')));
@@ -603,7 +673,7 @@ function card(d){
  '<div class="price-row"><span class="big">'+(d.domain==='limango.pl'?'od ':'')+cash(m.price)+'</span>'+(m.extra?'<del>'+cash(d.price)+'</del>':(d.original?'<del>'+cash(d.original)+'</del><span class="disc">katalog −'+Math.round(d.discount||0)+'%</span>':''))+'</div>'+
  '<div class="small">'+costText(d,m)+'</div>'+
  (d.promo?'<button type="button" class="promo-pill" data-copy-code="'+esc(d.promo)+'">Kod: '+esc(d.promo)+(d.promo_price?' → '+cash(d.promo_price):'')+'</button>':'')+
- sizePills(d,g)+(currentOffer(d)?hist:'<div class="resell-bar mid"><b>Brak świeżej oferty</b><br>Odczyt '+date(d.stamp)+' · sprawdź ponownie cenę i dostępność.</div>')+
+ reviewLabels(d)+sizePills(d,g)+(view==='cheap'&&d.sizes?.length?'<div class="small">'+(sizeFresh(d)?'Rozmiary sprawdzone '+ago(d.size_checked_at):'Rozmiary do potwierdzenia w sklepie')+'</div>':'')+(currentOffer(d)?hist:'<div class="resell-bar mid"><b>Brak świeżej oferty</b><br>Odczyt '+date(d.stamp)+' · sprawdź ponownie cenę i dostępność.</div>')+
  comparison(d)+earnHtml(d,m)+limitHtml(d)+signalHtml(d)+trapsHtml(d)+evidenceHtml(d)+chips+
  '<div class="actions">'+link(d.url,'Sklep ↗','btn shop')+(lens?link(lens,'Google Lens ↗','btn','Znajdź tę rzecz po zdjęciu w innych sklepach'):link(gShop(mainQ),'Google ↗','btn'))+link(d.vinted||query(nameQ),'Vinted ↗','btn')+'</div>'+
  '<div class="actions second"><button type="button" data-buy="'+esc(d.id)+'">💰 Kupiłem</button><button type="button" class="pack-btn'+(inCart?' in':'')+'" data-cart="'+esc(d.id)+'">'+(inCart?'✓ W paczce':'+ Paczka')+'</button></div>'+
@@ -683,7 +753,7 @@ function draw(){
   pill(genderSel==='m','data-sex="m"','Męskie')+pill(genderSel==='w','data-sex="w"','Damskie')+sep+
   pill(onlyLiquid,'data-flag="liq"','Bez trudnych rozmiarów')+pill(onlyCode,'data-flag="code"','Ten sam kod')+pill(onlyHype,'data-flag="hype"','⚡ Popularne serie')+pill(onlyNikeAdi,'data-flag="na"','Nike / Jordan / adidas');
  const hid=hiddenIds.size+blockedBrands.size+blockedStores.size;$('unhide').hidden=!hid&&!Object.keys(dislikedTokens).length;$('unhide').textContent='Przywróć ukryte ('+hid+')';
- let a=view==='cheap'?passing.filter(RULE.cheap):view==='my'?mySaved:(viewingTraps?clean.filter(SUBRULE.traps):all.filter(RULE[view]));
+ let a=view==='cheap'?passing.filter(RULE.cheap).filter(reviewPass):view==='my'?mySaved:(viewingTraps?clean.filter(SUBRULE.traps):all.filter(RULE[view]));
  if(view==='all'&&!viewingTraps)a=a.filter(SUBRULE[cur]);
  const ord=$('order').value,places=new Map(a.map(d=>[d,rank(d)])),gain=d=>trusted(d)?calc(d).netProfit:-Infinity,edge=d=>reference(d)?.saving??-Infinity;
  const down=(x,y)=>x===y?0:y>x?1:-1;
@@ -702,6 +772,14 @@ function draw(){
   todo:'Duże przeceny, które czekają na cenę z innego sklepu albo dają mały zysk. Kliknij Google Lens, żeby od razu zobaczyć ceny.',
   cheap:'Ceny bez dostawy. Oferty z różnych sklepów pokazujemy osobno.'}[view]||'';
  $('help').hidden=!help;$('help').textContent=help;
+ $('review').hidden=view!=='cheap';
+ if(view==='cheap'){
+  $('changes').disabled=!baseline.at;
+  $('markReview').disabled=!rows.some(d=>RULE.cheap(d)&&currentOffer(d));
+  $('reviewLog').textContent=saveFailed?'Brak miejsca lub dostępu do pamięci przeglądarki. Poprzedni zapis pozostał bez zmian.':
+   (baseline.at?'Porównanie z '+date(baseline.at)+'. Kolejny zapis zastąpi poprzedni.':'Zapisz całą listę Nike i adidas w tej przeglądarce, żeby po skanie zobaczyć zmiany.')+
+   ' Rozmiary sprawdzone w ostatnich 3 godz. w tym widoku: '+a.filter(sizeFresh).length+' z '+a.length+' ofert.';
+ }
  let html,count=a.length,note='';
  if(view==='my'&&cur==='bought'){html=ledger();count=0}
  else if(view==='my'&&cur==='cart'){const b=baskets(all);count=b.length;html=b.slice(0,limit).join('')}
@@ -801,6 +879,8 @@ $('unhide').onclick=()=>{hiddenIds.clear();blockedBrands.clear();blockedStores.c
 $('more').onclick=()=>{limit+=24;draw()};
 $('filterBtn').onclick=()=>{const o=$('filters').classList.toggle('open');$('filterBtn').setAttribute('aria-expanded',o)};
 for(let id of ['search','buyMode','sellPlatform','extraDisc','minProfit','brand','store','size','budget','order'])$(id).oninput=()=>{limit=24;draw()};
+$('markReview').onclick=recordReview;
+for(const key of ['focus','stock','changes'])$(key).oninput=()=>{limit=24;draw()};
 $('reset').onclick=()=>{document.querySelectorAll('select').forEach(x=>x.selectedIndex=0);$('search').value='';garmentSel='';genderSel='';onlyLiquid=true;onlyHot=false;hideRisky=true;onlyNikeAdi=onlyHype=onlyCode=false;if(view==='cheap'){onlyLiquid=hideRisky=false;$('order').value='price'}limit=24;draw()};
 document.addEventListener('error',e=>{if(e.target.tagName==='IMG'){const s=document.createElement('span');s.textContent=e.target.closest('article')?.querySelector('.name')?.textContent.split(' ')[0]||'Brak zdjęcia';s.style.cssText='display:block;padding-top:80px';e.target.replaceWith(s)}},true);
 if(location.hash==='#gaps')$('gaps').open=true;
@@ -836,7 +916,7 @@ setInterval(()=>{
  if((data.gaps||[]).some(x=>x.at+21600>lastExpiryCheck&&x.at+21600<=t))showGaps();
  const elapsed=x=>x>lastExpiryCheck&&x<=t;
  if(buys.some(b=>[30,90].some(days=>elapsed(b.soldAt+days*86400)))||
-   rows.some(d=>elapsed(d.stamp+lifetime(d))||elapsed(d.anomaly?.expires)||elapsed(d.basis?.expires)||
+   rows.some(d=>elapsed(d.size_checked_at+10800)||elapsed(d.stamp+lifetime(d))||elapsed(d.anomaly?.expires)||elapsed(d.basis?.expires)||
    d.basis?.caps.some(x=>elapsed(x.at+86400))||
    [...(d.shops||[]),...(d.previews||[]),...(d.peers||[])].some(x=>x.at+259200>lastExpiryCheck&&x.at+259200<=t)))draw();
  lastExpiryCheck=t;

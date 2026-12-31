@@ -20,6 +20,8 @@ FIELDS = ('id', 'domain', 'brand', 'title', 'url', 'price', 'original', 'discoun
 def _slim(d, now=None):
     out = {k: d[k] for k in FIELDS if d.get(k) is not None and d[k] is not False and d[k] not in ('', [], {})}
     out['stock_verified'] = d.get('check') == 'confirmed'
+    if out['stock_verified'] and d.get('sizes') and d.get('read'):
+        out['size_checked_at'] = d['read']
     out['history'] = {k: v for k, v in (d.get('history') or {}).items() if k in ('drop', 'prev', 'low30') and v}
     if now is not None:
         previews = market7.visual_prices(d, now)
